@@ -122,6 +122,60 @@ e quem confere so recebe bytes.
 Gaspar). Um manifesto legitimo ocupa algumas centenas de bytes; o teto transforma um ataque de
 memoria em uma recusa com nome, e o numero grande da recusa e o que o suporte precisa ver.
 
+## 3.1 O que o gateway devolve hoje, medido na rua (28/11/2026, 16:45 UTC)
+
+Nada desta secao vem de memoria nem de contrato antigo: sao as respostas que `curl` tirou do ar na
+tarde de 28/11/2026. Tamanhos em bytes, corpos truncados ao que cabe na linha.
+
+| Pedido | Codigo | Bytes | Corpo |
+|---|---|---|---|
+| `api.caracore.com.br/` | 200 | 64 | `{"service":"Cara Core API","docs":"https://www.caracore.com.br"}` |
+| `api.caracore.com.br/releases` | 404 | 21 | `{"error":"not_found"}` |
+| `api.caracore.com.br/releases/eco/latest.json` | **404** | 21 | `{"error":"not_found"}` |
+| `api.caracore.com.br/releases/cso/latest.json` | 404 | 22 | `{"error":"no_release"}` |
+| `api.caracore.com.br/releases/gaspar/latest.json` | 200 | 3344 | envelope com `payload` em base64, formatado com espacos |
+| `api.caracore.com.br/releases/ink/latest.json` | 200 | 8859 | envelope com `payload` em base64, compacto |
+| `api.caracore.com.br/releases/pdv/latest.json` | 200 | 3279 | **espelho aberto**: `appId`, `version`, `downloadUrl` |
+| `api.caracore.com.br/releases/hub/latest.json` | 200 | 746 | **espelho aberto**: `appId`, `version`, `downloadUrl` |
+| `HEAD api.caracore.com.br/releases/eco/latest.json` | **405** | — | `allow: GET, OPTIONS` |
+| `download.caracore.com.br/eco/` | 404 | 9379 | HTML de erro do GitHub Pages (`Server: GitHub.com`) |
+| `download.caracore.com.br/eco/caracore-eco-1.0.0.apk` | 404 | 9379 | o mesmo HTML |
+
+Cabecalhos que interessam ao cliente: na API, `Server: railway-hikari`, `Cache-Control: no-store`,
+`strict-transport-security: max-age=31536000; includeSubDomains`, `x-content-type-options: nosniff`;
+na loja, `Server: GitHub.com` atras de Varnish (`X-Cache: HIT`, `x-github-edge-region: brazilsouth`).
+
+O que estas linhas dizem para quem escreve ou le o cliente:
+
+1. **A linha Eco existe como contrato, nao como conteudo.** O caminho `releases/eco/latest.json`
+   ja responde, e responde 404 `not_found`. O outro 404 que a casa produz e `no_release` (o do CSO,
+   que tem linha publicada mas ainda sem release). Para o aparelho os dois sao a mesma frase — *a
+   casa ainda nao anunciou nada aqui* — e nenhum dos dois e erro de rede nem pode chegar na tela do
+   lojista como falha. E o estado `CANAL_NAO_PUBLICADO` de `ResultadoDaConferencia`, e o cliente
+   nomeia qual dos dois corpos viu.
+2. **Nao existe espiada barata.** Um `HEAD` custa 405 com `allow: GET, OPTIONS`, entao a consulta e
+   sempre um `GET` de corpo pequeno. Quem quiser "so saber se mudou" sem baixar o manifesto nao tem
+   porta: o contrato e o arquivo inteiro, e ele cabe no teto de 64 KiB da secao 3.
+3. **O gateway serve duas formas hoje, e a mais parecida com "pronto" e a que nao vale.** Gaspar e
+   Ink publicam o envelope assinado; PDV e Hub publicam o espelho aberto, com `version` e
+   `downloadUrl` em vez de `versionName` e `apkUrl`. Um cliente escrito pelo que se ve na rua leria
+   o espelho — que nao e assinado — e aceitaria um `downloadUrl` de fora da casa. O Eco so le o
+   `payload` conferido; a cartilha tem caso com os nomes do espelho da casa mentindo ao lado de um
+   payload correto, para provar que o espelho nao chega na tela.
+4. **Formatacao do envelope e ruido.** O mesmo envelope aparece com espacos e quebras (gaspar, hub)
+   ou compacto (ink, pdv). Isso nao afeta a conferencia, porque os bytes assinados sao os do
+   `payload` decodificado, nao os do envelope — mas e motivo suficiente para ninguem jamais comparar
+   texto do envelope nem somar o arquivo inteiro.
+5. **`Cache-Control: no-store`.** O gateway manda nao guardar a resposta em cache de terceiros, e a
+   unica memoria que o Eco tem e a sua (`CacheDoCanal`). Ela nao e confiavel por ser memoria: cada
+   leitura dela passa de novo pela assinatura.
+6. **A loja ainda devolve HTML, nao pacote.** `download.caracore.com.br/eco/` e 404 com 9379 bytes
+   de pagina de erro do GitHub Pages. Entao a ancora `ancorarNaLoja` (secao 7.1) esta provada em
+   bancada contra o caminho canonico que o proprio `FichaDaLoja` monta, mas ainda nao contra
+   arquivo publicado — isso e da primeira release, nao do cliente. E fica registrado para quem
+   escrever o baixar: um endereco da loja que ainda nao tem pacote chega como **HTML com codigo
+   404**, nunca como JSON; o que protege e conferir tamanho e SHA-256 do arquivo, nao o codigo HTTP.
+
 ## 4. Leitor JSON proprio, e por que ele e rigido
 
 O pacote nao tem Gson nem Moshi nem `org.json`: `LeitorJson.java` e um parser pequeno, Java 8, sem
@@ -347,6 +401,33 @@ afirmacao.
 a antena. A cadencia retoma quando a camada de celular chamar de novo, com o teto de uma hora da
 falha, que nao e decisao aberta: esta medida (secao 11, sessao 8).
 
+**Onde a memoria assume, e onde ela nao pode assumir (decidido e medido em 28/11/2026).** Desde
+esta onda o transporte tem dono: [`ClienteDeCanal`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java),
+que e o unico arquivo do `src/main` com `openConnection` (medido: 1 linha) e o unico que abre
+soquete. As tres regras que fecham o local-first aqui:
+
+1. **Nenhum erro de transporte sai da chamada.** Timeout, conexao recusada, DNS, queda no meio e
+   corpo acima do teto viram `Estado` com motivo nomeado — nunca excecao. Uma loja sem sinal nao
+   pode ver erro nenhum por causa do canal, e o produto nao depende desta chamada para funcionar.
+2. **Ausencia de anuncio deixa a memoria falar; recusa de anuncio nao.** Sem resposta (`SEM_REDE`)
+   e canal nao publicado (404/410) sao ausencias: se existe uma resposta guardada que **confere de
+   novo ao ser lida**, ela assume os campos, o `Estado` passa a ser `NOVIDADE` ou `JA_ATUALIZADO`
+   (o que a tela pode afirmar) e a verdade do contato fica em `veioDoCache()` para a maquina e em
+   `motivo()` para a pessoa, que continua dizendo "o gateway respondeu 404" antes da frase da
+   memoria. Ja um corpo que chegou e nao confere e um *evento*, e engoli-lo atras de uma memoria
+   local seria exatamente o jeito de esconder um manifesto plantado — por isso
+   `ASSINATURA_RECUSADA` e `RESPOSTA_INVALIDA` retornam sem ler o cache. Nao ha estado novo para
+   inventar: haveria dois eixos onde o lojista so precisa de uma frase.
+3. **Gravar a memoria nunca e condicao.** O cache e escrito depois da conferencia, e um disco cheio
+   ou uma pasta em uso devolve falso e nao interrompe nada: a conferencia da vez aconteceu e o app
+   segue sem memoria nenhuma do que veio.
+
+O par ausencia/recusa nao e refinamento de vocabulario: e a diferenca entre "a loja perdeu o sinal
+e a tela ainda mostra o ultimo numero que a casa assinou" e "alguem trocou o arquivo do canal e o
+aparelho fingiu que nao viu". Os dois lados tem caso na cartilha JUnit (28/11/2026, 23 casos de
+`ClienteDeCanalTest`, servidor em 127.0.0.1), incluindo o caso em que o arquivo de cache e trocado
+a mao e a leitura recusa em vez de virar versao nova.
+
 ## 10. Instalacao nativa, e o banco que continua la
 
 A decisao de instalar mora na **ordem de instalacao** (`OrdemDeInstalacao`, em Java puro, testavel
@@ -402,15 +483,28 @@ Comando unico (raiz do repo): `ferramentas\validar-canal-atualizacao.bat`. Saida
 nesta maquina:
 
 ```
-[1/3] compilando dominio, camada de dados, canal de atualizacao e as provas
+[1/3] compilando dominio, camada de dados, canal de atualizacao, convite da casa e as provas
 [2/3] conferindo o codigo que so existe no celular
       [ok] todo arquivo de aparelho\ compila contra o SDK
 [3/3] rodando a prova do canal, do pacote e da instalacao
-verificacoes: 120 | falhas: 0
+verificacoes: 132 | falhas: 0
 PORTAO VERDE            (codigo de saida 0)
 ```
 
-As 120 verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizacao.java`):
+O `[2/3]` da roda de 28/11/2026 as **15:56** (relogio da maquina; arvore do convite) compilou os
+**quatro** arquivos de `aparelho\`: `EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso` e o
+`CartaoDeConvite` escrito na onda do convite. A prova de que ele entrou no passo e o quarteto
+`CartaoDeConvite.class`, `CartaoDeConvite$1.class`, `CartaoDeConvite$2.class` e
+`CartaoDeConvite$Controle.class` em
+`out\canal\aparelho\br\com\caracore\eco\aparelho\`, gravados as 15:56:27 — depois do ultimo toque no
+`.bat` que dispara o passo (15:54:59) e do ultimo toque em qualquer fonte da rodada (15:53:14, em
+`ConviteDaCasa.java`). Na roda das 14:55 a evidencia do mesmo tipo foi o par
+`FaixaDeAviso.class` + `FaixaDeAviso$1.class`. Compilar
+widget nao e executar widget: `android.jar` da bancada tem as classes como esqueleto, entao o que
+`[2/3]` garante e que a traducao para `TextView`/`View`/`Intent` esta escrita certa, nao que a faixa
+ou o cartao aparecem na tela — isso so com Gradle, `res/layout` e aparelho (docs/02 secoes 3.5 e 3.6).
+
+As 132 verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizacao.java`):
 
 | Sessao | O que prova |
 |---|---|
@@ -424,16 +518,37 @@ As 120 verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizac
 | 8 cadencia local-first | piso de 60 s, inicio em 15 min, dobrando ate o teto de 24 h, teto de 1 h na falha, pedido manual furando o atraso, relogio atras, e a URL sem `?`/`#`/`imei`/`token` |
 | 9 a chave do Eco ainda nao existe | campo vazio recusa, `doApp()` recusa, ida e volta da publica descartavel em base64 e PEM, chave truncada e chave lixo recusadas |
 | 10 loja e gateway: o mesmo arquivo pelas duas portas | **26 assercoes**. As duas metades do mesmo endereco escritas por caminhos diferentes (a string que o codigo monta e a que o instrumento escreve a mao, comparadas e nao copiadas); `nomeDoPacote` recusando os cinco nomes hostis (barra, `..`, espaco, vazio, 41 caracteres) com o campo `versionName` na frase; tres anuncios recusados com o campo `apkUrl` porque o arquivo apontado nao e o canonico da versao que o proprio manifesto anuncia (outro nome no mesmo host, host certo fora do caminho `/eco/`, versao 2.0.0 apontando para o arquivo da 1.1.0); o ativo de release no repositorio **continua aceito**, porque a ancora e da loja e nao de todo host; e a vitrine lida da arvore nesta roda: os seis campos padronizados, zero carga de outro servidor, zero link que termine em `.apk` enquanto `dist/` tem zero pacote |
+| 11 cartao do aplicativo e vitrine: as mesmas palavras sobre a linha CSO | **12 assercoes**, escritas na onda do convite (28/11). A vitrine e lida da arvore (`docs/index.html`, 31.181 caracteres na roda em que a sessao foi escrita; **28.984 caracteres / 29.598 bytes** na noite do corte da loja — como se le da arvore, este numero envelhece a cada onda e nao e cota) e comparada, nao copiada, com o que `comum/ConviteDaCasa` devolve: os dois enderecos de href, os dois nomes longos de gestao letra por letra, os dois rotulos de status, a data-alvo `08/11/2028` presente nas duas superficies, a ausencia de `Release Candidate` e de `lancamento final` (com ou sem acento) nos dois lados, a frase de independencia, o cartao aberto sem `.apk` nem verbo "baixe" com a vitrine tambem sem link de download, e o host que imita o da casa recusado pela ancora do convite **antes** de qualquer clique. Mordida medida: com a data do cartao mutada para `08/11/2029`, esta sessao fechou com `[FALHA]` e o portao ficou `PORTAO VERMELHO` |
+
+**O transporte, medido a parte (28/11/2026).** As 132 verificacoes acima nao abrem soquete, e nao
+precisam: quem faz o pedido e [`ClienteDeCanal`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java),
+e a cartilha dele e a JUnit (23 casos, `ferramentas\rodar-testes-unitarios.bat`). O desenho da prova
+e de proposito: um `HttpServer` real sobe em 127.0.0.1 dentro do teste e o codigo production
+(`HttpURLConnection`) e executado de verdade — nao existe duble de transporte neste repo, porque um
+duble nao reproduziria timeout, conexao recusada nem corpo cortado no meio. O que a cartilha deixa
+gravado como fato, e nao como expectativa: os dois prazos (4 s de conexao, 6 s de leitura) com o
+tempo devolvido em `tempoDeRespostaMs()`; o `User-Agent` fixo `CaraCore Eco` e o `Accept`
+`application/json` conferidos **no pedido que chegou ao servidor**, junto com `assertNull(ultimaConsulta)`
+e a ausencia de `Cookie`/`Authorization` e de qualquer cabecalho que carregue nome de maquina; e as
+recusas do portao de endereco (http fora de volta-para-si-mesmo, `?`, `#`, usuario na URL, esquema
+estranho, relativo, vazio, nulo) antes de qualquer byte pedido. O contrato do gateway publicado —
+o que ele devolve **hoje** no endereco do Eco (404 `not_found`) e nos vizinhos — esta medido na
+secao 3.1, e nenhuma prova desta bancada chama `api.caracore.com.br`.
 
 Fechos da mesma rodada, nos outros instrumentos da casa (todos relidos depois de mexer no codigo):
 
 | Instrumento | Medido 28/11/2026 |
 |---|---|
 | `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE`, saida 0 |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (21 tests)` → `PORTAO VERDE`. **Numero desta rodada, superado no mesmo dia:** a onda de resiliencia de campo acrescentou `ResilienciaVarreduraTest` (20 casos) e a cartilha volta hoje com `OK (41 tests)` em 0,519 s (docs/02 secao 7; caixas V-63..V-66 em docs/00 secao 14) |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (98 tests)` em 7,916 s → `PORTAO VERDE`, saida 0 — **reexecutado na arvore congelada da onda da faixa, 28/11/2026 as 14:53 e as 14:54** (logs `out\gate-2026-11-28-c\unitarios.log` e `out\gate-2026-11-28-c\unitarios-2.log`; a primeira dessas duas corridas levou 18,114 s: o tempo varia com a maquina e com a JVM que acabou de ligar, o que nao varia e o total de casos). Composicao medida: 43 casos da cartilha de `dominio/` + **23 de `atualizacao/ClienteDeCanalTest`** + **32 de `atualizacao/AvisoDeNovidadeTest`** (13+22+8+23+32, conferido caso a caso por `grep -c @Test`). A cartilha nova nao abre soquete nenhum: ela monta um `ResultadoDaConferencia` com manifesto assinado de verdade e confere apenas o que a tela pode escrever — os 32 casos somam 0,193 s sozinhos. O preco do transporte continua sendo um caso apenas: o de prazo de leitura, que espera os 6 s do `PRAZO_LEITURA_MS` acontecerem de verdade — a classe do cliente, sozinha, levou 8,2 s. A corrida anterior desta mesma conta, fechada na onda do cliente, marcou `OK (66 tests)` em 8,238 s (log `out\gate-2026-11-28-b\unitarios.log`): superada, nao apagada. A linha viva desta conta tambem esta em `docs/00` secao 4 e `docs/02` secao 7 |
 | `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas` |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | `[NADA]`, saida 1 — esperado: nao ha `.apk` em `dist/`, e o instrumento se recusa a escrever manifesto sem baixavel |
 | `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** — a onda da camada de dados segue aberta (transacao por remessa em `ExecutorSqlite3`); nao e falha desta onda, e nada do canal depende dela |
+
+> **Superado na noite de 28/11/2026 (onda do convite):** os 98 casos viraram **142** com os 44 de
+> `comum/ConviteDaCasaTest`, o total deste portao virou **132** com a sessao 11 e o `[2/3]` passou a
+> compilar **quatro** arquivos de `aparelho\`. A tabela acima e o placar da rodada das 14:53 e fica
+> como registro; a linha viva desta conta esta na secao 4 do `docs/00` e na secao 7 do `docs/02`.
 
 O passo `[2/3]` e o `[pulou]` honesto: sem `android.jar` na maquina a saida e `[pulou]`, e isso nao
 e falha nem aprovacao. Nesta maquina ha SDK (android-27/33/35/36), entao `aparelho\` foi de fato
@@ -442,16 +557,25 @@ produzido por ele.
 
 ## 12. O que este documento e este codigo **nao** provam
 
-- **Nada de rede.** Quem faz o pedido HTTP e a camada de celular. Aqui o corpo do canal foi montado
-  na maquina e assinado com chave descartavel. Um gateway real mal configurado (TLS, cache,
-  `Content-Type`, CDN servindo `latest.json` velho) nao esta provado.
+- **Nada de rede real.** Desde 28/11 o pedido HTTP tem dono no codigo (`ClienteDeCanal`), mas
+  nenhuma prova deste repo chama `api.caracore.com.br`: a cartilha JUnit sobe um servidor em
+  127.0.0.1 na propria maquina, e o instrumento das 132 verificacoes continua montando o corpo do
+  canal localmente e assinando com chave descartavel. O que isso deixa de fora: o stack de rede do
+  Android (a bancada usa o `HttpURLConnection` do JDK de escritorio), um gateway real mal
+  configurado (TLS, cache, `Content-Type`, CDN servindo `latest.json` velho), e o comportamento do
+  aparelho em rede cativa de verdade — a cartilha simula o portal cativo entregando HTML pelo
+  servidor local, o que prova a classificacao, nao a antena.
 - **Nada de chave real.** O par desta prova e gerado e jogado fora. A chave do Eco ainda nao existe
   (secao 5), e a sessao 9 prova justamente que, sem ela, o app recusa.
 - **Nada de instalacao de verdade.** A tela do instalador e do Android, e a troca por cima de um
   app ja instalado — o caso do banco continuar la — so pode ser conferida num aparelho fisico com o
   certificado da casa embutido.
 - **Nada de aparencia de tela.** As telas de "ha versao nova" e "recusado porque X" ainda nao
-  existem; este lote entrega as decisoes e as recusas com nome que elas vao mostrar.
+  existem. Desde a onda da faixa (28/11) existe a decisao pronta e testada (`AvisoDeNovidade`, 32
+  casos) e uma traducao para `TextView`/`View`/`Intent` que **compila** contra o SDK (`FaixaDeAviso`,
+  no passo `[2/3]`), mas nao ha `res/layout`, nem Activity, nem `strings.xml`, nem aparelho mostrando
+  a faixa. O `[2/3]` garante a escrita do codigo, nao o pixel: as classes do `android.jar` da bancada
+  sao esqueleto, e nenhum widget executa aqui.
 - **Nada de `minSdk` decidido** (D-1), **nada de servidor configurado** (D-2), **nada de
   ferramenta de assinatura criada** (D-5).
 
@@ -470,6 +594,8 @@ Ordem em que as coisas precisam acontecer, com quem decide cada uma. Nada aqui f
 | 7 | Primeira release com `.apk` assinado pela casa, `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` **juntos** | dono |
 | 8 | Ensaio com aparelho fisico: baixar, conferir, trocar 1 byte no espelho, ver o pacote sumir | dono + bancada |
 | 9 | Preencher a ficha da vitrine (`docs/index.html`, sessao `#distribuicao`) com os valores reais do primeiro pacote e so depois tirar `data-estado="sem-pacote"` | quem publica |
+| 10 | Ligar o `ClienteDeCanal` ao que existe de verdade. **Parcial desde 28/11/2026 (onda da faixa):** a decisao do aviso ja tem dono e cartilha (`AvisoDeNovidade`, 32 casos sem soquete) e a traducao mecanica para `TextView`/`View`/`Intent` tambem (`FaixaDeAviso`, compilado no `[2/3]`). O que falta e o chamado: o servico em segundo plano invocar `conferir()` na hora que o `PlanejadorDeCanal` marcar, e um `res/layout` com os tres IDs da faixa mais o rodape da marca | ondas 4 e 5 (sensores e telas) |
+| 11 | Uma chamada real ao endereco publicado, medida e registrada na secao 3.1 com data — para trocar "o gateway devolve 404 hoje" por "o gateway devolve o anuncio assinado, e o app o leu" | dono (depois do item 6) + bancada |
 
 O item 9 nao e enfeite: enquanto `dist/` nao tem `.apk`, a vitrine **tem** de se declarar sem
 pacote e nao pode ter link terminando em `.apk`. A sessao 10 do instrumento confere as duas coisas
@@ -480,14 +606,19 @@ Os itens 4, 6, 7 e 8 sao de quem e dono da chave e do dominio. Uma liberacao de 
 escreve este documento, sem a palavra do dono, e exatamente o tipo de erro que a casa ja registrou
 em outra linha.
 
+Os itens 10 e 11 entraram na fila em 28/11/2026, quando a consulta de canal passou a ter codigo: a
+numeracao antiga nao foi reescrita porque o item 9 ja esta citado acima, mas na ordem real o 11 so
+faz sentido depois do 6, e o 10 depende do 3 e das ondas que ainda vao existir.
+
 ## 14. Onde eu posso ter errado nesta onda
 
 Registrado na data, com o que foi feito, porque a regra da casa e declarar e nao esconder:
 
 - **A sessao 1 do instrumento era tautologica** na primeira versao: ela remutava o payload e o
   assinava de novo, entao provava que a assinatura de um documento coerente confere — o que nao
-  prova nada. Corrigido na mesma onda, com tres pernas que **nao** reassinam. O total medido hoje
-  (120) ja e o da versao corrigida.
+  prova nada. Corrigido na mesma onda, com tres pernas que **nao** reassinam. Nenhum dos totais
+  escritos depois desta correcao (94 na saida do canal, 120 com a sessao 10, 132 com a sessao 11) e
+  o da versao tautologica.
 - **`ChaveDoCanal.normalizar` prometia tolerar as cercas de PEM e nao tolerava.** O comentario
   dizia que o texto colado da saida de `openssl ... -pubout` funciona; o codigo teria lido a chave
   como lixo. Implementado o que estava escrito (descartar linha que comeca com `-----`) e a ida e
@@ -513,3 +644,63 @@ Registrado na data, com o que foi feito, porque a regra da casa e declarar e nao
   GitHub na lista antes de existir release (D-3); parser JSON proprio em vez de uma lib
   (secao 4); regra em tipo em vez de parametro booleano (secao 6, passo 8) — as tres
   estao escritas com o motivo, nao so com o "o que".
+
+Acrescidos na onda do cliente de consulta (28/11/2026), com o mesmo criterio:
+
+- **O clasificador de recusa chamava "assinatura conferida" o que era portal cativo.** O
+  `LeitorJson` coloca no slot de campo o **token** onde parou (um `<` de HTML), e a primeira
+  versao de `assinaturaDaRecusa` tratava "tem campo" como "o envelope virou manifesto". Um
+  pagina de login de hotel passaria a ter selo de assinatura conferida na tela de suporte.
+  Achado pela propria cartilha, corrigido na mesma onda com uma lista fechada de nomes
+  (`CAMPOS_DO_MANIFESTO`), e o caso que o descobriu ficou na cartilha.
+- **O comentario do `Estado` contradizia o codigo, e eu quase corrigi o codigo para bater com
+  o comentario.** O javadoc dizia que `Estado` descreve o contato; a regra de produto (e a que
+  ficou) e a memoria assumir a frase quando o contato foi ausencia. Trocar o comportamento para
+  agradar o texto teria jogado fora o caso da loja que perde o sinal e precisa continuar mostrando
+  o ultimo numero assinado. Corrigido o texto, e corrigidos os **dois casos** de cartilha que
+  haviam sido escritos a partir do texto velho, nao do comportamento.
+- **Escrevi numeros antes de medilos duas vezes nesta onda.** Chutei "uns 13 segundos" para o
+  caso de prazo e a conta real da classe e 8,2 s; e o paragrafo da rua dizia que a loja devolve
+  "146 bytes de JSON" e que nao havia fato de `HEAD` — medido de novo: 9.379 bytes de HTML do
+  GitHub Pages e `HEAD` com 405, `allow: GET, OPTIONS`. Os numeros desta secao sao os da reexecucao,
+  nao os do chute. O mesmo vale para o relogio da corrida: as tres linhas de placar diziam 8,636 s
+  e passaram a dizer 8,238 s depois do reexecutar na arvore congelada (14:25), com o total de casos
+  identico nas duas — tempo e numero de casos sao coisas diferentes, e nota de rodape nao conserta
+  numero escrito no corpo.
+- **Meti acento num documento que a casa escreve sem acento.** O primeiro texto da secao 3.1 tinha
+  26 linhas com letra acentuada; reescrito sem acento e conferido por byte (`grep -cP` com as
+  sequencias UTF-8 do a, e, o, a-til: saida 0). O mesmo criterio vale para o codigo: os tres
+  arquivos novos e a cartilha sao ASCII puro, como o resto do repo.
+- **Os dois instrumentos do canal diziam "quem busca o manifesto e a camada do celular".** Era
+  verdade quando escrito; deixou de ser nesta onda, porque agora ha dono para o pedido. Reescrito
+  no `validar-canal-atualizacao.bat` e no cabecalho do `ProvaCanalAtualizacao.java` com o nome do
+  dono, mantendo o que o instrumento continua nao provando (ele segue sem abrir soquete), e o
+  instrumento foi reexecutado depois do toque.
+
+Acrescidos na onda do aviso de novidade (28/11/2026, rodada das 14:41 as 14:56), com o mesmo criterio:
+
+- **A linha fixa do painel engolia a prova quando a faixa aparecia.** `AvisoDeNovidade.linhaDoPainel()`
+  devolvia o titulo da faixa nos casos em que havia faixa, entao no caso da memoria conferida
+  desaparecia exatamente o "o canal nao respondeu agora" — o unico indice de que quem estava
+  falando era o cache e nao o gateway. Achado pela propria cartilha
+  (`memoriaConferidaAbreFaixaEAvisaQueFoiAMemoria`, vermelho na primeira corrida de 98 casos),
+  corrigido em producao: o painel passou a ser sempre `paraExibir() + " | " + motivo`, e o caso foi
+  reescrito para pinar a frase inteira do painel em vez de conferir so "tem a palavra cache". O
+  comentario ja dizia que o painel e "o lugar de onde o suporte le"; o codigo nao cumpria.
+- **A lista de congelamento estava errada na primeira vez.** Congelei 14 arquivos lendo
+  `git status --porcelain`, que agrupa diretorio novo num so item — os tres arquivos desta onda
+  (`AvisoDeNovidade.java`, `FaixaDeAviso.java`, `AvisoDeNovidadeTest.java`) nem apareciam na lista.
+  Refeita com `--porcelain -uall` sao **33** arquivos, e o `sha256sum -c` dessa lista fechou 33/33
+  `OK` no fim das corridas. Importa porque "gate na arvore congelada" so vale se a lista for a
+  arvore inteira: `out\gate-2026-11-28-c\freeze-codigo.txt` e `codigo-tocado.txt` ficaram na bancada.
+- **O tempo da suite mudou mais que a contagem, e eu quase escolhi um numero so.** A corrida com os
+  32 casos novos marcou `Time: 18,114` e a repeticao da mesma arvore congelada marcou
+  `Time: 7,916` (logs `unitarios.log` e `unitarios-2.log`, 14:53 e 14:54). Medido por classe: a
+  cartilha nova leva 0,193 s sozinha, entao o salto e JVM fria e nao custo dos casos. Os dois
+  numeros ficaram escritos, porque o que se promete e a contagem (98), nao o relogio.
+- **Acento voltou a vazar para superficie ASCII.** Nas tres linhas novas de codigo e na cartilha o
+  corte saiu limpo na primeira escrita, mas no `docs/02-tecnico.md` entraram `secao`, `versao`,
+  `ancora`, `refazela`, `so` e `sao` em texto que a casa escreve sem acento. Pego na varredura por
+  byte (`grep -nP '[\x80-\xFF]'`) e conferido contra o blob do `HEAD`: o conjunto de bytes nao-ASCII
+  do arquivo reescrito e identico ao do arquivo versionado. Vale para os quatro documentos tocados
+  nesta onda.

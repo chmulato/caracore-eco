@@ -28,25 +28,19 @@ um botão de download que não existe.
 
 ## Quem é o Eco
 
-A Cara Core já tem um mascote de infraestrutura: o
-[Gaspar](https://gaspar.caracore.com.br/), que é o caixa da casa no celular da
-loja. O Eco é o **companheiro visual** dessa família — os dois trabalham na
-mesma tela e não disputam o mesmo assunto.
-
-- **Gaspar responde “dá para confiar no instrumento?”** Ele cuida do que fica
-  perto do balcão e avisa quando o próprio aparelho está mal configurado.
-- **Eco responde “o que o número está mostrando?”** Ele reflete fluxo,
-  ocupação e tempo de permanência por setor.
+O Eco responde uma pergunta só: **“o que o número está mostrando?”** Ele reflete
+fluxo, ocupação e tempo de permanência por setor, e devolve isso como uma cor na
+tela — sem pergunta, sem relatório e sem precisar de alguém mexendo em botão.
 
 No desenho, o Eco é uma silhueta serena feita de arcos concêntricos — ondas
 saindo de um retorno, como o próprio nome diz. Traço limpo, discreto, nada
 cartunesco: é um mascote para ficar o dia inteiro na tela de quem está
 trabalhando, não para aparecer em propaganda.
 
-E cada um tem sua cor pelo motivo certo: **o Eco nunca muda de cor porque o
-aparelho está com problema técnico**, e o **Gaspar nunca muda de cor porque a
-casa está cheia**. Lotação é assunto do Eco; saúde do instrumento é assunto do
-Gaspar. Assim, uma cor na tela nunca faz alguém correr pelo motivo errado.
+E a cor dele tem uma regra própria: **o Eco nunca muda de cor porque o aparelho
+está com problema técnico**. Falta de leitura aparece como cinza, com aviso para
+alguém olhar — nunca como vermelho culpando quem está na mesa. Assim, uma cor na
+tela nunca faz alguém correr pelo motivo errado.
 
 ## Onde ele ajuda quem está em campo
 
@@ -122,18 +116,17 @@ resolver ampliar a visão para outros pontos, ele combina com o resto da linha
 Cara Core — mas nada no aplicativo checa se o cliente tem outro produto, e
 nenhum produto da casa é pré-requisito para o Eco trabalhar.
 
-A linha Cara Core hoje, com o status que as próprias páginas da casa publicam
-(lidas em 28/11/2026):
+As outras frentes da linha Cara Core hoje, com o status que as próprias páginas
+da casa publicam (lidas em 28/11/2026):
 
 | Frente | Situação real | O que é |
 | --- | --- | --- |
-| [Gaspar](https://gaspar.caracore.com.br/) | **Publicado, para instalar** | o mascote oficial da casa: o caixa da Cara Core no celular da loja |
 | [CaraCore CSO Gestão de Frotas](https://cso.caracore.com.br/) | **Disponível · em produção** | veículos, abastecimento, manutenção e a qualidade operacional por trás do documento — abre no navegador, sem instalar nada |
 | [CaraCore CSO Gestão de Transportes](https://cso-transp.caracore.com.br/disponibilidade.html) | **Em desenvolvimento · alvo 08/11/2028** | operação de transportes; o botão de instalação fica desativado de propósito até a validação e a homologação |
 
 Cada frente tem seu instalar, seu ciclo de atualização e seu contrato. Atualizar
-um não atualiza o outro — e o Eco nunca é oferecido pelo canal de atualização do
-Gaspar.
+um não atualiza o outro — e nada no Eco depende de a casa ter qualquer outro
+produto.
 
 ## O que ainda não existe (para ninguém procurar)
 

@@ -30,10 +30,10 @@ promessa quebrada (2 é falta de ferramenta).
 | Comando | O que prova | Medido em 28/11/2026 |
 | --- | --- | --- |
 | `ferramentas\compilar-e-rodar-bancada.bat` | o motor de histerese e a conta de tempo de residência, por replay escrito de trilha de RSSI (oscilação, silêncio, emenda, passante, duplicata, Little, disparos, equação 4.5, catálogo) | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` |
-| `ferramentas\rodar-testes-unitarios.bat` | a cartilha de testes do domínio (JUnit 4), com as classes descobertas no disco — criar um `*Test.java` novo já entra na corrida sem mexer em lista. Desde a rodada de resiliência de campo, `ResilienciaVarreduraTest` (20 casos) responde por quase metade da corrida: orçamento de varredura do Android, conflito entre cadência e janela da zona, e o filtro de varredura que não expressa endereço físico | `OK (41 tests)` em 0,519 s → `PORTAO VERDE` |
+| `ferramentas\rodar-testes-unitarios.bat` | a cartilha de testes do domínio (JUnit 4), com as classes descobertas no disco — criar um `*Test.java` novo já entra na corrida sem mexer em lista. Desde a rodada de resiliência de campo, `ResilienciaVarreduraTest` (22 casos) responde por pouco mais da metade da conta do domínio: orçamento de varredura do Android, conflito entre cadência e janela da zona, e o filtro de varredura que não expressa endereço físico. Desde 28/11 entram aqui também `ClienteDeCanalTest` (23 casos), que sobe um servidor HTTP real em 127.0.0.1 dentro do próprio teste — o `ClienteDeCanal` é exercitado com soquete de verdade, nunca contra `api.caracore.com.br` — e `AvisoDeNovidadeTest` (32 casos), que é a cartilha do aviso de novidade: ela monta o resultado da consulta com manifesto assinado de verdade e confere o que a tela pode escrever (faixa, botão, painel, resumo de integridade, frase do pacote baixado) **sem abrir soquete nenhum** — e `ConviteDaCasaTest` (44 casos), a cartilha do cartão de convite: ela confere o que a tela pode escrever sobre o Eco e sobre a linha CSO (estados, rótulos, ressalvas, endereços pinados, frases de falha e de log, e os três limiares da legenda batidos contra `NivelAlerta`) também **sem abrir soquete nenhum** | `OK (142 tests)` em 7,36 s → `PORTAO VERDE` (43 de `dominio/` + 23 do canal + 32 da faixa + 44 do convite; as passagens da mesma corrida no mesmo dia marcaram 7,762 s e 7,36 s — o relógio varia, a contagem não; o caso de prazo de leitura custa os 6 s reais do timeout) |
 | `ferramentas\validar-esquema.bat` | a ordem de organização do banco contra SQLite de verdade: 11 tabelas, 5 visões, índices, padrões, as guardas que barram entrada impossível e as contas que as telas fazem | `PORTAO VERDE - 26 provas no banco, zero falhas` |
-| `ferramentas\validar-camada-dados.bat` | ida e volta da camada de dados: escrever um turno inteiro, fechar, reabrir a partir do arquivo e conferir cada conta, mais as guardas do banco valendo para a escrita do app | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** — a onda está aberta (transação por remessa em `ExecutorSqlite3`); nada deve ser empacotado enquanto isso estiver vermelho |
-| `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem chave real: assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; mais a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe | `verificacoes: 120 \| falhas: 0` → `PORTAO VERDE`, e `[ok] todo arquivo de aparelho\ compila contra o SDK` |
+| `ferramentas\validar-camada-dados.bat` | ida e volta da camada de dados: escrever um turno inteiro, fechar, reabrir a partir do arquivo e conferir cada conta, mais as guardas do banco valendo para a escrita do app. A lista de fontes inclui `comum\` porque este portão compila `ferramentas\*.java` inteiro, e o instrumento do canal lê as palavras do cartão — quem prova o cartão é a sessão 11 do portão do canal, não este | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** — a onda está aberta (transação por remessa em `ExecutorSqlite3`); nada deve ser empacotado enquanto isso estiver vermelho |
+| `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem chave real: assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe; e a sessão 11, que compara as palavras do `ConviteDaCasa` com as da vitrine lida de `docs/index.html` da árvore — os dois endereços, os dois nomes longos, os dois rótulos, a data-alvo e a ausência dos vocabulários internos (12 asserções). O transporte em si não passa por aqui: ele é conferido na cartilha JUnit da linha acima | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, e `[ok] todo arquivo de aparelho\ compila contra o SDK` — o `[2/3]` hoje compila **quatro** arquivos (`EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso` e `CartaoDeConvite`); é o ponto mais perto de um "build do APK" que existe sem projeto Gradle, e garante escrita, não pixel |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | a soma SHA-256 dos baixáveis de `dist/`, no formato do `sha256sum -c` | somado contra arquivos reais: `[ok] 1 arquivo(s)`; contra `dist/` de hoje: `[NADA]` com saída 1 |
 
 Quando um deles fica vermelho:
@@ -63,12 +63,16 @@ Quando um deles fica vermelho:
 ## 3. O que existe no repositório
 
 ```
-android/src/main/java/br/com/caracore/eco/dominio/   33 arquivos - a conta, sem Android
+android/src/main/java/br/com/caracore/eco/dominio/   34 arquivos - a conta, sem Android
 android/src/main/java/br/com/caracore/eco/dados/      4 arquivos  - EsquemaBanco (DDL), Executor, ProjetorBanco, RecomposerBanco
-android/src/main/java/br/com/caracore/eco/atualizacao/ 10 arquivos - manifesto, Ed25519, SHA-256, cadência, ordem de instalação, ficha da loja
-android/src/main/java/br/com/caracore/eco/aparelho/   2 arquivos  - EcoBanco e IntentDeInstalacao (só compilam contra o SDK)
+android/src/main/java/br/com/caracore/eco/atualizacao/ 14 arquivos - manifesto, Ed25519, SHA-256, cadência, ordem de instalação, ficha da loja, cliente do canal com cache da última resposta e a decisão do aviso (`AvisoDeNovidade`)
+android/src/main/java/br/com/caracore/eco/aparelho/   4 arquivos  - EcoBanco, IntentDeInstalacao, FaixaDeAviso e CartaoDeConvite (só compilam contra o SDK; nenhum widget executa na bancada)
 android/src/main/java/br/com/caracore/eco/sensor/     0 arquivos  - esqueleto vazio (onda 4)
-android/src/test/java/br/com/caracore/eco/dominio/    3 arquivos  - cartilha JUnit (41 testes)
+android/src/main/java/br/com/caracore/eco/ui/         0 arquivos  - esqueleto vazio (onda 5)
+android/src/main/java/br/com/caracore/eco/comum/      3 arquivos  - MarcaCaraCore (as palavras da marca num lugar só), RecusaConvite e ConviteDaCasa (o que o cartão do convite pode escrever sobre o Eco e sobre a linha CSO). Java puro, só `java.util`; não importa `atualizacao`, `dados` nem `dominio`
+android/src/test/java/br/com/caracore/eco/dominio/    4 arquivos  - cartilha JUnit do domínio (62 testes: 13 do motor por replay, 22 das guardas de campo, 8 da sintonia de RSSI e 19 da linha de operação)
+android/src/test/java/br/com/caracore/eco/atualizacao/ 2 arquivos  - ClienteDeCanalTest (23 testes, servidor em 127.0.0.1) e AvisoDeNovidadeTest (32 testes, sem soquete)
+android/src/test/java/br/com/caracore/eco/comum/      1 arquivo   - ConviteDaCasaTest (44 testes, sem soquete e sem `View`)
 ferramentas/                                         12 arquivos  - os instrumentos acima e as provas de bancada
 docs/                                                 6 arquivos  - alinhamento, canal, técnico, site, CNAME, .nojekyll
 dist/                                                 1 arquivo   - o contrato do pacote
@@ -212,16 +216,29 @@ Publicar o site é decisão do dono, nesta ordem:
 
 1. criar o repositório público `github.com/chmulato/caracore-eco` — **feito**: o repo está no ar,
    público, na branch `master` (medido em 28/11/2026: `200`, `HEAD` remoto igual ao commit local);
-2. no Pages do repositório, escolher a branch `master` e a pasta `/docs` — **não feito**: o endpoint
-   do Pages ainda devolve `404` (site não configurado);
-3. apontar o registro `eco.caracore.com.br` (a casa tem `gaspar.caracore.com.br`
-   apontando hoje; `eco` ainda não responde — medido em 28/11/2026);
+2. no Pages do repositório, escolher a branch `master` e a pasta `/docs` — **feito**, re-medido na
+   noite de 28/11/2026: a API `repos/chmulato/caracore-eco/pages` responde `status: built` com
+   `cname: eco.caracore.com.br`. (Pela manhã este documento ainda dizia `404` = não configurado, e
+   estava errado: o que mudou foi o estado lá fora, não a leitura daqui;)
+3. apontar o registro `eco.caracore.com.br` — **feito**: `Resolve-DnsName` devolve os quatro IPs do
+   GitHub Pages (`185.199.108.153`, `.109`, `.110`, `.111`), medido 28/11/2026. A casa já tinha
+   `gaspar.caracore.com.br` apontando; `eco` passou a responder no mesmo dia;
 4. conferir depois: `curl -sI https://eco.caracore.com.br/` deve devolver 200 e o
-   `CNAME` servido.
+   `CNAME` servido — **feito e conferido na mesma medição**: `200`, `Server: GitHub.com`,
+   26.166 bytes, sha256 `c7a75fe2498a`; `/CNAME` = 200; `/.nojekyll` = 200; caminho inventado =
+   `404` (prova de que é o Pages deste repositório, não uma página de estacionamento de registro).
 
-Passos 2, 3 e 4 não foram executados por quem escreveu este arquivo. O passo 1 foi executado pelo
-dono e o primeiro envio por ele autorizado levou só código, textos e site: **nenhuma etiqueta,
-nenhuma release, nenhum `.apk`, nenhum cambio de registro de dominio.**
+5. **passo que estava faltando nesta lista** (acrescentado em 28/11/2026 pela medição acima): o
+   domínio serve o `master` **enviado**, não a árvore deste disco. Sete arquivos desta rodada —
+   entre eles o próprio `docs/index.html` — estão modificados sem commit, então a loja publicada
+   ainda mostra a dupla Gaspar + Eco, ainda tem 15 ocorrências de "gaspar" e ainda escreve que o
+   endereço "não resolve (medido em 28/11/2026)". Fechar isso é gate na árvore congelada + commit +
+   push, e cada um desses três é pedido do dono, não consequência automática de medir.
+
+Os passos 2, 3 e 4 não foram executados por quem escreveu este arquivo, e o texto ficou uma tarde
+dizendo que eles faltavam. O passo 1 foi executado pelo dono e o primeiro envio por ele autorizado
+levou só código, textos e site: **nenhuma etiqueta, nenhuma release, nenhum `.apk`, nenhum cambio de
+registro de dominio.**
 
 ## 9. Convenções que um estranho precisa saber antes de mexer
 
@@ -232,8 +249,22 @@ nenhuma release, nenhum `.apk`, nenhum cambio de registro de dominio.**
 - Arquivos de código e script em ASCII sem acento; `.bat` com CRLF (Windows
   exige); `.java`, `.sql`, `.ps1` e os manifestos com LF. A página publicada em
   `docs/index.html` é prosa de loja e usa acentos, com `charset="utf-8"`.
+  Exceção medida e declarada (28/11): **1** linha acentuada em
+  `ferramentas\rodar-testes-unitarios.bat`, num comentário herdado de onda anterior;
+  o código continua 21+1 linhas (contagem em `docs/02` seção 9.1).
 - Instrumento de bancada tem banner no topo explicando o que faz, como usar e o
   que ele **não** faz, e saída com código 0/1/2. Verdict sempre em uma linha:
   `PORTAO VERDE` ou `PORTAO VERMELHO` com o motivo.
+- Portão que compila `ferramentas\*.java` inteiro herda os imports de **todo**
+  instrumento daquela pasta. Ao nascer um pacote novo em `src/main`, entra ele na
+  lista de fontes dos três `.bat` que compilam provas (`rodar-testes-unitarios`,
+  `validar-canal-atualizacao` e `validar-camada-dados`). Foi assim que a camada parou
+  no `[1/3]` com 37 erros `cannot find symbol` na abertura da onda do convite: o
+  instrumento do canal passou a ler `ConviteDaCasa`, e o portão do banco não conhecia
+  o pacote. Rode os seis instrumentos depois de mexer em lista de fontes.
+- Contar fim de linha com `grep -c $'\r'` **neste** shell devolve falso: a barra
+  invertida some do comando antes do `grep`, o padrão fica vazio e casa com todas as
+  linhas. Meça com `tr -cd '\r' | wc -c` contra `wc -l`, ou olhe o índice com
+  `git ls-files --eol`.
 - Nada de número solto em documento: resultado de instrumento se escreve com a
   data da medição e o comando que o produziu.

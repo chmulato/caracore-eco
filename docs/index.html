@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o fluxo está apertando — medido no próprio aparelho, sem nuvem. Código aberto (MIT), parceiro do Gaspar e vizinho da linha CaraCore CSO (Gestão de Frotas e Gestão de Transportes).">
+<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o fluxo está apertando — medido no próprio aparelho, sem nuvem. Código aberto (MIT), da mesma casa da linha CaraCore CSO (Gestão de Frotas e Gestão de Transportes).">
 <meta name="theme-color" content="#FBFAF7">
 <link rel="canonical" href="https://eco.caracore.com.br/">
 <title>CaraCore Eco — o tempo da sua casa, no seu celular, sem nuvem</title>
@@ -13,7 +13,6 @@
 :root{
   --papel:#FBFAF7; --tinta:#1F2933; --tinta-suave:#4A5763; --linha:#DCD7CB;
   --verde:#2E7D32; --amarelo:#B26A00; --vermelho:#C62828; --neutro:#5F6B74;
-  --limao:#A9D93B;
   --largura:72ch;
 }
 *{box-sizing:border-box}
@@ -47,8 +46,6 @@ section{padding:34px 0 6px;border-bottom:1px solid var(--linha)}
 h2{font-size:clamp(22px,4.6vw,28px);margin:0 0 .5em;letter-spacing:-.005em}
 h3{font-size:18px;margin:1.4em 0 .3em}
 p{margin:0 0 1em}
-.dupla{display:grid;gap:16px;grid-template-columns:1fr}
-@media(min-width:640px){.dupla{grid-template-columns:1fr 1fr}}
 .cartao{border:1px solid var(--linha);border-radius:12px;padding:16px 18px;background:#fff}
 .cartao h3{margin-top:0}
 .regras{border:1px solid var(--linha);border-radius:12px;background:#fff;padding:6px 18px 2px}
@@ -76,6 +73,13 @@ p{margin:0 0 1em}
 .etapas{display:grid;gap:14px;margin:18px 0 6px;padding:0;list-style:none}
 .etapa{border:1px solid var(--linha);border-radius:12px;padding:12px 16px;background:#fff}
 .etapa b{display:block;margin-bottom:.2em}
+.ficha{width:100%;border-collapse:collapse;font-size:15.5px;margin:0 0 1em}
+.ficha caption{caption-side:bottom;font-size:13.5px;color:var(--tinta-suave);text-align:left;padding-top:6px}
+.ficha th,.ficha td{border:1px solid var(--linha);padding:8px 10px;text-align:left;vertical-align:top}
+.ficha thead th{background:#F2EFE8;font-size:14px}
+.ficha tbody th{font-weight:600}
+.ficha .vazio{color:var(--tinta-suave)}
+@media(max-width:560px){.ficha{font-size:14.5px}.ficha th,.ficha td{padding:7px 8px}}
 details{border:1px solid var(--linha);border-radius:10px;background:#fff;padding:2px 16px;margin:0 0 10px}
 details summary{font-weight:600;cursor:pointer;padding:12px 0}
 details[open]{padding-bottom:10px}
@@ -92,6 +96,8 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
   body{background:#fff;color:#000}
   .marca,.acoes,nav.indice{display:none}
   .cartao,.estado,.etapa,.regras,details,pre{border-color:#000;background:#fff}
+  .ficha th,.ficha td{border-color:#000;background:#fff}
+  .ficha thead th{background:#fff}
   .estado{border-left-width:2px}
   a{color:#000;text-decoration:underline}
 }
@@ -102,15 +108,8 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
 
 <header class="topo colar">
   <svg class="marca" viewBox="0 0 260 140" role="img" aria-labelledby="marca-titulo">
-    <title id="marca-titulo">Gaspar, em contorno verde-limão suave, ao lado de Eco, em arcos concêntricos finos.</title>
-    <g fill="none" stroke="#A9D93B" stroke-width="6" stroke-linecap="round" opacity="0.80">
-      <path d="M40 96 q0 -46 34 -46 h14 q34 0 34 46"/>
-      <path d="M40 96 h82"/>
-      <path d="M81 50 v-14"/>
-      <path d="M74 80 q7 7 14 0"/>
-    </g>
-    <g fill="#A9D93B" opacity="0.9"><circle cx="63" cy="71" r="5"/><circle cx="99" cy="71" r="5"/><circle cx="81" cy="30" r="5"/></g>
-    <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
+    <title id="marca-titulo">Eco, em arcos concêntricos finos em volta de um ponto: o sinal que volta.</title>
+    <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round" transform="translate(130 72) scale(1.5) translate(-205 -72)">
       <circle cx="176" cy="72" r="8" fill="#C2CBD4" stroke="none"/>
       <path d="M188 60 a18 18 0 0 1 0 24"/>
       <path d="M198 52 a26 26 0 0 1 0 40"/>
@@ -122,21 +121,21 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
      em que ponto o fluxo está apertando — no celular da casa, sem nuvem.</p>
   <p class="acoes">
     <a class="botao" href="#aberto">Código aberto e verificável</a>
-    <a class="botao-sec" href="https://gaspar.caracore.com.br/">Conheça o Gaspar</a>
+    <a class="botao-sec" href="https://github.com/chmulato/caracore-eco">Ver o código do Eco</a>
   </p>
-  <p class="legenda-marca">A arte definitiva da dupla ainda é decisão da casa. O desenho acima é um
-     marcador de lugar que já respeita o combinado: contorno suave para o Gaspar, arcos para o Eco,
-     uma única coisa em movimento e nenhum alarme piscando.</p>
+  <p class="legenda-marca">A arte definitiva ainda é decisão da casa. O desenho acima é um
+     marcador de lugar que já respeita o combinado: arcos concêntricos finos, uma única coisa em
+     movimento e nenhum alarme piscando.</p>
 </header>
 
 <nav class="indice" aria-label="Seções desta página">
   <div class="colar">
     <ul>
       <li><a href="#produto">O que resolve</a></li>
-      <li><a href="#dupla">Gaspar + Eco</a></li>
       <li><a href="#semaforo">O semáforo</a></li>
       <li><a href="#local">Seus dados</a></li>
       <li><a href="#aberto">Código aberto</a></li>
+      <li><a href="#distribuicao">Onde baixar</a></li>
       <li><a href="#estado">Estado de hoje</a></li>
       <li><a href="#cso">CaraCore CSO</a></li>
       <li><a href="#perguntas">Perguntas</a></li>
@@ -162,35 +161,12 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
   </ul>
   <p>A ideia é simples: o número aparece enquanto ainda dá tempo de virar a mesa, abrir uma segunda
      fila no buffete ou antecipar a sobremesa. Não é relatório para ler na segunda-feira.</p>
+  <p>O nome vem de <em>èco</em>: o que volta depois de um chamado. A casa acontece, e o Eco devolve a
+     leitura — fluxo, ocupação e tempo de residência por setor. Ele não pergunta nada, não manda você
+     tocar em nada e não grita.</p>
   <p style="font-size:15px;color:var(--tinta-suave)">O conceito que segura tudo isto é o
      <em>tempo de residência</em>, descrito no estudo técnico da própria casa:
      <a href="https://caracore.com.br/publications/livros/tcc.html">tempo de residência em filas e atendimentos</a>.</p>
-</section>
-
-<section id="dupla">
-  <h2>A dupla: Gaspar ancora, Eco responde</h2>
-  <div class="dupla">
-    <div class="cartao">
-      <h3>Gaspar — o porteiro da infraestrutura</h3>
-      <p>É o caixa da Cara Core no celular da loja. Ele cuida do que fica perto do balcão:
-         a rede local, o que se comunica por LAN e Bluetooth, o caminho do comprovante e a atualização
-         do próprio pacote. Seu contorno verde-limão, suave e estável, diz uma coisa só:
-         <em>dá para confiar no instrumento</em>.</p>
-      <p>Gaspar nunca muda de cor porque a casa está cheia. Lotação não é assunto dele.</p>
-    </div>
-    <div class="cartao">
-      <h3>Eco — o retorno do sinal</h3>
-      <p>O nome vem de <em>èco</em>: o que volta depois de um chamado. Eco é o companheiro que reflete,
-         em arco sobre arco, o que o motor local mede — fluxo, ocupação e tempo de residência por setor.
-         Ele não pergunta nada, não manda você tocar em nada e não grita.</p>
-      <p>Eco nunca muda de cor porque o Bluetooth está mudo. Buraco de observação é assunto do
-         instrumento, não da casa.</p>
-    </div>
-  </div>
-  <p>Cada um cuida de um canal. É por isso que os dois convivem na mesma tela sem se estranharem:
-     um responde por <em>posso confiar no número</em>, o outro por <em>o que o número mostra</em>.</p>
-  <p><span class="selo">Calendários separados</span> Gaspar e Eco têm ciclos de release próprios.
-     Atualizar um não atualiza o outro, e o Eco nunca é oferecido pelo canal de atualização do Gaspar.</p>
 </section>
 
 <section id="semaforo">
@@ -283,28 +259,112 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
     </li>
   </ul>
 
-  <h3>Como baixar e conferir</h3>
-  <p>Quando o primeiro pacote estiver no ar, a página de download mostra o nome do arquivo, o tamanho
-     e a soma SHA-256 na tela — e o botão só aparece junto de um arquivo que existe. A conferência é
-     esta:</p>
+  <p>Os campos publicados para cada pacote — versão, tamanho, soma, impressão digital do certificado,
+     data e como instalar — estão na seção <a href="#distribuicao">Onde baixar</a>, com o endereço de
+     onde o arquivo vem. Aqui o que importa é que nada disso é favor de quem compilou: é o que qualquer
+     pessoa pode conferir sozinha, antes de instalar.</p>
+</section>
+
+<section id="distribuicao" data-estado="sem-pacote">
+  <h2>Onde baixar, e o que a casa publica junto</h2>
+  <p>O CaraCore Eco tem <b>uma porta de entrada só</b>: a
+     <a href="https://download.caracore.com.br/">Central de downloads da Cara Core</a>, na pasta
+     <code>download.caracore.com.br/eco/</code>. O pacote se chama sempre
+     <code>caracore-eco-&lt;versão&gt;.apk</code> — o nome diz a versão, e não existe um segundo
+     endereço para a mesma versão.</p>
+  <p>Quando o app avisa que há uma versão nova, o endereço que ele consulta é assinado pela casa, e
+     aponta para <em>este mesmo arquivo</em>, na <em>mesma pasta</em>, com <em>este mesmo nome</em>. A
+     loja e o aviso de atualização não são dois caminhos: são duas leituras de um pacote só, com a
+     mesma soma e o mesmo certificado. Se um dia as duas pontas discordarem sobre o nome do arquivo,
+     o app recusa — e a recusa aparece com o nome do que estava errado.</p>
+
+  <h3>A ficha do pacote</h3>
+  <p>Estes são os campos que a casa publica para cada pacote, o valor deles hoje e de onde cada número
+     vem. A ficha é preenchida no dia em que o arquivo nasce, copiando dos arquivos que a própria
+     bancada gera — ninguém digita soma nem impressão digital de cabeça.</p>
+  <table class="ficha">
+    <caption>Ficha do CaraCore Eco · nenhum pacote publicado ainda (medido em 28/11/2026)</caption>
+    <thead>
+      <tr><th scope="col">Campo</th><th scope="col">Hoje</th><th scope="col">De onde vem, quando existir</th></tr>
+    </thead>
+    <tbody>
+      <tr data-campo="versao">
+        <th scope="row">Versão</th>
+        <td class="vazio">— não publicado</td>
+        <td>o número dentro do pacote, repetido no nome do arquivo e no aviso assinado</td>
+      </tr>
+      <tr data-campo="tamanho">
+        <th scope="row">Tamanho</th>
+        <td class="vazio">— não publicado</td>
+        <td>o tamanho exato do arquivo, em bytes, conferido antes de instalar</td>
+      </tr>
+      <tr data-campo="sha256">
+        <th scope="row">Soma SHA-256</th>
+        <td class="vazio">— não publicado</td>
+        <td>as sessenta e quatro caracteres da linha do <code>SHA256SUMS.txt</code> que acompanha o
+            pacote na mesma pasta da loja</td>
+      </tr>
+      <tr data-campo="certificado">
+        <th scope="row">Impressão digital do certificado</th>
+        <td class="vazio">— não publicado</td>
+        <td>a chave que assina o pacote, publicada em <code>CERT-FINGERPRINT.txt</code> junto do
+            primeiro arquivo — e é ela que se repete em todas as versões</td>
+      </tr>
+      <tr data-campo="publicado">
+        <th scope="row">Publicado em</th>
+        <td class="vazio">— não publicado</td>
+        <td>o instante, em Greenwich, em que a casa colocou o arquivo na loja</td>
+      </tr>
+      <tr data-campo="instalar">
+        <th scope="row">Como instalar</th>
+        <td class="vazio">— não há arquivo para instalar</td>
+        <td>os passos abaixo, que já valem para qualquer pacote da casa baixado fora da loja do
+            celular</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Enquanto a coluna do meio estiver assim, <b>não há botão de download nesta página e não há link
+     quebrado</b>: link de download só entra junto do arquivo que ele aponta. Medido em 28/11/2026: a
+     Central de downloads da casa ainda não lista o Eco — e não lista porque não há arquivo, não porque
+     falte cadastro. Se aparecer um botão prometendo o Eco antes desta ficha estar preenchida, o botão
+     é que está errado — avise o suporte.</p>
+
+  <h3>Conferir antes de instalar</h3>
+  <p>A conferência é esta:</p>
   <pre># no Windows, na pasta do arquivo baixado
 certutil -hashfile caracore-eco-&lt;versão&gt;.apk SHA256
 
 # no Linux ou macOS, com o SHA256SUMS.txt na mesma pasta
 sha256sum -c SHA256SUMS.txt</pre>
   <p>Os sessenta e quatro caracteres têm de ser iguais aos publicados. Se qualquer um dos dois
-     conferir diferente, <b>não instale</b>: avise o suporte e descarte o arquivo. Instalar um pacote
-     fora da loja do celular exige autorizar explicitamente no aparelho, e a casa documenta o passo
-     a passo no arquivo <code>BUILD.md</code> do repositório — em linguagem de quem monta, não de quem
-     pesquisa.</p>
-  <h3>Onde o pacote aparece quando existir</h3>
-  <p>O caminho de entrega é a <a href="https://download.caracore.com.br/">Central de downloads da
-     Cara Core</a>, onde a casa publica versão, SHA-256 e estado de homologação <em>antes</em> do
-     botão — o mesmo jeito que já faz com os outros produtos. Medido em 28/11/2026: a central ainda
-     não lista o Eco, e não lista porque não há arquivo. Por isso não há atalho nesta página: link
-     de download só entra junto do pacote que ele aponta.</p>
-  <p>Assinatura: todo pacote da linha Eco sai com a mesma chave de liberação. Se a chave mudar, a casa
-     avisa nesta página <em>antes</em> de publicar qualquer pacote assinado com a nova.</p>
+     conferir diferente, <b>não instale</b>: avise o suporte e descarte o arquivo.</p>
+
+  <h3>Instalar no Android, quando houver pacote</h3>
+  <ol class="etapas">
+    <li class="etapa"><b>1. Baixe da Central</b> — o arquivo <code>caracore-eco-&lt;versão&gt;.apk</code>
+        da pasta <code>eco/</code>. Se o aparelho oferecer outro nome ou outro endereço, pare e pergunte.</li>
+    <li class="etapa"><b>2. Confira a soma</b> — um comando, como acima. Bateu? Siga. Não bateu? Apague
+        o arquivo e avise o suporte.</li>
+    <li class="etapa"><b>3. Autorize este arquivo</b> — o Android pede, uma vez, permissão para instalar
+        apps de fontes desconhecidas para o app que abriu o arquivo (o navegador ou o arquivo baixado).
+        É a permissão padrão do sistema, pedida no momento da instalação; a casa não pede para deixar
+        isso ligado o tempo todo, nem para dar acesso a mais nada.</li>
+    <li class="etapa"><b>4. Instale por cima</b> — se já houver uma versão do Eco no aparelho, instale
+        por cima do mesmo aplicativo. É a mesma chave de liberação em todas as versões que faria isso
+        funcionar sem perder o que o aparelho já mediu: <b>seu histórico de mesas e turnos fica lá</b>.
+        Se o Android recusar com aviso de assinatura diferente, não insista: é o caso da chave ter
+        mudado, e a casa avisa nesta página antes de publicar qualquer pacote assinado com a nova.</li>
+  </ol>
+  <p>O passo a passo de quem monta o pacote — inclusive os comandos da ferramenta — está no arquivo
+     <code>BUILD.md</code> do repositório, em linguagem de bancada.</p>
+
+  <h3>Privacidade deste caminho</h3>
+  <p>A consulta de atualização é opcional e nunca segura o uso do app: ela acontece por tempo, não a
+     cada toque, e o endereço que o aparelho pede é sempre o mesmo, fixo — sem consulta, sem
+     número de série, sem endereço de Bluetooth, sem identificação de quem usa. Sem internet, o Eco
+     continua contando as mesas do mesmo jeito; ele só fica sem saber se existe versão nova até a
+     rede voltar, e nesse intervalo mostra o último número que a casa assinou e que já está guardado
+     no próprio aparelho — nunca um número chutado.</p>
 </section>
 
 <section id="estado">
@@ -313,7 +373,7 @@ sha256sum -c SHA256SUMS.txt</pre>
   <ul class="regras">
     <li><b>Já é de pé e provado</b> — o motor de tempo de residência e de histerese de sinal, as
         regras de entrada, saída e perda, o modelo de dados com as guardas no próprio banco e a
-        definição da dupla na tela.</li>
+        definição do painel de quatro cores na tela.</li>
     <li><b>Ainda em bancada</b> — leitura de etiqueta física em aparelho real, as telas e a caixa
         postal do canal de atualização. É esta validação que abre o portão do pacote.</li>
     <li><b>Ainda não existe</b> — <em>não há <code>.apk</code> para baixar</em> desta página, nem
@@ -323,13 +383,6 @@ sha256sum -c SHA256SUMS.txt</pre>
   <p>Esta página é a base do site. O repositório onde o código mora já está no ar; o endereço
      <code>eco.caracore.com.br</code> passa a responder quando o site for publicado a partir dele —
      enquanto isso, ele não resolve (medido em 28/11/2026).</p>
-</section>
-
-<section id="gaspar">
-  <h2>O outro da casa</h2>
-  <p>Quem já usa o <a href="https://gaspar.caracore.com.br/">Gaspar, o caixa da Cara Core no celular</a>
-     não precisa escolher entre ele e o Eco: são dois aplicativos, com instalar separado, releases
-     separadas e um contrato claro entre os dois — o Gaspar garante o caminho, o Eco devolve a leitura.</p>
 </section>
 
 <section id="cso">
@@ -405,7 +458,7 @@ sha256sum -c SHA256SUMS.txt</pre>
   </details>
   <details>
     <summary>Preciso contratar o CaraCore CSO para usar o Eco?</summary>
-    <p>Não. O Eco fecha a conta no aparelho da casa e não pergunta se você tem CSO ou Gaspar. A
+    <p>Não. O Eco fecha a conta no aparelho da casa e não pergunta se você tem CSO. A
        linha CSO cuida de veículo, carga e prova documental; quando as duas frentes aparecem na
        mesma operação, cada uma continua com sua contratação, seu instalar e sua release. O que muda
        é a visão, não a fatura.</p>
@@ -430,7 +483,7 @@ sha256sum -c SHA256SUMS.txt</pre>
 
 <footer class="rodape colar">
   <p>CaraCore Eco — código aberto sob <a href="https://opensource.org/license/mit">licença MIT</a>.
-     Gaspar e Eco têm releases separadas, e o Eco não é uma atualização do Gaspar.</p>
+     Cada frente da casa tem seu instalar, sua release e seu contrato: o Eco é um produto próprio.</p>
   <p>Esta página não carrega nada de outro servidor: sem CDN, sem fonte externa, sem analytics.
      <a href="https://caracore.com.br/">caracore.com.br</a>.</p>
 </footer>

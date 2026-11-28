@@ -16,6 +16,51 @@ A guarda desta pasta está no `.gitignore` da raiz: `dist/*` barra tudo, com
 exceção nominal dos três arquivos de texto. Ao acrescentar um quarto arquivo
 aqui, some uma linha de exceção lá — e some o binário continua fora.
 
+## Duas portas, um arquivo
+
+O pacote que a equipe de eventos baixa na loja é **o mesmo** pacote que o app
+recebe pelo aviso de atualização. Não há dois arquivos, dois nomes ou duas somas:
+
+| Porta | Endereço | O que faz |
+| --- | --- | --- |
+| Loja da casa | `https://download.caracore.com.br/eco/caracore-eco-<versão>.apk` | de onde o arquivo desce, para quem baixa pelo navegador |
+| Gateway (aviso assinado) | `https://api.caracore.com.br/releases/eco/latest.json` | campo `apkUrl` do manifesto, que **aponta para o endereço de cima**, byte por byte |
+
+A regra está em código, não em boa vontade: `FichaDaLoja` é dona do host, do
+caminho `/eco/` e do nome `caracore-eco-<versão>.apk`; `ManifestoEco` aceita o
+endereço do anúncio só quando ele é exatamente o endereço canônico dessa versão
+(`FichaDaLoja.ancorarNaLoja`). Host de fora da loja que já está na lista da casa
+(ativo de release, por exemplo) não passa por essa âncora. A prova é a sessão 10
+de `ferramentas\validar-canal-atualizacao.bat`, medida em 28/11/2026 com
+`verificacoes: 120 | falhas: 0` → `PORTAO VERDE`; antes da sessão 10, o mesmo
+instrumento media 94.
+
+Por isso a mesma assinatura vale nas duas pontas: **uma** chave de liberação por
+linha, sempre a mesma, porque é ela que faz o app instalar por cima sem perder o
+banco SQLite do aparelho. A impressão digital dela sai em `CERT-FINGERPRINT.txt`
+junto do primeiro `.apk` — nunca depois.
+
+## A ficha padronizada da loja
+
+São estes os campos que a página do produto (`docs/index.html`) publica para cada
+pacote, e onde cada um nasce. Nada é digitado de memória: os três números vêm dos
+arquivos que a própria bancada gera no passo de publicação.
+
+| Campo | Fonte do número |
+| --- | --- |
+| Versão | `versionName` do manifesto assinado, igual ao nome do arquivo |
+| Tamanho | `sizeBytes` do manifesto, conferido contra o arquivo baixado |
+| SHA-256 | a linha de `SHA256SUMS.txt` desta pasta (gerada por `ferramentas\gera-checksums.ps1`) |
+| Impressão digital do certificado | `CERT-FINGERPRINT.txt`, lido do pacote com `apksigner.bat verify --print-certs` |
+| Publicado em | `publishedAt` do manifesto, em Greenwich |
+| Como instalar | os passos da vitrine (`docs/index.html`, seção **Onde baixar**), que valem para qualquer pacote da casa baixado fora da loja do celular |
+
+A vitrine se declara **sem pacote** (`data-estado="sem-pacote"`) enquanto a
+coluna do meio da ficha disser **"— não publicado"**, e não publica link nenhum
+que termine em `.apk`: o link só entra junto do arquivo que ele aponta. A mesma
+asserção está no instrumento do canal (sessão 10), então "página promete o que
+não existe" deixa de ser um cuidado e vira verificação.
+
 ## Como o artefato chega aqui
 
 1. O build gera o pacote em `android/app/build/outputs/apk/release/`.
@@ -120,10 +165,11 @@ publicar para o Eco, e é esta a conferência que a página do produto promete.
 ## O que ainda não existe (para ninguém procurar)
 
 - Nenhum `.apk` do Eco foi gerado: o build com Gradle ainda não está escrito.
-- Nenhuma chave de release do Eco foi criada. As pastas de chave da casa têm a
-  do Gaspar (`gaspar-release.jks`, de 11/11/2026) e **nenhum arquivo com nome do
-  Eco**. Criar e guardar essa chave é decisão do dono, com custódia própria, e
-  ela não entra neste repositório.
+- Nenhuma chave de release do Eco foi criada. Nas pastas de chave da casa já
+  existe a chave de outro produto da linha (arquivo e data nomeados na seção 6 do
+  [`BUILD.md`](../BUILD.md)), e **nenhum arquivo com nome do Eco**. Criar e
+  guardar essa chave é decisão do dono, com custódia própria, e ela não entra
+  neste repositório.
 - O repositório público `github.com/chmulato/caracore-eco` **existe desde 28/11/2026** (medido:
   `200`, branch `master`). O que isso muda e o que não muda: o código, a licença MIT e os scripts de
   bancada podem ser lidos e conferidos hoje; **continua não havendo release, nem `.apk`, nem link de

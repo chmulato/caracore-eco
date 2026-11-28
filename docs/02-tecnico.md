@@ -1,8 +1,9 @@
 # CaraCore Eco — documento tecnico do repositorio
 
 Documento aberto, para desenvolvedor, auditor e usuario tecnico. Atualizado em
-**28/11/2026**, medido na arvore desta data (codigo local sobre `898546d`, lote
-da distribuicao direta ainda nao versionado).
+**28/11/2026**, medido na arvore desta data: tronco local `df6f30b` (2 commits a
+frente de `origin/master` `898546d`, nenhuma etiqueta), com as ondas do canal, do
+aviso da faixa e do convite da casa ainda **no disco da bancada, nao versionadas**.
 
 Este documento **nao inventa fato novo**: ele organiza o que ja esta na arvore,
 diz onde cada coisa mora em `arquivo:linha`, e marca o que ainda e plano. O que
@@ -56,23 +57,28 @@ que o repositorio carrega, nao o que a bancada deixa no disco.
 
 | Caminho | Arquivos | Papel |
 |---|---|---|
-| `android/src/main/java/br/com/caracore/eco/dominio/` | 33 | a conta: histerese, residencia, alertas, estatistica, e as duas guardas de campo (`ScanThrottleGuard`, `FiltroDeVarredura`). **Sem Android, sem thread, sem tela** |
+| `android/src/main/java/br/com/caracore/eco/dominio/` | 34 | a conta: histerese, residencia, alertas, estatistica, as duas guardas de campo (`ScanThrottleGuard`, `FiltroDeVarredura`) e, desde a Onda G de 28/11, a linha de operacao (`LinhaDeOperacao`). **Sem Android, sem thread, sem tela** |
 | `.../eco/dados/` | 4 | `EsquemaBanco` (DDL como texto), `Executor` (interface), `ProjetorBanco`, `RecomposerBanco` |
-| `.../eco/atualizacao/` | 10 | manifesto, Ed25519, SHA-256, cadencia, ordem de instalacao, ficha da loja |
-| `.../eco/aparelho/` | 2 | `EcoBanco`, `IntentDeInstalacao` — os unicos que importam `android.*` |
+| `.../eco/atualizacao/` | 14 | manifesto, Ed25519, SHA-256, cadencia, ordem de instalacao, ficha da loja, e desde 28/11 o cliente de consulta (`ClienteDeCanal`), a memoria do canal (`CacheDoCanal`), o modelo de resposta (`ResultadoDaConferencia`) e a decisao da tela (`AvisoDeNovidade`). **Nenhum dos 14 esta versionado no tronco**: a onda do canal inteira segue no disco da bancada, a espera do "versiona" |
+| `.../eco/aparelho/` | 4 | `EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso` e, desde 28/11, `CartaoDeConvite` — os unicos que importam `android.*`. Os quatro sao conferidos **somente compilando** contra `android.jar` no passo `[2/3]` dos portoes; nenhum deles roda na bancada |
 | `.../eco/sensor/` | **0** | esqueleto vazio: onda 4 ([nao existe] leitor BLE/Wi-Fi) |
-| `.../eco/ui/`, `.../eco/comum/` | **0** | esqueletos vazios, mesma situacao |
+| `.../eco/ui/` | **0** | segue vazio de proposito: sem `AndroidManifest.xml` nem Gradle, nao ha `Activity` nem layout para montar. A decisao do aviso mora em `atualizacao/AvisoDeNovidade` (testavel sem aparelho) e a traducao para widgets em `aparelho/FaixaDeAviso` (somente compilada) — ver secao 3.5 |
+| `.../eco/comum/` | 3 | `MarcaCaraCore` (as palavras da marca num unico lugar), `RecusaConvite` e `ConviteDaCasa` (o que o cartao pode escrever sobre o Eco e sobre a linha CSO). Java puro: importa somente `java.util` — e **nao** importa `atualizacao`, `dados` nem `dominio`. Fora do tronco, como o pacote que ele acompanha; ver secao 3.6 |
 | `android/src/main/res/{values,layout,xml,mipmap-anydpi-v26}/` | **0** | esqueletos vazios |
-| `android/src/test/java/.../dominio/` | 3 | cartilha JUnit 4 (41 testes) |
+| `android/src/test/java/.../dominio/` | 4 | cartilha JUnit 4 da conta (62 dos 161 testes da corrida): o motor por replay, as guardas de campo, a sintonia de RSSI e, desde a Onda G de 28/11, `LinhaDeOperacaoTest` |
+| `android/src/test/java/.../atualizacao/` | 2 | `ClienteDeCanalTest` (23 casos, servidor em 127.0.0.1) e `AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) — **fora do tronco**, como o pacote que elas testam |
+| `android/src/test/java/.../comum/` | 1 | `ConviteDaCasaTest`, 44 casos do cartao, sem soquete e sem `View` — **fora do tronco** |
 | `ferramentas/` | 12 | os seis instrumentos e as provas de bancada |
 | `docs/` | 6 | os dois documentos de projeto, este arquivo, a vitrine, `CNAME`, `.nojekyll` |
 | `dist/` | 1 | o contrato do pacote (nenhum `.apk`) |
 
 **Detalhe que so aparece ao clonar**: os diretorios de esqueleto acima existem no
 disco de quem escreve, mas Git nao rastreia diretorio vazio. Uma clonagem limpa
-recebe os `.java` e **nao** recebe `sensor/`, `ui/`, `comum/` nem `res/`. Quem for
-avaliar o projeto pelo que chega no clone deve esperar isso, e a secao 9 confirma
-que nao ha codigo perdido ali.
+recebe os `.java` e **nao** recebe `sensor/`, `ui/` nem `res/`, porque estao vazios;
+e **nao** recebe `comum/`, que ja tem 3 arquivos no disco da bancada mas ainda esta
+fora do tronco — o mesmo vale para os 14 de `atualizacao/` e para `CartaoDeConvite`.
+Quem for avaliar o projeto pelo que chega no clone deve esperar isso, e a secao 9
+confirma que nao ha codigo perdido ali.
 
 Tambem [nao existe]: `AndroidManifest.xml`, `build.gradle`, `settings.gradle`,
 wrapper do Gradle, qualquer `.kt`. E por isso que os instrumentos chamam `javac`
@@ -96,8 +102,13 @@ A divisao de trabalho e rigida:
   ([`dados/Executor.java`](../android/src/main/java/br/com/caracore/eco/dados/Executor.java))
   implementada duas vezes: `ExecutorSqlite3` na bancada de mesa e `EcoBanco` no
   celular. Mesmo byte-code dos projetores nos dois lados.
-- `atualizacao/` — o canal. Decide, assina, confere; **abre zero soquetes**.
-- `aparelho/` — a tradugao mecanica para a plataforma. Os dois arquivos importam
+- `atualizacao/` — o canal. Decide, assina, confere, e desde 28/11 **abre exatamente um
+  soquete**: o de [`ClienteDeCanal.java`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java),
+  que e o unico arquivo do `src/main` com `openConnection` (medido: 1). O resto do pacote
+  continua trabalhando com bytes que ja chegaram, e nada aqui dentro decide hora de ligar.
+  A frase da interface tambem nasceu aqui: `AvisoDeNovidade` traduz o resultado da
+  conferencia em faixa, botao e painel, sem saber o que e um `View` (secao 3.5).
+- `aparelho/` — a traducao mecanica para a plataforma. Os quatro arquivos importam
   `android.*` e por isso so compilam contra `android.jar`; o comportamento deles
   so e conferido de verdade no aparelho ([`EcoBanco.java:36-41`](../android/src/main/java/br/com/caracore/eco/aparelho/EcoBanco.java)).
 
@@ -156,11 +167,93 @@ continua com os numeros dela no disco.
 
 | Afirmacao | Medicao de 28/11/2026 |
 |---|---|
-| Nenhum cliente de rede no codigo do app | `grep -rn "java.net\|HttpURL\|Socket" android/src/main/java` → **2 linhas**, e as duas sao `java.net.URI` / `URISyntaxException` em [`ManifestoEco.java:3-4`](../android/src/main/java/br/com/caracore/eco/atualizacao/ManifestoEco.java), usadas para **parsear** endereco, nao para abrir conexao |
+| Um unico cliente de rede no codigo do app, e ele nao leva identificador | `grep -rn "java.net\|HttpURL\|Socket" android/src/main/java` → **10 linhas**: oito em [`ClienteDeCanal.java`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java) (os quatro imports `java.net.*` e quatro usos no `abrir()`/`conferir()`/`descreverErroDaGateway()`), duas em [`ManifestoEco.java:3-4`](../android/src/main/java/br/com/caracore/eco/atualizacao/ManifestoEco.java) (`URI`/`URISyntaxException`, para **parsear** endereco). `grep -rln "openConnection" android/src/main/java` → **1 arquivo**. O que de fato sai pela porta e medido na cartilha, caso `pedidoQueSaiNaoCarregaNadaDoAparelhoNemDaLoja`: `User-Agent` fixo `CaraCore Eco`, `Accept: application/json`, sem `Cookie`, sem `Authorization`, sem `?` no caminho |
 | Nenhum analytics, Firebase ou servico de metrica | `grep -rin "firebase\|analytics\|telemetria" android/src/main/java` → **0 linhas** |
-| Nenhum identificador de aparelho na URL do canal | a endereco e fixa, sem `?`, sem `#`, sem `imei`, sem `token` — [`ProvaCanalAtualizacao.java:527-533`](../ferramentas/ProvaCanalAtualizacao.java); a assercao esta no instrumento, nao na boa vontade |
+| Nenhum identificador de aparelho na URL do canal | a endereco e fixa, sem `?`, sem `#`, sem `imei`, sem `token` — [`ProvaCanalAtualizacao.java:527-533`](../ferramentas/ProvaCanalAtualizacao.java); a assercao esta no instrumento, nao na boa vontade. Desde a onda do cliente, a mesma guarda e conferida no pedido que chega ao servidor (`assertNull(ultimaConsulta)` em `ClienteDeCanalTest`), e nao apenas no endereco montado |
 | Nenhuma leitura de IMEI, numero de serie ou endereco de pessoa | nao ha chamadas a `TelephonyManager`, `Settings.Secure` nem `AdvertisingId` na arvore (`grep` na secao 8) |
 | Vizinhos Wi-Fi desligados por padrao, guardado como dado do usuario | [`EsquemaBanco.java:341`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java) (`wifi_vizinhos_ligado`) e `:394` com valor `"0"` na primeira abertura |
+
+Recontado em 28/11 depois da onda da faixa de novidade: os dois arquivos novos
+(`AvisoDeNovidade`, `FaixaDeAviso`) **nao** adicionam nenhuma linha a essa conta —
+medido de novo: 10 linhas nos mesmos 2 arquivos, `openConnection` em 1 arquivo.
+
+### 3.5 A faixa de novidade na tela operacional
+
+O aviso de versao nova nao e uma janela: e uma linha a mais na tela que ja existe,
+e ele so aparece quando o canal assinou alguma coisa. A decisao mora em
+[`atualizacao/AvisoDeNovidade.java`](../android/src/main/java/br/com/caracore/eco/atualizacao/AvisoDeNovidade.java)
+— Java puro, sem `View`, sem `Intent`, sem `R` — e a traducao para widgets em
+[`aparelho/FaixaDeAviso.java`](../android/src/main/java/br/com/caracore/eco/aparelho/FaixaDeAviso.java),
+que nao decide nada (mesmo desenho do `IntentDeInstalacao`).
+
+| Estado da consulta | Faixa | Botao | O que fica no painel de estados |
+|---|---|---|---|
+| `NOVIDADE` com assinatura conferida | sim — "Novo CaraCore Eco 1.1.0 disponivel" | "Ver na loja oficial" | a frase do estado, com o motivo da consulta |
+| `NOVIDADE` **mais nova que o minimo assinado** | sim, com outro titulo ("precisa ser instalado") | sim | idem |
+| `NOVIDADE` vinda da memoria conferida | sim, e o detalhe diz que o canal nao respondeu agora | sim | o contato perdido continua nomeado |
+| `JA_ATUALIZADO` | nao | nao | "voce ja esta na versao X" |
+| `SEM_REDE` / `CANAL_NAO_PUBLICADO` | nao | nao | a frase do estado + o que o gateway respondeu |
+| `RESPOSTA_INVALIDA` / `ASSINATURA_RECUSADA` | nao | **nunca** | a recusa nomeada, com campo e valor |
+
+As tres guardas que a cartilha nao deixa afrouxar (`AvisoDeNovidadeTest`, 32 casos):
+
+- **nada de popup**: `eModal()` e `false` por construcao, e em todo estado que nao
+  e novidade a faixa, o detalhe e o botao viram `GONE` — a leitura local e o painel
+  seguem tocaveis com o aviso no ar;
+- **o botao nao remonta endereco**: `enderecoDaAcao()` devolve o `apkUrl` assinado,
+  copiado. As duas recusas de transporte (host de fora da lista, nome de arquivo
+  fora do canonico da loja) sao provadas **antes** de existir aviso, entao a tela
+  nem chega a ter o que oferecer;
+- **SHA-256 e da conferencia, nunca da tela**: quem soma e descarta e
+  `ConferenciaDePacote`. A faixa so pode dizer "a tela do instalador pode abrir"
+  se `podeOferecerInstalacao(pacote, anuncio)` bater a soma do `PacoteValidado`
+  com a soma **deste** anuncio — um pacote conferido contra uma resposta anterior
+  nao passa, e isso esta asserido com dois manifestos diferentes no mesmo teste.
+
+O que a secao **nao** pode afirmar hoje: nao ha `Activity`, nem layout, nem
+`strings.xml`, nem `AndroidManifest.xml` — `ui/` tem 0 arquivos e nao ha projeto
+Gradle (secao 2). `FaixaDeAviso` e conferido **somente compilando** contra
+`android.jar`, no passo `[2/3]` de `ferramentas\validar-canal-atualizacao.bat`;
+as classes do `android.jar` de plataforma sao stubs, entao nenhuma bancada de mesa
+executa widget. Ligar a faixa a uma tela de verdade e a onda 5 (e o `latest.json`
+publicado e a decisao D-2 do dono).
+
+### 3.6 O cartao de convite: o que a tela pode dizer sobre o Eco e sobre a linha CSO
+
+Mesmo desenho das ondas anteriores: a decisao em Java puro e testavel sem aparelho
+([`comum/ConviteDaCasa.java`](../android/src/main/java/br/com/caracore/eco/comum/ConviteDaCasa.java),
+419 linhas, importa somente `java.util`), e a traducao mecanica para widgets em
+[`aparelho/CartaoDeConvite.java`](../android/src/main/java/br/com/caracore/eco/aparelho/CartaoDeConvite.java)
+(231 linhas), que nao decide nada. As palavras da marca sairam da prosa das duas
+telas e passaram a morar em
+[`comum/MarcaCaraCore.java`](../android/src/main/java/br/com/caracore/eco/comum/MarcaCaraCore.java)
+(69 linhas): `AvisoDeNovidade` e `FaixaDeAviso` agora copiam de la, mudanca inerte
+— a frase assinada da faixa continua asserida literalmente em `AvisoDeNovidadeTest`.
+
+| Promessa | Onde mora | Como e recusada se alguem afrouxar |
+|---|---|---|
+| o cartao **nao toma a tela**: abre recolhido, e recolhido sobra exatamente uma linha, sem botao e sem endereco | `estadoInicial()`, `linhasDoCorpo(Estado)`, `ofereceAcao(Estado)` | `oCartaoAbreRecolhidoParaNaoEmpurrarOPainel` e os casos de corpo vazio; virar `ABERTO` no codigo deixa a cartilha vermelha (medido por mutacao em 28/11) |
+| o cartao **nao e janela modal**, nao exige rede, nao promete arquivo e nao pede permissao | `eModal()`, `requerInternet()`, `prometeArquivo()`, `precisaDePermissao()` — os quatro `false` por construcao | `oCartaoNuncaEModal` (e os tres irmaos das outras guardas); trocar um `false` por `true` quebrou o teste na mesma passada |
+| o endereco aberto e **um dos dois pinados**, letra por letra | `ancorarNaCasa(String)`, com `ENDERECO_FROTAS` e `ENDERECO_TRANSPORTES` | host que imita a casa (`cso.caracore.com.br.promo.example`), `http` no lugar de `https` e caminho diferente viram `RecusaConvite` com campo `url`; provado na cartilha e na sessao 11 do portao do canal |
+| o texto sobre a linha CSO e **o que a pagina do CSO publica**, nao o vocabulario interno de canal | `seloDa(Frente)`, `ressalvaDa(Frente)` | a sessao 11 de `ProvaCanalAtualizacao` le `docs/index.html` da arvore (31.181 caracteres medidos) e compara os dois nomes longos, os dois rotulos, a data-alvo e a frase de independencia; escrever `08/11/2029` no cartao deu `[FALHA]` + `PORTAO VERMELHO`, e `Release Candidate` / `lancamento final` sao asseridos **ausentes** nas duas superficies |
+| os tres numeros da legenda do painel sao os do dominio | `painelDeCores()` x `NivelAlerta.AVISO/CRITICO/EXTREMO` | `osLimiaresDaLegendaSaoOsDoDominio` compara 80 / 100 / 130 um por um; escrever `85 %` na linha do verde deixou a cartilha vermelha |
+| o quarto estado nao e vermelho e nunca aparece como verde | linha do cinza em `painelDeCores()` | assercao nominal da palavra `Cinza` na quarta posicao mais a guarda de redacao (docs/00 secao 9.2) |
+
+O log do cartao registra **o pedido entregue ao sistema** ou **a falta de
+navegador**, nunca "abriu", "carregou", "baixou" ou "instalou" — os cinco verbos
+proibidos sao asseridos ausentes em `ConviteDaCasaTest` (44 casos, 0 soquete). A
+frase de recusa em linguagem de loja esta em `textoDaFalha(Falha.SEM_NAVEGADOR)` e
+nao culpa quem nao tem navegador instalado.
+
+O que a secao **nao** pode afirmar hoje: o pixel. `CartaoDeConvite` entra no `[2/3]`
+dos portoes como os outros tres arquivos de `aparelho/` (compila contra
+`android-36`, e compilar com os stubs da plataforma prova a escrita, nao a
+aparencia), e a fixacao do cartao numa `Activity` real e a onda 5. Persistir a
+escolha de recolhimento tambem nao e deste codigo: nenhuma chave de configuracao e
+inventada aqui, e a decisao de armazenamento e da onda das telas. Nada do cartao
+depende do canal: `comum/` nao importa `atualizacao`, `dados` nem `dominio`, e o
+cartao renderiza inteiro sem rede — a unica linha do repo que abre soquete continua
+sendo `openConnection` em `atualizacao/ClienteDeCanal.java` (1 no total, medido).
 
 ## 4. Camada de radio e fisica de proximidade
 
@@ -425,9 +518,28 @@ ja exige para a amostragem do inventario, agora declarado tambem para o radio.
 
 Quem chama as duas guardas hoje e so a cartilha
 [`ResilienciaVarreduraTest.java`](../android/src/test/java/br/com/caracore/eco/dominio/ResilienciaVarreduraTest.java)
-(20 casos dos 41 do `rodar-testes-unitarios.bat`). O chamador real — o leitor BLE da onda
+(22 casos dos 161 da corrida do `rodar-testes-unitarios.bat`, recontados 28/11/2026 na onda da faixa, na do convite e na da linha de operacao). O chamador real — o leitor BLE da onda
 4 e a tela de limites da onda 5 — ainda nao existe, e isto **[nao existe]** declarado na
 secao 9, nao um detalhe de implementacao adiado.
+
+Os tres acertos mais recentes da cartilha existem porque a pagina da plataforma da dois
+comportamentos com o mesmo numero, e conta sem assercao muda de mao em silencio. Cada um
+foi medido por mutacao temporaria na propria guarda (28/11/2026), com o arquivo restaurado
+ao byte depois e o portao reconfirmado em verde:
+
+- `segundoPlanoNoAndroid80E81DaNumeroPorApp` — em segundo plano nas API 26 e 27 o numero
+  publicado e **1 varredura por 30 minutos por app**; do Android 9 em diante e **1 por 30
+  minutos somada entre todos os apps do aparelho**. Os dois ramos devolvem o mesmo teto
+  numerico (1 800 000 ms), entao o que separa os comportamentos e o motivo escrito no
+  `Plano`. Sem assercao sobre a frase, apagar o ramo do 8.0/8.1 corria verde.
+- `bandeiraDeEscutaPassivaNaoMudaNadaEmBle` — o comentario de `planejar` promete que a
+  bandeira de escuta passiva vale so para Wi-Fi, porque em Bluetooth nao ha varredura
+  alheia para colher. Reaproveitar o parametro no ramo BLE troca o orcamento (a sentinela
+  `-1` vira 4 por 2 minutos) e o plano inteiro muda de motivo.
+- As quatro recusas de entrada vazia — `radio`, `atividade`, `zona` e `plano` — entraram no
+  caso que ja barrava `apiNivel` 0 e intervalo negativo. Sem elas, um chamador desatento
+  receberia uma conta bonita para uma situacao que nao existe, que e o pior resultado
+  possivel para a tela de limites.
 
 **[especificacao]** — o que a onda do Gradle/manifesto tem de entregar para o radio
 continuar de pe com a tela apagada. Cada linha tem a fonte e o que a plataforma faz se
@@ -690,7 +802,7 @@ Detalhes que a casa nao pode esquecer **[codigo]** `OrdemDeInstalacao:23-32`,
 - `ACTION_VIEW` + `application/vnd.android.package-archive` +
   `FLAG_GRANT_READ_URI_PERMISSION` + `FLAG_ACTIVITY_NEW_TASK`.
 
-A tradugao para a plataforma esta em
+A traducao para a plataforma esta em
 [`aparelho/IntentDeInstalacao.java:66`](../android/src/main/java/br/com/caracore/eco/aparelho/IntentDeInstalacao.java),
 que compila contra `android.jar` mas **so** e provada de fato no aparelho.
 `PackageInstaller` em sessao (API 21+) e a alternativa que **nao foi adotada** nesta
@@ -715,20 +827,29 @@ anterior:
 | Comando (raiz do repo) | Veredito medido hoje | O que **nao** prova |
 |---|---|---|
 | `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` | nada de Android: e conta pura, por replay de trilha de RSSI |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (41 tests)` → `PORTAO VERDE` | a cartilha JUnit cobre `dominio/`; nao cobre `aparelho/`, nem o aparelho em si — as guardas de campo da secao 4.7 sao conta, nao radio medido em celular |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (161 tests)` em 7,882 s → `PORTAO VERDE` (reexecutado na arvore da Onda G, congelada em 47 arquivos com `sha256sum -c` 47/47; as 45 entradas da onda do convite mais a linha de operacao e a sua cartilha) | a cartilha JUnit cobre `dominio/` (62, dos quais 19 da `LinhaDeOperacaoTest`), `atualizacao/ClienteDeCanalTest` (23, servidor em 127.0.0.1 — nunca `api.caracore.com.br`), `atualizacao/AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) e `comum/ConviteDaCasaTest` (44 casos do cartao, sem soquete e sem `View`); nao cobre `aparelho/`, nem o aparelho em si — `FaixaDeAviso` e `CartaoDeConvite` sao vistos apenas compilando, no passo `[2/3]` do portao do canal — as guardas de campo da secao 4.7 sao conta, nao radio medido em celular, `LinhaDeOperacao` e a conta da frase, nao o pixel de uma tela que ainda nao existe, e o canal real publicado so aparece na secao 3.1 do docs/01 |
 | `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas` | comportamento do `EcoBanco` no celular (e SQLite de escritorio) |
 | `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** | — (a onda esta aberta: 6 causas distintas, listado em `BUILD.md` secao 2; **nada deve ser empacotado enquanto isto estiver vermelho**) |
-| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 120 \| falhas: 0` → `PORTAO VERDE` | o aparelho: assinatura de release, FileProvider real, `download.caracore.com.br` no ar |
+| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, com `[2/3]` compilando os quatro arquivos de `aparelho\` contra `android-36` | o aparelho: assinatura de release, FileProvider real, `download.caracore.com.br` no ar, e qualquer pixel do cartao ou da faixa |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | `[NADA] nenhum baixavel (*.apk) para somar` + saida 1 | o artefato (inexistente por desenho, nao por esquecimento) |
 
-O instrumento do canal e o que mais interessa a um auditor deste repo: 120
-verificacoes em dez sessoes, sem rede e sem chave real, gerando par de chaves
+O instrumento do canal e o que mais interessa a um auditor deste repo: 132
+verificacoes em onze sessoes, sem rede e sem chave real, gerando par de chaves
 Ed25519 descartavel na propria execucao e assinando os bytes que o app vai
-conferir. A sessao 10 (`loja e gateway`) confere o par loja × gateway e a vitrine
-lendo `docs/index.html` e `dist/README.md` da arvore
-([`ProvaCanalAtualizacao.java:636-641`](../ferramentas/ProvaCanalAtualizacao.java))
-— pagina que promete pacote inexistente deixa de ser detalhe visual e passa a ser
-portao vermelho.
+conferir. "Sem rede" aqui vale para este instrumento: desde 28/11 o transporte
+tem dono no codigo ([`ClienteDeCanal.java`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java)),
+e ele e conferido em outra cartilha, a JUnit, contra um servidor que sobe em
+127.0.0.1 dentro do proprio teste — o gateway publicado nao e chamado por
+nenhuma prova desta bancada. A sessao 10 (`loja e gateway`, metodo `lojaEGateway()`)
+confere o par loja × gateway e a vitrine lendo `docs/index.html` e `dist/README.md`
+da arvore — pagina que promete pacote inexistente deixa de ser detalhe visual e
+passa a ser portao vermelho. A sessao 11 (`cartao do aplicativo e vitrine`, metodo
+`cartaoEsuperficiePublica()`) compara as palavras do `ConviteDaCasa` com as da
+vitrine: os dois enderecos, os dois nomes longos, os dois rotulos de status, a
+data-alvo, a frase de independencia e a ausencia dos dois vocabularios internos;
+sao 12 assercoes, e nenhuma delas abre navegador nem mede pixel. O rodape do
+instrumento conta 6 pacotes escritos na pasta de prova, 29 recusas com motivo
+nomeado e a nota `k`, em linguagem de loja.
 
 Conferencia do lado de quem baixou (Windows, Linux/macOS e assinatura):
 [`dist/README.md`](../dist/README.md), secao "Como conferir, em cada sistema". Nao
@@ -743,8 +864,11 @@ em produto comercial ([`BUILD.md` secao 5](../BUILD.md)).
 Todos rodados da raiz do repositorio, na Git Bash do Windows, com saida medida hoje.
 
 ```bash
-# 1. Nao existe cliente de rede no codigo do app (esperado: 2 linhas, ambas URI de parse)
+# 1. So existe UM cliente de rede no codigo do app (esperado hoje, 28/11: 10 linhas em
+#    2 arquivos — 8 em atualizacao/ClienteDeCanal.java, 2 em atualizacao/ManifestoEco.java
+#    que sao URI de parse e nao transporte; e 1 unica linha de openConnection no repo)
 grep -rn "java\.net\|HttpURL\|Socket" android/src/main/java
+grep -rc "openConnection" android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java
 
 # 2. Android so em aparelho/ (esperado: saida vazia)
 grep -rn "^import android" android/src/main/java --include=*.java | grep -v "/aparelho/"
@@ -758,7 +882,9 @@ grep -c "CREATE TABLE" android/src/main/java/br/com/caracore/eco/dados/EsquemaBa
 grep -c "CREATE VIEW"  android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 grep -c "CREATE INDEX" android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 
-# 5. O esqueleto de radio e realmente vazio (esperado: 0 em cada)
+# 5. O esqueleto de radio e de tela e realmente vazio (medido 28/11: sensor=0, ui=0 e
+#    comum=3 — comum saiu do zero na onda do convite e continua fora do tronco; e 0
+#    arquivos de AndroidManifest.xml / gradle / .kt)
 for d in sensor ui comum; do printf "%s=%s\n" "$d" \
   "$(find android/src/main/java/br/com/caracore/eco/$d -type f 2>/dev/null | wc -l)"; done
 find android -name "AndroidManifest.xml" -o -name "*.gradle*" -o -name "*.kt" | wc -l
@@ -791,14 +917,16 @@ planejado esta indicado.
 | `radioConfiavel` (insumo do sinal cinza) | `dominio/` ou `dados/` | onda 4/5 |
 | Qualquer codigo que escolha cor de mascote | `.../eco/ui/` | onda 5 |
 | Tela de liga/desliga a checagem do canal | `.../eco/ui/` | onda 5 — nao ha escolha persistida hoje |
+| O cartao de convite colado numa `Activity` de verdade, e a escolha de recolhimento guardada entre sessoes | `.../eco/ui/` (tela) + chave de configuracao em `dados/` | onda 5 — `ConviteDaCasa` nao inventa chave nenhuma, e `CartaoDeConvite` so traduz estado para widget |
 | `CHAVE_PUBLICA_BASE64` preenchida | `.../eco/atualizacao/ChaveDoCanal.java` | primeira release |
 | Chave de liberacao do Eco (`*.jks`) | fora do repositorio | decisao do dono |
 | `caracore-eco-<versao>.apk` | `dist/` + release | apos validacao de bancada |
 | `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` reais | `dist/` | junto do primeiro pacote |
 | Pacote publicado no gateway (`latest.json` do Eco) | `api.caracore.com.br` | fila de liberacao |
 | Migracao de esquema (`onUpgrade`) | `.../eco/aparelho/EcoBanco.java` | primeira versao publicada (recusa antes disso de proposito) |
-| Etiquetas, releases e Pages configurado | GitHub | pedido do dono |
-| `eco.caracore.com.br` no ar | registro + Pages | [`BUILD.md` secao 8](../BUILD.md) |
+| Etiquetas `v*` e qualquer release | GitHub | decisao do dono. O Pages **deixou de ser ausencia** nesta rodada: re-medido 28/11/2026, a API do repo responde `status: built` com `cname: eco.caracore.com.br` ([`BUILD.md` secao 8](../BUILD.md)) |
+| Loja publicada igual ao disco | `origin/master` | **falta enviar** o corte desta rodada: o dominio ja responde `200` e serve o blob antigo, ainda com a dupla Gaspar + Eco e ainda dizendo que o endereco "nao resolve" ([`BUILD.md` secao 8, passo 5](../BUILD.md)) |
+| Agenda de transacoes futuras (o que a Onda G pediu para ler) | `dados/EsquemaBanco.java`, como 12a tabela `agendamento` | **nao aprovado.** O Caminho 1, decidido pelo dono em 28/11/2026, recusa esse dado por nome em `dominio/LinhaDeOperacao.semAgendaDeTransacoes()`; o roteiro do que mudaria se um dia for aprovado esta na secao 9.2 |
 
 ### 9.1 Divergencias lidas nesta rodada, declaradas em vez de escondidas
 
@@ -826,7 +954,13 @@ planejado esta indicado.
 - **22 linhas de codigo com acento**, contra a convencao de ASCII declarada em
   [`BUILD.md` secao 9](../BUILD.md). Medido com
   `LC_ALL=C grep -rnP '[^\x00-\x7F]' android/src/main/java --include=*.java` (21) +
-  `ferramentas/ReplayBancada.java` (1). Nenhum instrumento reprova isso hoje, e
+  `ferramentas/ReplayBancada.java` (1). Recontado na onda do convite (28/11/2026):
+  continua 21 + 1, e `android/src/test` esta em 0 — os 44 casos novos e os tres
+  arquivos de `comum/` sao ASCII puro. Fora do alcance daquele comando, os scripts
+  tem **exatamente 1** linha com acento, em
+  `ferramentas/rodar-testes-unitarios.bat` (a palavra "senao" acentuada num
+  comentario herdado de onda anterior, `grep -rnP` sobre `*.bat` e `*.ps1`). Nenhum
+  instrumento reprova isso hoje, e
   nada muda o comportamento — mas um auditor que le a regra e depois o codigo
   precisa saber que ela nao esta sendo cumprida em tudo.
 - **`docs/00` escrevia `retencao_amostas_dias`** (secao 7, decisao gravada numero 2)
@@ -839,11 +973,84 @@ planejado esta indicado.
   o comando vai ver o documento responder por si. O que continua valido contra troca de
   numero de linha: esta caixa nomeia a secao e a decisao, nao a linha, porque a propria
   rodada de hoje empurrou o paragrafo para baixo.
+- **A onda do convite abriu o portao da camada de dados e ele parou de compilar.**
+  `ferramentas\validar-camada-dados.bat` compila `ferramentas\*.java` inteiro, e
+  `ProvaCanalAtualizacao.java` agora le `ConviteDaCasa` — sem o pacote `comum\` na
+  lista de fontes, o `[1/3]` devolveu 37 erros (`cannot find symbol: ConviteDaCasa`)
+  e o portao nem chegou a medir o banco. **Corrigido na mesma rodada (28/11/2026):**
+  `comum\` entrou na lista, o echo do `[1/3]` diz "convite da casa" e o bloco "O que
+  isto NAO prova" declara por que o convite compila aqui sem ser provado aqui (quem
+  prova e a sessao 11 do portao do canal). Depois do conserto o instrumento voltou a
+  marcar **58 verificacoes com 7 falhas** — exatamente as 7 causas antigas, nenhuma
+  nova. Licao registrada: todo instrumento que gloca `ferramentas\*.java` herda as
+  dependencias de todo instrumento daquela pasta.
+- **Erro de instrumento desta rodada, declarado:** contar fim de linha com
+  `grep -c $'\r' arquivo` dentro do shell desta maquina devolve resultado falso — a
+  barra-voltar e removida do comando antes do `grep`, o padrao fica vazio e casa com
+  **todas** as linhas, o que faria qualquer `.java` parecer CRLF. A medida correta e
+  `tr -cd '\r' | arquivo | wc -c` comparado com `wc -l`, e a vista do indice e
+  `git ls-files --eol`. Medido assim: os `.java` e `.md` desta onda estao em LF e os
+  cinco `.bat` em CRLF inteiro (160 linhas, 160 `CR` no `validar-camada-dados.bat`
+  reescrito), ou seja, nada precisou ser convertido.
 - O `apkanalyzer` **nao** imprime certificado na versao instalada nesta casa (responde
   `Verb must be one of: summary, file-size, ...`); o instrumento da linha e o
   `apksigner.bat` dos `build-tools`, chamado pelo caminho ([`BUILD.md` secao 6](../BUILD.md)).
 - `certutil -printcert -jarfile` so le assinatura JAR (v1); pacote assinado em v2/v3
   responde "not signed", o que **nao** significa "sem assinatura".
+
+### 9.2 Roteiro do esquema se a agenda de transacoes um dia for aprovada
+
+Escrito em 28/11/2026, na onda que **recusou** o dado (Caminho 1, `docs/00` secao 13.14). Nada
+disto foi executado: **as 11 tabelas e as 5 views continuam exatamente como estavam**, e esta onda
+nao tocou em `dados/EsquemaBanco.java`. A secao existe para que a decisao futura nao precise
+re-derivar do zero o que quebra junto.
+
+Medido hoje, antes de qualquer hipotese:
+
+- `dados/EsquemaBanco.java`: **11 `CREATE TABLE`** (`zona tag sessao segmento transicao leitura
+  alerta regra_alerta periodo inventario_amostra config`), **5 `CREATE VIEW`**, **14
+  `CREATE INDEX`**, e as 6 ocorrencias de "transacao" no `src/main` sao o sentido de transacao de
+  banco (`emTransacao` em `aparelho/EcoBanco.java:135`, `dados/Executor.java:102`, chamada em
+  `dados/ProjetorBanco.java:110`), nao de evento em calendario.
+- O unico modelo de futuro que existe e `dominio/AgendaPeriodos` + `dominio/PeriodoOperacao`,
+  gravado na tabela `periodo` e lido hoje so por `dominio/AvaliadorAlerta`.
+
+O caminho, se e quando o dono aprovar:
+
+1. **Tabela nova, 12a.** `agendamento(id, tipo, tag_id, zona_id, instante_alvo, dia_local,
+   minuto_local, estado, origem, criado_em)` com `CHECK (tipo IN (...))` e `CHECK (estado IN
+   (...))`. `dia_local`/`minuto_local` gravados **junto** do `instante_alvo` por causa da regra 4 do
+   cabecalho de `EsquemaBanco`: o fuso do celular decide em que dia a conta cai, e o fuso muda com
+   horario de verao. Nada de nome de pessoa (regra 3): a linha aponta para `tag`, nunca para quem
+   esta por tras da tag.
+2. **O instrumento de esquema fica vermelho de proposito, e isso e o sinal.** `ferramentas/
+   prova-esquema.sql:16` fixa `= 11` tabelas, `:22` fixa `= 5` views e `:26` fixa `>= 14` indices
+   por extenso. Tabela nova sem recontar essas tres linhas da o portao vermelho na primeira pasada —
+   que e exatamente o comportamento que se quer: contagem de esquema e prova, nao comentario. Os
+   numeros recontados vao para esta secao, datados.
+3. **Migracao so quando houver versao publicada.** `aparelho/EcoBanco.java:83-87` hoje **lanca**
+   `UnsupportedOperationException` de proposito ("ainda nao existe versao publicada deste app").
+   Enquanto isso for verdade nao ha migracao a escrever: o banco nasce do zero no aparelho. Se o Eco
+   for publicado antes, `onUpgrade` passa a ser obrigatorio, com copia da base real fora do
+   repositorio antes de testar — e a decisao e do dono, nao do codigo.
+4. **Escrita por `Executor.emTransacao`, dos dois lados.** A camada de dados tem uma interface
+   (`dados/Executor.java`) com duas implementacoes (aparelho e bancada `ferramentas/
+   ExecutorSqlite3.java`); tabela nova precisa das duas, senao o instrumento da bancada vira
+   simulacro. E a camada de dados continua **58 verificacoes / 7 falhas** (item 3 da frente) antes
+   de receber mais uma tabela — fechar o vermelho velho vem primeiro.
+5. **Leitura por um unico ponto, em `dominio/`.** O padrao da casa: a decisao em Java puro, provada
+   em JUnit, e o widget em `aparelho/` apenas traduz. Aqui o leitor seria um irmao de
+   `LinhaDeOperacao.proximaJanela(...)` sobre a fila de agendamentos, e o estado
+   `TRANSACAO_NAO_MODELIZADA` se aposentaria nesse dia — junto com o caso de cartilha que hoje o
+   trava, que vira o caso que prova o contrario.
+6. **Tela so na onda 5.** `android/src/main/.../ui/` e `.../sensor/` tem **0 arquivos `.java`**, nao
+   ha `AndroidManifest.xml` nem Gradle. Nada de um "widget de agenda" antes do projeto que o compile.
+
+O que a rodada **atual** entrega, e nada alem disso: `dominio/LinhaDeOperacao.java` com quatro
+estados (`PROXIMA_JANELA`, `NENHUMA_JANELA`, `DADOS_INDISPONIVEIS`, `TRANSACAO_NAO_MODELIZADA`), a
+frase degrada `"dados indisponiveis (<motivo>)"` com o motivo sempre junto, e a recusa nomeada ao
+pedido de agenda de transacoes. Cartilha: 19 casos; placar `rodar-testes-unitarios.bat` **OK (161
+tests)**, antes 142.
 
 ## 10. Como este documento envelhece
 
