@@ -3,21 +3,26 @@
 Esta é a metade técnica. O que o produto faz, em linguagem de loja, está no
 [`README.md`](README.md); as decisões de arquitetura e o contrato da dupla
 Gaspar + Eco estão em
-[`docs/00-alinhamento-produto-e-arquitetura.md`](docs/00-alinhamento-produto-e-arquitetura.md).
+[`docs/00-alinhamento-produto-e-arquitetura.md`](docs/00-alinhamento-produto-e-arquitetura.md);
+o contrato do canal de atualização — manifesto assinado, verificação Ed25519 + SHA-256 e
+abertura do instalador — está em
+[`docs/01-canal-de-atualizacao-gateway.md`](docs/01-canal-de-atualizacao-gateway.md).
 
 ## 1. O que precisa estar instalado
 
 | Ferramenta | Para quê | Como a casa confere |
 | --- | --- | --- |
 | JDK 17 (`javac`/`java` no PATH) | compilar o domínio e a cartilha de testes em Java 8 puro | os scripts avisam `[FALHA] nao encontrei o javac` e saem com 2 |
-| `sqlite3.exe` (vem no Android SDK, em `platform-tools`) | abrir o banco de prova do esquema | o script procura no PATH e depois em `%LOCALAPPDATA%\Android\Sdk\platform-tools` |
+| JDK 15 ou mais novo, no mesmo JDK | o `Ed25519` da prova do canal (`KeyPairGenerator`/`Signature`) | `validar-canal-atualizacao.bat` avisa e sai com 2 quando o algoritmo não existe |
+| `sqlite3.exe` (vem no Android SDK, em `platform-tools`) | abrir o banco de prova do esquema e da camada de dados | o script procura no PATH e depois em `%LOCALAPPDATA%\Android\Sdk\platform-tools` |
 | JUnit 4 + `hamcrest-core` no cache local do Maven (`%USERPROFILE%\.m2\repository`) | rodar a cartilha sem Gradle | o script diz qual das duas jars faltou |
 | PowerShell 5.1 (já vem no Windows) | gerar as somas SHA-256 do pacote | `powershell -NoProfile -Command "(Get-Command Get-FileHash).Name"` |
+| `android.jar` de qualquer platform do SDK (opcional) | compilar `aparelho/` contra o SDK, no passo `[2/3]` dos portões | sem ele a linha é `[pulou]` — não é falha nem aprovação |
 
 Nada aqui pede internet durante a execução dos instrumentos: eles só leem o que
 já está no disco. As jars do JUnit vêm de qualquer build Maven anterior da casa.
 
-## 2. Os quatro instrumentos, e o que cada um prova
+## 2. Os seis instrumentos, e o que cada um prova
 
 Rode da raiz do repositório. Todos devolvem 0 quando passam e 1 quando há
 promessa quebrada (2 é falta de ferramenta).
@@ -25,8 +30,10 @@ promessa quebrada (2 é falta de ferramenta).
 | Comando | O que prova | Medido em 28/11/2026 |
 | --- | --- | --- |
 | `ferramentas\compilar-e-rodar-bancada.bat` | o motor de histerese e a conta de tempo de residência, por replay escrito de trilha de RSSI (oscilação, silêncio, emenda, passante, duplicata, Little, disparos, equação 4.5, catálogo) | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` |
-| `ferramentas\rodar-testes-unitarios.bat` | a cartilha de testes do domínio (JUnit 4), com as classes descobertas no disco — criar um `*Test.java` novo já entra na corrida sem mexer em lista | `OK (21 tests)` em 0,157 s → `PORTAO VERDE` |
+| `ferramentas\rodar-testes-unitarios.bat` | a cartilha de testes do domínio (JUnit 4), com as classes descobertas no disco — criar um `*Test.java` novo já entra na corrida sem mexer em lista. Desde a rodada de resiliência de campo, `ResilienciaVarreduraTest` (20 casos) responde por quase metade da corrida: orçamento de varredura do Android, conflito entre cadência e janela da zona, e o filtro de varredura que não expressa endereço físico | `OK (41 tests)` em 0,519 s → `PORTAO VERDE` |
 | `ferramentas\validar-esquema.bat` | a ordem de organização do banco contra SQLite de verdade: 11 tabelas, 5 visões, índices, padrões, as guardas que barram entrada impossível e as contas que as telas fazem | `PORTAO VERDE - 26 provas no banco, zero falhas` |
+| `ferramentas\validar-camada-dados.bat` | ida e volta da camada de dados: escrever um turno inteiro, fechar, reabrir a partir do arquivo e conferir cada conta, mais as guardas do banco valendo para a escrita do app | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** — a onda está aberta (transação por remessa em `ExecutorSqlite3`); nada deve ser empacotado enquanto isso estiver vermelho |
+| `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem chave real: assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; mais a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe | `verificacoes: 120 \| falhas: 0` → `PORTAO VERDE`, e `[ok] todo arquivo de aparelho\ compila contra o SDK` |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | a soma SHA-256 dos baixáveis de `dist/`, no formato do `sha256sum -c` | somado contra arquivos reais: `[ok] 1 arquivo(s)`; contra `dist/` de hoje: `[NADA]` com saída 1 |
 
 Quando um deles fica vermelho:
@@ -37,6 +44,18 @@ Quando um deles fica vermelho:
 - **esquema** — leia a linha `[FALHA]` e o log em `out\esquema\prova.log`. Uma
   linha de `FOREIGN KEY constraint failed` em `out\esquema\prova-aviso.log` é
   **esperada** (é a recusa que a própria prova enfiou) e não conta como falha.
+- **camada de dados** — as 7 falhas medidas em 28/11/2026 **não** são uma causa
+  só: duas remessas barradas por `FOREIGN KEY constraint failed` (sessões 3 e
+  6), um `Parse error: no such column: S1` (o `id` está sendo interpolado como
+  literal SQL, sem aspa), uma visita que volta `EM_CURSO` na memória e
+  `AGUARDANDO_CONFIRMACAO` no arquivo (sessão 6), o alerta reconhecido que
+  continua na lista de abertos (sessão 7), a média de `INVALIDA` que volta nula
+  (sessão 9) e um `NullPointerException` no teste de fuso (sessão 11). Nada é
+  empacotado com isto aberto. O banco de prova fica em
+  `out\camada\prova-camada.db` e pode ser aberto.
+- **canal** — uma falha aqui fecha a liberação: nada de canal aberto, etiqueta,
+  release ou pacote. Leia a linha com o campo nomeado (`payload`, `signature`,
+  `sha256`, `apkUrl`…); o instrumento não tem caso que "aproveita o que deu".
 - **checksums** — se reclamar de `*.apk`, é porque não há pacote ainda. O
   instrumento não inventa manifesto vazio de propósito: um `SHA256SUMS.txt` sem
   arquivo ao lado diria que existe.
@@ -44,12 +63,15 @@ Quando um deles fica vermelho:
 ## 3. O que existe no repositório
 
 ```
-android/src/main/java/br/com/caracore/eco/dominio/   31 arquivos - a conta, sem Android
-android/src/main/java/br/com/caracore/eco/dados/      1 arquivo  - EsquemaBanco.java (DDL)
-android/src/test/java/br/com/caracore/eco/dominio/    2 arquivos - cartilha JUnit (21 testes)
-ferramentas/                                          7 arquivos - os instrumentos acima
-docs/                                                 4 arquivos - alinhamento, site, CNAME, .nojekyll
-dist/                                                 1 arquivo  - o contrato do pacote
+android/src/main/java/br/com/caracore/eco/dominio/   33 arquivos - a conta, sem Android
+android/src/main/java/br/com/caracore/eco/dados/      4 arquivos  - EsquemaBanco (DDL), Executor, ProjetorBanco, RecomposerBanco
+android/src/main/java/br/com/caracore/eco/atualizacao/ 10 arquivos - manifesto, Ed25519, SHA-256, cadência, ordem de instalação, ficha da loja
+android/src/main/java/br/com/caracore/eco/aparelho/   2 arquivos  - EcoBanco e IntentDeInstalacao (só compilam contra o SDK)
+android/src/main/java/br/com/caracore/eco/sensor/     0 arquivos  - esqueleto vazio (onda 4)
+android/src/test/java/br/com/caracore/eco/dominio/    3 arquivos  - cartilha JUnit (41 testes)
+ferramentas/                                         12 arquivos  - os instrumentos acima e as provas de bancada
+docs/                                                 6 arquivos  - alinhamento, canal, técnico, site, CNAME, .nojekyll
+dist/                                                 1 arquivo   - o contrato do pacote
 README.md  BUILD.md  LICENSE  .gitignore
 ```
 
@@ -160,6 +182,25 @@ apksigner.bat verify --print-certs <arquivo>.apk        :: assinatura (build-too
 
 Os 64 caracteres têm de bater com a linha do manifesto. Se qualquer conferência
 diferir, a orientação da casa é não instalar e avisar o suporte.
+
+**As duas portas e a âncora.** O mesmo `.apk` serve por dois caminhos: o link
+que uma pessoa abre na loja da casa (`https://download.caracore.com.br/eco/…`)
+e o manifesto assinado que o app consulta no gateway. Quem é dono do endereço
+escrito é [`FichaDaLoja.java`](android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java),
+e `ManifestoEco` recusa (`apkUrl` na tela) todo anúncio cujo host é a loja da
+casa mas cujo arquivo não é o canônico da versão que o próprio manifesto
+anuncia. Sem essa âncora, um pacote plantado no servidor certo — com `sha256` e
+`sizeBytes` honestos sobre ele — passaria em todas as conferências. Host de
+fora da loja que já está na lista da casa (ativo de release) não passa por ela:
+a âncora é da loja, não de todo host permitido. Prova: sessão 10 do
+`validar-canal-atualizacao.bat`.
+
+**A vitrine enquanto não há pacote.** `docs/index.html` declara
+`data-estado="sem-pacote"` e a sessão 10 lê a página da árvore para conferir que
+ela não tem nenhum link terminando em `.apk`, que os seis campos da ficha estão
+presentes e que nada é carregado de outro servidor. Preencher a ficha antes de
+existir o pacote, ou publicar o botão de download antecipado, deixa de ser
+detalhe visual e passa a ser portão vermelho.
 
 ## 8. O site `eco.caracore.com.br`
 

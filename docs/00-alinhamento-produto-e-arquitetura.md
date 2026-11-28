@@ -83,32 +83,48 @@ separacao, todo relatorio de ocupacao seria uma fotografia borrada.
 
 ```
 android/src/main/java/br/com/caracore/eco/
-  dominio/   ← 31 arquivos. NENHUM import de Android. Roda no celular, no teste unitario
-                e no replay de bancada com o mesmo byte-code.
-  dados/     ← EsquemaBanco.java (DDL puro, tambem sem Android). Falta EcoBanco + repositorios.
-  sensor/    ← esqueleto vazio (onda 4)
-  ui/        ← esqueleto vazio (onda 5, incluida aqui a superficie do Eco)
-  comum/     ← esqueleto vazio
-android/src/test/java/.../dominio/  ← MotorResidenciaBancadaTest (13), SintoniaRssiTest (8)
-ferramentas/ ← ReplayBancada.java, DerramarEsquema.java, prova-esquema.sql,
-               compilar-e-rodar-bancada.bat, validar-esquema.bat,
-               rodar-testes-unitarios.bat, gera-checksums.ps1
-docs/        ← este documento, index.html (site), CNAME, .nojekyll
-dist/        ← README.md com o contrato do pacote (o binario nao mora aqui)
-raiz         ← README.md (loja), BUILD.md (tecnica), LICENSE (MIT), .gitignore
+  dominio/     ← 33 arquivos. NENHUM import de Android. Roda no celular, no teste unitario
+                 e no replay de bancada com o mesmo byte-code.
+  dados/       ← 4 arquivos: EsquemaBanco (DDL puro), Executor, ProjetorBanco, RecomposerBanco.
+                 Tambem sem Android. Falta so o EcoBanco (esta em aparelho/, onda 3).
+  atualizacao/ ← 10 arquivos: LeitorJson, ManifestoEco, RecusaCanal, ChaveDoCanal,
+                 VerificadorDeCanal, PacoteValidado, ConferenciaDePacote, PlanejadorDeCanal,
+                 OrdemDeInstalacao, FichaDaLoja. **Nenhum deles importa Android** — e por isso o canal
+                 inteiro e provado na bancada, sem emulador (docs/01).
+  aparelho/    ← 2 arquivos: EcoBanco (SQLite do Android) e IntentDeInstalacao (a traducao do
+                 `content://` para `Intent`). Unicos arquivos do repo que precisam do SDK.
+  sensor/      ← esqueleto vazio (onda 4)
+  ui/          ← esqueleto vazio (onda 5, incluida aqui a superficie do Eco)
+  comum/       ← esqueleto vazio
+android/src/test/java/.../dominio/  ← MotorResidenciaBancadaTest (13),
+                ResilienciaVarreduraTest (20, cartilha das duas guardas novas:
+                ScanThrottleGuard, orcamento de varredura da plataforma, e
+                FiltroDeVarredura, o que o celular registra no filtro), SintoniaRssiTest (8)
+ferramentas/  ← ReplayBancada, DerramarEsquema, ExecutorSqlite3, ProvaCamadaDados,
+                ProvaCanalAtualizacao, prova-esquema.sql, os cinco .bat e gera-checksums.ps1
+docs/         ← este documento, 01-canal-de-atualizacao-gateway.md, 02-tecnico.md (a leitura
+                aberta de codigo, com o que existe e o que so esta especificado), index.html
+                (site), CNAME, .nojekyll
+dist/         ← README.md com o contrato do pacote (o binario nao mora aqui)
+raiz          ← README.md (loja), BUILD.md (tecnica), LICENSE (MIT), .gitignore
 ```
 
-Regra de dependendencia que da longevidade ao projeto: `dominio` e `dados` **nao conhecem
-Android**. Por isso as esteiras de prova rodam em `javac`/`java` e SQLite de escritorio, em
-segundos, sem SDK, sem emulador, sem Gradle — e continuarao rodando quando o Gradle quebrar.
+Regra de dependendencia que da longevidade ao projeto: `dominio`, `dados`, `atualizacao` e
+`OrdemDeInstalacao` **nao conhecem Android**. Por isso as esteiras de prova rodam em
+`javac`/`java` e SQLite de escritorio, em segundos, sem SDK, sem emulador, sem Gradle — e
+continuarao rodando quando o Gradle quebrar. O que so existe no celular (`aparelho/`) e conferido
+por **compilacao contra o `android.jar`**, e a linha de saida quando a maquina nao tem SDK e
+`[pulou]`, nunca aprovacao antecipada.
 
-Medido nesta maquina em 28/11/2026 (reexecutado hoje, depois dos arquivos de site e loja):
+Medido nesta maquina em 28/11/2026 (reexecutado hoje, depois dos arquivos do canal de atualizacao):
 
 | Instrumento | Resultado |
 |---|---|
 | `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE`, exit 0 (compilado com `--release 8`) |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (21 tests)` em 0,157 s → `PORTAO VERDE`, exit 0 — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (13) + `SintoniaRssiTest` (8) |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (41 tests)` em 0,519 s → `PORTAO VERDE`, exit 0 — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (13) + `ResilienciaVarreduraTest` (20) + `SintoniaRssiTest` (8). Reexecutado em 28/11/2026 depois de entrar a cartilha de resiliencia de campo |
 | `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas`, exit 0 |
+| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`**, exit 1 — onda 3 aberta, com **seis causas distintas** medidas hoje (duas remessas barradas por `FOREIGN KEY`, um `Parse error: no such column: S1` por `id` interpolado sem aspa, estado recomposto diferente do gravado, alerta reconhecido ainda listado como aberto, media de `INVALIDA` nula e um `NullPointerException` no teste de fuso). Nada e empacotado com isto aberto |
+| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 120 \| falhas: 0` → `PORTAO VERDE`, exit 0, com `[ok] todo arquivo de aparelho\ compila contra o SDK` — sessao 10 (loja e gateway) somou 26 ao total que era 94 |
 | `ferramentas\gera-checksums.ps1` | `[ok] 1 arquivo(s)` contra arquivos reais + manifesto relido por `sha256sum -c` (`OK`) e por `certutil` (mesmos 64 caracteres); contra `dist/` de hoje: `[NADA]` com exit 1 (secao 13) |
 
 Um defeito real de dominio foi achado por essa bancada e corrigido: a tela de sintonia
@@ -149,6 +165,19 @@ Dois relogios, sempre gravados: `instante_captura` (governa as janelas fisicas d
 - **Varredura em foreground service** com tipos de servico corretos e permissas por API
   (`BLUETOOTH_SCAN` com `neverForLocation` onde vale, localizacao quando o fabricante exige);
   nada de servico invisivel.
+- **Orcamento de varredura e ciclo de vida (o que a plataforma cobra)**. Quem decide a chegada
+  da amostra no aparelho e o Android, nao a casa: em primeiro plano o teto publicado de Wi-Fi
+  e 4 varreduras por janela de 2 minutos (API 28+), e em segundo plano 1 por 30 minutos somada
+  entre **todos** os apps (servico em primeiro plano nao compra orcamento de primeiro plano).
+  Em BLE a pagina lida nao publica numero, entao a casa se segura no proprio piso de 1 s por
+  amostra e nas duas regras da plataforma (nunca varrer em laco; sempre dar tempo limitado).
+  `ScanThrottleGuard` conta o pedido contra esse orcamento e `conflitoDeJanela` recusa por nome
+  o limite cadastrado que o celular nunca cumpriria; `FiltroDeVarredura` so escuta o servico
+  proprio da casa e nao expressa endereco de aparelho. Os fatos transcritos com URL e data de
+  leitura, o checklist de tipo de servico (`android:foregroundServiceType`,
+  `FOREGROUND_SERVICE_CONNECTED_DEVICE`) e da notificacao permanente (`POST_NOTIFICATIONS` de
+  runtime na API 33+, desligada por padrao em install novo) estao em `docs/02-tecnico.md`,
+  secao 4.7.
 - **Wi-Fi**: modo `nosso` (telemetria dos nossos proprios pontos de acesso / app de equipe) e
   vizinhos **desligado por padrao**; vira apenas contagem agregada se um dia for ligado, nunca
   identidade.
@@ -170,7 +199,7 @@ Decisoes gravadas no DDL, nao em conversa:
 1. **Prova e append-only**: `transicao` e `sessao` nao se apagam; apagar uma delas apaga a
    capacidade de explicar um numero ao gestor.
 2. **`leitura` e bufe circular** com retencao explicita (`retencao_leituras_dias = 30`,
-   `retencao_amostas_dias = 180`). Radio cru nao conta historia.
+   `retencao_amostras_dias = 180`). Radio cru nao conta historia.
 3. **Nenhum nome de pessoa em lugar nenhum.** Chaves do mundo fisico: tag, mesa, comanda,
    cartao, pulseira. O `CHECK` de `tag.unidade` recusa `PESSOA` (provado no portao).
 4. **`dia_local` e `minuto_entrada` gravados no momento da escrita**, nao derivados por
@@ -581,7 +610,7 @@ mexeu e reimprimir a pagina em PDF. Ficou na V-46 junto do que o painel estreito
 "Loja open-source" aqui tem quatro obrigacoes, e cada uma tem prova ou esta
 declarada como ausente:
 
-1. **da para compilar e provar sem celular** — os quatro instrumentos da secao 4;
+1. **da para compilar e provar sem celular** — os seis instrumentos da secao 4;
 2. **da para saber o que o pacote e** — nome versionado, licenca, permissoes
    (permissoes ainda nao: o manifesto nasce na onda 4);
 3. **da para conferir que o arquivo e aquele** — SHA-256 + impressao digital do
@@ -692,13 +721,17 @@ Maven. Na primeira execucao ele mesmo estava errado duas vezes:
 2. Pior: o script imprimia `PORTAO VERMELHO` e **sairia com 0**, porque o
    `endlocal` vinha antes de `exit /b %CODIGO%` e a variavel ja nao existia. Um
    portao verde mentindo sobre uma cartilha vermelha e exatamente a familia de
-   defeito contra a qual a secao 10 existe. Corrigido, e a saida hoje e
+   defeito contra a qual a secao 10 existe. Corrigido, e a saida naquela rodada era
    `OK (21 tests)` / exit 0, com o caminho de falha re-medido em vermelho / exit 1.
+   **Superada na rodada de resiliencia de campo (28/11/2026):** a mesma cartilha agora devolve
+   `OK (41 tests)` em 0,519 s, porque entraram os 20 casos de `ResilienciaVarreduraTest` (secao 14,
+   caixas V-63..V-66).
 
 ### 13.7 O que a loja ainda nao tem (e por que nao foi feito "para preencher")
 
 - **Catalogo de app** (o `metadata/br.com.caracore.eco.yml` no formato de
-  catalogos abertos): adiado ate a escolha do canal (secao 16, item 9). Escrever
+  catalogos abertos): adiado ate a escolha do **canal de distribuicao** (secao 16, item 9 —
+  nao confundir com o *canal de atualizacao*, que e o anuncio assinado em `docs/01`). Escrever
   um arquivo que ninguem le hoje so criaria a obrigacao de mante-lo igual a
   outras cinco superficies.
 - **CHANGELOG e versionamento**: nascem com a primeira etiqueta; nao se inventa
@@ -708,6 +741,103 @@ Maven. Na primeira execucao ele mesmo estava errado duas vezes:
 - **Chave de liberacao do Eco**: nao existe (conferido nas pastas de chave da
   casa, que tem a do Gaspar e nada do Eco). Criar e guardar e decisao e ato do
   dono.
+
+### 13.8 O canal de atualizacao (docs/01) e o que a loja continua sem prometer
+
+A onda do canal escreveu especificacao, codigo e instrumento:
+[`docs/01-canal-de-atualizacao-gateway.md`](01-canal-de-atualizacao-gateway.md),
+`android/src/main/java/br/com/caracore/eco/atualizacao/` (9 arquivos) e
+`ferramentas\validar-canal-atualizacao.bat` (`verificacoes: 120 | falhas: 0` → `PORTAO VERDE`,
+medido 28/11/2026).
+
+> **Superado em 28/11/2026, na onda seguinte (secao 13.9):** os 9 arquivos viraram 10 com a entrada
+> de `FichaDaLoja.java`, e o paragrafo abaixo que declara `docs/index.html` e `dist/README.md`
+> intactos valeu apenas enquanto aquela onda durou — a onda da distribuicao tocou os dois. Os
+> numeros de instrumento tambem mudaram: o total era 94 na saida original do canal e e 120 depois da
+> sessao 10. O que continua valido e o contrato e as guardas, nao a contagem.
+
+O que isso **muda** nas superficies escritas aqui e em `dist/README.md`: nada. O contrato da loja
+(nomes, `SHA256SUMS.txt`, `CERT-FINGERPRINT.txt`, como conferir no desktop) continua valido e e a
+mesma soma que o app passa a conferir sozinho antes de oferecer instalar. O que isso **nao** muda:
+
+- o `README.md` da loja **nao** ganhou nenhuma dessas palavras: a contagem medida em 28/11/2026 de
+  `Ed25519`, `latest.json`, `apkUrl`, `FileProvider`, `manifesto`, `SHA-256` e `instalador` no
+  `README.md` e **zero** ocorrencias. A pagina `docs/index.html` nao teve **nenhuma linha tocada**
+  nesta onda (`git status` dela limpo, medido tambem para `dist/README.md`): o que ela ja tem —
+  `SHA-256` em 2 linhas e `instalador` em 1, na secao de quem baixa o pacote por fora — e outro
+  assunto e continua valido;
+- **nenhuma superficie diz que o canal esta aberto**, porque ele nao esta: nao ha chave do Eco, nao
+  ha `latest.json` publicado, nao ha `.apk`. O codigo de hoje recusa o canal por construcao
+  (`CHAVE_PUBLICA_BASE64 = ""`), e a V-54 prova essa recusa;
+- a vitrine nao promete atualizacao automatica: o que existe e o anuncio conferido e a oferta de
+  instalar, com a decisao na mao de quem esta na frente do aparelho.
+
+### 13.9 Duas portas, um arquivo: o que a onda da distribuicao mudou
+
+A onda anterior deixou o contrato do canal escrito e conferido, mas o endereco da loja ainda era uma
+string repetida em tres lugares (o manifesto, a pagina e o contrato de `dist/`). Esta onda tirou a
+repeticao do caminho critico e deu a cada palavra um dono:
+
+- **`atualizacao/FichaDaLoja.java`** (o decimo arquivo do pacote, criado nesta onda) e o unico dono
+  do host (`download.caracore.com.br`), do caminho (`/eco/`), do prefixo e sufixo do pacote
+  (`caracore-eco-` + `<versao>` + `.apk`), do limite do `versionName` (40 caracteres) e dos nomes dos
+  dois arquivos que acompanham o baixavel (`SHA256SUMS.txt`, `CERT-FINGERPRINT.txt`). Ele **nao** e a
+  lista de hosts permitidos, **nao** abre rede e **nao** e dono de pasta privada — isso esta escrito
+  no javadoc dele para que ninguem confunda as duas coisas.
+- **`ManifestoEco`** passou a ler o host da loja **dele** (nao de uma lista sua) e, quando o anuncio
+  vem do servidor da casa, chama `ancorarNaLoja`: o `apkUrl` tem de ser exatamente o arquivo canonico
+  da versao que o proprio manifesto anuncia. Diferiu, recusa com o campo `apkUrl` na frase. A guarda
+  tem dente porque um arquivo plantado no servidor certo, com soma e tamanho honestos sobre o
+  arquivo plantado, passaria em todas as outras checagens — a assinatura nao cobre identidade de nome,
+  cobre apenas o que o atacante escreveu.
+- **`ConferenciaDePacote`** trocou dois literais `"SHA256SUMS.txt"` pela mesma constante. **Mudanca
+  inerte**: o valor e identico, e declarada aqui porque mexer em arquivo de lote sem dizer e o jeito
+  de fazer uma prova antiga virar duvida.
+- **O instrumento** ganhou a sessao 10 (`lojaEGateway`), com **26** assercoes, e o total do canal
+  passou de 94 para **120** (`verificacoes: 120 | falhas: 0` → `PORTAO VERDE`, exit 0, medido
+  28/11/2026 nesta maquina com `ferramentas\validar-canal-atualizacao.bat`). O rodape de recusas
+  nomeadas foi recontado: `pacotes escritos na pasta de prova: 6 | recusas com motivo nomeado: 29`
+  (era 26; as 3 novas sao as recusas de `apkUrl` da ancora). A sessao 3 nao mudou: continua
+  `com campo: 22, sem campo: 3`.
+- **A vitrine** (`docs/index.html`) ganhou a sessao `#distribuicao` com a ficha padronizada de seis
+  campos (versao, tamanho, soma SHA-256, impressao digital do certificado, publicado em, como
+  instalar), o passo a passo de instalacao em quatro etapas, os comandos de conferencia e um
+  paragrafo de privacidade. Os campos que ainda nao existem dizem **"— nao publicado"**, e a sessao
+  inteira carrega `data-estado="sem-pacote"` — marcador que a pessoa nao ve e o instrumento le. O que
+  estava em `#aberto` foi **realocado**, nao apagado: os comandos de `certutil`/`sha256sum` e a
+  medida de que a Central de downloads da casa ainda nao lista o Eco continuam na pagina, agora dentro
+  de `#distribuicao`.
+- **`dist/README.md`** passou a declarar as duas portas e a ficha, com a regra da ancora e o motivo
+  de haver **uma** chave de liberacao por linha (e ela que faz instalar por cima manter as mesas do
+  lojista).
+
+Como a onda mexeu no que a pagina **promete**, a promessa virou assercao lida da arvore: a sessao 10
+abre `docs/index.html` e `dist/README.md` e confere o host canonico, o caminho `/eco/`, os seis
+`data-campo`, a ausencia de carga externa e — enquanto `dist/` tem **0** pacote — a ausencia de
+qualquer link terminando em `.apk`. Um botao de download antecipado deixa de ser detalhe visual e
+passa a ser `PORTAO VERMELHO`.
+
+Medida no navegador (28/11/2026, `file:///D:/onedrive/dev/caracore-eco/docs/index.html`, carga
+completa): `performance.getEntriesByType('resource')` devolve **0** entradas; `0` elementos
+`<script>`; `0` imagens; `0` formularios, campos de entrada ou botoes; `0` links de ancora que
+terminem em `.apk`; **1** elemento `<link>` — o `rel="canonical"` para `https://eco.caracore.com.br/`,
+que e uma declaracao de endereco, nao um download. O unico `<link>` da pagina e tambem o motivo de a
+contagem de recursos permanecer zero: navegador nenhum busca canonical.
+
+O render tambem foi visto, e nao so contado: a captura desta roda e um PNG de **512 x 439** pixels
+medidos no proprio arquivo (32.205 bytes, SHA-256
+`f1111a372af7f758f873aacbfb66b61f17383fd1bb57c96b4a8a67560b32d1be`), guardado em
+`out\validacao\2026-11-28\vitrine-distribuicao.png` — pasta que o `.gitignore` barra, entao o
+comprovante fica na maquina e nao sobe com o lote. Na pagina aberta, a sessao `#distribuicao` mede
+**3507 px** de altura, os seis campos da ficha aparecem com o valor **"— nao publicado"** e o item
+**"Onde baixar"** esta no indice do topo. O que **nao** foi medido nesta roda: a largura em CSS do
+painel (a chamada que devia ler `innerWidth` expirou antes de responder) e tudo o que cai fora de uma
+janela estreita — as duas colunas em tela larga, o PDF de impressao e o leitor de tela continuam na
+V-46 e nao passam por esta captura.
+
+O que a onda **nao** toca: nenhum outro repositorio, nenhuma configuracao de servidor, nenhuma chave,
+nenhuma etiqueta, nenhum release, nenhum `.apk`, e nada foi enviado para o remoto (`git status` na
+secao 17 mostra a arvore inteira do lote).
 
 ## 14. Pontos de validacao — Eco Validator
 
@@ -751,6 +881,21 @@ nomeado.
 | V-36 | A pagina abre em navegador real e renderiza como desenhada: cartoes, ficha escura do duo, selos, FAQ, indice, arvore de acessibilidade | **Medido 28/11/2026** na secao 12.9: aba aberta no navegador embutido, viewport 463 x 385 px, 0 recursos externos vistos pelo proprio navegador (`performance`), 211 nos na arvore, glifos `aria-hidden`, clique real no indice e na FAQ. As seis capturas estao em `out\validacao\2026-11-28\` com SHA-256 na tabela da secao 12.9. O que o painel estreito nao alcancou virou V-46, nao ficou escondido dentro desta caixa |
 | V-47 | O que esta no remoto e o que esta no disco, e nada de segredo ou de artefato subiu | **Medido 28/11/2026:** `git ls-remote origin` = `git rev-parse HEAD` (no primeiro push `52c0760…`, no segundo `c81c211…`); `git status` limpo e `## master...origin/master` sem divergencia; `git add --dry-run -A` listou 50 arquivos com **0** coincidencias para `.class`, `out/`, `.db`, `.log`, `.jks`, `.keystore`, `.pem`, `.apk`, `local.properties`. **A conferencia do arquivo servido se faz na URL com o SHA pinado**, nao no nome da branch: depois do segundo push o `raw/…/master/docs/index.html` ainda devolvia `4cf0c0c51c31` (o blob do commit anterior — cache do `raw.githubusercontent`, medido duas vezes), enquanto `raw/…/<sha>/docs/index.html` devolvia `c7a75fe2498a`, igual ao blob daquele SHA. A regra e reexecutar estes comandos **a cada push**, porque o que vale e o SHA servido, nao o do disco de ontem nem o que a branch ainda mostra |
 
+| V-49 | O manifesto assinado e a unica fonte do que o app aceita, e o espelho aberto nao manda em nada | `ferramentas\validar-canal-atualizacao.bat`, sessoes 1 e 2 (**medido 28/11/2026**): par Ed25519 gerado na bancada e tres adulteracoes genuinas — payload trocado por baixo da assinatura, 1 byte mutado dentro do `payload`, 1 byte mutado dentro da `signature` — todas recusando; o espelho do envelope traz `999` / `9.9.9` / `exemplo.com` / hash zerado e o manifesto conferido continua saindo do `payload`. A sessao 1 ja foi tautologica (re-assinava o payload mutado) e isso esta declarado na secao 17 |
+| V-50 | Toda recusa do manifesto diz o campo, na tela | sessao 3, medida 28/11/2026 no log do proprio instrumento: **25 recusas conferindo campo + frase**, das quais 22 com o nome do campo e **3 sem campo a nomear** (as tres de formato estrutural: corpo vazio, nao-JSON, lista em vez de objeto). A assercao enumeravel e `guardasSemCampo == 3`; um total solto tipo ">= 22" nao e prova de nada |
+| V-51 | O pacote que nao confere nao fica no aparelho, e o que confere so vira opcao depois de conferido | sessao 5: aceitar um pacote real; virar 1 byte → recusa `sha256` **com o arquivo ausente da pasta**; tamanho trocado → recusa `sizeBytes` com o arquivo ausente; 4 nomes hostis recusados antes de abrir qualquer arquivo; um arquivo **fora** da pasta de prova permanece intocado. Comprovantes medidos: `pacotes escritos na pasta de prova: 6 \| recusas com motivo nomeado: 29` (o 29 e o total recontado em 28/11/2026 depois da sessao 10; a rodada que abriu esta caixa media 26) |
+| V-52 | Instalar sem conferir e inexistente no tipo, nao um combinado de codigo | sessao 7: `OrdemDeInstalacao` recusa `file://`, autoridade estranha, URI cujo nome nao e o do pacote conferido e `PacoteValidado` nulo; prova por reflexao de que `PacoteValidado` e `ManifestoEco` **nao tem construtor publico** |
+| V-53 | Nada do aparelho viaja no endereco do canal, e a cadencia e a medida | sessao 8: `enderecoDoManifesto()` = `https://api.caracore.com.br/releases/eco/latest.json` sem `?`, sem `#`, sem `imei`/`token`/numero de serie; atrasos medidos — piso 60 s, inicio 15 min, dobrando ate 24 h sem novidade, **1 h na falha** (que nao e o teto de 24 h), pedido manual furando o atraso, relogio atrasado conferindo de novo |
+| V-54 | Sem chave embutida, o canal nao abre | sessao 9: `CHAVE_PUBLICA_BASE64 = ""` → `chavePublicaDoApp()` e `VerificadorDeCanal.doApp()` recusam com nome; ida e volta da publica descartavel em base64 **e com as cercas de PEM**; chave truncada e chave lixo recusadas. Esta caixa tambem prova o que a casa errou na onda: o comentario prometia tolerar o PEM e o codigo nao tolerava |
+| V-55 | O codigo que so existe no celular compila contra o SDK | passo `[2/3]` dos portoes: `aparelho\` compilado contra `android-36/android.jar` → `[ok] todo arquivo de aparelho\ compila contra o SDK`. Sem `android.jar` na maquina a linha e `[pulou]`, e `[pulou]` nao e aprovacao — nem falha |
+| V-56 | O pacote de prova nao virou artefato nem segredo subiu | `git status` depois da onda do canal: nada de `.apk`, `latest.json` assinado, `.pem` ou chave em nenhum caminho novo; `dist/` continua com 1 arquivo. A guarda nominal do `.gitignore` e a mesma da V-47 |
+| V-60 | Loja e gateway nao podem apontar para arquivos diferentes | sessao 10, medida 28/11/2026: a string que o codigo monta (`FichaDaLoja.urlOficial("1.1.0")`) e a que o instrumento escreve a mao sao comparadas, nao copiadas uma da outra; tres anuncios recusados com o campo `apkUrl` na frase (outro nome no mesmo host da loja, host certo fora do caminho `/eco/`, `versionName` 2.0.0 apontando para o pacote da 1.1.0); e o ativo de release no repositorio **continua aceito**, porque a ancora e da loja e nao de todo host permitido |
+| V-61 | `versionName` nao vira nome de caminho | sessao 10: cinco entradas recusadas por `FichaDaLoja.nomeDoPacote` com o campo `versionName` na frase — barra, `..`, espaco, vazio e 41 caracteres (o limite medido no codigo e 40). O nome do baixavel e escrito no servidor a partir deste campo, entao a guarda dele e a mesma que a linha de somas ja tem |
+| V-63 | Orcamento de varredura: a cadencia que a plataforma adia e recusada, nao aceita em silencio | `ScanThrottleGuard.planejar(WIFI, 34, PRIMEIRO_PLANO, 10_000)` devolve `aprovado = false` com `intervaloEfetivoMs = 30_000` (o teto publicado e 4 varreduras por janela de 2 min), e o mesmo pedido em `SEGUNDO_PLANO_COM_SERVICO` cobra minimo 1_800_000 ms porque servico em primeiro plano **nao** compra orcamento de primeiro plano. Medido 28/11/2026 em `rodar-testes-unitarios.bat` → `OK (41 tests)`, sendo 20 casos da cartilha `ResilienciaVarreduraTest` |
+| V-64 | Limite cadastrado que o radio nao alcanca morre antes de salvar, nao vira painel cinza | `conflitoDeJanela(padraoSalao("SALAO"), plano de 8_000 ms)` nomeia `SALAO`, o passo `8000` e o teto `3000` (3 votos jamais cabem na janela de 6 s), e a frase diz que o painel apareceria **cinza por falta de leitura, nao por lotacao**; zona de ponto com 1 voto so devolve `null` porque `intervaloMaximoDeChegada` e `Long.MAX_VALUE`. Cartilha: `tetoDeChegadaDaZonaDeSalaoETresSegundos`, `passoLentoDentroDoPisoAindaConflitaComZonaDeSalao`, `umaAmostraSoNaoTravaCadencia`, `cadenciaRealDaPlataformaConflitaComAZoneDeSalaoEmSegundoPlano` |
+| V-65 | O filtro de varredura nao expressa endereco fisico de nada | `FiltroDeVarredura.porServicoProprio` so aceita o UUID de 128 bits do servico da casa (formato `8-4-4-4-12`, entrada minuscula saida maiuscula) e recusa as tres formas de endereco (`AA:BB:CC:DD:EE:FF` e as variants) com a palavra **rotaciona** na frase, alem do numero curto de 16 bits, do UUID nulo e da escuta geral sem servico. `dependeDeEnderecoFisico()` e `false` por construcao, `criterios()` e lista imutavel, e sem tag ativa o filtro declara **mudo de proposito**. Sem catalogo nulo o construtor recusa |
+| V-66 | As duas guardas de campo sao dominio puro, e nada fora da cartilha as chama | comando 6 da secao 8 de `docs/02-tecnico.md`: `grep -c "^import android"` em `ScanThrottleGuard.java` e `FiltroDeVarredura.java` = **0 / 0**, e `grep -rl "ScanThrottleGuard\|FiltroDeVarredura" android/src` devolve exatamente **3** nomes (as duas guardas + a cartilha). Quem chama a guarda na tela e no leitor de radio e onda 4/5, e esta escrito na secao 9 |
+
 **AGUARDANDO HOMOLOGACAO (o artefato ainda nao existe — nao homologar por antecipacao):**
 
 | # | O que provar | Dependencia |
@@ -773,8 +918,13 @@ nomeado.
 | V-38 | Primeira release traz `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` com o `CN` da chave da casa (e nao `Android Debug`), e a pagina passa a apontar para o arquivo medido | Gradle (secao 15, item 6) + chave de liberacao do Eco (pedido do dono). Medido em 28/11 como tecnica: `apksigner.bat verify --print-certs` num `.apk` real le o certificado sem instalar nada |
 | V-44 | O Eco entra na Central de downloads com versao, SHA-256 e ressalva de homologacao — e so depois disso a vitrine ganha link de download | Gradle + chave + publicacao pelo dono. A vitrine ja aponta para a central como caminho, sem fingir que la existe arquivo |
 | V-45 | Quando a linha CSO promover o Transportes, os selos da vitrine do Eco sao reescritos no mesmo ciclo | Envelhecimento deliberado: a caixa so fecha com uma leitura nova de `disponibilidade.html`. Recheca a cada toque na pagina do Eco |
+| V-57 | O canal serve o manifesto de verdade, e o aparelho o aceita pela rede | **Nao medido e nao medivel hoje** (28/11/2026): o instrumento monta e assina o corpo na maquina e nao abre soquete nenhum. Depende da chave real do Eco (docs/01 secao 5), de publicar no gateway (docs/01, D-2) e de um `.apk` assinado pela casa. Um gateway mal configurado (TLS, `Content-Type`, CDN segurando `latest.json` velho) nao esta provado por nada daqui |
+| V-58 | Instalar por cima do app ja instalado mantem o banco SQLite | aparelho fisico + certificado da casa. A regra esta escrita (docs/01 secao 10: `CERT-FINGERPRINT.txt` junto do primeiro `.apk`, nenhum `force-install`, nenhum metodo que chame `deleteDatabase`/`pm clear`), mas quem prova e o Android, nao a bancada |
+| V-59 | `Ed25519` existe na caixa de seguranca do aparelho alvo | decisao aberta D-1 (docs/01 secao 8): `minSdk` 33 **ou** Conscrypt **ou** Tink. Hoje, abaixo de API 33, o comportamento correto medido e a recusa com nome (`NoSuchAlgorithmException` embrulhada em `RecusaCanal`) — o app fica na versao que tem, e isso nao e defeito |
+| V-67 | O adiamento real da varredura pelo sistema, e o resultado velho que a chamada devolve | **Nao medido e nao medivel sem aparelho** (28/11/2026): `ScanThrottleGuard` reproduz o numero publicado pela plataforma e recusa a cadencia que nao cabe nele, mas quem adia a varredura e o fabricante. Precisa da onda de bancada com aparelho fisico: pedir varreduras acima do teto em primeiro plano, ler no `logcat` a recusa (`throttled because of too many scans in a short time`) e conferir se o `getScanResults()` devolveu leitura de uma varredura anterior. A cartilha prova a conta, nao o radio |
+| V-68 | O servico em primeiro plano do Eco abre com tipo valido e com a notificacao visivel | depende do `AndroidManifest.xml` e do servico, que ainda nao existem na arvore (onda 5). Regras, permissas (`FOREGROUND_SERVICE_CONNECTED_DEVICE` + condicao de capacidade) e a armadilha do `MissingForegroundServiceTypeException` ao mirar API 34 estao transcritos com URL e data em docs/02 secao 4.7 — a pagina da casa nao prova que o app cumpre |
 
-O que **mudou de caixa nestas quatro rodadas**: V-29..V-35 entraram como ja mediaveis porque o
+O que **mudou de caixa nestas seis rodadas**: V-29..V-35 entraram como ja mediaveis porque o
 objeto deles existe no disco (pagina, manifesto, guarda do `.gitignore`); V-36..V-38 entraram como
 `AGUARDANDO` porque dependem de navegador, de publicacao e de chave. Na rodada da vitrine CSO
 entraram V-39..V-43 (mediaveis hoje: hosts, frases-fonte, independencia, central e contraste dos
@@ -785,10 +935,26 @@ dependia so de abrir a pagina foi medida, e a caixa subiu para o grupo `Ja mediv
 (janela larga, PDF de impressao, `prefers-reduced-motion` no sistema, TalkBack) nao foi varrido para
 dentro da caixa promovida — virou V-46, nova, em `AGUARDANDO`. **Na rodada do primeiro push**
 entraram V-47 (mediavel: remoto == disco, guarda do `dry-run`, arquivo servido com o mesmo SHA) e
-V-48 (`AGUARDANDO`: decisao do `.gitattributes`, que nao estava no recorte aprovado). Nenhuma outra
+V-48 (`AGUARDANDO`: decisao do `.gitattributes`, que nao estava no recorte aprovado). **Na rodada do
+canal de atualizacao** entraram V-49..V-56 (mediaveis hoje, no `validar-canal-atualizacao.bat`:
+assinatura sobre os bytes recebidos, espelho aberto ignorado, recusa com campo nomeado, pacote que
+nao confere apagado antes de virar opcao, guarda de tipo, cadencia sem identificador do aparelho, o
+`[pulou]` honesto do SDK e a ausencia de artefato/segredo no `git status`) e V-57..V-59
+(`AGUARDANDO`: o pedido pela rede de verdade, a instalacao por cima do app ja instalado e o provedor
+Ed25519 do aparelho — os tres dependem de chave real, de `minSdk` decidido e de aparelho fisico, e
+nada disso pode ser homologado pela leitura do codigo). Nenhuma outra
 caixa antiga (V-01..V-35, V-39..V-43) foi rebaixada; V-43 ganhou a recontagem no navegador e V-37
 perdeu a dependencia "repo nao existe" sem mudar de veredito — continua `AGUARDANDO` porque Pages e
-registro seguem atos do dono.
+registro seguem atos do dono. A rodada do canal **nao** mexeu em V-14/V-15/V-16 (guardas do banco e
+LGPD de escrita): elas continuam presas ao `validar-esquema.bat`, que segue verde, e ao
+`validar-camada-dados.bat`, que segue vermelho por causa da onda 3, nao por causa do canal.
+**Na rodada da resiliencia de campo** entraram V-63..V-66 (mediaveis hoje, na cartilha
+`ResilienciaVarreduraTest` dentro de `rodar-testes-unitarios.bat`: o orcamento de varredura, o
+conflito do limite cadastrado com as janelas da zona, o filtro que nao expressa endereco fisico e
+o dominio puro das duas guardas) e V-67..V-68 (`AGUARDANDO`: o adiamento real da varredura pelo
+fabricante, o resultado velho devolvido pelo `getScanResults()` e o servico em primeiro plano com
+tipo valido e notificacao visivel — os tres dependem de aparelho fisico e de `AndroidManifest.xml`,
+e nenhum deles pode ser homologado pela conta feita na bancada).
 
 ## 15. Proximos passos antes de expandir o codigo do app
 
@@ -820,10 +986,14 @@ publicacao abaixo continuam atos do dono.
    `abortOnError`. *Prova:* APK debug gerado na maquina + `aapt2 dump` do manifesto +
    `apksigner.bat verify --print-certs` (o `apkanalyzer` instalado nao tem o verbo
    `signature`; medido em 28/11 — secao 13.4).
-7. **Os quatro instrumentos de bancada** devem continuar verdes antes de qualquer expansao:
-   `compilar-e-rodar-bancada.bat` (66 verificacoes / 0 falhas), `rodar-testes-unitarios.bat`
-   (21 testes), `validar-esquema.bat` (26 provas) e `gera-checksums.ps1` (`[ok]` com baixavel,
-   `[NADA]` + saida 1 sem ele). Numeros medidos em 28/11/2026 nesta maquina.
+7. **Os seis instrumentos de bancada** devem continuar verdes antes de qualquer expansao, e a
+   contagem de hoje (28/11/2026, nesta maquina) e **quatro verdes, um vermelho e um que recusa por
+   desenho**: `compilar-e-rodar-bancada.bat` (66 verificacoes / 0 falhas),
+   `rodar-testes-unitarios.bat` (41 testes), `validar-esquema.bat` (26 provas),
+   `validar-canal-atualizacao.bat` (120 verificacoes / 0 falhas), `validar-camada-dados.bat`
+   (**58 / 7 — `PORTAO VERMELHO`, item 1 desta secao**) e `gera-checksums.ps1` (`[ok]` com
+   baixavel; `[NADA]` + saida 1 sem ele, que e o caso de hoje). O vermelho da camada **nao** contamina
+   o verde do canal: os dois portoes compilam juntos, e nada no `atualizacao/` depende do `dados/`.
 8. **So depois disso**: **documentacao** `docs/01..07` (arquitetura, modelo de dados, histerese,
    deteccao BLE/Wi-Fi, LGPD, telas, roteiro de validacao). O `README.md` em linguagem de loja com a
    metade tecnica em `BUILD.md` ja existe. O `git init` deste repo, que estava neste item, foi
@@ -879,6 +1049,11 @@ Passos da rodada de site e loja, que nao dependem de codigo de app:
    ao nao inventar URL), arquivo servido pelo proprio Pages, ou catalogos abertos. Cada um tem
    um custo diferente para a equipe de eventos (tamanho, autenticacao, permanencia do link).
    Nenhum deles foi escolhido, e a pagina nao promete nenhum.
+   *Andou nesta rodada (28/11/2026):* a porta da loja da casa ganhou endereco canonico em codigo
+   (`FichaDaLoja`), com a ancora que amarra o anuncio do gateway ao mesmo arquivo (docs/01 secao 7.1).
+   Isso **nao** escolhe o canal: so impede que loja e gateway passem a prometer dois arquivos. O que
+   continua com o dono e o de sempre — publicar em qual servidor (D-2), manter ou enxugar os hosts de
+   github (D-3) e a primeira liberacao.
 10. **Se o documento de alinhamento volta a ter acento**: `docs/00` foi escrito sem acentos
     (heranca das secoes antigas), enquanto `README.md`, `BUILD.md`, `dist/README.md` e a pagina
     usam acentos. A regra ASCII da casa vale para codigo e script; para prosa e opcional.
@@ -886,11 +1061,27 @@ Passos da rodada de site e loja, que nao dependem de codigo de app:
 11. **Endereco de suporte do Eco**: a pagina e o `README.md` apontam para a wiki da casa e para
     o e-mail de suporte ja usado nos outros produtos. Se o Eco precisar de caixa propria, e
     decisao de loja, nao de codigo.
+12. **Ed25519 em Android antigo** — as tres saidas com o peso de cada uma estao em `docs/01`
+    secao 8 (D-1). Nada se escolhe aqui antes de existir o projeto Gradle, e a recusa com nome e o
+    comportamento correto enquanto a decisao nao vem.
+13. **Onde o `latest.json` do Eco e servido e quem o assina** — `docs/01` secao 8 (D-2 e D-5).
+    Envolve DNS e servidor, que nao sao deste repo; a ferramenta de assinatura do Eco e pedido
+    separado do dono porque escreve uma liberacao.
+14. **Hosts do GitHub na lista de hosts permitidos e a pasta do pacote baixado** — `docs/01`
+    secao 8 (D-3 e D-4). A primeira amplia superficie sem necessidade hoje; a segunda se decide na
+    onda da tela, e nenhuma das duas mudou o codigo por acaso.
+15. **O botao "ligar/desligar a checagem do canal"**: o pedido da etapa fala em checagem **opcional**
+    e nao bloqueante. O que existe hoje e a metade medida: nenhuma decisao de uso do Eco depende da
+    rede, a cadencia tem piso de 60 s e teto de 24 h, o pedido manual fura o atraso e nada do
+    aparelho viaja no endereco (V-53). O que **nao** existe e uma escolha gravada do lojista para
+    desligar a checagem — isso e tela, e tela e onda 5. Nao foi escrito codigo de bandeirola para
+    preencher a lacuna: sem a tela, um campo salvo seria promessa sem caminho. Registrar a decisao
+    de onde ela mora (`config` do banco local, padrao ligado) na onda da tela.
 
 ## 17. Onde eu posso ter errado (declarado, nao escondido)
 
 - Os numeros "verdes" acima sao medidos nesta maquina em 28/11/2026 e envelhecem no proximo
-  commit: quem for homologar recheca os quatro instrumentos, nao confie nesta tabela.
+  commit: quem for homologar recheca os seis instrumentos, nao confie nesta tabela.
 - `EsquemaBanco` e `validar-esquema.bat` foram provados contra SQLite de escritorio; **o
   SQLite do Android 7 (API 24) ainda nao foi exercido** — em especial o comportamento de
   `strftime` no gatilho e `AUTOINCREMENT`. Nao ha como provar isso sem aparelho/Gradle.
@@ -939,6 +1130,9 @@ Da rodada de site e loja (28/11/2026):
 - **Nada foi commitado, enviado, etiquetado ou publicado**, e o `caracore-eco` ainda nem e
   repositorio git (medido: `git rev-parse` responde `not a git repository`). Os passos de
   publicacao estao escritos em `BUILD.md` secao 8 como atos do dono.
+  **Essa linha e o estado daquele momento, e foi vencida no mesmo dia:** o `git init` aconteceu,
+  o `origin` aponta para o repo publico e houve envios autorizados pelo dono — a prova esta na
+  V-47. Etiquetar e publicar continua sem prova: nao ha tag, nao ha release, nao ha `.apk`.
 
 Da rodada da vitrine CSO (28/11/2026):
 
@@ -1042,3 +1236,75 @@ Da primeira importacao e dos dois primeiros pushes (28/11/2026):
   (`core.autocrlf=true`, sem `.gitattributes`). Corrigir seria acrescentar um arquivo que nao estava no
   recorte aprovado, entao virou V-48 com o numero de bytes medidos e a comparacao com `caracore-site`
   e `caracore-pdv`.
+
+Da rodada do canal de atualizacao (28/11/2026):
+
+- **A primeira versao da sessao 1 do instrumento nao provava nada.** Ela mutava o payload e
+  **re-assinava** o resultado: a assinatura de um documento coerente confere, e o caso estava verde
+  contra um ataque que nao era o ataque. Corrigido na mesma onda com tres pernas que nunca
+  reassinam (payload trocado por baixo da assinatura, 1 byte dentro do `payload`, 1 byte dentro da
+  `signature`). A contagem desta onda e a primeira que o instrumento corrigido produziu; a versao
+  tautologica nunca foi registrada como resultado em documento, e nao escrevo numero do que nao medi.
+- **Um comentario prometeu o que o codigo nao fazia.** `ChaveDoCanal.normalizar` dizia aceitar as
+  cercas de PEM (`openssl ... -pubout`), e o codigo teria lido a chave colada pelo dono como lixo:
+  tirar so os tracos deixa `BEGINPUBLICKEY` dentro do base64. Implementado o que estava escrito
+  (descartar linha que comeca com `-----`) e a promessa virou verificacao na sessao 9. Este e o
+  tipo de defeito que so aparece no dia em que a chave existir — por isso a linha agora tem prova.
+- **Duas recusas entregavam o token em vez do campo.** A tela de suporte mostraria `"2.5"` ou
+  `sha256sum` em vez de `versionCode`/`sizeBytes`. `ManifestoEco` passou a embrulhar a recusa do
+  leitor com o nome do campo. Uma assercao de total (`recusasNomeadas >= 22`) foi trocada pela
+  enumeravel (`guardasSemCampo == 3`), que e a que se pode recheca.
+- **Um teto de cadencia estava errado e eu o tinha escrito como razoavel.** Tentativa sem resposta
+  heredava o teto de 24 h da conferencia sem novidade: uma loja que passou a semana offline so
+  descobriria a atualizacao **um dia** depois de a rede voltar. Corrigido com teto proprio de 1 h,
+  o motivo gravado na constante, e o caminho de ida do pedido manual (`pedidoManualLibera`). O nome
+  do caso antigo ("uma falha pode ser repetida") tambem estava errado: virou tres assercoes da
+  regra medida.
+- **`apkUrl` com host do GitHub na lista antes de existir release** (docs/01, D-3). Deixei e
+  registrei como decisao do dono em vez de cortar, porque o `apkUrl` real de um ativo de release
+  redireciona para `objects.githubusercontent.com` — mas a superficie ampliada sem necessidade e um
+  custo real, e por isso esta nomeada, nao embutida no texto.
+- **Diagnostico errado meu, na onda da camada de dados.** O `ProvaCamadaDados` nao compilava por
+  renomeacao `texto` → `umTexto` meio aplicada; eu tinha escrito, na rodada anterior, que o problema
+  era leitura mal enderecada. Corrigi a definicao e os dois chamados de `PRAGMA integrity_check`, e
+  **o resultado da camada nao mudou**: continua `58 / 7` (relido hoje, 10:37 local, com as 7 falhas
+  nomeadas em BUILD.md secao 2). Nada do canal depende dessas 7, e nada delas foi consertado de
+  passagem nesta onda.
+- **Nada foi enviado, etiquetado, publicado ou empacotado nesta onda**, e nada foi commitado: o
+  lote inteiro esta no disco de `D:\onedrive\dev\caracore-eco` esperando a palavra do dono. `dist/`
+  segue com 1 arquivo, nenhum `.apk` foi gerado, nenhuma chave foi criada, e o `git status` da
+  entrega nao mostra `latest.json` assinado nem `.pem` em caminho nenhum.
+
+Da rodada da distribuicao direta (28/11/2026):
+
+- **Escrevi um numero antes de medi-lo.** A ficha de `dist/README.md` saiu do lote dizendo
+  `verificacoes: 124 | falhas: 0` — a sessao 10 ainda nem tinha rodado, e o 124 foi chuto meu. O
+  instrumento foi executado depois e devolveu **120 / 0**; o 124 foi corrigido no lugar, com o total
+  anterior (94) nomeado ao lado. E a mesma familia de erro da rodada do canal, e por isso a regra da
+  casa nao e "numero aproximado": e numero medido com o comando nomeado.
+- **Tambem chutei a janela do navegador.** Escrevi "500 x 375 px" na secao 13.9 sem medir; a captura
+  real e um PNG de **512 x 439** (contado no arquivo), e a chamada que leria `innerWidth` expirou sem
+  resposta — entao a largura em CSS **nao** esta medida, e a frase agora diz isso em vez de fingir.
+- **A primeira execucao da sessao 10 nao compilou.** O helper de leitura de arquivo usou
+  `FileInputStream` sem o caminho qualificado e o `[1/3]` devolveu `cannot find symbol` com saida 1.
+  Corrigido e reexecutado; os dois numeros acima sao do segundo run, e um portao que nao compila nao
+  e um portao verde com defeito — e portao nenhum.
+- **Uma mudanca inerte entrou no lote e por isso e declarada aqui.** `ConferenciaDePacote` trocou
+  dois literais `"SHA256SUMS.txt"` pela constante `FichaDaLoja.ARQUIVO_DE_SOMAS`: mesmo valor, mesmo
+  comportamento, zero risco — e exatamente por parecer inerte que ela aparece nomeada, para que a
+  prova antiga da sessao 6 continue atribuivel ao codigo de hoje.
+- **A copy da pagina nova foi conferida contra a regra da casa, nao contra o meu ouvido.** `docs/01`
+  recebeu uma frase com acento ("só também é") e uma palavra em ingles ("accompanied") que o
+  `grep` byte a byte pegou antes de virar documento. A pagina `docs/index.html` e os READMEs tem
+  acento por escolha; `docs/00`, `docs/01` e codigo nao tem.
+- **O que estava em `#aberto` foi realocado, nao apagado.** Os comandos de conferencia
+  (`certutil`, `sha256sum`), a regra dos 64 caracteres e a medida de que a Central de downloads ainda
+  nao lista o Eco continuam na pagina, agora dentro de `#distribuicao`, e a secao antiga aponta para
+  la. A sessao 10 le a pagina da arvore e confere os seis campos e a ausencia de link de download,
+  entao a mudanca de lugar nao quebrou nenhuma assercao — o que provou foi o contrario: as assercoes
+  foram escritas depois de a pagina existir, e passaram no primeiro run verde.
+- **Nada fora deste repo foi tocado.** `caracore-loja`, `caracore-site`, `caracore-mascote` e
+  `caracore-ink` seguem intocados, e nenhuma configuracao do `api.caracore.com.br` ou do
+  `download.caracore.com.br` foi mexida: o que esta aqui e o endereco que o **app** aceita e a ficha
+  que a **pagina** mostra, nao o servidor que os serve. Nenhum `git push`, nenhuma etiqueta, nenhuma
+  release, nenhum `.apk`, nenhuma chave criada ou lida de `E:\CC_KEYS`.

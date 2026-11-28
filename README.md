@@ -1,162 +1,183 @@
 <p align="center">
   <strong>CaraCore Eco</strong><br>
-  <em>O retorno do sinal: o que o fluxo da sua casa está dizendo, antes de você perguntar.</em>
+  <em>O retorno do sinal: o que o movimento da sua casa está dizendo, antes de alguém perguntar.</em>
 </p>
 
 # CaraCore Eco
 
-Aplicativo Android para restaurante e evento que mostra, **no próprio aparelho**,
-quantas mesas estão ocupadas, há quanto tempo cada uma está e onde o fluxo está
-apertando. Ele não depende de nuvem, não pede conta, não manda dado para
-servidor nenhum e não precisa de internet para funcionar.
+**Eco** é o mascote que acompanha o movimento da casa. Ele olha para o que já
+está acontecendo — quem entrou, quem saiu, há quanto tempo uma mesa, uma
+comanda ou um setor está ocupado — e devolve isso para quem está em campo em
+uma cor, sem precisar de pergunta, relatório ou de alguém mexendo em botão.
 
-O nome vem de *èco*: o que volta depois de um chamado. O Eco devolve a leitura do
-que a casa já produziu — entrada, saída e tempo de cada mesa — em uma cor que
-ninguém precisa acionar.
+O nome vem de *èco*: o que volta depois de um chamado. Você chama; o Eco
+devolve a resposta da própria casa.
+
+Ainda **não há aplicativo para instalar**: o Eco está sendo construído, e esta
+página descreve o que ele vai fazer e o que já está resolvido. Nada aqui promete
+um botão de download que não existe.
+
+## A ficha, em quatro linhas
 
 | | |
 | --- | --- |
-| Branch oficial | **master** |
-| Repositório público | [`github.com/chmulato/caracore-eco`](https://github.com/chmulato/caracore-eco) — no ar desde 28/11/2026 |
-| Versão publicada | **nenhuma** (sem etiqueta, sem release, sem `.apk` para baixar) |
-| Plataforma | Android 7.0 (API 24) ou mais novo |
-| Onde os dados moram | SQLite no próprio aparelho |
-| Rede | Opcional, e só a rede local (LAN/Wi-Fi da casa) |
-| Licença | [MIT](LICENSE) |
-| Página do produto | [`docs/index.html`](docs/index.html) → `eco.caracore.com.br` (ainda não publicado) |
-| Mascote parceiro | [Gaspar](https://gaspar.caracore.com.br/) — releases separadas |
+| Para quem | restaurante, buffete, evento com pulseira, show, excursão e espaço de atendimento |
+| O que entrega | ocupação, tempo de permanência e onde o fluxo está apertando — no minuto em que ainda dá tempo de agir |
+| Precisa de internet? | não. Funciona sozinho no aparelho da loja, sem conta e sem enviar nada para lugar nenhum |
+| Licença | código aberto, [MIT](LICENSE) |
 
-## O que ele resolve
+## Quem é o Eco
 
-Almoço, jantar, buffete, evento com pulseira: a conta que importa é sempre a
-mesma. O Eco responde três perguntas o dia inteiro, sem relatório no fim do dia:
+A Cara Core já tem um mascote de infraestrutura: o
+[Gaspar](https://gaspar.caracore.com.br/), que é o caixa da casa no celular da
+loja. O Eco é o **companheiro visual** dessa família — os dois trabalham na
+mesma tela e não disputam o mesmo assunto.
 
-- **Ocupação agora** — quantas mesas a casa está segurando neste minuto, e quais
-  estão esperando uma decisão de alguém.
-- **Tempo de cada mesa** — quanto tempo a mesa está, comparado ao limite
-  cadastrado para aquele turno ou setor.
-- **O que já passou** — o resumo do turno ou da janela do evento, com o que foi
-  medido separado do que foi presumido.
+- **Gaspar responde “dá para confiar no instrumento?”** Ele cuida do que fica
+  perto do balcão e avisa quando o próprio aparelho está mal configurado.
+- **Eco responde “o que o número está mostrando?”** Ele reflete fluxo,
+  ocupação e tempo de permanência por setor.
 
-O número precisa chegar enquanto ainda dá tempo de virar a mesa, abrir a segunda
-fila do buffete ou antecipar a sobremesa. Depois do fechamento, é prestação de
-contas; durante o serviço, é decisão.
+No desenho, o Eco é uma silhueta serena feita de arcos concêntricos — ondas
+saindo de um retorno, como o próprio nome diz. Traço limpo, discreto, nada
+cartunesco: é um mascote para ficar o dia inteiro na tela de quem está
+trabalhando, não para aparecer em propaganda.
 
-## O semáforo que ninguém aciona
+E cada um tem sua cor pelo motivo certo: **o Eco nunca muda de cor porque o
+aparelho está com problema técnico**, e o **Gaspar nunca muda de cor porque a
+casa está cheia**. Lotação é assunto do Eco; saúde do instrumento é assunto do
+Gaspar. Assim, uma cor na tela nunca faz alguém correr pelo motivo errado.
 
-A cor do Eco não é um botão. É o resultado da conta que o aparelho faz com o que
-ele mede e com o limite cadastrado:
+## Onde ele ajuda quem está em campo
 
-| Estado | O que significa | O que a casa faz |
+- **Evento e show** — o portão e a pista têm gente credenciada, e o que
+  interessa é se um ponto está segurando tempo demais ou se a fila do bar
+  virou fila de espera.
+- **Excursão e deslocamento** — o grupo que chega, o grupo que sai, e o tempo
+  que cada trecho do roteiro está levando.
+- **Espaço de atendimento** — guichê, triagem, sala de espera: quantos estão
+  dentro, há quanto tempo, e o que ainda espera uma decisão de alguém.
+- **Restaurante e buffete** — a mesa que está no ponto, a mesa que passou do
+  tempo combinado e a hora de liberar mesa, abrir a segunda fila ou antecipar a
+  sobremesa.
+
+O número precisa chegar **enquanto ainda dá tempo de virar a mesa**. Depois do
+fechamento, qualquer conta é prestação de contas; durante o serviço, é decisão.
+
+## Os quatro sinais do dia a dia
+
+A cor do Eco não é um botão: é o resultado da conta entre o que o aparelho está
+vendo e o limite que a casa cadastrou para aquele turno ou setor.
+
+| Sinal | O que está dizendo | O que a casa costuma fazer |
 | --- | --- | --- |
-| **Verde** ● | Dentro do combinado | Nada. A tela não insiste. |
-| **Amarelo** ▲ | Chegando perto do limite | Ação preventiva: liberar mesa, abrir fila, antecipar. |
-| **Vermelho** ■ | Passou do limite, ou lotação acima do cadastrado | Resposta rápida de segurança e de conforto. |
-| **Cinza** ◌ | O instrumento não sabe (varredura parada, leitura estreita, decisão pendente) | Alguém olha. Buraco de observação **não** é tranquilidade. |
+| **Verde** ● | Dentro do combinado. | Nada. A tela não insiste. |
+| **Amarelo** ▲ | Começando a apertar: algumas mesas perto do limite, ou o fluxo subindo na direção da capacidade. | Ação preventiva: liberar mesa, abrir fila, antecipar. |
+| **Vermelho** ■ | Passou do limite, ou a ocupação está acima do que foi cadastrado. | Resposta rápida — de conforto e de segurança. |
+| **Cinza** ◌ | Ainda faltam informações: o aparelho não está vendo o suficiente para afirmar. | Alguém olha. Falta de leitura **não** é sinal de tranquilidade. |
 
-Sem alarme estridente e sem piscar: verde e amarelo mudam em silêncio. Som e
-vibração pertencem às regras de alerta do turno, não à cor. E falha de leitura
-nunca vira vermelho — vira cinza e chama gente.
+Quatro cuidados que fazem parte do sinal:
 
-Cada estado tem também um símbolo e um nome, então a leitura não depende só da
-cor: funciona com daltonismo, com o brilho no máximo sob sol, em impressão
-preto e branco e com leitor de tela.
+- **Sem alarde.** Verde e amarelo mudam em silêncio. Som e vibração pertencem
+  às regras de alerta que a casa escolhe, não à cor do dia a dia.
+- **Cor nunca é susto nem desculpa.** Um problema de observação vira cinza e
+  chama gente; não vira vermelho para culpar alguém.
+- **Não depende só da cor.** Cada estado tem também um símbolo e um nome, então
+  funciona com daltonismo, com o brilho no máximo embaixo do sol, em impressão
+  preto e branco e com leitor de tela.
+- **Ritmo que o celular não entrega não vira conta.** O Android limita quantas
+  vezes um aplicativo pode procurar sinais, e pode atrasar uma procura sem
+  avisar. Por isso o Eco não aceita uma regra de cadastro mais rápida do que o
+  aparelho consegue cumprir: é melhor recusar na entrada do que passar o turno
+  inteiro mostrando "falta de leitura" e culpar o rádio da pulseira. Essa conta
+  já está escrita e testada no código; a tela que a explica ainda não existe.
 
-## A dupla: Gaspar ancora, Eco responde
+## Feito para não invadir
 
-O [Gaspar](https://gaspar.caracore.com.br/) é o caixa da Cara Core no celular da
-loja: cuida da rede local, do Bluetooth, do comprovante e do caminho de
-atualização do próprio pacote. O Eco é o companheiro que reflete fluxo, ocupação
-e tempo de residência por setor.
+- O Eco acompanha **só quem faz parte da operação credenciada**: mesa, comanda,
+  cartão ou pulseira da casa. Ele não rastreia desconhecidos na rua e não fica
+  farejando aparelho de quem só passou pela porta.
+- Participante entra na contagem por **autorização dada pelo próprio
+  participante** — pelo ingresso, pela pulseira ou pelo app do evento.
+- **Não há nada amarrado ao endereço do aparelho.** Os celulares modernos trocam
+  esse endereço sozinhos, de propósito, e um mascote que dependesse dele estaria
+  atrás de uma medida de privacidade, não da casa. O que identifica é a etiqueta
+  que a própria casa emite.
+- As etiquetas estão amarradas a **objetos, nunca a nomes**. Uma etiqueta com
+  nome de pessoa é recusada na entrada, não no relatório.
+- O detalhe bruto do que foi escutado **vence e sai sozinho** (o padrão da casa
+  é um mês); o resumo com o que aconteceu continua disponível.
+- Descartou a pulseira, o histórico daquele objeto termina ali. Não fica cópia
+  dormindo no aparelho.
 
-- Gaspar responde por *posso confiar no número*; Eco responde por *o que o número
-  mostra*. Cada um cuida de um canal, e um nunca muda de cor pelo assunto do
-  outro.
-- **Calendários separados**: atualizar um não atualiza o outro, e o Eco nunca é
-  oferecido pelo canal de atualização do Gaspar.
+Isso é cuidado com a privacidade tratado como parte do produto, não como cláusula
+no fim do contrato: o que se mede é tempo e movimento de um objeto, não a
+identidade de uma pessoa.
 
-## A linha CaraCore CSO, lado a lado
+## Ele se vira sozinho — e conversa quando quiserem
 
-A mesma casa tem uma linha de produtos para veículo, carga e a prova operacional
-por trás do documento. Ela é vizinha do Eco, não dona dele:
+O Eco foi feito para **funcionar sozinho no aparelho da loja**: sem cadastro,
+sem depender de servidor de terceiros e sem internet para operar. Se a casa
+resolver ampliar a visão para outros pontos, ele combina com o resto da linha
+Cara Core — mas nada no aplicativo checa se o cliente tem outro produto, e
+nenhum produto da casa é pré-requisito para o Eco trabalhar.
 
-| Frente | Status medido hoje nas páginas da casa | O que é |
+A linha Cara Core hoje, com o status que as próprias páginas da casa publicam
+(lidas em 28/11/2026):
+
+| Frente | Situação real | O que é |
 | --- | --- | --- |
-| [CaraCore CSO Gestão de Frotas](https://cso.caracore.com.br/) | **Disponível · em produção** | inventário de veículos, abastecimento, manutenção e qualidade operacional, no navegador, sem instalar nada. Não emite nota fiscal e não é rastreador. |
-| [CaraCore CSO Gestão de Transportes](https://cso-transp.caracore.com.br/disponibilidade.html) | **Em desenvolvimento · alvo 08/11/2028** | operação de transportes, com a capacidade de localização pelo celular do motorista (a casa chama de *Virtual Tracker*). Não há arquivo público agora: o botão fica desativado de propósito até a validação e a homologação. |
+| [Gaspar](https://gaspar.caracore.com.br/) | **Publicado, para instalar** | o mascote oficial da casa: o caixa da Cara Core no celular da loja |
+| [CaraCore CSO Gestão de Frotas](https://cso.caracore.com.br/) | **Disponível · em produção** | veículos, abastecimento, manutenção e a qualidade operacional por trás do documento — abre no navegador, sem instalar nada |
+| [CaraCore CSO Gestão de Transportes](https://cso-transp.caracore.com.br/disponibilidade.html) | **Em desenvolvimento · alvo 08/11/2028** | operação de transportes; o botão de instalação fica desativado de propósito até a validação e a homologação |
 
-- **O Eco funciona sozinho.** Ele não exige contratação do CSO nem do Gaspar para
-  operar, e nada no app checa se o cliente tem outro produto da casa.
-- Ao contrário: contratar o CSO Frotas hoje não inclui Transportes, e nenhum dos
-  dois inclui o Eco. Cada frente tem seu instalar, sua release e seu contrato.
-- É nesse sentido — visão de operação, não pacote conjunto — que o Eco é a porta
-  de entrada visual da linha Cara Core.
-
-Os rótulos acima não são deste repositório: são os que a própria
-[página de disponibilidade do CSO](https://cso-transp.caracore.com.br/disponibilidade.html)
-e a [Central de downloads da casa](https://download.caracore.com.br/) publicam,
-lidos em 28/11/2026. A central ainda não lista o Eco, porque não há pacote.
-
-## Seus dados não saem do aparelho
-
-- A etiqueta está amarrada à **mesa, à comanda ou ao cartão** credenciado — nunca
-  ao nome de alguém. O banco recusa uma etiqueta de pessoa.
-- Participante entra na contagem por **opt-in** (ingresso, pulseira ou sessão do
-  próprio app do evento).
-- O app **não faz rastreamento passivo**: não fica varrendo endereço Bluetooth
-  aleatório de quem passou na porta. Ele escuta só o serviço que é dele.
-- O apoio que usa o Wi-Fi do entorno **nasce desligado** e só liga com escolha
-  explícita na tela de ajustes.
-- Leituras brutas ficam retidas **30 dias** por padrão; o resumo continua
-  disponível. Descartou a pulseira, a série daquele objeto termina ali.
-
-É LGPD tratada como projeto, não como cláusula no fim do contrato: mede-se tempo
-e lugar de um objeto, não a identidade de uma pessoa.
-
-## Dá para auditar a conta sem ter celular
-
-O núcleo que faz a matemática (histerese de sinal, tempo de residência, regra de
-alerta) não importa nada do Android. Ele compila em Java 8 puro e roda numa
-bancada de quatro instrumentos que já funcionam nesta máquina:
-
-| Instrumento | O que prova |
-| --- | --- |
-| `ferramentas\compilar-e-rodar-bancada.bat` | o motor, replay por escrito, zero surpresa |
-| `ferramentas\rodar-testes-unitarios.bat` | a cartilha de testes do domínio (JUnit 4, classes descobertas no disco) |
-| `ferramentas\validar-esquema.bat` | a ordem de organização do banco, contra SQLite de verdade |
-| `ferramentas\gera-checksums.ps1` | a soma SHA-256 de um pacote, no formato que o mundo confere |
-
-Como usar cada um, o que cada um precisa ter instalado e o que fazer quando um
-deles fica vermelho está em [`BUILD.md`](BUILD.md). A documentação de produto e
-arquitetura está em
-[`docs/00-alinhamento-produto-e-arquitetura.md`](docs/00-alinhamento-produto-e-arquitetura.md);
-o contrato do pacote distribuído está em [`dist/README.md`](dist/README.md).
+Cada frente tem seu instalar, seu ciclo de atualização e seu contrato. Atualizar
+um não atualiza o outro — e o Eco nunca é oferecido pelo canal de atualização do
+Gaspar.
 
 ## O que ainda não existe (para ninguém procurar)
 
-- **Não há `.apk` para baixar.** A página e esta tabela não colocam botão de
-  download enquanto não houver arquivo — nem link para release que não existe.
-- **Não há build Gradle.** O projeto de celular ainda não está escrito; por isso
-  a bancada roda `javac` direto.
-- **Não há tela.** Painel, cadastro de zonas, sintonia e histórico estão no
-  desenho, não no app.
-- **Não há chave de release do Eco.** As pastas de chave da casa têm a chave do
-  Gaspar e nenhuma do Eco; criar e guardar essa chave é decisão do dono.
-- **O site ainda não foi publicado.** `eco.caracore.com.br` ainda não responde
-  (medido em 28/11/2026); a base está pronta em `docs/`.
+- **Não há aplicativo para baixar.** Enquanto não houver pacote, esta página e a
+  ficha acima não colocam botão de download — nem link para uma versão que não
+  existe.
+- **Não há telas prontas.** Painel, cadastro de setores, ajuste de alcance e
+  histórico estão desenhados e decididos; falta construir.
+- **O site do produto ainda não foi ao ar.** A página está pronta na base deste
+  repositório, mas o endereço público ainda não responde.
+- **A Central de downloads da casa ainda não lista o Eco**, pelo mesmo motivo:
+  não há pacote.
 
-O que falta para o primeiro pacote é a validação de bancada com aparelho físico e
-caixa postal reais — o mesmo portão que a casa já usa nos outros produtos.
+O que falta para o primeiro pacote é a mesma validação que a casa já fez nos
+outros produtos: testar com aparelho físico de verdade, e não só no simulador.
+
+## Onde está o resto
+
+- **Como o Eco pensa e por que ele faz assim** — o documento de
+  [alinhamento de produto e arquitetura](docs/00-alinhamento-produto-e-arquitetura.md),
+  escrito para quem vai mexer no projeto.
+- **O que a página pública do produto mostra** — [`docs/index.html`](docs/index.html).
+- **Para quem compila e testa o código** — o [`BUILD.md`](BUILD.md) guarda a
+  metade técnica: as ferramentas da casa, o que cada uma prova e o que fazer
+  quando uma delas fica vermelha.
+- **Como o pacote vai ser distribuído e conferido** — [`dist/README.md`](dist/README.md).
+- **Para detalhes de arquitetura, segurança, rádio BLE/Wi-Fi e build** — a
+  [documentação técnica](docs/02-tecnico.md) diz o que existe no código, o que
+  ainda é plano e como qualquer pessoa confere isso com o próprio comando.
+
+Nada disso muda o que está escrito acima: esta página é a versão que um dono de
+casa, um produtor de evento ou um coordenador de excursão consegue ler de ponta
+a ponta sem precisar de tradutor.
 
 ## Licença
 
-[MIT](LICENSE). Isso significa que qualquer pessoa pode usar, estudar, modificar
-e redistribuir o código, inclusive em produto comercial, desde que mantenha o
-aviso de copyright e desta licença. O software vem sem garantia nenhuma — o que
-é o padrão honesto para uma casa que vende suporte e não um formulário.
+[MIT](LICENSE). Qualquer pessoa pode usar, estudar, modificar e redistribuir o
+código — inclusive em produto comercial —, desde que mantenha o aviso de
+autoria. O software vem sem garantia nenhuma, que é o padrão honesto de uma casa
+que vende suporte e não um formulário.
 
 ## Suporte
 
-Pela [Wiki da Cara Core](https://wiki.caracore.com.br/), que é a entrada única de
-suporte da casa, ou por [suporte@caracore.com.br](mailto:suporte@caracore.com.br).
-Informe o modelo do aparelho, a versão instalada e o que a tela mostrava.
+Pela [Wiki da Cara Core](https://wiki.caracore.com.br/), que é a entrada única
+de suporte da casa, ou por [suporte@caracore.com.br](mailto:suporte@caracore.com.br).
+Quando o Eco estiver instalado, ajude avisando o modelo do aparelho, a versão
+que aparece na tela e o que a tela mostrava naquele momento.
