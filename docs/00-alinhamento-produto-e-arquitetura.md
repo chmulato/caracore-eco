@@ -749,7 +749,7 @@ nomeado.
 | V-42 | A Central de downloads ainda nao lista o Eco, e a pagina diz isso | `curl -s -o /dev/null -w "%{http_code}" https://download.caracore.com.br/` = 200 + contagem da palavra isolada "eco" no HTML da central = 0 (medido 28/11) |
 | V-43 | Contraste dos selos de status novos | conta WCAG refeita a partir dos HEX da pagina: verde `#2E7D32` sobre o cartao branco = **5,13:1**; neutro `#5F6B74` sobre branco = **5,47:1**. Recontado no navegador em 28/11 a partir do estilo computado: mesmos **5,13** e **5,47**, e a borda da pilula e a `--linha` decorativa (`rgb(220,215,203)`, **1,44:1**) — ela **nao** carrega o status, que vai em glifo ●/○ mais a palavra |
 | V-36 | A pagina abre em navegador real e renderiza como desenhada: cartoes, ficha escura do duo, selos, FAQ, indice, arvore de acessibilidade | **Medido 28/11/2026** na secao 12.9: aba aberta no navegador embutido, viewport 463 x 385 px, 0 recursos externos vistos pelo proprio navegador (`performance`), 211 nos na arvore, glifos `aria-hidden`, clique real no indice e na FAQ. As seis capturas estao em `out\validacao\2026-11-28\` com SHA-256 na tabela da secao 12.9. O que o painel estreito nao alcancou virou V-46, nao ficou escondido dentro desta caixa |
-| V-47 | O que esta no remoto e o que esta no disco, e nada de segredo ou de artefato subiu | **Medido 28/11/2026 no primeiro push:** `git ls-remote origin` = `52c076086358d6cdb02a220a0ac03206168bb383` = `git rev-parse HEAD`; `git status` limpo e `## master...origin/master` sem divergencia; `git add --dry-run -A` listou 50 arquivos com **0** coincidencias para `.class`, `out/`, `.db`, `.log`, `.jks`, `.keystore`, `.pem`, `.apk`, `local.properties`; o `raw.githubusercontent` do `docs/index.html` serviu sha256 `4cf0c0c51c31`, igual ao blob daquele commit. A regra e reexecutar estes quatro comandos **a cada push**, porque o que vale e o SHA servido, nao o do disco de ontem |
+| V-47 | O que esta no remoto e o que esta no disco, e nada de segredo ou de artefato subiu | **Medido 28/11/2026:** `git ls-remote origin` = `git rev-parse HEAD` (no primeiro push `52c0760…`, no segundo `c81c211…`); `git status` limpo e `## master...origin/master` sem divergencia; `git add --dry-run -A` listou 50 arquivos com **0** coincidencias para `.class`, `out/`, `.db`, `.log`, `.jks`, `.keystore`, `.pem`, `.apk`, `local.properties`. **A conferencia do arquivo servido se faz na URL com o SHA pinado**, nao no nome da branch: depois do segundo push o `raw/…/master/docs/index.html` ainda devolvia `4cf0c0c51c31` (o blob do commit anterior — cache do `raw.githubusercontent`, medido duas vezes), enquanto `raw/…/<sha>/docs/index.html` devolvia `c7a75fe2498a`, igual ao blob daquele SHA. A regra e reexecutar estes comandos **a cada push**, porque o que vale e o SHA servido, nao o do disco de ontem nem o que a branch ainda mostra |
 
 **AGUARDANDO HOMOLOGACAO (o artefato ainda nao existe — nao homologar por antecipacao):**
 
@@ -1005,7 +1005,7 @@ Da captura em navegador (28/11/2026):
 - **As capturas moram em `out\validacao\2026-11-28\`, que o `.gitignore` barra.** Sem decisao do dono,
   elas ficam nesta maquina e o documento carrega os SHA-256; versionar as imagens e pedido proprio.
 
-Da primeira importacao e do push (28/11/2026):
+Da primeira importacao e dos dois primeiros pushes (28/11/2026):
 
 - **O que subiu.** `git init -b master`, `origin` em `https://github.com/chmulato/caracore-eco.git` e
   um commit com **50 arquivos / 8.627 linhas**: `52c076086358d6cdb02a220a0ac03206168bb383`. A ordem do
@@ -1024,8 +1024,17 @@ Da primeira importacao e do push (28/11/2026):
 - **Uma frase deste documento foi vencida pelo proprio push**, do mesmo jeito que aconteceu no Gaspar:
   o texto media `github.com/chmulato/caracore-eco` = **404** e dizia isso na secao 12.2, na V-37 e no
   `dist/README.md`. O 404 era verdade antes do envio; virou 200 no instante do push. As cinco frases
-  foram reescritas no commit seguinte, com a data do push no texto. O SHA desse commit de correcao nao
-  pode ser escrito aqui: ele nasce deste commit, e fica na conversa.
+  foram reescritas no commit seguinte, `c81c211`, que e historico e por isso pode ser nomeado aqui. O
+  SHA deste que o nomeia nao pode ser escrito neste arquivo: ele nasce deste commit, e fica na conversa.
+- **O `raw` por nome de branch atrasa, o por SHA nao.** Depois do segundo push, `ls-remote` ja apontava
+  para `c81c211…` e o `raw/…/master/docs/index.html` ainda devolvia os bytes do commit anterior (medido
+  duas vezes, com e sem `Cache-Control: no-cache`). A conferencia do "o que esta no ar" passou a ser
+  feita na URL com o SHA pinado — que bateu com o blob. Isto esta na V-47 porque e o tipo de erro que
+  faz alguem jurar que o envio falhou, ou jurar que um arquivo velho era o novo.
+- **O gate foi reexecutado na arvore de cada commit**, nao herdado do anterior: congelado dos 50 hashes
+  as 08:18:24, os quatro instrumentos depois, e a reconferencia 50/50 OK antes do `git commit`. Entre o
+  primeiro e o segundo envio o que mudou foi texto (`git diff --name-only` = cinco arquivos de
+  documento); nenhum `.java`, nenhum `.sql`, nenhum `.bat`.
 - **O que o push nao e.** Pages continua desligado (`repos/…/pages` = 404), `eco.caracore.com.br`
   continua sem resolver, nao ha etiqueta, nao ha release, nao ha `.apk`. Abrir o codigo nao publica
   aplicativo, e a pagina agora diz isso na propria tela.
