@@ -7,7 +7,7 @@ conversa entra aqui, datado, com o que ja foi medido separado do que ainda e int
 |---|---|
 | Produto | CaraCore Eco (APK Android) |
 | Pacote | `br.com.caracore.eco` |
-| Repositorio | `D:\onedrive\dev\caracore-eco` (pasta propria; **sem `.git` ainda — nada foi commitado**) |
+| Repositorio | `D:\onedrive\dev\caracore-eco` (pasta propria; `.git` criado em 28/11/2026 com `origin` no repo publico — prova na V-47) |
 | Data desta versao | 28/11/2026 |
 | Base teorica (somente leitura) | `D:\onedrive\dev\caracore-site\publications\livros\tcc.html` / `publications/livros/tcc.html` / https://caracore.com.br/publications/livros/tcc.html |
 | Regra de ouro | **Nao alterar `caracore-site` nem nenhum outro repositorio da Cara Core Informatica sem autorizacao explicita.** Este documento le a base teorica; nao escreve nela. |
@@ -309,7 +309,7 @@ Mudar cor a cada amostra seria o alarme estridente em forma visual. Regras:
 - Por **janela**: o nivel e sempre relativo ao `periodo`/janela do evento em vigor; mudar de
   janela muda o denominador, e a tela mostra o denominador junto da cor.
 
-### 9.5 Auditabilidade: a cor de amanha se recompoje de hoje
+### 9.5 Auditabilidade: a cor de amanha se recompoe de hoje
 
 A cor nunca e gravada como ordem nem como verdade: o que se grava sao os **insumos**
 (`inventario_amostra`, `sessao`, `transicao`, `alerta`). Propriedade desejada, e futura prova:
@@ -371,19 +371,21 @@ entao o proprio site e um artefato versionado junto com o codigo — o que obrig
 a pagina a mentir menos: se ela diz "sem nuvem obrigatoria", ela mesma tem de
 funcionar sem servidor de terceiros.
 
-Superficies criadas em 28/11/2026 (nada foi publicado; nada foi comitado):
+Superficies criadas em 28/11/2026. **Estado do envio, medido hoje depois do primeiro push:** o
+repositorio publico existe, a branch `master` esta no ar e o `HEAD` remoto bate com o local. O que
+continua nao feito: Pages, registro de dominio, etiqueta e release.
 
 | Arquivo | O que e | Prova de hoje |
 |---|---|---|
-| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento; 433 linhas; 25.765 bytes; `lang="pt-BR"`, `charset="utf-8"`; recontado hoje depois da secao `#cso` |
-| `docs/CNAME` | `eco.caracore.com.br` em uma linha | formato da casa (mesmo arquivo existe em `caracore-site`, `pdv-releases`, `ink-releases`, `hub-releases`) |
-| `docs/.nojekyll` | desliga o processador Jekyll do Pages | presente nos cinco repositorios de superficie citados acima |
+| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento; 438 linhas; 26.166 bytes; sha256 `c7a75fe2498a`; `lang="pt-BR"`, `charset="utf-8"`; recontado depois de entrar o link do repositorio |
+| `docs/CNAME` | `eco.caracore.com.br` em uma linha | formato da casa (mesmo arquivo existe em `caracore-site`, `caracore-pdv-releases`, `caracore-ink-releases`, `caracore-hub-releases`); servido pelo raw do remoto com esse conteudo |
+| `docs/.nojekyll` | desliga o processador Jekyll do Pages | presente nos cinco repositorios de superficie citados acima (nos `*-releases`, em `docs/`; no `caracore-site`, na raiz) |
 
 ### 12.1 Pagina sem nenhum servidor de terceiros (decisao, com o motivo)
 
 A pagina carrega **zero** recurso externo: sem CDN de CSS, sem framework, sem
 fonte do Google, sem icone de terceiros, sem analitica. Medido no proprio
-arquivo: 10 URLs distintas em `href` de `<a>` (11 ocorrencias, porque o Gaspar
+arquivo: 11 URLs distintas em `href` de `<a>` (12 ocorrencias, porque o Gaspar
 aparece duas vezes), todas de saida para conteudo, suporte ou vizinhanca da casa, e **0** recurso
 em `src` ou `link rel=stylesheet`. O CSS e o SVG vao dentro do arquivo; o
 resultado e uma pagina que abre do disco, copiada por e-mail, e que continua
@@ -407,15 +409,16 @@ aparelho. Se um dia a casa quiser unificar o visual, o caminho e o contrario
 
 ### 12.2 Nada e prometido antes de existir
 
-Medido hoje: `eco.caracore.com.br` devolve **000** (nao resolve — nem registro, nem
-repositorio, nem Pages); `github.com/chmulato/caracore-eco` devolve **404**. A pagina,
-por isso:
+Medido hoje, depois do primeiro push: `eco.caracore.com.br` devolve **000** (nao resolve — nem
+registro, nem Pages) e `github.com/chmulato/caracore-eco` devolve **200** (o repo existe, a
+`master` esta no ar). A pagina, por isso:
 
 - nao tem botao de download, nem link de release, nem "versao mais recente";
-- nao tem href que aponte para artefato: os 10 links externos (11 ocorrencias) sao conteudo,
-  suporte e a linha CSO, e todos devolveram **200** medidos em 28/11/2026 — `gaspar`, `cso`,
+- nao tem href que aponte para artefato: os 11 links externos (12 ocorrencias) sao conteudo,
+  suporte, a linha CSO e o **codigo** (`github.com/chmulato/caracore-eco`), e todos devolveram
+  **200** medidos em 28/11/2026 — `gaspar`, `cso`,
   `cso-transp` (raiz, `disponibilidade.html` e `tecnologia.html`), `download`, `wiki`,
-  `caracore.com.br` (raiz e o TCC) e `opensource.org/license/mit`. A ancora `#virtual-tracker`
+  `caracore.com.br` (raiz e o TCC), `opensource.org/license/mit` e o repo. A ancora `#virtual-tracker`
   tambem foi conferida: o `id` existe na pagina de destino;
 - tem uma secao "Estado de hoje, para nao prometer o que nao existe" com tres
   listas: o que ja e de pe e provado, o que ainda esta em bancada, o que ainda
@@ -423,6 +426,10 @@ por isso:
 - explica, em vez de esconder, por que nao ha botao: "enquanto nao houver
   arquivo, nao ha botao". O lugar do download, quando existir, e a release, e a
   pagina passara a apontar para ela com o nome e o tamanho do arquivo na tela.
+
+A frase do repositorio entrou na secao `#aberto` com uma ressalva escrita na mesma tela: abrir o
+codigo nao publica aplicativo. O item da lista "ainda nao existe" perdeu a linha que negava o
+repositorio e passou a nomear o que de fato falta — etiqueta, release, arquivo e ficha na central.
 
 ### 12.3 A dupla na pagina, sem misturar ciclos
 
@@ -486,8 +493,10 @@ de honestidade de um botao de download sem arquivo.
   do celular ficaram para a V-46.
 - **Publicacao.** Os quatro passos (criar o repo, apontar o Pages para
   `master` + `/docs`, registrar o DNS, conferir o 200 servido) estao no
-  `BUILD.md`, secao 8, e **nenhum** deles foi executado: nada de push, tag,
-  release ou mudanca de registro neste ciclo.
+  `BUILD.md`, secao 8. Em 28/11/2026 o **primeiro** deixou de ser pendencia: o dono criou o repo,
+  esta etapa conectou o `origin`, comitou os 50 arquivos e enviou a `master`. Os tres passos
+  seguintes seguem ato do dono: Pages nao esta configurado (o endpoint do Pages devolve `404`),
+  `eco.caracore.com.br` nao resolve, e nao ha etiqueta nem release.
 
 ### 12.8 Linha CaraCore CSO na vitrine (o que foi lido, nao o que foi inventado)
 
@@ -665,9 +674,9 @@ e arquivos de nome-armadilha (`dist/caracore-eco-1.0.0.apk`,
 - ficaram barrados: o `.apk`, a `.jks` dentro de `secrets/`, os dois
   `.properties`, `out/` e `ferramentas/out/`.
 
-Ou seja: nem binario, nem chave, nem lixo de bancada escapa. A prova e num repo
-espelho porque este ainda nao tem `.git` — abrir o git e pedido do dono
-(secao 15, item 8).
+Ou seja: nem binario, nem chave, nem lixo de bancada escapa. A prova foi feita num repo espelho,
+quando este ainda nao tinha `.git`; no primeiro commit deste repo o `git add --dry-run -A` repetiu o
+resultado no arquivo de verdade — 50 nomes listados, zero coincidencias (secao 15, item 8; V-47).
 
 ### 13.6 Instrumento novo, dois defeitos cacados na primeira rodada
 
@@ -727,8 +736,8 @@ nomeado.
 | V-14 | Guardas fisicas no banco: histerese invertida, banda < 6 dB, perda <= saida, RSSI absurdo, `unidade = PESSOA`, saida antes da entrada | `validar-esquema.bat` |
 | V-15 | LGPD de escrita: `dia_local`/`minuto_entrada` gravados; visoes de resumo excludem `INFERIDA`/`INVALIDA` | `validar-esquema.bat` |
 | V-16 | `PRAGMA foreign_keys` por conexao (e nao dentro de transacao) | linha de aviso esperada em `out\esquema\prova-aviso.log` + `EcoBanco.onConfigure`, **quando existir** |
-| V-29 | A pagina nao chama servidor de fora: zero CSS/JS/fonte/imagem externos | contagem de recursos externos = `0` (medido 28/11): `src=` = 0, `url(` = 0, `@import` = 0. O `grep` de `http://`/`https://` em `docs/index.html` devolve 12 literais e so destes tipos: 11 `href` de `<a>` (saida para conteudo, suporte e vizinhanca da casa) + 1 `rel=canonical` (que navegador nao baixa). O rodape nao contem URL nenhuma |
-| V-30 | Todo link de saida da pagina responde | `curl -sI -o /dev/null -w "%{http_code} "` em cada `href` de `<a>`: 10 URLs distintas (11 ocorrencias), todos `200` (medido 28/11). O `rel=canonical` fica fora da contagem: nao e baixar, e hoje ainda nao resolve (V-37) |
+| V-29 | A pagina nao chama servidor de fora: zero CSS/JS/fonte/imagem externos | contagem de recursos externos = `0` (medido 28/11): `src=` = 0, `url(` = 0, `@import` = 0. O `grep` de `http://`/`https://` em `docs/index.html` devolve 13 literais e so destes tipos: 12 `href` de `<a>` (saida para conteudo, suporte, vizinhanca da casa e o proprio codigo) + 1 `rel=canonical` (que navegador nao baixa). O rodape nao contem URL nenhuma. Prova no navegador, mesmo dia: `performance.getEntriesByType('resource')` = 0 |
+| V-30 | Todo link de saida da pagina responde | `curl -sI -o /dev/null -w "%{http_code} "` em cada `href` de `<a>`: 11 URLs distintas (12 ocorrencias), todos `200` (medido 28/11, depois de entrar o link do repositorio). O `rel=canonical` fica fora da contagem: nao e baixar, e hoje ainda nao resolve (V-37) |
 | V-31 | Contraste da pagina nos numeros da formula WCAG | razoes da tabela da secao 12.5 refeitas a partir dos HEX de `docs/index.html` (texto 4,5:1, nao-texto 3:1). Esta caixa listava sete valores soltos que nao correspondiam a nenhuma linha da tabela — sobra de uma paleta antiga; a lista saiu, e a tabela da secao 12.5 passa a ser a unica fonte dos numeros |
 | V-32 | A pagina nao promete o que nao existe | `grep -o 'href="[^"]*"' docs/index.html` sem nenhuma terminacao `.apk`; bloco "Estado de hoje" diz que nao ha pacote, e `ls dist/` nao tem `.apk` |
 | V-33 | O manifesto e legivel pelos dois mundos | `gera-checksums.ps1` + `sha256sum -c` (`OK`) + `certutil -hashfile` (os mesmos 64 caracteres) contra um arquivo real de bancada |
@@ -740,6 +749,7 @@ nomeado.
 | V-42 | A Central de downloads ainda nao lista o Eco, e a pagina diz isso | `curl -s -o /dev/null -w "%{http_code}" https://download.caracore.com.br/` = 200 + contagem da palavra isolada "eco" no HTML da central = 0 (medido 28/11) |
 | V-43 | Contraste dos selos de status novos | conta WCAG refeita a partir dos HEX da pagina: verde `#2E7D32` sobre o cartao branco = **5,13:1**; neutro `#5F6B74` sobre branco = **5,47:1**. Recontado no navegador em 28/11 a partir do estilo computado: mesmos **5,13** e **5,47**, e a borda da pilula e a `--linha` decorativa (`rgb(220,215,203)`, **1,44:1**) — ela **nao** carrega o status, que vai em glifo ●/○ mais a palavra |
 | V-36 | A pagina abre em navegador real e renderiza como desenhada: cartoes, ficha escura do duo, selos, FAQ, indice, arvore de acessibilidade | **Medido 28/11/2026** na secao 12.9: aba aberta no navegador embutido, viewport 463 x 385 px, 0 recursos externos vistos pelo proprio navegador (`performance`), 211 nos na arvore, glifos `aria-hidden`, clique real no indice e na FAQ. As seis capturas estao em `out\validacao\2026-11-28\` com SHA-256 na tabela da secao 12.9. O que o painel estreito nao alcancou virou V-46, nao ficou escondido dentro desta caixa |
+| V-47 | O que esta no remoto e o que esta no disco, e nada de segredo ou de artefato subiu | **Medido 28/11/2026 no primeiro push:** `git ls-remote origin` = `52c076086358d6cdb02a220a0ac03206168bb383` = `git rev-parse HEAD`; `git status` limpo e `## master...origin/master` sem divergencia; `git add --dry-run -A` listou 50 arquivos com **0** coincidencias para `.class`, `out/`, `.db`, `.log`, `.jks`, `.keystore`, `.pem`, `.apk`, `local.properties`; o `raw.githubusercontent` do `docs/index.html` serviu sha256 `4cf0c0c51c31`, igual ao blob daquele commit. A regra e reexecutar estes quatro comandos **a cada push**, porque o que vale e o SHA servido, nao o do disco de ontem |
 
 **AGUARDANDO HOMOLOGACAO (o artefato ainda nao existe — nao homologar por antecipacao):**
 
@@ -758,25 +768,33 @@ nomeado.
 | V-27 | Ausencia de dependencia de nuvem no artefato | manifesto/`build.gradle` sem chaves de servico + APK sem permissao de Internet? (a decidir: LAN usa `INTERNET`, entao a prova e **ausencia de hosts externos hardcoded**, varredura de strings no APK) |
 | V-28 | Sem telemetria indevida: nenhuma analitica no APK, vizinhos desligado | `grep` de pacotes + `config` default |
 | V-46 | O que o painel de 463 px nao alcancou: layout largo (≥ 640 px, duas colunas na dupla, no semaforo e nos cartoes CSO), impressao real em PDF (inclusive o contorno dos selos, hoje fora da regra `print`), `prefers-reduced-motion` ligado no sistema e TalkBack no celular | navegador desta maquina nao tem operacao para alargar nem para imprimir (medido: `resize_page`, `set_device_metrics_override`, `emulate_media`, `print_to_pdf` = `Unsupported`; `Control+-` nao mexe no viewport). Precisa de janela larga do painel, ou do navegador do dono com F12 em 1.280 px + Ctrl+P; o TalkBack e do aparelho fisio da onda de bancada |
-| V-37 | O Pages serve o dominio: `curl -sI https://eco.caracore.com.br/` devolve 200 e o `CNAME` | depende de publicacao pelo dono (repo publico + Pages `master` + pasta `/docs` + registro); hoje `eco.caracore.com.br` nao responde e o repo publico da casa da linha devolve 404 |
+| V-48 | Fim de linha deterministico no repo publicado (`.gitattributes` da casa) | **Decisao do dono, nao executada nesta etapa** (o recorte aprovado era os 50 arquivos que ja existiam). Medido no primeiro commit, byte a byte: os tres `.bat` estao no disco com CRLF (56 CR em `compilar-e-rodar-bancada.bat`) e o **blob saiu com 0 CR** porque `core.autocrlf=true` normaliza e nao ha `.gitattributes` neste repo; `gera-checksums.ps1` ja e LF dos dois lados, entao ele nao muda. `BUILD.md` secao 9 diz que o `.bat` precisa de CRLF porque "Windows exige" — quem clona no Windows com o padrao do instalador recebe CRLF de volta e funciona, mas quem clona com `autocrlf=input` ou em Linux recebe LF. `caracore-site` e `caracore-pdv` possuem `.gitattributes` (`* text=auto eol=lf` + `.bat/.cmd/.ps1` em CRLF + binarios); `caracore-mascote` e este repo nao possuem. Fechar isto e acrescentar o arquivo e reexecutar o `dry-run` da guarda |
+| V-37 | O Pages serve o dominio: `curl -sI https://eco.caracore.com.br/` devolve 200 e o `CNAME` | depende de publicacao pelo dono. Em 28/11/2026 o **repo** deixou de ser dependencia: `github.com/chmulato/caracore-eco` devolve 200 com a `master` no ar. Faltam os outros tres passos: Pages (o endpoint `repos/…/pages` ainda devolve 404 = nao configurado), registro do dominio e a conferencia do 200 servido |
 | V-38 | Primeira release traz `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` com o `CN` da chave da casa (e nao `Android Debug`), e a pagina passa a apontar para o arquivo medido | Gradle (secao 15, item 6) + chave de liberacao do Eco (pedido do dono). Medido em 28/11 como tecnica: `apksigner.bat verify --print-certs` num `.apk` real le o certificado sem instalar nada |
 | V-44 | O Eco entra na Central de downloads com versao, SHA-256 e ressalva de homologacao — e so depois disso a vitrine ganha link de download | Gradle + chave + publicacao pelo dono. A vitrine ja aponta para a central como caminho, sem fingir que la existe arquivo |
 | V-45 | Quando a linha CSO promover o Transportes, os selos da vitrine do Eco sao reescritos no mesmo ciclo | Envelhecimento deliberado: a caixa so fecha com uma leitura nova de `disponibilidade.html`. Recheca a cada toque na pagina do Eco |
 
-O que **mudou de caixa nestas tres rodadas**: V-29..V-35 entraram como ja mediaveis porque o
+O que **mudou de caixa nestas quatro rodadas**: V-29..V-35 entraram como ja mediaveis porque o
 objeto deles existe no disco (pagina, manifesto, guarda do `.gitignore`); V-36..V-38 entraram como
 `AGUARDANDO` porque dependem de navegador, de publicacao e de chave. Na rodada da vitrine CSO
 entraram V-39..V-43 (mediaveis hoje: hosts, frases-fonte, independencia, central e contraste dos
 selos) e V-44..V-45 (`AGUARDANDO`: presenca na Central de downloads e re-leitura do status do
 Transportes). **Na rodada do navegador, V-36 foi dividida e isso esta declarado aqui:** a parte que
-dependia so de abrir a pagina foi medida e promovo a caixa (secao 12.9), e o que ficou de fora
+dependia so de abrir a pagina foi medida, e a caixa subiu para o grupo `Ja medivel hoje`
+(secao 12.9); o que ficou de fora
 (janela larga, PDF de impressao, `prefers-reduced-motion` no sistema, TalkBack) nao foi varrido para
-dentro da caixa promovida — virou V-46, nova, em `AGUARDANDO`. Nenhuma outra caixa antiga
-(V-01..V-35, V-39..V-43) foi rebaixada; V-43 ganhou a recontagem no navegador sem mudar de veredito.
+dentro da caixa promovida — virou V-46, nova, em `AGUARDANDO`. **Na rodada do primeiro push**
+entraram V-47 (mediavel: remoto == disco, guarda do `dry-run`, arquivo servido com o mesmo SHA) e
+V-48 (`AGUARDANDO`: decisao do `.gitattributes`, que nao estava no recorte aprovado). Nenhuma outra
+caixa antiga (V-01..V-35, V-39..V-43) foi rebaixada; V-43 ganhou a recontagem no navegador e V-37
+perdeu a dependencia "repo nao existe" sem mudar de veredito — continua `AGUARDANDO` porque Pages e
+registro seguem atos do dono.
 
 ## 15. Proximos passos antes de expandir o codigo do app
 
-Nada aqui autoriza commit, push, tag ou release. Primeiro commit e pedido explicito do dono.
+Nada aqui autoriza etiqueta ou release. **O primeiro commit e o primeiro push foram pedido
+explicito do dono e executados em 28/11/2026** (a prova esta na V-47); os passos de
+publicacao abaixo continuam atos do dono.
 
 1. **Fechar a camada de dados** (`dados/`): `EcoBanco extends SQLiteOpenHelper` com `onConfigure`
    (`journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout`), `onCreate`/`onUpgrade` usando
@@ -806,10 +824,11 @@ Nada aqui autoriza commit, push, tag ou release. Primeiro commit e pedido explic
    `compilar-e-rodar-bancada.bat` (66 verificacoes / 0 falhas), `rodar-testes-unitarios.bat`
    (21 testes), `validar-esquema.bat` (26 provas) e `gera-checksums.ps1` (`[ok]` com baixavel,
    `[NADA]` + saida 1 sem ele). Numeros medidos em 28/11/2026 nesta maquina.
-8. **So depois disso**: `git init` em `caracore-eco` (o `.gitignore` ja esta escrito e sua
-   guarda foi provada em repositorio descartavel — secao 13.5) e **documentacao** `docs/01..07`
-   (arquitetura, modelo de dados, histerese, deteccao BLE/Wi-Fi, LGPD, telas, roteiro de
-   validacao). O `README.md` em linguagem de loja com a metade tecnica em `BUILD.md` ja existe.
+8. **So depois disso**: **documentacao** `docs/01..07` (arquitetura, modelo de dados, histerese,
+   deteccao BLE/Wi-Fi, LGPD, telas, roteiro de validacao). O `README.md` em linguagem de loja com a
+   metade tecnica em `BUILD.md` ja existe. O `git init` deste repo, que estava neste item, foi
+   executado em 28/11/2026 como pedido explicito do dono (a guarda do `.gitignore` esta na secao 13.5
+   e a prova do envio na V-47).
 9. **Decisoes que pedem o dono antes do commit** (secao 16).
 
 Passos da rodada de site e loja, que nao dependem de codigo de app:
@@ -819,9 +838,9 @@ Passos da rodada de site e loja, que nao dependem de codigo de app:
 11. **Capturar o render da pagina** (V-36) em navegador real: **feito em 28/11/2026** (secao 12.9)
     no painel desta maquina, que abriu a 463 x 385 px. O que aquele tamanho nao mostra (duas
     colunas), a impressao em PDF, o `prefers-reduced-motion` do sistema e o TalkBack ficaram na V-46.
-12. **Publicar o site e ato do dono**, na ordem de `BUILD.md` secao 8: repo publico, Pages na
-    branch `master` com pasta `/docs`, registro `eco.caracore.com.br`, conferir 200 e `CNAME`
-    servido (V-37). Nada disso foi executado por quem escreveu os arquivos.
+12. **Publicar o site e ato do dono**, na ordem de `BUILD.md` secao 8. O passo 1 (repo publico) foi
+    executado em 28/11/2026; faltam Pages na branch `master` com pasta `/docs`, registro
+    `eco.caracore.com.br` e a conferencia do 200 e do `CNAME` servidos (V-37).
 13. **Escolher o canal de distribuicao do `.apk`** (secao 16, item 9) antes de escrever
     catalogos ou pagina de download: a escolha muda superficie ja escrita, e o contrato atual
     de proposito nao fecha nenhum canal.
@@ -944,17 +963,20 @@ Da rodada da vitrine CSO (28/11/2026):
 Da varredura de numeros depois da vitrine (28/11/2026):
 
 - **Quatro numeros deste documento estavam velhos**, e todos eram minha propria sobra de rodada
-  anterior: a tabela da secao 12 dizia `370 linhas; 21.135 bytes` (hoje **433 linhas; 25.765 bytes**),
-  a V-29 dizia "as 5 URLs de saida" (hoje **11 ocorrencias em `<a>`, 10 distintas**), e a nota sobre o
-  render dizia "12 ids, 10 links internos" (hoje **13 ids, 11 links internos, nenhum morto**). Cada um
-  foi recontado no arquivo, nao de memoria, e o `curl` dos 10 destinos voltou com **200** em todos.
+  anterior: a tabela da secao 12 dizia `370 linhas; 21.135 bytes`, a V-29 dizia "as 5 URLs de saida" e a
+  nota sobre o render dizia "12 ids, 10 links internos". Cada um foi recontado no arquivo naquela
+  rodada, nao de memoria, e o `curl` de cada destino voltou **200**.
+  **Esta nota nao repete os valores vivos de proposito**: quem os quiser le a tabela da secao 12.1 e as
+  caixas V-29/V-30, que sao a unica fonte. Um numero escrito com "hoje" dentro de uma nota de rodada
+  envelhece na rodada seguinte — foi exatamente assim que os quatro ficaram velhos, no mesmo dia.
 - **A V-31 listava sete ratios de contraste que nao existiam em lugar nenhum** deste documento: eram
   de uma paleta que nao e mais a da pagina. A lista saiu e a tabela da secao 12.5 virou a unica fonte
   dos numeros. Uma caixa de validacao que cita valores nao tabelados e a mesma falta que o manifesto
   de favor: parece prova, nao e.
-- **Contar linhas tem mais de um metodo, entao o numero foi medido por dois caminhos.** `wc -l` e
-  `len(splitlines())` batem em **433** (o arquivo termina com quebra de linha). O `434` que circulei
-  na nota anterior nao sai de nenhum dos dois: refeito, saiu `433`, e e esse o numero da tabela.
+- **Contar linhas tem mais de um metodo, entao o numero foi medido por dois caminhos** e eles batem:
+  `wc -l` e `len(splitlines())` dao o mesmo inteiro, porque o arquivo termina com quebra de linha. O
+  valor que a tabela publica hoje e recontado por esses dois caminhos a cada rodada; o `434` que
+  circulei numa nota anterior nao sai de nenhum dos dois metodos e foi corrigido na hora.
 - **Os quatro instrumentos foram reexecutados depois de tudo**: bancada `66 verificacoes / 0 falhas`,
   cartilha `OK (21 tests)`, esquema `26 provas, zero falhas`, soma de pacotes `[NADA]` com saida **1**
   medida sem pipe (medida com pipe tinha saida `0` do `tail` — o numero do meio do canal nao e o do
@@ -968,7 +990,7 @@ Da captura em navegador (28/11/2026):
   verdadeiro das duas vezes: **esta maquina nao tem navegador largo por dentro do painel** — abriu a
   463 x 385 px e nao ha operacao para mudar isso (`resize_page`, `set_device_metrics_override`,
   `emulate_media`, `print_to_pdf` = `Unsupported`; `Control+-` nao altera o `innerWidth`).
-- **Promovo a V-36 pela metade, e digo qual metade.** Render, arvore de acessibilidade, contraste
+- **Promovi a V-36 pela metade, e digo qual metade.** Render, arvore de acessibilidade, contraste
   computado, zero recurso externo visto pelo `performance` do navegador e dois cliques reais (indice
   e FAQ) estao medidos. Janela larga, PDF de impressao, `prefers-reduced-motion` do sistema e
   TalkBack **nao** estao, e por isso viraram V-46 em vez de sumirem dentro de uma caixa verde.
@@ -982,3 +1004,32 @@ Da captura em navegador (28/11/2026):
   dizer que a conta estava certa antes.
 - **As capturas moram em `out\validacao\2026-11-28\`, que o `.gitignore` barra.** Sem decisao do dono,
   elas ficam nesta maquina e o documento carrega os SHA-256; versionar as imagens e pedido proprio.
+
+Da primeira importacao e do push (28/11/2026):
+
+- **O que subiu.** `git init -b master`, `origin` em `https://github.com/chmulato/caracore-eco.git` e
+  um commit com **50 arquivos / 8.627 linhas**: `52c076086358d6cdb02a220a0ac03206168bb383`. A ordem do
+  portao foi a da casa: os 50 SHA-256 congelados em `out\validacao\2026-11-28\congelado-pre-gate.sha256`
+  (08:03:17), depois os tres instrumentos (`PORTAO VERDE`: bancada 66/0, cartilha `OK (21 tests)`,
+  esquema 26/0, todos gravados entre 08:03:24 e 08:03:41), depois a reconferencia dos mesmos 50 hashes
+  contra o disco, e so entao o commit. O gate escreve so em `out/` e `ferramentas/out/`, que o
+  `.gitignore` barra — por isso ele nao move hash de nada que entra.
+- **A guarda funcionou no repo de verdade, nao num ensaio.** `git add --dry-run -A` listou 50 nomes e
+  **zero** coincidencias para `.class`, `out/`, `.db`, `.log`, `.jks`, `.keystore`, `.pem`, `.apk`,
+  `local.properties`. `out/` e `ferramentas/out/` ficaram fora, entao as capturas da V-36 e os `.class`
+  da bancada nao foram enviados.
+- **`main` nunca existiu aqui.** O repo foi criado vazio com `default_branch = main` (placeholder, sem
+  ref). O push da `master` fez o GitHub apontar o padrao para `master` sozinho; medido depois:
+  `branches` = `[master]`, `default` = `master`. Nao houve o que apagar.
+- **Uma frase deste documento foi vencida pelo proprio push**, do mesmo jeito que aconteceu no Gaspar:
+  o texto media `github.com/chmulato/caracore-eco` = **404** e dizia isso na secao 12.2, na V-37 e no
+  `dist/README.md`. O 404 era verdade antes do envio; virou 200 no instante do push. As cinco frases
+  foram reescritas no commit seguinte, com a data do push no texto. O SHA desse commit de correcao nao
+  pode ser escrito aqui: ele nasce deste commit, e fica na conversa.
+- **O que o push nao e.** Pages continua desligado (`repos/…/pages` = 404), `eco.caracore.com.br`
+  continua sem resolver, nao ha etiqueta, nao ha release, nao ha `.apk`. Abrir o codigo nao publica
+  aplicativo, e a pagina agora diz isso na propria tela.
+- **Fim de linha: medido e nao consertado de passagem.** Os `.bat` do disco sao CRLF e o blob saiu LF
+  (`core.autocrlf=true`, sem `.gitattributes`). Corrigir seria acrescentar um arquivo que nao estava no
+  recorte aprovado, entao virou V-48 com o numero de bytes medidos e a comparacao com `caracore-site`
+  e `caracore-pdv`.

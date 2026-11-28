@@ -17,6 +17,7 @@ ninguém precisa acionar.
 | | |
 | --- | --- |
 | Branch oficial | **master** |
+| Repositório público | [`github.com/chmulato/caracore-eco`](https://github.com/chmulato/caracore-eco) — no ar desde 28/11/2026 |
 | Versão publicada | **nenhuma** (sem etiqueta, sem release, sem `.apk` para baixar) |
 | Plataforma | Android 7.0 (API 24) ou mais novo |
 | Onde os dados moram | SQLite no próprio aparelho |

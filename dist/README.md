@@ -124,6 +124,8 @@ publicar para o Eco, e é esta a conferência que a página do produto promete.
   do Gaspar (`gaspar-release.jks`, de 11/11/2026) e **nenhum arquivo com nome do
   Eco**. Criar e guardar essa chave é decisão do dono, com custódia própria, e
   ela não entra neste repositório.
-- O repositório público `github.com/chmulato/caracore-eco` ainda não existe
-  (medido: 404 em 28/11/2026). Enquanto ele não existir, não há release, nem
-  link de download, nem botão na página do produto.
+- O repositório público `github.com/chmulato/caracore-eco` **existe desde 28/11/2026** (medido:
+  `200`, branch `master`). O que isso muda e o que não muda: o código, a licença MIT e os scripts de
+  bancada podem ser lidos e conferidos hoje; **continua não havendo release, nem `.apk`, nem link de
+  download, nem botão na página do produto** — nada disso depende de abrir o repositório, e sim do
+  build com Gradle, da chave de liberação do Eco e da validação de bancada em aparelho físico.

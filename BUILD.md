@@ -167,17 +167,20 @@ A base está em `docs/`: `index.html` (página autocontida — sem CDN, sem font
 externa, sem analytics), `CNAME` com `eco.caracore.com.br` e `.nojekyll`, o
 formato que a casa já usa nos outros domínios de produto.
 
-Publicar é fora deste repositório e é decisão do dono, nesta ordem:
+Publicar o site é decisão do dono, nesta ordem:
 
-1. criar o repositório público `github.com/chmulato/caracore-eco` (hoje: 404);
-2. no Pages do repositório, escolher a branch `master` e a pasta `/docs`;
+1. criar o repositório público `github.com/chmulato/caracore-eco` — **feito**: o repo está no ar,
+   público, na branch `master` (medido em 28/11/2026: `200`, `HEAD` remoto igual ao commit local);
+2. no Pages do repositório, escolher a branch `master` e a pasta `/docs` — **não feito**: o endpoint
+   do Pages ainda devolve `404` (site não configurado);
 3. apontar o registro `eco.caracore.com.br` (a casa tem `gaspar.caracore.com.br`
    apontando hoje; `eco` ainda não responde — medido em 28/11/2026);
 4. conferir depois: `curl -sI https://eco.caracore.com.br/` deve devolver 200 e o
    `CNAME` servido.
 
-Nenhum destes quatro passos foi executado por quem escreveu este arquivo: não há
-commit, push, etiqueta, release nem mudança de registro neste ciclo.
+Passos 2, 3 e 4 não foram executados por quem escreveu este arquivo. O passo 1 foi executado pelo
+dono e o primeiro envio por ele autorizado levou só código, textos e site: **nenhuma etiqueta,
+nenhuma release, nenhum `.apk`, nenhum cambio de registro de dominio.**
 
 ## 9. Convenções que um estranho precisa saber antes de mexer
 
