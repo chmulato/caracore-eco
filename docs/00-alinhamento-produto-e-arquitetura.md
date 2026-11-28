@@ -1,0 +1,984 @@
+# CaraCore Eco — alinhamento de produto e arquitetura
+
+**Documento consolidador da fase de planejamento.** Tudo que estava espalhado em decisoes de
+conversa entra aqui, datado, com o que ja foi medido separado do que ainda e intencao.
+
+| Campo | Valor |
+|---|---|
+| Produto | CaraCore Eco (APK Android) |
+| Pacote | `br.com.caracore.eco` |
+| Repositorio | `D:\onedrive\dev\caracore-eco` (pasta propria; **sem `.git` ainda — nada foi commitado**) |
+| Data desta versao | 28/11/2026 |
+| Base teorica (somente leitura) | `D:\onedrive\dev\caracore-site\publications\livros\tcc.html` / `publications/livros/tcc.html` / https://caracore.com.br/publications/livros/tcc.html |
+| Regra de ouro | **Nao alterar `caracore-site` nem nenhum outro repositorio da Cara Core Informatica sem autorizacao explicita.** Este documento le a base teorica; nao escreve nela. |
+| Restricoes vigentes | sem `git push`, sem tags, sem releases; sem dependencia obrigatoria de nuvem externa |
+
+---
+
+## 1. O que o produto resolve, em linguagem de loja
+
+Existe uma conta que todo dono de salao, casa de show e organizador de evento faz de cabeca e
+nunca acerta: **quanto tempo cada mesa, cada pessoa, cada grupo fica em cada parte do local, e
+quantos estao la agora**. Com essa conta errada, o prejuizo aparece como mesa ocupada depois do
+horario, fila no buffet, area estourada em capacidade e, no caso de evento, risco de seguranca.
+
+O CaraCore Eco faz a conta com instrumento em vez de achismo:
+
+- **entrada** e **saida** de cada objeto (mesa, comanda, cartao, pulseira credenciada) em cada
+  zona (salao, buffet, pista, camarote, caixa);
+- **tempo de residencia** individual, por mesa e por zona, com o **inventario instantaneo**
+  ("quem esta aqui agora");
+- **alertas visuais** quando uma mesa ou uma area passa da faixa configurada para aquele
+  periodo;
+- **exportacao e consulta local** (CSV e o proprio arquivo SQLite), para o gestor conferir o
+  numero dele quando quiser.
+
+Nada disso depende de internet, de servidor alugado ou de cadastro de pessoa.
+
+## 2. Modelo operacional: dois clientes, um motor
+
+O motor foi escrito para o turno de restaurante (almoco/jantar) e **generaliza para o evento com
+participantes credenciados** sem mudar uma linha de dominio. O que muda e o cadastro:
+
+| Conceito do restaurante | Equivalente no evento/show | Onde mora no codigo |
+|---|---|---|
+| Zona (SALAO, BUFFET, CAIXA) | Setor delimitado (pista, camarote, area de alimentacao) | `ZonaConfig` (AREA / PONTO) |
+| Turno (ALMOCO 11h-14h30, JANTAR 18h30-22h30) | Janela do evento (portaria, show 1, show 2, saida) | `PeriodoOperacao` (minuto_inicio/fim, limite, capacidade) |
+| Mesa / comanda | Pulseira, cartao ou credencial da bilheteria | `CatalogoTags.Registro` + `UnidadeSessao` |
+| Capacidade de lugares | Densidade maxima aceita pelo Corpo de Bombeiros / alvara do setor | `PeriodoOperacao.capacidadeDeLugares()` |
+
+Premissas do modelo de evento, registradas porque definem o que o app **nao** faz:
+
+1. **Local fisico delimitado.** A area controlada tem contorno conhecido; fora dele, o app nao
+   acompanha ninguem.
+2. **Participante credenciado, por opt-in.** A identidade que o app ve e a **credencial**
+   (ingresso convertido em pulseira/tag BLE, ou sessao do app do evento instalada pelo
+   proprio participante). Quem nao credencia nao e medido.
+3. **Sem rastreamento passivo de terceiros.** Ler anuncios BLE de celulares alheios (MAC
+   randomizado) e explicitamente **fora de escopo** — e a arquitetura ajuda: a varredura tem
+   `ScanFilter` pelo UUID de servico propio, entao o app nao coleta o que nao publica nosso
+   servico.
+4. **LAN/Wi-Fi e opcional e local.** Se existir rede, ela e a rede do local (telemetria dos
+   nossos proprios pontos de acesso ou o app de equipe). Nuvem externa obrigatoria: nenhuma.
+   Volatil por decisao: `wifi_vizinhos_ligado = 0` (provado no portao do esquema).
+
+## 3. Fundamentacao: tempo de residencia, nao contador de pessoas
+
+Do TCC (`publications/livros/tcc.html`), o produto herda quatro ideias e um numero:
+
+| Ideia do TCC | O que virou no app | Prova ja executada |
+|---|---|---|
+| `T_res = Σ termos de etapa` (equacao 4.5) | Cada zona de tipo PONTO fatia a residencia em segmentos; o salao tambem e termo | `somaDosSegmentosEExatamenteOTempoDeResidencia` (JUnit) + `equacao 4.5 fechada no SQL` (portao do esquema) |
+| Entrada/saida como **transicao** com instante de fato e instante de decisao | Tabela `transicao` append-only, com votos e RSSI | Replay de bancada, casos A, B, K |
+| **Inventario instantaneo** | `Inventario` + `v_ocupacao_atual` + amostragem periodica | casos C, H; `inventario_amostra` |
+| Permanencia por setor e por janela de tempo | `ResumoTurno` + `v_resumo_turno` (dia_local + turno) | portao do esquema (medias e exclusoes) |
+| Lei de Little (`N = λ·W`) como **auto-cheque** do detector | `SerieOcupacao` + fator Little no replay (caso H, 1,0000) | declarado como extrapolacao nossa, nao citacao do TCC |
+
+O ponto que sustenta o produto inteiro: **o instante de saida nao e o instante em que o sinal
+sumiu.** E o instante em que a histerese teve coragem de afirmar, e a diferenca entre os dois
+fica gravada (`instante_fato` vs `instante_decisao`, `atrasoConfirmacaoMs`). Sem essa
+separacao, todo relatorio de ocupacao seria uma fotografia borrada.
+
+## 4. Arquitetura em camadas e o que existe hoje
+
+```
+android/src/main/java/br/com/caracore/eco/
+  dominio/   ← 31 arquivos. NENHUM import de Android. Roda no celular, no teste unitario
+                e no replay de bancada com o mesmo byte-code.
+  dados/     ← EsquemaBanco.java (DDL puro, tambem sem Android). Falta EcoBanco + repositorios.
+  sensor/    ← esqueleto vazio (onda 4)
+  ui/        ← esqueleto vazio (onda 5, incluida aqui a superficie do Eco)
+  comum/     ← esqueleto vazio
+android/src/test/java/.../dominio/  ← MotorResidenciaBancadaTest (13), SintoniaRssiTest (8)
+ferramentas/ ← ReplayBancada.java, DerramarEsquema.java, prova-esquema.sql,
+               compilar-e-rodar-bancada.bat, validar-esquema.bat,
+               rodar-testes-unitarios.bat, gera-checksums.ps1
+docs/        ← este documento, index.html (site), CNAME, .nojekyll
+dist/        ← README.md com o contrato do pacote (o binario nao mora aqui)
+raiz         ← README.md (loja), BUILD.md (tecnica), LICENSE (MIT), .gitignore
+```
+
+Regra de dependendencia que da longevidade ao projeto: `dominio` e `dados` **nao conhecem
+Android**. Por isso as esteiras de prova rodam em `javac`/`java` e SQLite de escritorio, em
+segundos, sem SDK, sem emulador, sem Gradle — e continuarao rodando quando o Gradle quebrar.
+
+Medido nesta maquina em 28/11/2026 (reexecutado hoje, depois dos arquivos de site e loja):
+
+| Instrumento | Resultado |
+|---|---|
+| `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE`, exit 0 (compilado com `--release 8`) |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (21 tests)` em 0,157 s → `PORTAO VERDE`, exit 0 — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (13) + `SintoniaRssiTest` (8) |
+| `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas`, exit 0 |
+| `ferramentas\gera-checksums.ps1` | `[ok] 1 arquivo(s)` contra arquivos reais + manifesto relido por `sha256sum -c` (`OK`) e por `certutil` (mesmos 64 caracteres); contra `dist/` de hoje: `[NADA]` com exit 1 (secao 13) |
+
+Um defeito real de dominio foi achado por essa bancada e corrigido: a tela de sintonia
+**fabricava** a margem minima de 6 dB (`Math.min(p90Fora, rssiEntrada - 6)`), o que deixava
+`utilizavel` verdadeiro sempre — ou seja, uma instalacao ruim poderia ser salva com um numero
+bonito. Hoje a sugestao devolve as nuvens como foram medidas e recusa (`SintoniaRssi.java:70-93`,
+com guarda de regressao em `SintoniaRssiTest.recusaQuandosAsPosicoesTemOMesmoSinal` e no caso S
+do replay).
+
+## 5. Regras de entrada, saida e histerese (parametrizacao real)
+
+Julgador por (tag, zona): Schmitt trigger de RSSI com votos em janela de tempo.
+
+| Parametro | Default da casa | O que protege |
+|---|---|---|
+| `rssi_entrada` / `rssi_saida` | -68 / -84 dBm (salao) | banda de 16 dB; **CHECK no banco exige margem ≥ 6 dB** e `rssi_saida < rssi_entrada` |
+| `rssi_piso` | -95 dBm | amostra abaixo disso vira RUIDO, nao voto FORA |
+| `votos_entrada` + `janela_entrada_ms` | 3 em 6 s | entrada rapida sem confirmar passante |
+| `votos_saida` + `janela_saida_ms` | 2 em 16 s | **oscilacao momentanea nao marca saida falsa** (caso A do replay) |
+| `janela_perda_ms` | 45 s (sempre > saida) | silencio vira PERDA, nunca saida inventada (caso C) |
+| `janela_voto_ms` | 20 s | teto da janela de votos |
+| `fechamento_inferido` / `janela_inferido_ms` | **0 (desligado)** / 600 s | se ligado, a saida vira `INFERIDA`, rotulada, **fora da media** (caso D) |
+| `teto_sessao_ms` | 3 h | acima disso, revisao humana, nao fechamento automatico |
+| `tolerancia_emenda_ms` | 45 s | reentrada emenda a mesma visita, nao abre segunda (caso E) |
+| `atraso_maximo_aceito_de_amostra_ms` | (PoliticaSessao) | varredura em lote antiga nao corrompe a janela |
+| catalogo de tags | sem cadastro → **leitura avulsa**, nao vira visita | tag solta no salao nao inventa cliente (caso L) |
+
+Dois relogios, sempre gravados: `instante_captura` (governa as janelas fisicas de voto) e
+`instante_recebimento` (governa perda de observacao, porque o Android entrega em lote).
+
+## 6. Estrategia de deteccao BLE / Wi-Fi
+
+- **Tag BLE por objeto** (mesa, comanda, pulseira credenciada, cartao), servico UUID propio,
+  sem MAC de pessoa no caminho. A ancora de AREA e o que da o "estar no salao"; os PONTOS fatiam.
+- **`DeduplicadorLeituras`** na porta de entrada: ordena por instante de captura e derruba eco
+  por `(tag, zona, leitor)`; **leitores diferentes sao provas independentes e nao sao
+  deduplicados** (caso G: 10 ecos caidos, dois leitores com 0 duplicatas).
+- **Varredura em foreground service** com tipos de servico corretos e permissas por API
+  (`BLUETOOTH_SCAN` com `neverForLocation` onde vale, localizacao quando o fabricante exige);
+  nada de servico invisivel.
+- **Wi-Fi**: modo `nosso` (telemetria dos nossos proprios pontos de acesso / app de equipe) e
+  vizinhos **desligado por padrao**; vira apenas contagem agregada se um dia for ligado, nunca
+  identidade.
+- **Fallback manual sempre disponivel**: o operador marca entrada/saida. O registro fica com
+  `confianca = MANUAL` e entra na conta sem fingir que foi radio.
+
+## 7. Modelo de dados local (SQLite)
+
+Onze tabelas (`EsquemaBanco`, v1, provadas contra SQLite de escritorio):
+
+`zona`, `tag`, `sessao`, `segmento`, `transicao`, `leitura`, `alerta`, `regra_alerta`,
+`periodo`, `inventario_amostra`, `config`.
+
+Cinco visoes que sao, na pratica, as telas em SQL: `v_ocupacao_atual`, `v_resumo_turno`,
+`v_arquivo_sessoes`, `v_segmentos` (a equacao 4.5 em forma de tabela), `v_revisao`.
+
+Decisoes gravadas no DDL, nao em conversa:
+
+1. **Prova e append-only**: `transicao` e `sessao` nao se apagam; apagar uma delas apaga a
+   capacidade de explicar um numero ao gestor.
+2. **`leitura` e bufe circular** com retencao explicita (`retencao_leituras_dias = 30`,
+   `retencao_amostas_dias = 180`). Radio cru nao conta historia.
+3. **Nenhum nome de pessoa em lugar nenhum.** Chaves do mundo fisico: tag, mesa, comanda,
+   cartao, pulseira. O `CHECK` de `tag.unidade` recusa `PESSOA` (provado no portao).
+4. **`dia_local` e `minuto_entrada` gravados no momento da escrita**, nao derivados por
+   `strftime` na consulta: fuso e horario de verao mudam, e um relatorio de 2027 precisa bater
+   com o de 2026.
+5. **Chave estrangeira com semantica separada**: `segmento` morre com a visita (CASCADE),
+   `transicao` sobrevive a ela (SET NULL) — o fato de radio fica, a chave sai. Provado.
+6. `PRAGMA foreign_keys = ON` vale **por conexao e e no-op dentro de transacao**: quem liga a
+   guarda e o `EcoBanco.onConfigure`, nao uma linha no meio do `onCreate`. (Achado desta
+   rodada de prova; documentado porque e o tipo de erro que so aparece em producao.)
+
+## 8. A dupla na interface: Gaspar ancora, Eco responde
+
+A casa tem um mascote de infraestrutura — o **Gaspar** — e o nome deste produto pede um
+companheiro: o **Eco** (*èco*, o retorno do sinal). A decisao registrada aqui e a de que **os
+dois nao disputam o mesmo canal**.
+
+| | Gaspar | Eco |
+|---|---|---|
+| O que representa | **O sistema esta funcionando?** — LAN/BLE/varredura/banco/servico em primeiro plano | **O que o sistema esta vendo?** — fluxo, ocupacao e tempo de residencia por setor |
+| Visual | contorno **verde-limao suave e semitransparente**, estavel, sem animacao continua | silhueta serena/atenta de **eco visual**: ondas e arcos concentricos sutis saindo do retorno, com um toque italiano (linhas depuradas, nada cartunesco) |
+| Muda de cor por lotacao? | **Nao, nunca** | **Sim, implicitamente** (secao 9) |
+| Muda de cor por saude do radio? | Sim | Nao |
+| Onde aparece | cabecalho do painel e tela de configuracao (estado de infraestrutura) | cabecalho do painel, cartao de cada setor e tela de sintonia RSSI |
+
+**Por que a separacao e obrigatoria, e nao escolha estetica:** se o Gaspar tambem ficasse
+vermelho com lotacao, uma queda de varredura (radio mudo, todas as sessoes virando PERDA)
+pintaria o local de verde-calmo exatamente no momento em que a leitura esta mais falsa. Sao dois
+canais ortogonais: **Gaspar diz se pode confiar no numero; Eco diz o que o numero mostra.**
+Nenhum dos dois pode ser pintado pelo outro, e nenhuma tela pode "amassar" os dois num unico
+icone.
+
+Estados do Gaspar (canal de infraestrutura, sem cor de fluxo):
+
+| Estado | Quando | Forma |
+|---|---|---|
+| `OPERANDO` | varredura ativa, banco sano, servico em primeiro plano vivo | contorno verde-limao suave, estatico |
+| `SEM_VARREDURA` | permissao negada, Bluetooth desligado, servico parado | cinza + traco do contorno interrompido |
+| `BANCADA` | app em modo de teste/sintonia | verde-limao com os arcos do Eco em modo bruto (numeros na tela) |
+| `ECONOMIA` | `modo_ultra_economia = 1` | mesma forma, alpha reduzido; nenhuma animacao |
+
+Estados do Eco (canal de fluxo): quatro — verde, amarelo, vermelho e **neutro de qualidade**
+(secao 9.2). A forma da silhueta **nao muda entre cores**: o que muda e o matiz, o ritmo dos
+arcos e a legenda numerica. Uma silhueta que se contorce a cada estado seria o "alarme estridente"
+que a casa recusa.
+
+Contrato visual para implementacao (onda 5):
+
+- **Cor nao existe em codigo Java.** Tokens em `android/src/main/res/values/eco_semantica.xml`
+  (`eco_verde`, `eco_amarelo`, `eco_vermelho`, `eco_neutro_qualidade`, `gaspar_limao`,
+  `gaspar_alpha`), com o matiz escolhido para **contraste minimo 3:1 contra o fundo** no par
+  icone/fundo (WCAG 1.4.11, componente nao-textual).
+- Vetor (`VectorDrawable`) em `res/drawable`, **sem bitmap**: a silhueta precisa continuar nitida
+  em tela de 5 polegadas de mesa de bar e num monitor de banca a 5 metros.
+- Animacao: **maximo uma propriedade animada** (opacidade/deslocamento dos arcos), 1 ciclo lento,
+  respeitando `movimento reduzido` (`PreferenceManager`/`Settings.Global.ANIMATOR_DURATION_SCALE`)
+  e congelando em `modo_ultra_economia`.
+- **Nao intrusivo** (regra da casa para elemento flutuante): o Eco mora na margem, nao cobre
+  conteudo operacional, `pointer-events none`, `aria-hidden` com um **equivalente textual**
+  ("Pista: 92% da capacidade, 1 mesa 38% acima do limite") para TalkBack e para quem esta do
+  outro lado da sala por videochamada.
+- Impressao e captura de tela de relatorio: o Eco sai como silhueta monocromaticia rotulada, nao
+  como mancha de cor (folheto impresso em preto e branco nao pode mentir).
+
+**Fora da dupla, e sem depender dela: a linha CaraCore CSO.** Gaspar e Eco sao os dois canais de uma
+mesma tela; **CSO Gestao de Frotas** e **CSO Gestao de Transportes** sao outras duas frentes da casa,
+com outro objeto — veiculo, carga e a prova operacional por tras do documento. O registro que vale
+para quem implementa e curto e obrigatorio: **nenhuma tela, chave de `config`, permissao, intent ou
+canal de atualizacao do Eco pode exigir contratacao de CSO ou de Gaspar**, e nada do que o CSO oferece
+hoje inclui o Eco. A vitrine documenta as frases-fonte e o status medidos (secao 12.8), e a caixa V-41
+e o portao dessa independencia.
+
+## 9. Semantica implicita de cores (verde / amarelo / vermelho)
+
+**A cor e uma saida do motor, nao um controle.** Nao existe em nenhuma tela, intent, API local
+ou chave de `config` um botao "pintar o Eco". O que existe e uma funcao pura do estado medido —
+proposta de implementacao: `CorEco.de(NivelAlerta nivelFluxo, boolean radioConfiavel)`, em
+`ui/`, com a tabela abaixo testada por JUnit.
+
+### 9.1 Como a cor e computada
+
+Duas fracoes por setor, ambas ja produzidas pelo dominio que existe hoje:
+
+```
+f_fluxo(setor) = max sobre as visitas abertas de (duracaoMs(agora) / limiteVigente(visita, agora))
+f_ocup(setor)  = presentes(agora) / capacidadeDeLugares(periodoVigente)
+
+nivelFluxo = mais_severo( NivelAlerta.de(f_fluxo), NivelAlerta.de(f_ocup) )
+cor        = tabela(nivelFluxo)   # e o Gaspar quem diz se o nivel merece confianca
+```
+
+`limiteVigente` vem de `PeriodoOperacao.limiteResidenciaMs()` (turno do almoco, do jantar, ou
+janela do show) e, fora de qualquer janela cadastrada, do teto da zona limitado por
+`limiteForaDeTurnoMs` — exatamente como `AvaliadorAlerta.limiteVigente()` ja faz. Ou seja: **a
+cor nao inventa regra nova; ela pinta o veredito que o motor ja emite.**
+
+| Cor | Condicao medida | Significado operacional |
+|---|---|---|
+| **Verde** | `max(f_fluxo, f_ocup) < 0,80` | fluxo e residencia dentro da faixa esperada no setor |
+| **Amarelo** | `0,80 ≤ max(f_fluxo, f_ocup) < 1,00` (`NivelAlerta.AVISO`) | **pre-alarme**: aproximando do limite configurado. Acao preventiva (girar mesa, abrir fila, abrir saida lateral) para nao formar gargalo |
+| **Vermelho** | `max(f_fluxo, f_ocup) ≥ 1,00` (`CRITICO`); `≥ 1,30` (`EXTREMO`) e o mesmo vermelho, com a legenda "muito acima do limite" | **limiar critico** de lotacao ou residencia excedida. Apoia resposta rapida de seguranca e mitigacao de risco |
+| **Neutro de qualidade** | `NivelAlerta.REVISAO`, ou `radioConfiavel = false` | o numero nao esta pronto para ser lido: pedir confirmacao humana. **Nao e vermelho** |
+
+Limiares 80/100/130 % sao os de `NivelAlerta` (`AVISO`/`CRITICO`/`EXTREMO`) e os padroes gravados
+em `regra_alerta` — editaveis na tela de configuracao, por setor, sem rebuild.
+
+### 9.2 Porque o "vermelho" e so para risco fisico
+
+`NivelAlerta.REVISAO` e, hoje, o nivel **mais severo** em `ordenacao()` — porque mede urgencia de
+decisao humana, nao de seguranca fisica. Se a cor usasse `ordenacao()` sem tratamento, **o setor
+mais mal observado ficaria vermelho** e a equipe sairia correndo para um problema que e do
+instrumento. Decisao registrada: `CorEco` trata `REVISAO` e "radio nao confiavel" como o quarto
+estado neutro, e o vermelho fica reservado a lotacao/tempo. Consequencia exigida: o neutro de
+qualidade **nunca** pode ser exibido como verde ("sem noticia boa noticia").
+
+### 9.3 Anti-piscada: a mesma disciplina da histerese de sinal, agora na cor
+
+Mudar cor a cada amostra seria o alarme estridente em forma visual. Regras:
+
+1. A cor so e reavaliada no **tique do motor** (`inspecionarTempo` / `inventarioAmostrado`),
+   nunca em cima de uma amostra de radio isolada — e assim que o `AvaliadorAlerta` ja funciona.
+2. **Dwell de estado**: a cor muda depois de 2 ciclos consecutivos de amostragem no mesmo nivel
+   (default `amostragem_inventario_ms = 30 s` → latencia maxima de mudanca ~60 s, medida e
+   declarada na propria legenda "atualizado ha 40 s").
+3. `silencioAposDisparoMs` por regra continua governando **som/vibracao**; a cor **jamais**
+   depende de som, e som jamais e automatico pela cor (secao 10.5).
+4. Descida de nivel (vermelho → verde) segue o mesmo dwell: ninguem mereceria um "resolveu" que
+   o ruido do salao ainda nao confirmou.
+
+### 9.4 Granularidade
+
+- Por **setor**: cada cartao de zona tem seu Eco proprio (e seu Gaspar de infraestrutura no
+  cabecalho, unico).
+- **Eco global** do cabecalho = o **pior** nivel dentre os setores visiveis do periodo vigente —
+  nunca media (media esconde o setor criticamente cheio atras de cinco vazios).
+- Por **janela**: o nivel e sempre relativo ao `periodo`/janela do evento em vigor; mudar de
+  janela muda o denominador, e a tela mostra o denominador junto da cor.
+
+### 9.5 Auditabilidade: a cor de amanha se recompoje de hoje
+
+A cor nunca e gravada como ordem nem como verdade: o que se grava sao os **insumos**
+(`inventario_amostra`, `sessao`, `transicao`, `alerta`). Propriedade desejada, e futura prova:
+
+> dado um instante `t` e um setor, recomputar `CorEco` a partir do arquivo SQLite reprodiz
+> exatamente a cor que a tela mostrou.
+
+Isso e o que permite responder, seis meses depois, a pergunta de um boletim de ocorrencia:
+"a que horas o camarote estava vermelho?". Passo tecnico pendente: visao derivada
+`v_eco_estado_por_zona` (inventario amostrado + regra vigente) para tornar a recomposicao uma
+consulta, nao um programa.
+
+## 10. Seguranca e legibilidade sob pressao
+
+1. **Leitura em um relance, a distancia.** O estado implicito existe para que a equipe em campo
+   saiba **qual setor precisa de alguem** sem parar para ler tabela. Em evento de alta densidade,
+   o custo de olhar numeros e alto e o de errar a prioridade e maior ainda: cor por setor reduz
+   falha operacional porque transforma tres perguntas (quantos, ha quanto tempo, contra qual
+   limite) em uma resposta posicionada.
+2. **Cor nunca e o unico canal.** Todo estado vem com (a) percentual contra o limite, (b) o nome
+   da regra que o produziu, (c) desde quando. Daltonismo, tela com brilho no minimo ao sol,
+   monitor escuro de banca e print em preto e branco sao cobertos pelos tres itens.
+3. **Vermelho com motivo.** O vermelho aponta o setor; o cartao do setor diz `SALAO_CHEIO 96/90
+   lugares` ou `CRITICO_MESA mesa 12, 108 min de 45 min`. Sem motivo, o vermelho gera corrida
+   para nada e, em tres semanas, a equipe passa a desconfiar do painel.
+4. **Falha do instrumento nunca se disfarca de tranquilidade.** Radio mudo, permissao negada,
+   servico em primeiro plano morto ou bateria em economia extrema => Gaspar cinza **e** Eco
+   neutro de qualidade. E a decisao mais importante de seguranca deste documento: o painel
+   nunca mostra "tudo verde" quando na verdade nao esta medindo.
+5. **Baixo ruido, por construcao.** A cor e muda; o som e por regra e por escolha
+   (`som_alertas_ligado`, `RegraAlerta.som`), com silencio apos disparo. Uma area critica
+   silenciosa permite conversa no salao — que em evento e condicao de seguranca, nao conforto.
+6 **Latencia declarada.** A cor atrasa ate 1 ciclo de amostragem (~30 s; dwell ate ~60 s). Isso e
+   dito na tela, nao escondido, porque um vermelho que chega "na hora exata" seria uma promessa
+   que o radio Android nao cumpre.
+7. **Sem culpa, sem vigilancia de pessoa.** O vermelho nao aponta para alguem: aponta para um
+   setor e para uma faixa de tempo. Mesa/comanda/pulseira viram numero de objeto. O discurso da
+   ferramenta para a equipe e "girar a mesa / abrir saida", nunca "fulano esta ha muito tempo".
+
+## 11. Privacidade e LGPD por design (recorte do produto)
+
+- **Base legal e finalidade unica**: gestao de capacidade e tempo de permanencia em area
+  controlada, com credencial opt-in. Nao e marketing, nao e perfil de pessoa.
+- **Minimizacao**: identificadores de objeto; nenhum nome, CPF, foto, celular ou MAC de pessoa.
+- **Nao-coleta**: sem escuta de anuncios de terceiros (`ScanFilter` por UUID propio); telemetria
+  de vizinhos desligada por padrao e, se ligada, agregado sem identidade.
+- **Retencao**: `leitura` 30 dias (bufe circular), amostras 180 dias; visita e transicao ficam
+  enquanto o gestor quiser o relatorio, e sao anonimas por construcao.
+- **Localidade**: nada sai do celular, a nao ser que o gestor exporte. LAN e opcional. Sem
+  telemetria do fabricante, sem analytics no APK.
+- **Transparencia no local**: aviso de entrada, informacao no ingresso/regulamento e canal de
+  suporte da casa para o titular; descarte da pulseira encerra a serie do objeto.
+
+## 12. Site estatico: `eco.caracore.com.br`
+
+O site do produto e a primeira superficie da casa que fala do Eco para quem nao
+le codigo. Ele e publicado pelo GitHub Pages a partir da pasta `docs` da `master`,
+entao o proprio site e um artefato versionado junto com o codigo — o que obriga
+a pagina a mentir menos: se ela diz "sem nuvem obrigatoria", ela mesma tem de
+funcionar sem servidor de terceiros.
+
+Superficies criadas em 28/11/2026 (nada foi publicado; nada foi comitado):
+
+| Arquivo | O que e | Prova de hoje |
+|---|---|---|
+| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento; 433 linhas; 25.765 bytes; `lang="pt-BR"`, `charset="utf-8"`; recontado hoje depois da secao `#cso` |
+| `docs/CNAME` | `eco.caracore.com.br` em uma linha | formato da casa (mesmo arquivo existe em `caracore-site`, `pdv-releases`, `ink-releases`, `hub-releases`) |
+| `docs/.nojekyll` | desliga o processador Jekyll do Pages | presente nos cinco repositorios de superficie citados acima |
+
+### 12.1 Pagina sem nenhum servidor de terceiros (decisao, com o motivo)
+
+A pagina carrega **zero** recurso externo: sem CDN de CSS, sem framework, sem
+fonte do Google, sem icone de terceiros, sem analitica. Medido no proprio
+arquivo: 10 URLs distintas em `href` de `<a>` (11 ocorrencias, porque o Gaspar
+aparece duas vezes), todas de saida para conteudo, suporte ou vizinhanca da casa, e **0** recurso
+em `src` ou `link rel=stylesheet`. O CSS e o SVG vao dentro do arquivo; o
+resultado e uma pagina que abre do disco, copiada por e-mail, e que continua
+identica em 2036.
+
+A unica URL do arquivo que nao e saida e o `link rel="canonical"` com
+`https://eco.caracore.com.br/`. Nao quebra a regra: navegador nao baixa
+canonical, entao ele nao conta como recurso externo (V-29) nem como link que
+precisa responder (V-30). E um compromisso com o dominio — depois de publicado
+(V-37) passa a apontar para a propria pagina; hoje aponta para um endereco que
+ainda nao responde, e e isso que a secao 12.2 declara em voz alta.
+
+Isto e divergencia deliberada da pagina do Gaspar, lida sem alterar: o `index.html`
+dela puxa Tailwind por CDN, Font Awesome por CDN e Inter do Google Fonts. Nao e
+erro la — e uma pagina de vitrine comercial, com outro prazo e outro publico. Aqui
+a promessa do produto (local-first, sem nuvem obrigatoria, horizonte 2026-2036)
+precisa ser visivel na superficie: uma pagina que depende de tres servidores
+estrangeiros para existir nao pode contar a historia de que o dado nao sai do
+aparelho. Se um dia a casa quiser unificar o visual, o caminho e o contrario
+(versionar os ativos do Gaspar), nao o deste site.
+
+### 12.2 Nada e prometido antes de existir
+
+Medido hoje: `eco.caracore.com.br` devolve **000** (nao resolve — nem registro, nem
+repositorio, nem Pages); `github.com/chmulato/caracore-eco` devolve **404**. A pagina,
+por isso:
+
+- nao tem botao de download, nem link de release, nem "versao mais recente";
+- nao tem href que aponte para artefato: os 10 links externos (11 ocorrencias) sao conteudo,
+  suporte e a linha CSO, e todos devolveram **200** medidos em 28/11/2026 — `gaspar`, `cso`,
+  `cso-transp` (raiz, `disponibilidade.html` e `tecnologia.html`), `download`, `wiki`,
+  `caracore.com.br` (raiz e o TCC) e `opensource.org/license/mit`. A ancora `#virtual-tracker`
+  tambem foi conferida: o `id` existe na pagina de destino;
+- tem uma secao "Estado de hoje, para nao prometer o que nao existe" com tres
+  listas: o que ja e de pe e provado, o que ainda esta em bancada, o que ainda
+  nao existe;
+- explica, em vez de esconder, por que nao ha botao: "enquanto nao houver
+  arquivo, nao ha botao". O lugar do download, quando existir, e a release, e a
+  pagina passara a apontar para ela com o nome e o tamanho do arquivo na tela.
+
+### 12.3 A dupla na pagina, sem misturar ciclos
+
+A pagina descreve os dois canais ortogonais (secao 8) em duas fichas, cada uma
+com a sua negacao explicita: "Gaspar nunca muda de cor porque a casa esta cheia"
+e "Eco nunca muda de cor porque o Bluetooth esta mudo". O link cruzado leva ao
+site do Gaspar com o rotulo de que sao **dois aplicativos**, com instalar
+separado e releases separadas, e a frase de que o Eco nunca e oferecido pelo
+canal de atualizacao do Gaspar aparece duas vezes (ficha e rodape). O contrato
+de canais do Gaspar (memoria da casa: o gateway serve a release mais nova da
+linha dele) nao e tocado por este site.
+
+### 12.4 Semaforo na pagina: quatro estados, nenhum so cor
+
+Verde ●, amarelo ▲, vermelho ■ e **cinza ◌** (o estado de qualidade da secao 9.1:
+"o instrumento nao sabe") estao na pagina com simbolo e nome, entao a leitura nao
+depende de cor. `@media print` passa tudo para preto e branco com borda de
+1 pixel e esconde a marca; movimento so existe sob `prefers-reduced-motion:
+no-preference` e so anima **uma** propriedade (a opacidade do terceiro arco, o
+retorno do *èco*).
+
+### 12.5 Contraste medido — e o defeito que a medicao pegou
+
+Calculado pela formula de luminancia relativa da WCAG, hoje, nos pares da pagina:
+
+| Par | Razao | Piso | Situacao |
+|---|---|---|---|
+| texto corpo `#1F2933` sobre `#FBFAF7` | 14,14:1 | 4,5 | OK |
+| texto suave `#4A5763` sobre `#FBFAF7` | 7,10:1 | 4,5 | OK |
+| link `#0B5C3B` sobre o papel | 7,71:1 | 4,5 | OK |
+| botao branco sobre `#0B5C3B` | 8,05:1 | 4,5 | OK |
+| chips de estado (verde/amarelo/vermelho/cinza) sobre o cartao | 4,24 a 5,62:1 | 3,0 | OK |
+| arco do Eco `#C2CBD4` sobre a chapa `#232B33` | 8,73:1 | 3,0 | OK |
+| contorno do Gaspar `#A9D93B` a 0,80 sobre a chapa | 6,09:1 | 3,0 | OK |
+| **contorno do Gaspar `#A9D93B` a 0,62 sobre o papel** | **1,34:1** | 3,0 | **reprovado e corrigido** |
+
+A primeira versao punha o limao suave, semitransparente, direto sobre o papel
+claro: ficou invisivel nos numeros (1,34:1). A correcao nao foi escurecer o
+limao — o "verde-limao suave e semitransparente" e o pedido do dono e a
+identidade do Gaspar. Foi colocar a marca sobre uma chapa escura
+(`#232B33`), onde o mesmo limao a 0,80 da 6,09:1 e o arco claro do Eco da
+8,73:1. Ficou assim por escrito para a onda 5: **o token semantico do app
+(`eco_semantica.xml`) ainda sera medido no fundo real das telas** (V-24); o que
+esta tabelado aqui e a pagina, nao o aplicativo.
+
+### 12.6 Arte ainda e marcador
+
+O desenho da marca e geometria (contorno arredondado para o Gaspar, tres arcos
+concetricos para o Eco), e a pagina diz isso em uma linha abaixo da marca: a
+arte definitiva da dupla e decisao do dono (secao 16, item 2). Publicar um
+fantasminha inventado como se fosse a identidade aprovada seria a mesma falta
+de honestidade de um botao de download sem arquivo.
+
+### 12.7 O que ainda nao foi verificado nesta superficie
+
+- **Render visual.** Medido em navegador real em 28/11/2026 (secao 12.9): a pagina
+  abre, os cartoes aparecem, a ficha escura da dupla renderiza, os selos de status
+  tem as cores previstas e a arvore de acessibilidade esta correta. O painel desta
+  maquina abriu com viewport de **463 x 385 px**, entao o que foi visto e o layout
+  estreito; o layout largo (≥ 640 px, duas colunas), a impressao em PDF e o TalkBack
+  do celular ficaram para a V-46.
+- **Publicacao.** Os quatro passos (criar o repo, apontar o Pages para
+  `master` + `/docs`, registrar o DNS, conferir o 200 servido) estao no
+  `BUILD.md`, secao 8, e **nenhum** deles foi executado: nada de push, tag,
+  release ou mudanca de registro neste ciclo.
+
+### 12.8 Linha CaraCore CSO na vitrine (o que foi lido, nao o que foi inventado)
+
+A pagina ganhou a secao `#cso`: dois cartoes, um por frente da linha, com o objeto de cada uma e o
+status. Os rotulos **nao sao nossos** — sao os que a casa publica, lidos hoje:
+
+| Frente | O que a superficie publica da casa diz (28/11/2026) | O que a vitrine do Eco escreve |
+|---|---|---|
+| **CSO Gestao de Frotas** | `download.caracore.com.br`: "Gestao de frota **em producao**: auditoria operacional com placa unica e historico por veiculo..." e "Nao emite nota fiscal e nao e rastreador"; `disponibilidade.html`: "Frotas Web — disponivel agora" | selo `●  Disponivel · em producao`, o objeto (inventario, abastecimento, manutencao, qualidade operacional) e a ressalva do que **nao** faz, repetida com as palavras da pagina do CSO |
+| **CSO Gestao de Transportes** | `disponibilidade.html`: "Em desenvolvimento — Transportes com Virtual Tracker — alvo 08/11/2028 · Nao ha download publico agora · O botao abaixo fica desativado de proposito ate la"; raiz do `cso-transp`: "Duas aplicacoes CSO, nao um terceiro produto... A data nao libera entrega automatica. Contratar a Frotas hoje nao inclui Transportes nem Virtual Tracker"; catalogo da central: "CSO Transportes · Em desenvolvimento · 08/11/2028" | selo `○  Em desenvolvimento · alvo 08/11/2028`, sem prometer arquivo, sem prometer data propria e sem insinuar que contratar Frotas traz Transportes junto |
+
+**As tres decisoes do dono desta rodada (28/11/2026), cada uma com a medicao que a motivou:**
+
+1. **Copiar o rotulo do CSO, e nao o termo interno de canal.** A diretriz de trabalho pedia
+   "pre-lancamento / Release Candidate". Varridas as superficies publicas da linha (raiz do `cso`,
+   raiz do `cso-transp`, `disponibilidade.html`, `tecnologia.html` e a Central de downloads), a
+   expressao "Release Candidate" **nao aparece em nenhuma delas** — o vocabulario RC da casa esta
+   hoje no Hub ("Beta (RC)"). Publicar "Release Candidate" no Eco seria escrever, para o mesmo
+   produto, um status diferente do que o visitante ve no clique seguinte. Fica o texto do CSO.
+2. **Nomes longos de gestao** — "CaraCore CSO Gestao de Frotas" e "CaraCore CSO Gestao de
+   Transportes", que sao os nomes com que a propria pagina de Disponibilidade do CSO se apresenta
+   ("A Gestao de Frotas abre no navegador..."; "o desktop de Transportes depende da homologacao").
+   Os rotulos com botao ("Frotas Web", "Transportes com Virtual Tracker") continuam no texto, como
+   nome da superficie onde moram.
+3. **A Central de downloads como caminho de entrega.** O bloco open-source da pagina agora aponta
+   para `download.caracore.com.br` (200), onde a casa ja publica "versao, SHA-256 e ressalva antes
+   do download", e diz em voz alta que **a central ainda nao lista o Eco** — medido: zero ocorrencias
+   da palavra isolada "eco" no HTML da central (pagina de 24.463 bytes). A regra da casa ("o botao so
+   aparece junto do arquivo") fica espelhada na vitrine, e o link de download so entra com o pacote.
+
+Fica registrada uma divergencia de vocabulario, porque ela toca superficie: a diretriz escreveu
+"Checker virtual"; todas as paginas publicas da linha escrevem **Virtual Tracker** (com marca de
+produto em uma das ocorrencias), definido como a capacidade de integracao e localizacao pelo celular
+do motorista dentro do Transportes, nao um produto separado. A vitrine usa o nome publicado. Trocar
+para "checker virtual" e pedido proprio e toca os dois cartoes e a frase de tecnologia.
+
+O que a vitrine **nao** afirma: que o Eco faz parte do CSO, que existe bundle, que o Transportes tem
+arquivo hoje, ou que a data 08/11/2028 seja promessa de entrega — a propria pagina do CSO diz que "a
+data nao libera entrega automatica". As caixas V-39..V-45 amarram essas frases a prova.
+
+### 12.9 O que o navegador mostrou (28/11/2026)
+
+A pagina foi aberta no navegador embutido desta maquina (`file:///D:/onedrive/dev/caracore-eco/docs/index.html`)
+e tudo abaixo foi lido dela mesma, nao do arquivo. O painel abriu com **viewport de 463 x 385 px**
+(`innerWidth` 464, `devicePixelRatio` 1,14) e nao existe operacao no navegador desta casa para
+alargar: `resize_page`, `set_device_metrics_override`, `emulate_media` e `print_to_pdf` devolveram
+`Unsupported in-app browser operation`, e `Control+-` (zoom) nao mudou o viewport medido.
+
+| O que foi medido | Resultado no navegador |
+|---|---|
+| Carga | `readyState = complete`, titulo correto, `lang="pt-BR"`, altura do documento 10.447 px |
+| Secoes | 10 `<section>` com id, incluindo a nova `#cso`; 1 `h1` e 10 `h2` |
+| Recursos externos | `performance.getEntriesByType('resource')` = **0**; `document.styleSheets` sem nenhuma folha externa; `document.fonts` = 0; nenhuma imagem fora; 0 tag `<script>` |
+| Links de saida | 11 `href` em `<a>` (10 distintas) + 1 `rel=canonical` que o navegador nao baixa |
+| Selos de status | texto computado `rgb(46,125,50)` e `rgb(95,107,116)` sobre `rgb(255,255,255)`: **5,13:1** e **5,47:1** (mesmos numeros da formula da secao 12.5); a borda da pilula e `rgb(220,215,203)` = **1,44:1**, decorativa |
+| Acessibilidade | arvore com 211 nos; os glifos ●/○ dos selos estao `aria-hidden="true"` e a arvore devolve so as palavras; a FAQ nova aparece como `DisclosureTriangle ... expandable focusable`; link "Ir para o conteudo" presente |
+| Interacao real (clique, nao script) | clique no indice levou a `location.hash = "#cso"` com a secao no topo; clique na FAQ nova abriu a resposta (`open = true`) |
+| Media queries parseadas | `(min-width: 640px) => .dupla`, `(min-width: 700px) => .semaforo`, `(min-width: 640px) => .cso`, `(prefers-reduced-motion: no-preference) => .onda { animation ... }`, `print => 5 regras` |
+| Animacao | um unico elemento animado na pagina inteira: `.onda` (o arco do retorno) |
+
+Capturas gravadas em `out\validacao\2026-11-28\` (pasta barrada pelo `.gitignore`: as imagens ficam
+nesta maquina, nao no repositorio; versionar e pedido proprio do dono):
+
+| Arquivo | Pixels | SHA-256 (16 primeiros) |
+|---|---|---|
+| `pagina-inteira-463px.png` | 512 x 11.910 | `74c5a5efa9cdb509` |
+| `secao-cso-463px.png` | 512 x 1.801 | `1d0929abf012fedf` |
+| `secao-estado-463px.png` | 512 x 848 | `ada34e1fbfa4aafb` |
+| `bloco-central-downloads-463px.png` | 512 x 405 | `97e9b5a94026fb3a` |
+| `faq-cso-aberta-463px.png` | 512 x 439 | `28fe0ac960ca7dae` |
+| `topo-marca-463px.png` | 512 x 662 | `13c4325e8c0dae9f` |
+
+Um achado da impressao, declarado e nao escondido: a regra `print` pinta de preto as bordas de
+`.cartao, .estado, .etapa, .regras, details, pre` — e os selos novos (`.selo-status`) **nao estao
+nessa lista**. No papel, a pilula de status perde o contorno (fica em `1,44:1` sobre branco) e o
+texto continua na cor da tela. Nao ha perda de informacao, porque o status vai na palavra e a palavra
+imprime legivel; e um defeito de acabamento. O contorno e de uma linha nos CSS, e a prova de que
+mexeu e reimprimir a pagina em PDF. Ficou na V-46 junto do que o painel estreito nao alcancou.
+
+## 13. Loja open-source do `.apk`
+
+"Loja open-source" aqui tem quatro obrigacoes, e cada uma tem prova ou esta
+declarada como ausente:
+
+1. **da para compilar e provar sem celular** — os quatro instrumentos da secao 4;
+2. **da para saber o que o pacote e** — nome versionado, licenca, permissoes
+   (permissoes ainda nao: o manifesto nasce na onda 4);
+3. **da para conferir que o arquivo e aquele** — SHA-256 + impressao digital do
+   certificado publicados juntos do primeiro pacote;
+4. **nada e prometido antes de existir** — nem botao, nem manifesto de favor.
+
+### 13.1 Superficies escritas hoje
+
+| Arquivo | Papel | Prova |
+|---|---|---|
+| `LICENSE` | MIT, copyright 2026 Cara Core Informatica | ASCII, texto padrao do MIT sem corte |
+| `README.md` | leitura de loja (o que e, o semaforo, a dupla, LGPD, o que nao existe) | licenca dita aqui; sem numero inventado |
+| `BUILD.md` | metade tecnica: pre-requisitos, 4 instrumentos, licenca, assinatura, distribuicao, publicacao, convencoes | cada comando da tabela foi executado hoje nesta maquina |
+| `dist/README.md` | contrato do artefato: nomes, formato do manifesto, como conferir em 3 sistemas | cadeia provada com arquivo real (13.4) |
+| `.gitignore` | guardas de segredo, bancada, build e binario | prova em repositorio descartavel (13.5) |
+| `ferramentas/gera-checksums.ps1` | soma SHA-256 dos baixaveis | executado hoje: `[ok]` / `[NADA]` |
+
+### 13.2 Licenca escolhida, datada e reversivel
+
+**MIT** (28/11/2026). Motivo: e o padrao de menor atrito para codigo aberto que
+pode entrar em produto comercial, e e aceita pelos catalogos de app aberto — a
+casa nao quer uma licenca que impeca o proprio cliente de embutir o motor.
+Trocar e reversivel **enquanto nao houver release** e toca cinco superficies:
+`LICENSE`, a secao "Licenca" do `README.md`, o rodape de `docs/index.html`, a
+secao 5 do `BUILD.md` e o catalogo de suporte da casa (este ultimo ainda nao
+existe, entao a contagem hoje e 4 de 5). Depois do primeiro pacote publicado,
+mudar a licenca e decisao nova — quem baixou sob MIT continua sob MIT.
+
+### 13.3 Contrato do artefato, e por que o binario nao entra no repo
+
+`dist/` guarda **o contrato**, nao o pacote:
+
+- `caracore-eco-<versao>.apk` — nome do arquivo quando existir;
+- `SHA256SUMS.txt` — uma linha por baixavel: 64 caracteres, dois espacos, nome,
+  LF, UTF-8 sem BOM (formato do `sha256sum -c`, para o manifesto valer nos dois
+  sistemas);
+- `CERT-FINGERPRINT.txt` — impressao digital SHA-256 do certificado;
+- `README.md` — o contrato.
+
+O `.apk` mora na **release**, nao no git: binario em repositorio cresce para
+sempre, e a casa ja separa codigo (repo de produto) de pacote (linhas
+`*-releases`). A distribicao pelo Pages (`docs/downloads/*.apk`) fica como
+alternativa nao escolhida: um binario de dezenas de MB servido de pagina
+estatica e o pior dos dois mundos. Registrar o contrario hoje seria hipoteca.
+
+### 13.4 Cadeia de conferencia provada com arquivo real
+
+Sem APK do Eco, a cadeia foi provada (28/11/2026) contra um pacote Android real
+e assinado de outra linha da casa, lido **sem mover e sem modificar**:
+
+```
+certutil -hashfile <apk> SHA256   -> 4fe511ad...459fc2c3
+Get-FileHash -Algorithm SHA256    -> 4fe511ad...459fc2c3   (bate, caractere a caractere)
+sha256sum -c SHA256SUMS.txt       -> OK (exit 0)
+apksigner verify --print-certs    -> Signer #1 certificate SHA-256 digest: 27ffb666...50c97c90
+                                     CN = Android Debug
+```
+
+Tres coisas que a medicao ensinou - e cada uma corrigiu o texto que eu tinha
+escrito antes de medir:
+
+- **o certificado denuncia pacote de bancada**: `CN=Android Debug` esta na saida
+  antes de instalar qualquer coisa. E por isso que `CERT-FINGERPRINT.txt` nasce
+  junto do primeiro `.apk`, nao depois.
+- **`apkanalyzer apk signature --print-certs` nao existe** na versao instalada
+  (respondeu `Verb must be one of: summary, file-size, download-size, features,
+  compare`). O instrumento da linha e `apksigner.bat`, que **nao esta no PATH**:
+  a doc precisa do caminho completo, e nao do nome solto que eu tinha escrito.
+- **um fixture de mentira prova o formato, nao o conteudo**: a soma do Eco ainda
+  nao foi feita sobre um `.apk` do Eco. O que esta provado e a ferramenta e o
+  formato do manifesto.
+
+E o defeito real que a primeira execucao do `gera-checksums.ps1` mostrou antes
+de qualquer documento ser fechado: a versao inicial somava **qualquer** arquivo
+da pasta e gerou um `dist/SHA256SUMS.txt` cujo unico conteudo era o proprio
+`README.md` — um manifesto dizendo "ha algo para baixar" quando nao ha. Foi
+apagado, a regra passou a `*.apk` com padrao ajustavel, e os dois caminhos foram
+re-medidos: `[ok] 1 arquivo(s)` no fixture e `[NADA]` com exit 1 em `dist/`.
+
+### 13.5 Guarda do `.gitignore` provada
+
+Montado um repositorio descartavel **fora** deste projeto, com este `.gitignore`
+e arquivos de nome-armadilha (`dist/caracore-eco-1.0.0.apk`,
+`android/secrets/gaspar-release.jks`, `keystore.properties`,
+`local.properties`, `out/x.class`, `ferramentas/out/prova.db`, `.log`):
+
+- entrariam no commit: `.gitignore`, `README.md`, `BUILD.md`, `LICENSE`,
+  `docs/CNAME`, `docs/index.html`, `dist/README.md`, `dist/SHA256SUMS.txt`,
+  `dist/CERT-FINGERPRINT.txt`;
+- ficaram barrados: o `.apk`, a `.jks` dentro de `secrets/`, os dois
+  `.properties`, `out/` e `ferramentas/out/`.
+
+Ou seja: nem binario, nem chave, nem lixo de bancada escapa. A prova e num repo
+espelho porque este ainda nao tem `.git` — abrir o git e pedido do dono
+(secao 15, item 8).
+
+### 13.6 Instrumento novo, dois defeitos cacados na primeira rodada
+
+`ferramentas\rodar-testes-unitarios.bat` existe porque o `BUILD.md` so pode
+oferecer um comando que roda na maquina de quem le — e o JUnit era rodado por
+comando manual meu, que nao e instrumento de ninguem. Ele descobriu as classes
+`*Test.java` no disco (sem lista escrita a mao) e usou as jars do cache local do
+Maven. Na primeira execucao ele mesmo estava errado duas vezes:
+
+1. `dir /b /s` devolve caminho absoluto, e o nome da classe nasceu como
+   `D:.onedrive.dev.caracore-eco.br.com...Test` — 2 falhas de
+   `ClassNotFoundException`. Corrigido cortando a raiz real apos o `pushd`.
+2. Pior: o script imprimia `PORTAO VERMELHO` e **sairia com 0**, porque o
+   `endlocal` vinha antes de `exit /b %CODIGO%` e a variavel ja nao existia. Um
+   portao verde mentindo sobre uma cartilha vermelha e exatamente a familia de
+   defeito contra a qual a secao 10 existe. Corrigido, e a saida hoje e
+   `OK (21 tests)` / exit 0, com o caminho de falha re-medido em vermelho / exit 1.
+
+### 13.7 O que a loja ainda nao tem (e por que nao foi feito "para preencher")
+
+- **Catalogo de app** (o `metadata/br.com.caracore.eco.yml` no formato de
+  catalogos abertos): adiado ate a escolha do canal (secao 16, item 9). Escrever
+  um arquivo que ninguem le hoje so criaria a obrigacao de mante-lo igual a
+  outras cinco superficies.
+- **CHANGELOG e versionamento**: nascem com a primeira etiqueta; nao se inventa
+  numero de versao antes do primeiro pacote (a casa tem a regra "proxima versao"
+  sem numero).
+- **Pagina de download**: so com arquivo medido (nome, tamanho, soma).
+- **Chave de liberacao do Eco**: nao existe (conferido nas pastas de chave da
+  casa, que tem a do Gaspar e nada do Eco). Criar e guardar e decisao e ato do
+  dono.
+
+## 14. Pontos de validacao — Eco Validator
+
+Pessoa/instrumento de fora do desenvolvimento, **somente leitura**: audita e prova, nao homologa
+pela leitura do codigo. Vereditos: `APROVADO` / `APROVADO COM RESSALVAS` / `REPROVADO` /
+`AGUARDANDO HOMOLOGACAO`; achados numerados `D1..Dn`; todo item precisa de comando ou artefato
+nomeado.
+
+**Ja medivel hoje (instrumento existe e roda):**
+
+| # | O que provar | Instrumento |
+|---|---|---|
+| V-01 | `dominio` nao importa Android | `grep -R "^import android" android/src/main/java/br/com/caracore/eco/dominio` vazio + compilacao `--release 8` |
+| V-02 | Oscilacao momentanea nao marca saida falsa | caso A do `ReplayBancada` + `MotorResidenciaBancadaTest.oscilacaoMomentaneaNaoMarcaSaida` |
+| V-03 | Instante de fato != instante de decisao, e a diferenca fica provada | caso B (16 s de confirmacao, `ESTREITA`) |
+| V-04 | Silencio nunca fecha visita; vira PERDA e pede humano | caso C |
+| V-05 | Fechamento inferido e opt-in, rotulado e excluido da media | caso D |
+| V-06 | Emenda nao gera segunda visita | caso E |
+| V-07 | Passante nao vira visita | caso F |
+| V-08 | Duplicata derrubada; leitores distintos viram prova | caso G |
+| V-09 | Auto-cheque de Little sem maquiagem | caso H (fator 1,0000) |
+| V-10 | Um disparo por nivel por alvo, e resolucao limpa o alvo | caso I (3 disparos em 3 h) |
+| V-11 | Equacao 4.5: soma dos segmentos = `T_res` | caso J + `v_segmentos` no portao do esquema |
+| V-12 | Tag fora do catalogo nao vira cliente | caso L |
+| V-13 | Sintonia recusa instalacao ruim em vez de fabricar margem | caso S + `SintoniaRssiTest` |
+| V-14 | Guardas fisicas no banco: histerese invertida, banda < 6 dB, perda <= saida, RSSI absurdo, `unidade = PESSOA`, saida antes da entrada | `validar-esquema.bat` |
+| V-15 | LGPD de escrita: `dia_local`/`minuto_entrada` gravados; visoes de resumo excludem `INFERIDA`/`INVALIDA` | `validar-esquema.bat` |
+| V-16 | `PRAGMA foreign_keys` por conexao (e nao dentro de transacao) | linha de aviso esperada em `out\esquema\prova-aviso.log` + `EcoBanco.onConfigure`, **quando existir** |
+| V-29 | A pagina nao chama servidor de fora: zero CSS/JS/fonte/imagem externos | contagem de recursos externos = `0` (medido 28/11): `src=` = 0, `url(` = 0, `@import` = 0. O `grep` de `http://`/`https://` em `docs/index.html` devolve 12 literais e so destes tipos: 11 `href` de `<a>` (saida para conteudo, suporte e vizinhanca da casa) + 1 `rel=canonical` (que navegador nao baixa). O rodape nao contem URL nenhuma |
+| V-30 | Todo link de saida da pagina responde | `curl -sI -o /dev/null -w "%{http_code} "` em cada `href` de `<a>`: 10 URLs distintas (11 ocorrencias), todos `200` (medido 28/11). O `rel=canonical` fica fora da contagem: nao e baixar, e hoje ainda nao resolve (V-37) |
+| V-31 | Contraste da pagina nos numeros da formula WCAG | razoes da tabela da secao 12.5 refeitas a partir dos HEX de `docs/index.html` (texto 4,5:1, nao-texto 3:1). Esta caixa listava sete valores soltos que nao correspondiam a nenhuma linha da tabela — sobra de uma paleta antiga; a lista saiu, e a tabela da secao 12.5 passa a ser a unica fonte dos numeros |
+| V-32 | A pagina nao promete o que nao existe | `grep -o 'href="[^"]*"' docs/index.html` sem nenhuma terminacao `.apk`; bloco "Estado de hoje" diz que nao ha pacote, e `ls dist/` nao tem `.apk` |
+| V-33 | O manifesto e legivel pelos dois mundos | `gera-checksums.ps1` + `sha256sum -c` (`OK`) + `certutil -hashfile` (os mesmos 64 caracteres) contra um arquivo real de bancada |
+| V-34 | Nao existe manifesto sem baixavel (anti-manifesto-falso) | `gera-checksums.ps1` em `dist/` sem `.apk` devolve `[NADA]` com saida 1; medido hoje, depois de a primeira versao do instrumento ter escrito um manifesto falso |
+| V-35 | Guarda de segredo do `.gitignore`: dry-run lista so os textos | `git add --dry-run -A` em repositorio descartavel com nomes-armadilha (`.apk`, `.jks`, `keystore.properties`, `local.properties`, `out/`); prova de 28/11 na secao 13.5 |
+| V-39 | Os dois hosts da linha CSO respondem, e a vitrine escreve o status que a pagina publica do CSO escreve | `curl -sI` em `cso`, `cso-transp`, `cso-transp/disponibilidade.html` e `cso-transp/tecnologia.html` (todos 200 em 28/11) + leitura literal das frases de `disponibilidade.html` comparada com os selos da secao `#cso` de `docs/index.html` |
+| V-40 | Nenhuma frase do Eco atribui ao CSO o que ele nao afirma | comparar paragrafo a paragrafo com as frases-fonte ("Nao emite nota fiscal e nao e rastreador", "Nao ha download publico agora", "Contratar a Frotas hoje nao inclui Transportes nem Virtual Tracker", "a data nao libera entrega automatica") |
+| V-41 | Independencia real: o Eco nao exige CSO nem Gaspar para operar | texto da secao "O Eco funciona sozinho" +, quando houver app, revisao de codigo: nenhuma checagem de licenciamento ou contratacao cruzada em `config`, permissao, intent ou canal de atualizacao |
+| V-42 | A Central de downloads ainda nao lista o Eco, e a pagina diz isso | `curl -s -o /dev/null -w "%{http_code}" https://download.caracore.com.br/` = 200 + contagem da palavra isolada "eco" no HTML da central = 0 (medido 28/11) |
+| V-43 | Contraste dos selos de status novos | conta WCAG refeita a partir dos HEX da pagina: verde `#2E7D32` sobre o cartao branco = **5,13:1**; neutro `#5F6B74` sobre branco = **5,47:1**. Recontado no navegador em 28/11 a partir do estilo computado: mesmos **5,13** e **5,47**, e a borda da pilula e a `--linha` decorativa (`rgb(220,215,203)`, **1,44:1**) — ela **nao** carrega o status, que vai em glifo ●/○ mais a palavra |
+| V-36 | A pagina abre em navegador real e renderiza como desenhada: cartoes, ficha escura do duo, selos, FAQ, indice, arvore de acessibilidade | **Medido 28/11/2026** na secao 12.9: aba aberta no navegador embutido, viewport 463 x 385 px, 0 recursos externos vistos pelo proprio navegador (`performance`), 211 nos na arvore, glifos `aria-hidden`, clique real no indice e na FAQ. As seis capturas estao em `out\validacao\2026-11-28\` com SHA-256 na tabela da secao 12.9. O que o painel estreito nao alcancou virou V-46, nao ficou escondido dentro desta caixa |
+
+**AGUARDANDO HOMOLOGACAO (o artefato ainda nao existe — nao homologar por antecipacao):**
+
+| # | O que provar | Dependencia |
+|---|---|---|
+| V-17 | Cor **sem comando manual**: nao ha intent, config, API ou toque que pinte o Eco | `CorEco` + `res/values/eco_semantica.xml` (onda 5) |
+| V-18 | Tabela da secao 9.1 executada como funcao pura (0..0,79 verde; 0,80 amarelo; 1,00 e 1,30 vermelho; `REVISAO` neutro) | teste JUnit proposto `CorEcoTest` |
+| V-19 | Vermelho nao nasce de buraco de observacao (radio mudo => neutro de qualidade, nunca verde) | `CorEcoTest` + caso de bancada com varredura parada |
+| V-20 | Anti-piscada: dwell de 2 ciclos medido em trilha real de RSSI | `SintoniaRssi.relatorioDeTrilha` + novo caso no `ReplayBancada` |
+| V-21 | Gaspar nunca muda de cor por lotacao; Eco nunca muda por saude do radio | teste de render/ screenshot comparativo |
+| V-22 | Legibilidade a 5 m / 1 s: um operador nomeia o setor que exige acao | roteiro de bancada com aparelho fisio (a medir, com o dono nomeando participantes) |
+| V-23 | Redundancia nao-cromatica: daltonismo (simulacao), brilho maximo, print P&B, TalkBack | screenshots + arvore de acessibilidade |
+| V-24 | Contraste 3:1 dos tokens contra o fundo | medicao dos HEX em `eco_semantica.xml` |
+| V-25 | Som jamais disparado pela cor; cor muda em silencio | `AvaliadorAlerta` + log do `ServicoLeitura` |
+| V-26 | Recomposicao historica da cor a partir do arquivo SQLite (secao 9.5) | visao `v_eco_estado_por_zona` |
+| V-27 | Ausencia de dependencia de nuvem no artefato | manifesto/`build.gradle` sem chaves de servico + APK sem permissao de Internet? (a decidir: LAN usa `INTERNET`, entao a prova e **ausencia de hosts externos hardcoded**, varredura de strings no APK) |
+| V-28 | Sem telemetria indevida: nenhuma analitica no APK, vizinhos desligado | `grep` de pacotes + `config` default |
+| V-46 | O que o painel de 463 px nao alcancou: layout largo (≥ 640 px, duas colunas na dupla, no semaforo e nos cartoes CSO), impressao real em PDF (inclusive o contorno dos selos, hoje fora da regra `print`), `prefers-reduced-motion` ligado no sistema e TalkBack no celular | navegador desta maquina nao tem operacao para alargar nem para imprimir (medido: `resize_page`, `set_device_metrics_override`, `emulate_media`, `print_to_pdf` = `Unsupported`; `Control+-` nao mexe no viewport). Precisa de janela larga do painel, ou do navegador do dono com F12 em 1.280 px + Ctrl+P; o TalkBack e do aparelho fisio da onda de bancada |
+| V-37 | O Pages serve o dominio: `curl -sI https://eco.caracore.com.br/` devolve 200 e o `CNAME` | depende de publicacao pelo dono (repo publico + Pages `master` + pasta `/docs` + registro); hoje `eco.caracore.com.br` nao responde e o repo publico da casa da linha devolve 404 |
+| V-38 | Primeira release traz `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` com o `CN` da chave da casa (e nao `Android Debug`), e a pagina passa a apontar para o arquivo medido | Gradle (secao 15, item 6) + chave de liberacao do Eco (pedido do dono). Medido em 28/11 como tecnica: `apksigner.bat verify --print-certs` num `.apk` real le o certificado sem instalar nada |
+| V-44 | O Eco entra na Central de downloads com versao, SHA-256 e ressalva de homologacao — e so depois disso a vitrine ganha link de download | Gradle + chave + publicacao pelo dono. A vitrine ja aponta para a central como caminho, sem fingir que la existe arquivo |
+| V-45 | Quando a linha CSO promover o Transportes, os selos da vitrine do Eco sao reescritos no mesmo ciclo | Envelhecimento deliberado: a caixa so fecha com uma leitura nova de `disponibilidade.html`. Recheca a cada toque na pagina do Eco |
+
+O que **mudou de caixa nestas tres rodadas**: V-29..V-35 entraram como ja mediaveis porque o
+objeto deles existe no disco (pagina, manifesto, guarda do `.gitignore`); V-36..V-38 entraram como
+`AGUARDANDO` porque dependem de navegador, de publicacao e de chave. Na rodada da vitrine CSO
+entraram V-39..V-43 (mediaveis hoje: hosts, frases-fonte, independencia, central e contraste dos
+selos) e V-44..V-45 (`AGUARDANDO`: presenca na Central de downloads e re-leitura do status do
+Transportes). **Na rodada do navegador, V-36 foi dividida e isso esta declarado aqui:** a parte que
+dependia so de abrir a pagina foi medida e promovo a caixa (secao 12.9), e o que ficou de fora
+(janela larga, PDF de impressao, `prefers-reduced-motion` no sistema, TalkBack) nao foi varrido para
+dentro da caixa promovida — virou V-46, nova, em `AGUARDANDO`. Nenhuma outra caixa antiga
+(V-01..V-35, V-39..V-43) foi rebaixada; V-43 ganhou a recontagem no navegador sem mudar de veredito.
+
+## 15. Proximos passos antes de expandir o codigo do app
+
+Nada aqui autoriza commit, push, tag ou release. Primeiro commit e pedido explicito do dono.
+
+1. **Fechar a camada de dados** (`dados/`): `EcoBanco extends SQLiteOpenHelper` com `onConfigure`
+   (`journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout`), `onCreate`/`onUpgrade` usando
+   `EsquemaBanco`, `ProjetorBanco implements OuvidorDoMotor` (sessao/segmento/transicao/alerta),
+   repositorios (`zona`, `tag`, `sessao`, `leitura`, `alerta`, `periodo/regra`, `config`) e
+   `ManutencaoBanco` (retencao + exportacao CSV).
+   *Prova:* compilacao contra `platforms/android-35/android.jar` + teste local de `ProjetorBanco`
+   na arvore `dominio`/`dados` (sem Android).
+2. **Traducao de cores como funcao pura ANTES de qualquer desenho**: `CorEco` + `CorEcoTest`
+   cobrindo V-18/V-19. *Prova:* JUnit local na esteira do `ReplayBancada`.
+3. **Tokens visuais** `res/values/eco_semantica.xml` e silhuetas vetor (Gaspar/Eco), com o
+   contrato da secao 8 (1 animacao, margem, `aria-hidden` + texto). *Prova:* medicao de contraste
+   (V-24) + screenshot.
+4. **Camada de sensores** (`sensor/`): `FonteSensores`, `BleLeitor` (ScanFilter por UUID,
+   `MATCH_NUM_FOUND`, entrega em lote), `ServicoLeitura` em primeiro plano, `FonteManual` e o
+   encaixe do `DeduplicadorLeituras`. *Prova:* compilacao + `aapt2 dump` do manifesto + teste com
+   tag fisica na bancada.
+5. **Telas** (`ui/`): painel de ocupacao com Eco por setor, detalhe da mesa, resumo do turno/
+   janela do evento, alertas com "reconhecer", cadastro de zonas/tags (pareamento), limites por
+   periodo, sintonia RSSI ao vivo, historico/exportacao. *Prova:* roteiro V-22 e V-23.
+6. **Gradle e empacotamento**: `build.gradle`/`settings.gradle`/wrapper, `minSdk 24`,
+   `compileSdk 35`, `--release 8` no dominio, `keystore.properties.example`, lint com
+   `abortOnError`. *Prova:* APK debug gerado na maquina + `aapt2 dump` do manifesto +
+   `apksigner.bat verify --print-certs` (o `apkanalyzer` instalado nao tem o verbo
+   `signature`; medido em 28/11 — secao 13.4).
+7. **Os quatro instrumentos de bancada** devem continuar verdes antes de qualquer expansao:
+   `compilar-e-rodar-bancada.bat` (66 verificacoes / 0 falhas), `rodar-testes-unitarios.bat`
+   (21 testes), `validar-esquema.bat` (26 provas) e `gera-checksums.ps1` (`[ok]` com baixavel,
+   `[NADA]` + saida 1 sem ele). Numeros medidos em 28/11/2026 nesta maquina.
+8. **So depois disso**: `git init` em `caracore-eco` (o `.gitignore` ja esta escrito e sua
+   guarda foi provada em repositorio descartavel — secao 13.5) e **documentacao** `docs/01..07`
+   (arquitetura, modelo de dados, histerese, deteccao BLE/Wi-Fi, LGPD, telas, roteiro de
+   validacao). O `README.md` em linguagem de loja com a metade tecnica em `BUILD.md` ja existe.
+9. **Decisoes que pedem o dono antes do commit** (secao 16).
+
+Passos da rodada de site e loja, que nao dependem de codigo de app:
+
+10. **Fechar a homologacao do que ja existe**: V-29..V-35 estao medidos nesta rodada e
+    esperam o Eco Validator recheca-los por conta propria (comando nomeado em cada caixa).
+11. **Capturar o render da pagina** (V-36) em navegador real: **feito em 28/11/2026** (secao 12.9)
+    no painel desta maquina, que abriu a 463 x 385 px. O que aquele tamanho nao mostra (duas
+    colunas), a impressao em PDF, o `prefers-reduced-motion` do sistema e o TalkBack ficaram na V-46.
+12. **Publicar o site e ato do dono**, na ordem de `BUILD.md` secao 8: repo publico, Pages na
+    branch `master` com pasta `/docs`, registro `eco.caracore.com.br`, conferir 200 e `CNAME`
+    servido (V-37). Nada disso foi executado por quem escreveu os arquivos.
+13. **Escolher o canal de distribuicao do `.apk`** (secao 16, item 9) antes de escrever
+    catalogos ou pagina de download: a escolha muda superficie ja escrita, e o contrato atual
+    de proposito nao fecha nenhum canal.
+14. **Primeiro pacote**: Gradle (item 6) + chave de liberacao do Eco (ato e custodia do dono) +
+    `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` nascendo **junto** do `.apk` (V-38). A casa ja
+    teve certificado publicado que nao batia com a chave em uso; a regra do Eco e nao deixar
+    o pacote sair na frente da impressao digital.
+15. **Entrar na Central de downloads da casa** (V-44) com versao, SHA-256 e estado de homologacao,
+    na forma que o catalogo ja usa para os outros produtos. O link de download na vitrine do Eco so
+    existe depois deste item, e nunca antes.
+16. **Varredura de vizinhanca a cada toque na pagina** (V-45): os selos da secao `#cso` sao copia de
+    `cso-transp.caracore.com.br/disponibilidade.html` e do catalogo da central. Se o CSO promover o
+    Transportes, a vitrine do Eco e um dos espelhos a atualizar no mesmo ciclo — e o mesmo vale para
+    qualquer frase que a casa escreve sobre outro produto.
+
+## 16. O que este documento nao decide
+
+1. **Produto primario da vitrine**: restaurante (turnos) ou evento/show (janelas por setor)?
+   O motor atende os dois; a loja e a copia de tela precisam de um primeiro cliente.
+2. **Arte do Eco**: produzir do zero ou derivar da familia visual do Gaspar (mesma linguagem,
+   novo retorno/ondas)? Envolve licenca e patrimonio da casa.
+3. **Onde o Eco mora na tela**: peca no cabecalho, cartao por setor, ou os dois (o documento
+   assume os dois, com o cartao por setor como canal primario).
+4. **Segunda superficie**: mostrar o estado em tela de evento/TV local pela LAN (opcional,
+   off-por-padrao) — se sim, e o primeiro item de LAN do produto.
+5. **Dwell da cor** (2 ciclos) e **periodo de amostragem** (30 s): aceitar o default ou medir com
+   o dono em bancada antes de virar padrao gravado.
+6. **Vermelho com vibracao no pulso** (app de equipe) — utilidade real contra ruido em evento.
+7. **Qual tag/pulseira comprar** (fabricante, UUID propio, intervalo de broadcast): e escolha de
+   mercado e de custo, nao de codigo.
+8. **Medicao de acesso no site**: a pagina de hoje nao carrega analitica nenhuma, e isso foi
+   escolhido por ser o menor caminho para um dominio sem politico de cookie (secao 12.2). Ligar
+   o GA4 que a casa ja usa no site central e ato do dono e exige reescrever o texto de
+   privacidade da pagina, nao so colar um script.
+9. **Canal de distribuicao do `.apk`**: release do GitHub (e o que o contrato de `dist/` assume
+   ao nao inventar URL), arquivo servido pelo proprio Pages, ou catalogos abertos. Cada um tem
+   um custo diferente para a equipe de eventos (tamanho, autenticacao, permanencia do link).
+   Nenhum deles foi escolhido, e a pagina nao promete nenhum.
+10. **Se o documento de alinhamento volta a ter acento**: `docs/00` foi escrito sem acentos
+    (heranca das secoes antigas), enquanto `README.md`, `BUILD.md`, `dist/README.md` e a pagina
+    usam acentos. A regra ASCII da casa vale para codigo e script; para prosa e opcional.
+    Normalizar e barato e nao muda fato nenhum — por isso esta aqui como escolha, nao como erro.
+11. **Endereco de suporte do Eco**: a pagina e o `README.md` apontam para a wiki da casa e para
+    o e-mail de suporte ja usado nos outros produtos. Se o Eco precisar de caixa propria, e
+    decisao de loja, nao de codigo.
+
+## 17. Onde eu posso ter errado (declarado, nao escondido)
+
+- Os numeros "verdes" acima sao medidos nesta maquina em 28/11/2026 e envelhecem no proximo
+  commit: quem for homologar recheca os quatro instrumentos, nao confie nesta tabela.
+- `EsquemaBanco` e `validar-esquema.bat` foram provados contra SQLite de escritorio; **o
+  SQLite do Android 7 (API 24) ainda nao foi exercido** — em especial o comportamento de
+  `strftime` no gatilho e `AUTOINCREMENT`. Nao ha como provar isso sem aparelho/Gradle.
+- Nenhuma linha de `dados/` alem de `EsquemaBanco` existe: as caixas V-17..V-28 e V-37..V-38 sao
+  `AGUARDANDO HOMOLOGACAO` por ausencia de objeto, nao por reprovacao. V-36 saiu dessa lista em
+  28/11/2026, quando o navegador abriu; o que dela faltou virou V-46.
+- A promessa "a cor atrasa no maximo ~60 s" e derivada dos defaults atuais
+  (`amostragem_inventario_ms = 30 s`, dwell proposto de 2 ciclos). Ainda nao foi medida em
+  varredura real de Android, onde o sistema pode adiar o servico em primeiro plano.
+- O termo "leitura em 1 s a 5 m" (secao 10.1) e uma hipotese de projeto, **nao um resultado**;
+  V-22 existe justamente para medi-lo ou derruba-lo.
+- Durante a prova do esquema, uma linha de aviso do SQLite (`FOREIGN KEY constraint failed`)
+  aparece em `out\esquema\prova-aviso.log`: ela e **esperada** (e a recusa de um trecho sem
+  visita que a propria prova enfiou). O portao nao a conta como falha; se alguem achar isso
+  estranho, a alternativa seria perder a prova da chave estrangeira.
+- `caracore-site` nao foi tocado. O TCC entrou aqui como referencia lida, com caminho e URL.
+
+Da rodada de site e loja (28/11/2026):
+
+- **O render da pagina nao foi visto em navegador** (V-36 continua aberta). O que a secao 12
+  registra sao fatos de estrutura recontados hoje, depois da secao `#cso` (13 ids, 11 links
+  internos sem nenhum morto, zero recurso externo, 10 URLs distintas de saida com 200) e contas
+  de contraste refeitas pela formula da WCAG.
+  Ninguem pode dizer que "a pagina ficou bonita" com estas linhas: precisa de screenshot.
+- **Duas promessas quase erradas que a medicao pegou**, e que invalidam print antigo:
+  (a) a primeira versao do `gera-checksums.ps1` somava qualquer arquivo e escreveu em `dist/`
+      um `SHA256SUMS.txt` continendo so o `README.md` — um manifesto afirmando que havia o que
+      baixar. O arquivo foi apagado e o instrumento passou a aceitar so baixaveis (`-Padrao`),
+      com saida 1 quando nao ha nada;
+  (b) o `rodar-testes-unitarios.bat` devolvia saida **0** ate com portao vermelho, porque o
+      `endlocal` apagava a variavel com o codigo antes do `exit /b`. Um portao que mente
+      verde e pior que um portao ausente. Corrigido e re-medido nos dois caminhos (1 na
+      falha provocada, 0 no verde real).
+- **`apkanalyzer apk signature --print-certs` nao existe** no build-tools desta maquina (o
+  erro lista os verbos disponiveis). O instrumento correto e `apksigner.bat verify
+  --print-certs`, chamado por caminho completo porque nao esta no PATH. Se esse comando
+  errado estiver em manual de outro produto da casa, ele tambem esta errado la — corrigir
+  os vizinhos e pedido proprio, nao desta rodada.
+- **As provas de manifesto e de `.gitignore` usaram objeto de fora**: um `.apk` real de outra
+  linha da casa (lido sem tocar, so para o `certutil`/`Get-FileHash`/`sha256sum` baterem) e um
+  `git init` descartavel em pasta temporaria com nomes-armadilha. O instrumento esta provado;
+  o artefato do Eco continua nao existindo, e e isso que a pagina diz.
+- **Os HEX da pagina nao sao os tokens do app.** A ficha escura que salvou o limao do contraste
+  vive em `docs/index.html`; `eco_semantica.xml` sera medido no fundo real das telas (V-24).
+  Pagina web verde nao homologa aplicativo verde.
+- **Nada foi commitado, enviado, etiquetado ou publicado**, e o `caracore-eco` ainda nem e
+  repositorio git (medido: `git rev-parse` responde `not a git repository`). Os passos de
+  publicacao estao escritos em `BUILD.md` secao 8 como atos do dono.
+
+Da rodada da vitrine CSO (28/11/2026):
+
+- **O termo "Release Candidate" nao tinha chao.** A diretriz pedia esse rotulo para o Transportes;
+  varrido o texto das superficies publicas da linha, ele nao aparece em nenhuma (o vocabulario RC da
+  casa esta no Hub). O dono decidiu entao **copiar o que o CSO diz**, e a vitrine escreve "Em
+  desenvolvimento · alvo 08/11/2028". Se alguem preferir o termo interno, isso e mudanca de superficie
+  em tres lugares: o selo, a frase do cartao e a tabela da secao 12.8.
+- **"Checker virtual" nao e o nome publicado.** As paginas da linha escrevem **Virtual Tracker**,
+  definido como capacidade dentro do Transportes, nao produto separado. A vitrine segue o nome
+  publicado; a palavra da diretriz ficou so neste registro.
+- **Um detalhe de cor que quase virou sinal.** Os selos novos nasceram com bordas tintadas
+  (`#B9CDBA`, `#C5CBD0`); medidas contra o cartao branco deram **1,68:1** e **1,64:1** — uma borda que
+  nao significa nada para quem nao ve cor e ainda fingia carregar o status. As bordas voltaram a ser
+  a `--linha` decorativa de todos os cartoes, e o status ficou no glifo ●/○ mais a palavra. O texto
+  dos selos mede 5,13:1 (verde) e 5,47:1 (neutro).
+- **Frases sobre produto alheio sao as mais frageis deste repo** e por isso ganharam caixa propria
+  (V-39..V-45): envelhecem quando o
+  outro produto muda, e a unica defesa e reler a fonte. Nada aqui saiu de memoria — cada aspa desta
+  secao veio de um `curl` de hoje.
+
+Da varredura de numeros depois da vitrine (28/11/2026):
+
+- **Quatro numeros deste documento estavam velhos**, e todos eram minha propria sobra de rodada
+  anterior: a tabela da secao 12 dizia `370 linhas; 21.135 bytes` (hoje **433 linhas; 25.765 bytes**),
+  a V-29 dizia "as 5 URLs de saida" (hoje **11 ocorrencias em `<a>`, 10 distintas**), e a nota sobre o
+  render dizia "12 ids, 10 links internos" (hoje **13 ids, 11 links internos, nenhum morto**). Cada um
+  foi recontado no arquivo, nao de memoria, e o `curl` dos 10 destinos voltou com **200** em todos.
+- **A V-31 listava sete ratios de contraste que nao existiam em lugar nenhum** deste documento: eram
+  de uma paleta que nao e mais a da pagina. A lista saiu e a tabela da secao 12.5 virou a unica fonte
+  dos numeros. Uma caixa de validacao que cita valores nao tabelados e a mesma falta que o manifesto
+  de favor: parece prova, nao e.
+- **Contar linhas tem mais de um metodo, entao o numero foi medido por dois caminhos.** `wc -l` e
+  `len(splitlines())` batem em **433** (o arquivo termina com quebra de linha). O `434` que circulei
+  na nota anterior nao sai de nenhum dos dois: refeito, saiu `433`, e e esse o numero da tabela.
+- **Os quatro instrumentos foram reexecutados depois de tudo**: bancada `66 verificacoes / 0 falhas`,
+  cartilha `OK (21 tests)`, esquema `26 provas, zero falhas`, soma de pacotes `[NADA]` com saida **1**
+  medida sem pipe (medida com pipe tinha saida `0` do `tail` — o numero do meio do canal nao e o do
+  programa). `dist/` continua com o `README.md` e nenhum `SHA256SUMS.txt`.
+
+Da captura em navegador (28/11/2026):
+
+- **A rodada anterior escreveu "o painel nao abriu", e desta vez ele abriu.** A diferenca nao foi o
+  painel: foi a ordem. Antes a primeira chamada fazia abrir aba e navegar na mesma passada e
+  pendurava; agora a aba foi criada sozinha, depois navegada, e a pagina carregou. O que ficou
+  verdadeiro das duas vezes: **esta maquina nao tem navegador largo por dentro do painel** — abriu a
+  463 x 385 px e nao ha operacao para mudar isso (`resize_page`, `set_device_metrics_override`,
+  `emulate_media`, `print_to_pdf` = `Unsupported`; `Control+-` nao altera o `innerWidth`).
+- **Promovo a V-36 pela metade, e digo qual metade.** Render, arvore de acessibilidade, contraste
+  computado, zero recurso externo visto pelo `performance` do navegador e dois cliques reais (indice
+  e FAQ) estao medidos. Janela larga, PDF de impressao, `prefers-reduced-motion` do sistema e
+  TalkBack **nao** estao, e por isso viraram V-46 em vez de sumirem dentro de uma caixa verde.
+- **Um defeito que so o navegador achou**: os selos novos ficaram fora da lista de bordas da regra
+  `print`. No papel a pilula perde o contorno (1,44:1 sobre branco) e imprime na cor da tela. Nada
+  se perde de informacao (o status vai na palavra), entao nao corrigi de passagem: a correcao e uma
+  linha nos CSS e a prova e reimprimir. Esta na V-46, com o nome do seletor.
+- **Os numeros que a pagina afirmava sobre si mesma bateram com o navegador**: 5,13:1 e 5,47:1 dos
+  selos, 0 recurso externo, 11 `href` de saida, 1 `h1` e 10 `h2`, um unico elemento animado (`.onda`).
+  O `grep` e o navegador concordaram — o que nao quer dizer que o `grep` fosse dispensavel, quer
+  dizer que a conta estava certa antes.
+- **As capturas moram em `out\validacao\2026-11-28\`, que o `.gitignore` barra.** Sem decisao do dono,
+  elas ficam nesta maquina e o documento carrega os SHA-256; versionar as imagens e pedido proprio.

@@ -1,0 +1,460 @@
+package br.com.caracore.eco.dados;
+
+import br.com.caracore.eco.dominio.CatalogoTags;
+import br.com.caracore.eco.dominio.PeriodoOperacao;
+import br.com.caracore.eco.dominio.PoliticaSessao;
+import br.com.caracore.eco.dominio.RegraAlerta;
+import br.com.caracore.eco.dominio.ZonaConfig;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Esquema do banco local do CaraCore Eco. SQLite puro, linguagem de 2026, ainda
+ * lida em 2036.
+ *
+ * Quatro decisões de projeto que precisam continuar visíveis aqui:
+ *
+ * 1. Append-only no que e prova. `transicao` grava o que o detector afirmou e
+ *    quando teve coragem de afirmar; `sessao` guarda a conta fechada. Apagar
+ *    um desses dois apaga a capacidade de explicar um numero ao gestor, e e o
+ *    que este app existe para fazer.
+ * 2. `leitura` e bufê circular com retencao curta (default 30 dias). Radio cru
+ *    ocupa espaco, nao conta historia: depois de virar transicao ela nao faz
+ *    falta. A retencao e um parametro, nunca um DELETE escondido.
+ * 3. Nada de nome de pessoa em lugar nenhum. As chaves sao as do mundo fisico:
+ *    tag, mesa, comanda, cartao. Quem escreve a `observacao` ve o aviso no
+ *    proprio DDL.
+ * 4. Dia e turno gravados como texto na sessao, e nao derivados por
+ *    strftime no momento da consulta. O fuso do celular e decide em que dia a
+ *    conta cai, e o fuso muda com horario de verao. Gravar o criterio junto do
+ *    fato e o que faz um relatorio de 2027 bater com o de 2026.
+ *
+ * Esta classe nao importa nada de Android de proposito: assim o mesmo DDL que
+ * sobe no aparelho pode ser despejado e validado contra um SQLite de
+ * escritorio (ferramentas/validar-esquema.bat).
+ */
+public final class EsquemaBanco {
+
+    public static final String NOME_ARQUIVO = "caracore_eco.db";
+
+    /** Versionar o esquema e a unica forma de migrar sem perder acervo. */
+    public static final int VERSAO = 1;
+
+    // ------------------------------------------------------------------ tabelas
+
+    public static final String TABELA_ZONA = "CREATE TABLE zona ("
+            + "  id                     INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  codigo                 TEXT    NOT NULL UNIQUE,"
+            + "  rotulo                 TEXT    NOT NULL,"
+            + "  tipo                   TEXT    NOT NULL CHECK (tipo IN ('AREA','PONTO')),"
+            + "  rssi_entrada           INTEGER NOT NULL CHECK (rssi_entrada BETWEEN -120 AND 0),"
+            + "  rssi_saida             INTEGER NOT NULL CHECK (rssi_saida BETWEEN -120 AND 0),"
+            + "  rssi_piso              INTEGER NOT NULL CHECK (rssi_piso BETWEEN -120 AND 0),"
+            + "  votos_entrada          INTEGER NOT NULL CHECK (votos_entrada >= 1),"
+            + "  janela_entrada_ms      INTEGER NOT NULL CHECK (janela_entrada_ms >= 0),"
+            + "  votos_saida            INTEGER NOT NULL CHECK (votos_saida >= 1),"
+            + "  janela_saida_ms        INTEGER NOT NULL CHECK (janela_saida_ms > 0),"
+            + "  janela_voto_ms         INTEGER NOT NULL CHECK (janela_voto_ms > 0),"
+            + "  janela_perda_ms        INTEGER NOT NULL,"
+            + "  fechamento_inferido    INTEGER NOT NULL DEFAULT 0 CHECK (fechamento_inferido IN (0,1)),"
+            + "  janela_inferido_ms     INTEGER NOT NULL,"
+            + "  teto_sessao_ms         INTEGER NOT NULL CHECK (teto_sessao_ms > 0),"
+            + "  ativo                  INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1)),"
+            + "  atualizado_em          INTEGER NOT NULL,"
+            + "  CHECK (rssi_saida < rssi_entrada),"
+            + "  CHECK (rssi_piso <= rssi_saida),"
+            + "  CHECK (rssi_entrada - rssi_saida >= 6),"
+            + "  CHECK (janela_perda_ms > janela_saida_ms)"
+            + ")";
+
+    public static final String TABELA_TAG = "CREATE TABLE tag ("
+            + "  id             INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  codigo         TEXT    NOT NULL UNIQUE,"
+            + "  unidade        TEXT    NOT NULL CHECK (unidade IN ('MESA','COMANDA','CARTAO','OBJETO')),"
+            + "  codigo_objeto  TEXT,"
+            + "  rotulo         TEXT    NOT NULL,"
+            + "  ativa          INTEGER NOT NULL DEFAULT 1 CHECK (ativa IN (0,1)),"
+            + "  cadastrada_em  INTEGER NOT NULL,"
+            + "  observacao     TEXT"
+            + ")";
+
+    public static final String TABELA_SESSAO = "CREATE TABLE sessao ("
+            + "  id                INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  id_local          TEXT    NOT NULL UNIQUE,"
+            + "  codigo_tag        TEXT    NOT NULL,"
+            + "  codigo_zona       TEXT    NOT NULL,"
+            + "  unidade           TEXT    NOT NULL,"
+            + "  codigo_objeto     TEXT,"
+            + "  entrada_em        INTEGER NOT NULL,"
+            + "  confianca_entrada TEXT    NOT NULL,"
+            + "  motivo_entrada    TEXT,"
+            + "  saida_em          INTEGER,"
+            + "  confianca_saida   TEXT,"
+            + "  motivo_saida      TEXT,"
+            + "  estado            TEXT    NOT NULL CHECK (estado IN"
+            + "                            ('EM_CURSO','AGUARDANDO_CONFIRMACAO','FECHADA','INVALIDA')),"
+            + "  tempo_cego_ms     INTEGER NOT NULL DEFAULT 0,"
+            + "  contador_emendas  INTEGER NOT NULL DEFAULT 0,"
+            + "  ultimo_avistamento_em INTEGER,"
+            + "  observacao        TEXT,"
+            + "  dia_local         TEXT    NOT NULL,"
+            + "  minuto_entrada    INTEGER NOT NULL,"
+            + "  created_at        INTEGER NOT NULL,"
+            + "  updated_at        INTEGER NOT NULL,"
+            + "  CHECK (saida_em IS NULL OR saida_em >= entrada_em)"
+            + ")";
+
+    /** Um trecho de zona: os termos da equacao 4.5 do TCC, um por linha. */
+    public static final String TABELA_SEGMENTO = "CREATE TABLE segmento ("
+            + "  id          INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  sessao_id   INTEGER NOT NULL REFERENCES sessao(id) ON DELETE CASCADE,"
+            + "  codigo_zona TEXT    NOT NULL,"
+            + "  rotulo_zona TEXT    NOT NULL,"
+            + "  inicio_em   INTEGER NOT NULL,"
+            + "  fim_em      INTEGER,"
+            + "  CHECK (fim_em IS NULL OR fim_em >= inicio_em)"
+            + ")";
+
+    public static final String TABELA_TRANSICAO = "CREATE TABLE transicao ("
+            + "  id                INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  chave_serie       TEXT    NOT NULL,"
+            + "  codigo_tag        TEXT    NOT NULL,"
+            + "  codigo_zona       TEXT    NOT NULL,"
+            + "  tipo              TEXT    NOT NULL CHECK (tipo IN"
+            + "                             ('ENTRADA','SAIDA','PERDA','RECUPERACAO','AJUSTE_MANUAL',"
+            + "                              'NENHUMA')),"
+            + "  instante_fato     INTEGER NOT NULL,"
+            + "  instante_decisao  INTEGER NOT NULL,"
+            + "  confianca         TEXT    NOT NULL,"
+            + "  motivo            TEXT,"
+            + "  votos_dentro      INTEGER,"
+            + "  votos_fora        INTEGER,"
+            + "  rssi_ultimo       INTEGER,"
+            + "  tecnologia        TEXT    NOT NULL,"
+            + "  sessao_id         INTEGER REFERENCES sessao(id) ON DELETE SET NULL,"
+            + "  gravada_em        INTEGER NOT NULL"
+            + ")";
+
+    /** Bufê circular de radio cru. A unica tabela que a retencao apaga. */
+    public static final String TABELA_LEITURA = "CREATE TABLE leitura ("
+            + "  id                   INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  codigo_tag           TEXT    NOT NULL,"
+            + "  codigo_zona          TEXT    NOT NULL,"
+            + "  leitor               TEXT    NOT NULL,"
+            + "  rssi                 INTEGER NOT NULL CHECK (rssi BETWEEN -120 AND 0),"
+            + "  instante_captura     INTEGER NOT NULL,"
+            + "  instante_recebimento INTEGER NOT NULL,"
+            + "  tecnologia           TEXT    NOT NULL,"
+            + "  CHECK (instante_recebimento >= instante_captura)"
+            + ")";
+
+    public static final String TABELA_ALERTA = "CREATE TABLE alerta ("
+            + "  id                 INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  codigo_regra       TEXT    NOT NULL,"
+            + "  rotulo_regra       TEXT    NOT NULL,"
+            + "  nivel              TEXT    NOT NULL,"
+            + "  identificador_alvo TEXT    NOT NULL,"
+            + "  rotulo_alvo        TEXT    NOT NULL,"
+            + "  limite_ms          INTEGER NOT NULL,"
+            + "  observado_ms       INTEGER NOT NULL,"
+            + "  unidade            TEXT    NOT NULL,"
+            + "  disparado_em       INTEGER NOT NULL,"
+            + "  som                INTEGER NOT NULL DEFAULT 0 CHECK (som IN (0,1)),"
+            + "  vibracao           INTEGER NOT NULL DEFAULT 0 CHECK (vibracao IN (0,1)),"
+            + "  reconhecido_em     INTEGER,"
+            + "  reconhecido_por    TEXT,"
+            + "  resolvido_em       INTEGER"
+            + ")";
+
+    public static final String TABELA_REGRA_ALERTA = "CREATE TABLE regra_alerta ("
+            + "  id                     INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  codigo                 TEXT    NOT NULL UNIQUE,"
+            + "  rotulo                 TEXT    NOT NULL,"
+            + "  alvo                   TEXT    NOT NULL CHECK (alvo IN ('SESSAO','OCUPACAO','DETECTACAO')),"
+            + "  codigo_zona            TEXT,"
+            + "  nivel                  TEXT    NOT NULL,"
+            + "  limite_override_ms     INTEGER NOT NULL DEFAULT 0,"
+            + "  som                    INTEGER NOT NULL DEFAULT 0 CHECK (som IN (0,1)),"
+            + "  vibracao               INTEGER NOT NULL DEFAULT 0 CHECK (vibracao IN (0,1)),"
+            + "  silencio_ms            INTEGER NOT NULL DEFAULT 0,"
+            + "  minimo_visitas_ocupacao INTEGER NOT NULL DEFAULT 0,"
+            + "  ativo                  INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1))"
+            + ")";
+
+    public static final String TABELA_PERIODO = "CREATE TABLE periodo ("
+            + "  id              INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  codigo          TEXT    NOT NULL UNIQUE,"
+            + "  rotulo          TEXT    NOT NULL,"
+            + "  minuto_inicio   INTEGER NOT NULL CHECK (minuto_inicio BETWEEN 0 AND 1439),"
+            + "  minuto_fim      INTEGER NOT NULL CHECK (minuto_fim BETWEEN 0 AND 1439),"
+            + "  limite_ms       INTEGER NOT NULL CHECK (limite_ms > 0),"
+            + "  codigo_zona     TEXT,"
+            + "  capacidade      INTEGER NOT NULL DEFAULT 0,"
+            + "  ativo           INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1))"
+            + ")";
+
+    public static final String TABELA_INVENTARIO_AMOSTRA = "CREATE TABLE inventario_amostra ("
+            + "  id          INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  instante    INTEGER NOT NULL,"
+            + "  codigo_zona TEXT    NOT NULL,"
+            + "  em_curso    INTEGER NOT NULL,"
+            + "  pendentes   INTEGER NOT NULL"
+            + ")";
+
+    /** Chave-valor de ajuste fino: o que muda por loja sem tocar em codigo. */
+    public static final String TABELA_CONFIG = "CREATE TABLE config ("
+            + "  chave         TEXT PRIMARY KEY,"
+            + "  valor         TEXT    NOT NULL,"
+            + "  atualizado_em INTEGER NOT NULL"
+            + ")";
+
+    // ------------------------------------------------------------------ indices
+
+    public static final String[] INDICES = {
+        "CREATE INDEX idx_sessao_estado_em ON sessao(estado, entrada_em)",
+        "CREATE INDEX idx_sessao_saida ON sessao(saida_em)",
+        "CREATE INDEX idx_sessao_dia_turno ON sessao(dia_local, codigo_zona)",
+        "CREATE INDEX idx_sessao_objeto ON sessao(codigo_objeto, entrada_em)",
+        "CREATE INDEX idx_sessao_tag ON sessao(codigo_tag, entrada_em)",
+        "CREATE INDEX idx_segmento_sessao ON segmento(sessao_id, inicio_em)",
+        "CREATE INDEX idx_transicao_fato ON transicao(codigo_tag, instante_fato)",
+        "CREATE INDEX idx_transicao_tipo ON transicao(tipo, instante_decisao)",
+        "CREATE INDEX idx_transicao_sessao ON transicao(sessao_id)",
+        "CREATE INDEX idx_leitura_captura ON leitura(instante_captura)",
+        "CREATE INDEX idx_leitura_serie ON leitura(codigo_tag, codigo_zona, instante_captura)",
+        "CREATE INDEX idx_alerta_aberto ON alerta(resolvido_em, disparado_em)",
+        "CREATE INDEX idx_alerta_alvo ON alerta(identificador_alvo, disparado_em)",
+        "CREATE INDEX idx_inventario_amostra_onde ON inventario_amostra(codigo_zona, instante)",
+    };
+
+    // ------------------------------------------------------------------ visoes
+
+    /** O painel: o que esta na area agora, com o relogio correndo por fora. */
+    public static final String VISAO_OCUPACAO_ATUAL = "CREATE VIEW v_ocupacao_atual AS"
+            + " SELECT s.id, s.id_local, s.codigo_tag, s.codigo_zona, s.unidade, s.codigo_objeto,"
+            + "        s.entrada_em, s.estado, s.tempo_cego_ms, s.contador_emendas, s.observacao,"
+            + "        z.rotulo AS rotulo_zona"
+            + "   FROM sessao s LEFT JOIN zona z ON z.codigo = s.codigo_zona"
+            + "  WHERE s.estado IN ('EM_CURSO','AGUARDANDO_CONFIRMACAO')";
+
+    /**
+     * O resumo que as telas de historico leem. Uma linha por dia e turno:
+     * visitas contadas, media, desvio aproximado, e o numero de chutes que
+     * ficaram de fora. INFERIDA e INVALIDA nunca entram na media.
+     */
+    public static final String VISAO_RESUMO_TURNO = "CREATE VIEW v_resumo_turno AS"
+            + " SELECT dia_local,"
+            + "        codigo_zona,"
+            + "        CASE WHEN minuto_entrada >= 630 AND minuto_entrada < 900 THEN 'ALMOCO'"
+            + "             WHEN minuto_entrada >= 1080 AND minuto_entrada < 1380 THEN 'JANTAR'"
+            + "             WHEN minuto_entrada >= 0 AND minuto_entrada < 630 THEN 'MADRUGADA'"
+            + "             ELSE 'OUTRO' END AS turno,"
+            + "        COUNT(*) AS visitas,"
+            + "        AVG(saida_em - entrada_em) AS media_ms,"
+            + "        MIN(saida_em - entrada_em) AS minima_ms,"
+            + "        MAX(saida_em - entrada_em) AS maxima_ms,"
+            + "        AVG(tempo_cego_ms) AS cego_medio_ms,"
+            + "        SUM(contador_emendas) AS emendas"
+            + "   FROM sessao"
+            + "  WHERE saida_em IS NOT NULL"
+            + "    AND estado = 'FECHADA'"
+            + "    AND confianca_saida <> 'INFERIDA'"
+            + "  GROUP BY dia_local, codigo_zona, turno";
+
+    /** Arquivo vivo: toda sessao com seu total observado, para exportar e auditar. */
+    public static final String VISAO_ARQUIVO_SESSOES = "CREATE VIEW v_arquivo_sessoes AS"
+            + " SELECT s.id_local, s.dia_local, s.codigo_zona, z.rotulo AS rotulo_zona, s.unidade,"
+            + "        s.codigo_objeto, s.codigo_tag, s.entrada_em, s.saida_em,"
+            + "        (s.saida_em - s.entrada_em) AS duracao_ms,"
+            + "        CASE WHEN s.saida_em IS NULL THEN NULL"
+            + "             ELSE (s.saida_em - s.entrada_em) - s.tempo_cego_ms END AS duracao_observada_ms,"
+            + "        s.confianca_entrada, s.confianca_saida, s.motivo_saida, s.estado,"
+            + "        s.tempo_cego_ms, s.contador_emendas, s.observacao"
+            + "   FROM sessao s LEFT JOIN zona z ON z.codigo = s.codigo_zona";
+
+    /** Equacao 4.5 em forma de tabela: cada termo da etapa, com seu tempo. */
+    public static final String VISAO_SEGMENTOS = "CREATE VIEW v_segmentos AS"
+            + " SELECT g.sessao_id, s.id_local, s.dia_local, g.codigo_zona, g.rotulo_zona,"
+            + "        g.inicio_em, g.fim_em,"
+            + "        CASE WHEN g.fim_em IS NULL THEN NULL ELSE (g.fim_em - g.inicio_em) END AS duracao_ms"
+            + "   FROM segmento g JOIN sessao s ON s.id = g.sessao_id";
+
+    /** O que pediria o olhar de um operador hoje: suspeitas acumuladas. */
+    public static final String VISAO_REVISAO = "CREATE VIEW v_revisao AS"
+            + " SELECT id_local, codigo_zona, codigo_objeto, estado, confianca_saida, tempo_cego_ms,"
+            + "        contador_emendas, observacao"
+            + "   FROM sessao"
+            + "  WHERE estado = 'AGUARDANDO_CONFIRMACAO'"
+            + "     OR confianca_saida = 'INFERIDA'"
+            + "     OR (saida_em IS NOT NULL AND (saida_em - entrada_em) > 0"
+            + "         AND CAST(tempo_cego_ms AS REAL) / (saida_em - entrada_em) > 0.30)";
+
+    public static final String[] VISOES = {
+        VISAO_OCUPACAO_ATUAL, VISAO_RESUMO_TURNO, VISAO_ARQUIVO_SESSOES, VISAO_SEGMENTOS, VISAO_REVISAO,
+    };
+
+    /**
+     * O relogio de escrita fica no proprio banco: quem atualizar uma sessao nao
+     * precisa lembrar de calcular updated_at, e um relatorio com data errada e
+     * pior do que um relatorio sem data.
+     */
+    public static final String[] GATILHOS = {
+        "CREATE TRIGGER trg_sessao_updated_at AFTER UPDATE ON sessao BEGIN"
+                + "  UPDATE sessao SET updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000"
+                + "   WHERE id = NEW.id;"
+                + " END",
+    };
+
+    public static String[] todasAsOrdens() {
+        List<String> ordens = new ArrayList<String>();
+        ordens.add(TABELA_ZONA);
+        ordens.add(TABELA_TAG);
+        ordens.add(TABELA_SESSAO);
+        ordens.add(TABELA_SEGMENTO);
+        ordens.add(TABELA_TRANSICAO);
+        ordens.add(TABELA_LEITURA);
+        ordens.add(TABELA_ALERTA);
+        ordens.add(TABELA_REGRA_ALERTA);
+        ordens.add(TABELA_PERIODO);
+        ordens.add(TABELA_INVENTARIO_AMOSTRA);
+        ordens.add(TABELA_CONFIG);
+        for (String indice : INDICES) {
+            ordens.add(indice);
+        }
+        for (String visao : VISOES) {
+            ordens.add(visao);
+        }
+        for (String gatilho : GATILHOS) {
+            ordens.add(gatilho);
+        }
+        return ordens.toArray(new String[ordens.size()]);
+    }
+
+    // ------------------------------------------------------------------ chaves de config
+
+    public static final String CHAVE_RETENCAO_LEITURAS_DIAS = "retencao_leituras_dias";
+    public static final String CHAVE_RETENCAO_AMOSTRAS_DIAS = "retencao_amostras_dias";
+    public static final String CHAVE_POLITICA_INFERIDO = "fechamento_inferido_ligado";
+    public static final String CHAVE_TOLERANCIA_EMENDA_MS = "tolerancia_emenda_ms";
+    public static final String CHAVE_AMOSTRAGEM_INVENTARIO_MS = "amostragem_inventario_ms";
+    public static final String CHAVE_WIFI_VIZINHOS_LIGADO = "wifi_vizinhos_ligado";
+    public static final String CHAVE_SOM_ALERTAS_LIGADO = "som_alertas_ligado";
+    public static final String CHAVE_ULTRA_BAHIA = "modo_ultra_economia";
+    public static final String CHAVE_FUSO_INSTALACAO = "fuso_instalacao";
+
+    public static final int RETENCAO_LEITURAS_PADRAO_DIAS = 30;
+    public static final int RETENCAO_AMOSTRAS_PADRAO_DIAS = 180;
+
+    private EsquemaBanco() {
+    }
+
+    // ------------------------------------------------------------------ primeira abertura
+
+    /**
+     * O que a loja encontra no primeiro dia: as tres zonas de um salao de
+     * almoco, os dois turnos, as cinco regras de alerta e os padroes de
+     * politica. Nada disso e opinion de programador escondida em codigo: tudo
+     * vira linha editavel na tela de configuracao, e a loja muda sem a gente.
+     */
+    public static String[] popularPadroes(long agoraMs) {
+        List<String> ordens = new ArrayList<String>();
+        ordens.add(insertZona(ZonaConfig.padraoSalao("SALAO", "Salao"), agoraMs));
+        ordens.add(insertZona(ZonaConfig.padraoPonto("BUFFET", "Buffet"), agoraMs));
+        ordens.add(insertZona(ZonaConfig.padraoPonto("CAIXA", "Caixa"), agoraMs));
+
+        ordens.add(insertPeriodo(PeriodoOperacao.almocoPadrao()));
+        ordens.add(insertPeriodo(PeriodoOperacao.jantarPadrao()));
+
+        for (RegraAlerta regra : RegraAlerta.padrao()) {
+            ordens.add(insertRegra(regra));
+        }
+
+        PoliticaSessao politica = PoliticaSessao.padrao();
+        ordens.add(insertConfig(CHAVE_TOLERANCIA_EMENDA_MS,
+                String.valueOf(politica.toleranciaEmendaMs()), agoraMs));
+        ordens.add(insertConfig(CHAVE_AMOSTRAGEM_INVENTARIO_MS,
+                String.valueOf(politica.intervaloAmostragemInventarioMs()), agoraMs));
+        ordens.add(insertConfig(CHAVE_RETENCAO_LEITURAS_DIAS,
+                String.valueOf(RETENCAO_LEITURAS_PADRAO_DIAS), agoraMs));
+        ordens.add(insertConfig(CHAVE_RETENCAO_AMOSTRAS_DIAS,
+                String.valueOf(RETENCAO_AMOSTRAS_PADRAO_DIAS), agoraMs));
+        ordens.add(insertConfig(CHAVE_POLITICA_INFERIDO, "0", agoraMs));
+        ordens.add(insertConfig(CHAVE_WIFI_VIZINHOS_LIGADO, "0", agoraMs));
+        ordens.add(insertConfig(CHAVE_SOM_ALERTAS_LIGADO, "1", agoraMs));
+        ordens.add(insertConfig(CHAVE_ULTRA_BAHIA, "0", agoraMs));
+        return ordens.toArray(new String[ordens.size()]);
+    }
+
+    // ------------------------------------------------------------------ construtores de INSERT
+
+    public static String insertZona(ZonaConfig z, long agoraMs) {
+        return "INSERT INTO zona (codigo, rotulo, tipo, rssi_entrada, rssi_saida, rssi_piso,"
+                + " votos_entrada, janela_entrada_ms, votos_saida, janela_saida_ms, janela_voto_ms,"
+                + " janela_perda_ms, fechamento_inferido, janela_inferido_ms, teto_sessao_ms, ativo,"
+                + " atualizado_em) VALUES ("
+                + texto(z.codigo()) + ", " + texto(z.rotulo()) + ", " + texto(z.tipo()) + ", "
+                + z.rssiEntrada() + ", " + z.rssiSaida() + ", " + z.rssiPiso() + ", "
+                + z.votosEntrada() + ", " + z.janelaConfirmacaoEntradaMs() + ", " + z.votosSaida() + ", "
+                + z.janelaConfirmacaoSaidaMs() + ", " + z.janelaVotoMs() + ", " + z.janelaPerdaMs() + ", "
+                + (z.fechamentoInferido() ? 1 : 0) + ", " + z.janelaFechamentoInferidoMs() + ", "
+                + z.tetoSessaoMs() + ", 1, " + agoraMs + ")";
+    }
+
+    public static String insertPeriodo(PeriodoOperacao p) {
+        return "INSERT INTO periodo (codigo, rotulo, minuto_inicio, minuto_fim, limite_ms, codigo_zona,"
+                + " capacidade, ativo) VALUES ("
+                + texto(p.codigo()) + ", " + texto(p.rotulo()) + ", " + p.minutoInicio() + ", "
+                + p.minutoFim() + ", " + p.limiteResidenciaMs() + ", " + textoOpcional(p.codigoZona())
+                + ", " + p.capacidadeDeLugares() + ", " + (p.ativo() ? 1 : 0) + ")";
+    }
+
+    public static String insertRegra(RegraAlerta r) {
+        return "INSERT INTO regra_alerta (codigo, rotulo, alvo, codigo_zona, nivel, limite_override_ms,"
+                + " som, vibracao, silencio_ms, minimo_visitas_ocupacao, ativo) VALUES ("
+                + texto(r.codigo()) + ", " + texto(r.rotulo()) + ", " + texto(r.alvo()) + ", "
+                + textoOpcional(r.codigoZona()) + ", " + texto(r.nivel().name()) + ", "
+                + r.limiteOverrideMs() + ", " + (r.som() ? 1 : 0) + ", " + (r.vibracao() ? 1 : 0) + ", "
+                + r.silencioAposDisparoMs() + ", " + r.minimoVisitasParaOcupacao() + ", "
+                + (r.ativo() ? 1 : 0) + ")";
+    }
+
+    public static String insertTag(String codigo, String unidade, String codigoObjeto, String rotulo,
+            long agoraMs) {
+        return "INSERT INTO tag (codigo, unidade, codigo_objeto, rotulo, ativa, cadastrada_em) VALUES ("
+                + texto(codigo) + ", " + texto(unidade) + ", " + textoOpcional(codigoObjeto) + ", "
+                + texto(rotulo) + ", 1, " + agoraMs + ")";
+    }
+
+    public static String insertConfig(String chave, String valor, long agoraMs) {
+        return "INSERT OR REPLACE INTO config (chave, valor, atualizado_em) VALUES ("
+                + texto(chave) + ", " + texto(valor) + ", " + agoraMs + ")";
+    }
+
+    /** Espelho do catalogo em memoria, para a loja operar sem reler o banco. */
+    public static String[] popularTags(CatalogoTags catalogo, long agoraMs) {
+        List<String> ordens = new ArrayList<String>();
+        for (CatalogoTags.Registro r : catalogo.listar()) {
+            ordens.add(insertTag(r.codigoTag, r.unidade.name(), r.codigoMesa, r.rotulo, agoraMs));
+        }
+        return ordens.toArray(new String[ordens.size()]);
+    }
+
+    // ------------------------------------------------------------------ util
+
+    /** Literal SQL entre aspas simples, com o apóstrofo dobrado. Sem isso, "Mesinha d'alva" quebra a ordem. */
+    public static String texto(String valor) {
+        if (valor == null) {
+            return "NULL";
+        }
+        return "'" + valor.replace("'", "''") + "'";
+    }
+
+    public static String textoOpcional(String valor) {
+        return valor == null || valor.isEmpty() ? "NULL" : texto(valor);
+    }
+
+    public static String numero(Long valor) {
+        return valor == null ? "NULL" : String.valueOf(valor.longValue());
+    }
+}

@@ -1,0 +1,74 @@
+# ============================================================================
+# CARACORE ECO - .GITIGNORE
+# Stack: Java 8 no dominio (sem Android) + Android (Gradle/AGP) + SQLite
+#        + scripts de bancada (javac/java, sqlite3) + site estatico em docs/
+# Atualizado: 2026-11-28
+# ============================================================================
+# O que aqui e gerado se recria sozinho; o que aqui e segredo nao tem
+# segunda copia no repositorio. Nada neste arquivo protege dado de loja:
+# a base SQLite real nunca mora nesta pasta (mora no aparelho).
+
+# ============================================================================
+# SEGREDOS E CHAVES - NUNCA VERSIONAR
+# ============================================================================
+# Diretorio inteiro barrado (nao so por sufixo): nome inesperado dentro dele
+# tambem fica fora. A chave privada do APK mora fora deste repositorio.
+secrets/
+credentials/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+keystore.properties
+local.properties
+.env
+.env.*
+
+# ============================================================================
+# BUILD ANDROID
+# ============================================================================
+build/
+.gradle/
+captures/
+*.iml
+.idea/
+.externalNativeBuild/
+.cxx/
+release/
+debug/
+
+# ============================================================================
+# BANCADA (o que os scripts de ferramentas/ produzem)
+# ============================================================================
+# out/ em qualquer nivel pega out/, ferramentas/out/ e android/out/.
+out/
+*.class
+*.db
+*.db-wal
+*.db-shm
+*.log
+esquema.sql
+fontes.txt
+
+# ============================================================================
+# LOJA DO PACOTE (dist/)
+# ============================================================================
+# dist/ guarda o contrato e os manifestos; o binario do .apk nao entra aqui,
+# ele nasce numa release (pedido explicito do dono). Ao acrescentar um
+# arquivo de texto novo nesta pasta, some uma linha de excecao abaixo.
+dist/*
+!dist/README.md
+!dist/SHA256SUMS.txt
+!dist/CERT-FINGERPRINT.txt
+*.apk
+
+# ============================================================================
+# SISTEMA E SINCRONIZACAO (esta pasta vive dentro do OneDrive)
+# ============================================================================
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+.DS_Store
