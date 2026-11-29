@@ -24,7 +24,8 @@ um botão de download que não existe.
 | Para quem | restaurante, buffete, evento com pulseira, show, excursão e espaço de atendimento |
 | O que entrega | ocupação, tempo de permanência e onde o fluxo está apertando — no minuto em que ainda dá tempo de agir |
 | Precisa de internet? | não. Funciona sozinho no aparelho da loja, sem conta e sem enviar nada para lugar nenhum |
-| Licença | código aberto, [MIT](LICENSE) |
+| Licença | código aberto, [MIT](LICENSE) — libera o código, não a marca |
+| Titularidade | **Christian Vladimir Uhdre Mulato** e **Cara Core Informática** — marca, mascote, arte e textos com todos os direitos reservados (Leis nº 9.609/1998 e nº 9.610/1998) |
 
 ## Quem é o Eco
 
@@ -167,6 +168,13 @@ a ponta sem precisar de tradutor.
 código — inclusive em produto comercial —, desde que mantenha o aviso de
 autoria. O software vem sem garantia nenhuma, que é o padrão honesto de uma casa
 que vende suporte e não um formulário.
+
+A licença alcança o código. A marca Cara Core, o nome Eco, o desenho do mascote, a
+arte e os textos desta vitrine e desta documentação são propriedade intelectual
+exclusiva de **Christian Vladimir Uhdre Mulato** e da **Cara Core Informática**, com
+todos os direitos reservados, protegidos pela Lei de Software (Lei nº 9.609/1998) e
+pela Lei de Direitos Autorais (Lei nº 9.610/1998). Nada aqui autoriza usar a marca, o
+logotipo ou o mascote como se fossem de outra casa.
 
 ## Suporte
 

@@ -1,0 +1,62 @@
+name: Publicar a vitrine do Eco
+
+# O Pages deste repo esta em build_type=workflow: nenhum push a master publica
+# sozinho. Este arquivo e a unica alavanca de publicacao da vitrine.
+# Regra do artefato: docs/ vai inteiro, menos os .md internos do Eco Builder.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar no GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checar o codigo
+        uses: actions/checkout@v4
+
+      - name: Montar o sitio sem os documentos internos
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          tar -C docs --exclude='*.md' -cf - . | tar -C _site -xf -
+          echo "--- arquivos do artefato ---"
+          find _site -type f | sort
+          echo "--- contagem ---"
+          echo "md:    $(find _site -name '*.md' | wc -l)"
+          echo "html:  $(find _site -name '*.html' | wc -l)"
+          echo "total: $(find _site -type f | wc -l)"
+          for f in index.html CNAME .nojekyll assets/favicon.ico; do
+            test -e "_site/$f" || { echo "FALTA $f no artefato"; exit 1; }
+          done
+          if [ "$(find _site -name '*.md' | wc -l)" -ne 0 ]; then
+            echo "ha .md no artefato: o filtro falhou"
+            find _site -name '*.md'
+            exit 1
+          fi
+
+      - name: Configurar o Pages
+        uses: actions/configure-pages@v5
+
+      - name: Enviar o sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4
