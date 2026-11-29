@@ -501,7 +501,11 @@ pedido proprio do dono, 29/11/2026 as 08:41Z:** o commit
 e `git cat-file blob 130bf3d:docs/index.html` = 36.851 bytes / `a82766bccfed`, conferido no raw com o
 SHA pinado. O dominio segue `c7a75fe2498a` e a unica construcao do Pages continua a de
 `11:44:59Z`: pedir a reconstrucao e ato do dono, e a prova de que virou e o sumario servido bater em
-`a82766bccfed6f56d516fa2c183fb4c0920df16640442df7bd475e405774cc83`.
+`a82766bccfed6f56d516fa2c183fb4c0920df16640442df7bd475e405774cc83`. **Recontado na onda da secao
+13.18, 29/11/2026:** a pagina do disco mudou de novo, agora so de tom — 582 linhas / 35.884 bytes /
+`67905f3665ab` — e **nao** foi commitada nem enviada, porque esta etapa nao teve autorizacao de push.
+O remoto continua `9a53214ce0e7` com a pagina de `130bf3d`: se o Pages for reconstruido hoje, sobe
+`a82766bccfed`, nao a pagina comercial.
 
 > Este paragrafo substitui a linha que dizia "O que continua nao feito: Pages, registro de dominio,
 > etiqueta e release", medida naquela manha como `000` (nao resolve). A medicao nova e do mesmo dia,
@@ -510,7 +514,7 @@ SHA pinado. O dominio segue `c7a75fe2498a` e a unica construcao do Pages continu
 
 | Arquivo | O que e | Prova de hoje |
 |---|---|---|
-| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento e 0 tag aberta no fim; **590 linhas; 36.851 bytes; sha256 `a82766bccfed`; 36.043 caracteres** (recontado na secao 13.17, 29/11/2026, depois da correcao dos dois buracos; a pagina enviada em `d3c3050` e **584 linhas; 36.297 bytes; `a8703325995a`; 35.502 caracteres**); `lang="pt-BR"`, `charset="utf-8"`. Recontado na onda da vitrine (secao 13.16), depois das ondas do corte do Gaspar (13.13) e do convite (13.12). **O blob de `HEAD` foi o mesmo disco ate a onda 13.17:** `git cat-file -s d3c3050:docs/index.html` = 36.297 bytes e o sumario `a8703325995a`, conferido tambem no raw com SHA pinado. O confere-aninhamento ainda devolve 438 linhas / 26.166 bytes / `c7a75fe2498a` para o blob de `898546d` — que e o que o dominio serve hoje, e assim que a linha deixa de ser memoria |
+| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento e 0 tag aberta no fim; **582 linhas; 35.884 bytes; sha256 `67905f3665ab`; 35.112 caracteres** no disco desde a onda comercial da secao 13.18 — pagina ainda **nao commitada**, entao o blob do `HEAD` segue sendo **590 linhas; 36.851 bytes; `a82766bccfed`; 36.043 caracteres** (recontado na secao 13.17, 29/11/2026, depois da correcao dos dois buracos; a pagina enviada em `d3c3050` e **584 linhas; 36.297 bytes; `a8703325995a`; 35.502 caracteres**); `lang="pt-BR"`, `charset="utf-8"`. Recontado na onda da vitrine (secao 13.16), depois das ondas do corte do Gaspar (13.13) e do convite (13.12). **O blob de `HEAD` foi o mesmo disco ate a onda 13.17:** `git cat-file -s d3c3050:docs/index.html` = 36.297 bytes e o sumario `a8703325995a`, conferido tambem no raw com SHA pinado. O confere-aninhamento ainda devolve 438 linhas / 26.166 bytes / `c7a75fe2498a` para o blob de `898546d` — que e o que o dominio serve hoje, e assim que a linha deixa de ser memoria |
 | `docs/CNAME` | `eco.caracore.com.br` em uma linha | formato da casa (mesmo arquivo existe em `caracore-site`, `caracore-pdv-releases`, `caracore-ink-releases`, `caracore-hub-releases`); servido pelo raw do remoto com esse conteudo |
 | `docs/.nojekyll` | desliga o processador Jekyll do Pages | presente nos cinco repositorios de superficie citados acima (nos `*-releases`, em `docs/`; no `caracore-site`, na raiz) |
 
@@ -530,11 +534,15 @@ identica em 2036.
 > terceiros** — nao mudou, e continua sendo o motivo da decisao. A onda da secao 13.16 mudou a linha
 > de novo, e desta vez sem mexer em lista de saida nenhuma: o botao `Ver o codigo do Eco` saiu do
 > topo e deu o lugar a `Como ele alcanca o salão` (mesma classe, mesmo tamanho, ancora interna), e o
-> repositorio ficou com um unico `href` — o da secao `#aberto`, em `docs/index.html:313`. Recontado
-> com `grep -oE '<a [^>]*href="https?://"'`: **10 ocorrencias / 10 destinos**, cada um uma vez.
-> Continua **0** em `src`, **0** em `link rel=stylesheet` e **0** em `<script`, e esses tres zeros
+> repositorio ficou com um unico `href` — o da secao `#aberto`, hoje em `docs/index.html:315` (a onda
+> 13.18 reescreveu a secao e o link desceu duas linhas; o destino e o mesmo). Recontado com
+> `grep -oE '<a [^>]*href="https?://[^"]+"'`: **10 ocorrencias / 10 destinos**, cada um uma vez, e o
+> numero nao mudou com a reescrita comercial. **Correcao de instrumento gravada aqui:** esta linha
+> dizia reproduzir a contagem com `grep -oE '<a [^>]*href="https?://"'`, e esse comando devolve **0**
+> porque exige a aspa logo depois de `//`, o que nao existe em URL nenhuma — a contagem de 10 nunca
+> saiu do comando escrito. Continua **0** em `src`, **0** em `link rel=stylesheet` e **0** em `<script`, e esses tres zeros
 > sao tambem as assercoes de ausencia da sessao 11 do portao do canal, que reprovam a pagina se
-> alguma delas voltar. **O que nao re-medir nesta onda:** o navegador nao foi reaberto (o painel da
+> alguma delas voltar. **O que nao foi re-medido nesta onda:** o navegador nao foi reaberto (o painel da
 > Browser desta conversa nao esta visivel, e a chamada de leitura da pagina ficou pendurada e foi
 > cancelada — duas tentativas). A ultima re-medicao de `performance.getEntriesByType('resource')` e
 > a da onda da distribuicao: **0 pedidos de rede** ao abrir a pagina. Como a pagina e um arquivo
@@ -1847,6 +1855,93 @@ agora. O dominio continua servindo a pagina anterior ao lote (`c7a75fe2498a`) po
 construcao do Pages continua a de `2026-11-28T11:44:59Z`: nenhum visitante le as duas frases erradas, e
 pedir a reconstrucao segue ato do dono. Os 45 arquivos de codigo e instrumento continuam fora do
 remoto — este envio nao mexeu neles.
+
+### 13.18 A vitrine passou a falar linguagem de loja, e o tecnico ficou aqui dentro (29/11/2026)
+
+**O que a onda fez na pagina, medido.** `docs/index.html` foi reescrita em tom comercial: beneficio,
+conta aproximada honesta e postura sem promessa irreal, sem vocabulario de engenharia no meio. Os
+numeros novos do arquivo: **582 linhas / 35.884 bytes / 35.112 caracteres / sha256
+`67905f3665abb28ced73a6052fc8ac16c31274f87ff3221e0ff1364f1d673484`** (antes: 590 / 36.851 / 36.043 /
+`a82766bccfed`). As 582 linhas conferidas de duas maneiras (`wc -l` e `grep -c ""`), com o ultimo byte
+do arquivo sendo `0a`; **a contagem de 583 que estava escrita aqui era erro meu de instrumento**, e o
+que ela media era o mesmo arquivo. Trechos de codigo visiveis (`<code>`) caem de **14** para **8**. O
+vocabulario de bastidor caiu de **66** para **20** posicoes distintas, contado por termos nomeados
+(`SQLite`, `Java 8`, `branch`, `master`, `opt-in`, `LAN`, `Greenwich`, `bytes`, `veredito`, os sete
+nomes de estado, `portao`, `bancada`, `compilar`, `script`, `medido em`, `release`, os nomes dos
+arquivos de conferencia, etc.) e rodado nos dois lados: o depois e a pagina do disco, o antes e o blob
+exato do `130bf3d` (`git show 130bf3d:docs/index.html`, com `a82766bccfed` provado no arquivo).
+**Erro de instrumento declarado, tres vezes nesta secao.** A primeira passada escreveu `69 → 23`
+comparando rascunho do disco com rascunho do disco; a segunda escreveu `70 → 24`, que e soma de acerto
+por termo e por isso conta `sha256sum` tambem dentro de `SHA256SUMS` (4 acertos a mais no antes, 3 no
+depois); a terceira maquina, escrita as pressas com a lista de termos sem acento, perdeu o `portao`
+acentuado do antes e devolveu 65 em vez de 66. O numero que vale e o das **posicoes distintas**: uma
+unica alternancia, termos dobrados sem acento, do mais longo ao mais curto, em
+`ferramentas/out/gate-k/ruido2.py`; o contador por termo continua em `ferramentas/out/gate-k/ruido.py`
+e so serve para dizer **quais** termos aparecem, nao **quantas** posicoes. Nenhum dos dois sobe em
+commit: a pasta `out/` e barrada pela guarda do repo.
+**Dos 20 que ficaram**, 6 sao a instrucao de verificacao que o comprador executa com as proprias maos
+(`SHA256SUMS.txt` 3, `sha256sum -c` 1, `certutil` 1, `CERT-FINGERPRINT.txt` 1), 7 dizem que algo ainda
+esta pendente (`validacao` 6, `homologacao` 1), 3 sao prosa que o contador pega por semelhanca (`nada
+colhendo` 1, `fora do raio` 1, `ambigua` 1 — os tres escritos em frase de loja ou rotulo, nenhum como
+nome de estado do codigo), 2 apontam para o `repositorio` (a pagina diz explicitamente que abrir o
+repositorio nao publica aplicativo) e 2 sao o nome `Virtual Tracker`, que pertence a pagina do CSO e
+nao ao Eco. Estao em **0**: `compilar`, `bancada`, `portao`, `veredito`, `SQLite`, `Java 8`, `branch`,
+`master`, `opt-in`, `LAN`, `Greenwich`, `bytes`, `script`, `medido em`, `release` (a ultima saida foi o
+pe de pagina, onde "sua release" passou a "sua versão") e `sessenta e quatro caracteres`.
+Estrutura conferida depois da reescrita: **10** secoes, **13** ids, nav com **10** itens, **17** links
+internos em **11** destinos e **0** quebrados, **10** ocorrencias de `<a href="http…">` mais o
+`rel=canonical`, e os **11** enderecos conferidos um a um devolvem **200**.
+
+**O que saiu da pagina e onde mora agora (prova de nao-perda, item por item).**
+
+| O que a vitrine dizia | Onde ficou |
+|---|---|
+| Os sete estados pelo nome de codigo (Confirmada, Corroborada, Aguardando, Fora do raio, Ambigua, Nada colhendo, Item nao cadastrado) | Dono unico continua `dominio/LinhaDeCobertura.java:45-46` (o `enum`) e `:236` (`texto()`); a pagina agora da **cinco rotulos de loja**, e o espelho rotulo↔estado esta em `docs/02` secao 9 |
+| "compila em Java 8 puro e roda numa bancada de testes com o mesmo SQLite do celular" | `docs/02:123` e `BUILD.md:15` e `:316` (as duas ancora desceram 7 e 30 linhas com os paragrafos desta propria secao; os bytes vizinhos nao mudaram — `BUILD.md:15` e `:17` e `:54`, citados abaixo, estao antes do ponto de insercao e continuam nos lugares) |
+| "um script da casa monta um banco de prova, escreve a ordem de organizacao inteira e confere conta por conta" | `BUILD.md:17` e `:54` (o banco de prova) e a secao 7 do `docs/02` (as guardas do esquema) |
+| "na branch `master`" | este arquivo, secao 12 (o tronco `master` do ecossistema) e `BUILD.md` secao 8 |
+| "o site publicado e a rodada anterior da pagina" e "`eco.caracore.com.br` tambem responde" | secao 12 deste arquivo e `BUILD.md` secao 8, com o sumario servido `c7a75fe2498a` re-medido hoje |
+| "banco SQLite", "rede local (LAN/Wi-Fi)" e "opt-in" na secao `#local` | secao 7 do `docs/02` (o banco) e a regra 3 deste arquivo, em `:269` (nenhum nome de pessoa em lugar nenhum) |
+| "as sessenta e quatro caracteres", "o instante, em Greenwich", "chave de liberação", "nem API para forçar", "em linguagem de bancada", "caixa postal do canal", "abre o portão do pacote" | reescritos em linguagem de loja; a soma de 64 caracteres e a impressao digital continuam nomeadas na ficha de `#distribuicao`, nos arquivos `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` |
+
+**O que ficou na pagina de proposito.** Quatro blocos seguem usando palavra tecnica: a ficha do pacote
+(`SHA-256`, `CERT-FINGERPRINT` e os seis `data-campo`), os dois comandos de conferencia (`certutil
+-hashfile` e `sha256sum -c`), o nome `BUILD.md` para quem monta o pacote, e os rotulos de status da
+linha CSO. O motivo e comercial, nao tecnico: o Eco e distribuido fora da loja do celular, e uma
+pagina que promete "conferir antes de instalar" deixa de ser honesta se esconder o comando. Esses
+literais sao tambem travados pelo portao do canal — remover qualquer um reprova a pagina.
+
+**O que nao se mediu nesta onda, declarado.** O navegador nao foi reaberto (a pagina continua um
+arquivo unico, sem `src`, sem `@import`, sem `<script`, sem stylesheet externo — os tres zeros foram
+re-confirados por texto), entao a contagem de pedidos de rede ao abrir a pagina continua a da onda da
+distribuicao (0). O pixel da tela em aparelho real segue sendo a onda 5 da bancada.
+
+**Estado do disco contra o remoto.** A pagina comercial **nao foi commitada nem enviada** — nao houve
+autorizacao nesta etapa. `HEAD` e `origin/master` seguem `9a53214ce0e7`, cujo blob de
+`docs/index.html` e a pagina corrigida de `130bf3d`: 36.851 bytes / `a82766bccfed`. O disco tem
+35.884 bytes / `67905f3665ab`. Consequencia pratica para o Pages: se a reconstrucao for disparada
+hoje, sobe `a82766bccfed`, **nao** esta pagina. Para ela chegar ao ar sao dois atos do dono, nesta
+ordem: autorizar o commit e o push desta onda, e so depois `gh api -X POST
+repos/chmulato/caracore-eco/pages/builds`, com a prova sendo o sumario servido bater em `67905f3665ab`.
+
+**Destino dos 45 arquivos que continuam fora do HEAD (6 modificados + 39 novos).**
+
+| Grupo | Arquivos | Destino decidido hoje |
+|---|---|---|
+| Codigo modificado | `dados/EsquemaBanco.java`, `dominio/Alerta.java`, `dominio/FormatadorTempo.java`, `dominio/MotorResidencia.java`, `src/test/…/ResilienciaVarreduraTest.java` | **Retido para envio** — e a base das ondas novas; nao pode subir sozinho sem as classes novas que o teste ja chama |
+| Codigo novo do app | 28 arquivos em `android/src/main` (`aparelho/` 5, `atualizacao/` 14, `comum/` 3, `dados/` 3, `dominio/` 3) | **Retido para envio** — e a metade que a vitrine descreve; o portao dele e a bancada com aparelho |
+| Testes novos | 6 cartilhas em `android/src/test` (`atualizacao/` 2, `comum/` 1, `dominio/` 3) | **Frente de testes** — so faz sentido junto do grupo acima; sao eles que provam as guardas |
+| Instrumentos de bancada | `ferramentas/ExecutorSqlite3.java`, `ProvaCamadaDados.java`, `ProvaCanalAtualizacao.java`, `validar-camada-dados.bat`, `validar-canal-atualizacao.bat`, e o `rodar-testes-unitarios.bat` modificado | **Frente de bancada** — vao no mesmo lote do codigo que eles executam; o `.bat` modificado e o unico chamador das cartilhas novas |
+| Artefatos de medicao | tudo em `ferramentas/out/`, incluido `gate-j/congelado-j.csv` e o `gate-k/` desta onda | **Nao entra** — a guarda `.gitignore:46` (`out/`) barra; sao hashes e logs de uma rodada, nao historia do produto |
+
+O que ancora esses 45 como "retido" e medido, nao e escolha de quem escreve: `validar-camada-dados.bat`
+continua **58 / 7, PORTAO VERMELHO** (a camada de dados esta aberta desde a onda G); a chave do Eco
+ainda nao existe, e sem ela o codigo se recusa a funcionar (`docs/02`, sessao `i` do portao do canal);
+`ANDROID_HOME` esta vazio e o projeto Gradle do app ainda nao existe no repo, entao nao ha `.apk` para
+gerar daqui; e **7 linhas** dos arquivos retidos tem acento contra a convencao ASCII da casa
+(`EsquemaBanco.java` 4, `MotorResidencia.java` 1, `PlanejadorDeCanal.java` 1,
+`rodar-testes-unitarios.bat` 1) — as 21 linhas ja declaradas em `docs/02` continuam valendo para o
+resto do `android/src/main/java`.
 
 
 Pessoa/instrumento de fora do desenvolvimento, **somente leitura**: audita e prova, nao homologa

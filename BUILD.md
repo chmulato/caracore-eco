@@ -274,6 +274,36 @@ Publicar o site é decisão do dono, nesta ordem:
    (`c7a75fe2498a`), porque a única construção continua a de `2026-11-28T11:44:59Z` — então nenhum
    visitante leu as duas frases erradas, e pedir a reconstrução continua sendo ato do dono.
 
+   **Recontado na rodada do tom comercial (29/11/2026, tarde; seção 13.18 do `docs/00`):** a página do
+   disco mudou de novo, e agora por linguagem. Saíram o `SQLite`, o `Java 8`, o `banco de prova`, a
+   `branch master` e os sete nomes de código dos vereditos; entraram cinco rótulos de loja, três passos
+   de "como a casa começa" e o selo de data na seção `#estado`. Saíram também os dois últimos restos de
+   bastidor do pé de página ("sua release" passou a "sua versão"). Ficaram de propósito, porque é o que
+   o comprador executa com as próprias mãos: `SHA256SUMS.txt` (3), `sha256sum -c` (1), `certutil` (1) e
+   `CERT-FINGERPRINT.txt` (1). Medido na página de hoje: **582 linhas /
+   35.884 bytes / 35.112 caracteres**,
+   `sha256sum` = `67905f3665abb28ced73a6052fc8ac16c31274f87ff3221e0ff1364f1d673484`
+   (curto `67905f3665ab`), contra 590 / 36.851 / `a82766bccfed` no `130bf3d` — as linhas conferidas por
+   `wc -l` e por `grep -c ""`, com o último byte do arquivo sendo `0a`. Ruído de bastidor, em
+   **posições distintas**, com os dois lados saindo do mesmo instrumento e do mesmo blob (o antes é
+   `git show 130bf3d:docs/index.html`): **66 → 20** ocorrências, repartidas em 6 de instrução de
+   verificação, 7 de "ainda está pendente" (`validação` 6, `homologação` 1), 3 de prosa que o contador
+   pega por semelhança (`nada colhendo`, `fora do raio`, `ambígua` — nenhum como nome de estado), 2 de
+   `repositório` e 2 do nome `Virtual Tracker`, que é da página do CSO. Estão em **0** `compilar`,
+   `bancada`, `portão`, `veredito`, `script`, `opt-in`, `LAN`, `Greenwich`, `bytes`, `medido em`,
+   `branch`, `master`, `SQLite`, `Java 8`, `release` e `sessenta e quatro caracteres`. A contagem por
+   termo (`ferramentas/out/gate-k/ruido.py`) dá 70 → 23 e **não** é comparável: ela soma `sha256sum`
+   dentro de `SHA256SUMS`. O portão do canal foi reexecutado
+   nessa página: `verificacoes: 132 | falhas: 0`, `PORTAO VERDE` — a reescrita preservou cada literal
+   que `ferramentas/ProvaCanalAtualizacao.java` pina nas sessões `j` e `k`, inclusive os seis
+   `data-campo`, o `data-estado="sem-pacote"` e as duas ausências que reprovam pacote plantado.
+   **Nada desta rodada está no remoto**: nenhum commit, nenhum push, nenhuma etiqueta. Consequência
+   direta para o passo 4: se a reconstrução for pedida hoje, sobe `a82766bccfed` (a página do
+   `130bf3d`), não a comercial. A ordem para a comercial aparecer no ar é pedir o commit+push deste
+   lote, depois `gh api -X POST repos/chmulato/caracore-eco/pages/builds`, e a prova é o `sha256sum`
+   do servido bater com `67905f3665ab` — hoje o domínio continua devolvendo `c7a75fe2498a`
+   (26.166 bytes), a página anterior aos dois ajustes.
+
 Os passos 2, 3 e 4 não foram executados por quem escreveu este arquivo, e o texto ficou uma tarde
 dizendo que eles faltavam. O passo 1 foi executado pelo dono e o primeiro envio por ele autorizado
 levou só código, textos e site: **nenhuma etiqueta, nenhuma release, nenhum `.apk`, nenhum cambio de

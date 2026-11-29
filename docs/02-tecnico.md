@@ -17,7 +17,14 @@ commit `130bf3da076d125bae5f77eea36ae020750f8bf9` (`d3c3050..130bf3d`, quatro ar
 +199 / −31, diff de codigo vazio, `HEAD == origin/master`, 0 etiquetas), entao o remoto ja tem a
 pagina corrigida. Nenhuma das duas paginas esta no ar: o dominio segue servindo o blob anterior ao
 lote porque o Pages nao reconstruiu desde `2026-11-28T11:44:59Z`, e pedir a reconstrucao e ato do
-dono.
+dono. **Segunda rodada do mesmo 29/11/2026:** a vitrine passou por uma reescrita de tom — fala com
+o dono da loja na pagina, e o bastidor tecnico ficou aqui dentro e no `docs/00` (secao 13.18, com a
+tabela de nao-perda linha a linha do que saiu da pagina). A pagina do disco e outra:
+`67905f3665ab`, 582 linhas / 35.884 bytes / 35.112 caracteres, contra `a82766bccfed` / 590 /
+36.851 no `130bf3d`. **Nada dessa rodada esta no remoto**: nenhum commit, nenhum push, nenhuma
+etiqueta — o `130bf3d` continua sendo a pagina mais nova do tronco, e o que o dominio serve e ainda
+mais antigo que ela. O portao do canal foi rodado na pagina nova e ficou verde (`132 verificacoes /
+0 falhas`), porque a reescrita preservou cada literal que o instrumento pina.
 
 Este documento **nao inventa fato novo**: ele organiza o que ja esta na arvore,
 diz onde cada coisa mora em `arquivo:linha`, e marca o que ainda e plano. O que
@@ -993,8 +1000,24 @@ planejado esta indicado.
   `AlavancaDeAvaliacao.modoDeEscuta()` devolve `SEM_ESCUTA` quando as duas alavancas estao
   desligadas e a linha escreve `nada_colhendo` em vez de zero. A regra so aparecia na lista de
   vereditos da vitrine; desde a onda da secao 13.17 ela tambem esta na abertura da secao
-  `#cobertura`, porque ninguem vai procurar na lista de estados para descobrir que o aparelho
-  precisa estar no salao e escutando.
+  `#cobertura` (pagina atual, `docs/index.html:184`), porque ninguem vai procurar na lista de
+  estados para descobrir que o aparelho precisa estar no salao e escutando. **Vencido em parte pela
+  reescrita comercial de 29/11/2026:** aquela lista nao tem mais os sete nomes de codigo — sao
+  cinco rotulos de loja, e o espelho esta no ponto seguinte.
+- **Sete vereditos no codigo, cinco rotulos na vitrine: o espelho so existe aqui.**
+  **[codigo]** A pagina `docs/index.html:219-229`, desde a reescrita comercial de 29/11/2026 (secao
+  13.18 do `docs/00`), lista `Contado como fato`, `Contado com reserva`, `Contado como incerto`,
+  `Etiqueta fora do cadastro` e `Nada colhendo`. O `enum` nao mudou e continua com sete estados
+  ([`dominio/LinhaDeCobertura.java:45-46`](../android/src/main/java/br/com/caracore/eco/dominio/LinhaDeCobertura.java)):
+  `CONFIRMADA` e o fato; `CORROBORADA` e a reserva; `AGUARDANDO`, `AMBIGUA` e `FORA_DO_RAIO` caem no
+  incerto; `ITEM_NAO_CADASTRADO` e a etiqueta fora do cadastro; `NADA_COLHENDO` e o nada colhendo. O
+  agrupamento e de apresentacao, nao de modelo: `ehIncerto()`
+  ([`LinhaDeCobertura.java:250`](../android/src/main/java/br/com/caracore/eco/dominio/LinhaDeCobertura.java))
+  devolve verdadeiro para os **seis** estados que nao sao `CONFIRMADA`, inclusive os dois que
+  ganharam rotulo proprio na pagina, e `pedeAtencaoDoOperador()` e um terceiro recorte (`AGUARDANDO`,
+  `NADA_COLHENDO`, `ITEM_NAO_CADASTRADO`). Quem ler os cinco rotulos como cinco estados vai errar a
+  conta — por isso a pagina nao repete os nomes de codigo, e a frase tecnica que eles sustentavam
+  continua aqui.
 - **O nome do constante `CHAVE_ULTRA_BAHIA`** ([`EsquemaBanco.java:343`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java))
   nao bate com a string que ele guarda, `modo_ultra_economia`: quem procurar "economia"
   no codigo acha a chave de configuracao e nao acha o constante. Ficou declarado em vez

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o fluxo está apertando — com alcance pela rede Wi-Fi do local e pelo Bluetooth da zona, conta aproximada com o grau de certeza de cada item, medido no próprio aparelho, sem nuvem. Código aberto (MIT), da mesma casa da linha CaraCore CSO (Gestão de Frotas e Gestão de Transportes).">
+<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o aperto está virando reclamação. A conta é aproximada de propósito, e cada leitura vem com o seu grau de certeza. Roda no celular da casa, sem nuvem. Código aberto (MIT), da mesma casa da linha CaraCore CSO.">
 <meta name="theme-color" content="#FBFAF7">
 <link rel="canonical" href="https://eco.caracore.com.br/">
 <title>CaraCore Eco — o tempo da sua casa, no seu celular, sem nuvem</title>
@@ -124,9 +124,8 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
     <a class="botao" href="#cobertura">Como ele alcança o salão</a>
     <a class="botao-sec" href="#estado">O que já existe e o que ainda não</a>
   </p>
-  <p class="legenda-marca">A arte definitiva ainda é decisão da casa. O desenho acima é um
-     marcador de lugar que já respeita o combinado: arcos concêntricos finos, uma única coisa em
-     movimento e nenhum alarme piscando.</p>
+  <p class="legenda-marca">A marca definitiva ainda é decisão da casa. O desenho acima já cumpre o
+     combinado: uma coisa só em movimento e nenhum alarme piscando.</p>
 </header>
 
 <nav class="indice" aria-label="Seções desta página">
@@ -155,9 +154,9 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
      estourando antes que vira reclamação na fila.</p>
   <ul class="regras">
     <li><b>Ocupação aproximada</b> — quantas mesas o salão está segurando neste minuto, e quais estão
-        esperando uma decisão de alguém. É uma leitura aproximada por construção: o Eco conta
-        etiquetas credenciadas que ele enxerga dentro do raio combinado, e o que ele não confirma
-        aparece como não confirmado, nunca como ocupado nem como vazio.</li>
+        esperando uma decisão de alguém. É uma conta aproximada de propósito: o Eco soma as etiquetas
+        cadastradas que ele alcança na zona, e o que ele não confirma aparece como não confirmado,
+        nunca como ocupado nem como vazio.</li>
     <li><b>Raio de ação por zona</b> — cada mesa, setor ou área de evento tem a fronteira que a casa
         desenhou: até onde aquela etiqueta ainda é conta daquele lugar. Passou da fronteira, vira
         dúvida e vai para a revisão de alguém; não vira ausência por educação.</li>
@@ -174,18 +173,18 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
   <p>O nome vem de <em>èco</em>: o que volta depois de um chamado. A casa acontece, e o Eco devolve a
      leitura — fluxo, ocupação e tempo de residência por setor. Ele não pergunta nada, não manda você
      tocar em nada e não grita.</p>
-  <p style="font-size:15px;color:var(--tinta-suave)">O conceito que segura tudo isto é o
-     <em>tempo de residência</em>, descrito no estudo técnico da própria casa:
+  <p style="font-size:15px;color:var(--tinta-suave)">Tudo isto se apoia num conceito só: o
+     <em>tempo de residência</em>, descrito num estudo da própria casa —
      <a href="https://caracore.com.br/publications/livros/tcc.html">tempo de residência em filas e atendimentos</a>.</p>
 </section>
 
 <section id="cobertura">
   <h2>Como ele alcança o salão: rede do local e Bluetooth da zona</h2>
-  <p>São duas alavancas separadas, cada uma com sua autoridade, e elas trabalham juntas. Quem mede
+  <p>São duas alavancas separadas, cada uma com seu alcance, e elas trabalham juntas. Quem mede
      é o aparelho da casa, e ele precisa estar no salão e escutando: sem escuta ligada não há
      número nenhum, e o Eco mostra esse estado em vez de inventar zero. Uma alavanca não
      substitui a outra: a rede do local reforça o que a zona começou a ver, e a zona é quem firma o
-     fato. As duas só medem etiquetas credenciadas de mesa, comanda, cartão ou objeto — nunca
+     fato. As duas só contam etiquetas cadastradas de mesa, comanda, cartão ou objeto — nunca
      pessoa.</p>
   <ul class="etapas">
     <li class="etapa">
@@ -193,7 +192,7 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
       É o modo do chão grande: shopping com corredor longo, evento em dois andares, cozinha
       afastada do salão, área externa. A ideia é aproveitar a rede Wi-Fi que o local já tem, com o
       celular da casa plugado nela, para ganhar alcance sem colocar mais um aparelho no ar. O que
-      esta alavanca faz é <em>corroborar</em>: sustenta e amplia uma leitura que a zona começou. Ela
+      esta alavanca faz é <em>reforçar</em>: sustenta e amplia uma leitura que a zona começou. Ela
       não abre sozinha a conta de uma mesa que ninguém viu antes. Nasce desligada e só entra com
       escolha explícita de quem administra.
     </li>
@@ -201,9 +200,9 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
       <b>Bluetooth da zona — alcance curto, calibrado por área</b>
       É o modo padrão, e é o que resolve o caso difícil: a mesa compartilhada a algo em torno de
       8&nbsp;metros, no meio de uma multidão com dezenas de celulares ligados. Funciona com o Wi-Fi
-      do local desligado, congestionado ou indisponível. A fronteira não é número mágico: são três
+      do local desligado, congestionado ou indisponível. E a fronteira não é número mágico: são três
       marcas combinadas por zona — o sinal que diz <em>chegou</em>, o sinal que diz
-      <em>saiu</em> e o piso a partir do qual o Eco admite <em>não sei mais onde isto está</em>.
+      <em>saiu</em> e o ponto a partir do qual o Eco admite <em>não sei mais onde isto está</em>.
     </li>
   </ul>
   <h3>O raio de ação, em linguagem de chão</h3>
@@ -213,46 +212,43 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
      sinal: sinal diz perto ou longe, não diz sete metros. Por isso leitura ambígua e leitura fora
      do raio esperado aparecem como <em>estado incerto</em>, e não como ocupado nem como
      liberado.</p>
-  <h3>Como a conta aproximada é apresentada</h3>
-  <p>O número de presença nunca vem sozinho. Cada item do salão sai com um veredito, e só um deles
-     afirma:</p>
+  <h3>Como o número vem apresentado</h3>
+  <p>A conta de presença nunca vem sozinha: cada item do salão chega com um selo de certeza, e só um
+     deles afirma.</p>
   <ul class="regras">
-    <li><b>Confirmada</b> — a zona afirma a presença e o alcance sustenta. É o único que conta como
-        fato.</li>
-    <li><b>Corroborada</b> — o fato existe, mas o alcance não está sustentado: a tela mostra com
-        reserva, e a soma aproximada continua separando este grupo.</li>
-    <li><b>Aguardando</b> — está entrando, saindo ou perdeu o sinal no meio do caminho. Ainda não é
-        decisão de ninguém.</li>
-    <li><b>Fora do raio</b> — a amostra diz que o item passou da fronteira calibrada. Ele não some
-        da conta: aparece como fora.</li>
-    <li><b>Ambígua</b> — leitura na faixa de dúvida, no chão do rádio, ou duas amostras que não
-        fecham entre si. Vai para revisão humana.</li>
-    <li><b>Nada colhendo</b> — as duas alavancas de rádio estão desligadas. Aqui o Eco não mostra
-        zero: zero sem escuta é um número mentindo.</li>
-    <li><b>Item não cadastrado</b> — etiqueta que não pertence a nenhuma mesa, comanda, cartão ou
-        objeto da casa. Recusa com nome: cadastro é a porta de entrada de tudo.</li>
+    <li><b>Contado como fato</b> — a zona viu e a rede do local sustenta. É o único que entra na conta
+        como certeza.</li>
+    <li><b>Contado com reserva</b> — o item existe, mas o alcance não sustenta: aparece com ressalva na
+        tela e continua separado na soma aproximada.</li>
+    <li><b>Contado como incerto</b> — está entrando, saindo, perdeu o sinal no meio do caminho, caiu na
+        faixa de dúvida ou passou da fronteira. Não vira ausente nem liberado: vai para a revisão de
+        alguém.</li>
+    <li><b>Etiqueta fora do cadastro</b> — o que não pertence a nenhuma mesa, comanda, cartão ou objeto
+        da casa é recusado pelo nome. Cadastro é a porta de entrada de tudo.</li>
+    <li><b>Nada colhendo</b> — as duas alavancas de rádio estão desligadas. Aqui o Eco não mostra zero:
+        zero sem escuta é um número mentindo.</li>
   </ul>
   <div class="cartao">
     <h3>Até onde isto vale hoje</h3>
-    <p><b>Já decidido e provado no código da casa</b> — as duas alavancas com o que cada uma pode
-       afirmar, o raio declarado (e recusado quando ninguém declarou), e a linha de veredito que o
-       painel local monta. Nada disso depende de internet nem de outro produto.</p>
-    <p><b>Ainda em bancada</b> — o cartão com o raio e o veredito na tela do aparelho, a leitura em
-       etiqueta física, o caminho que liga e desliga o apoio por rede do local nos ajustes, e a
-       tela que mostra a conta aproximada junto da linha. O que cada alavanca pode afirmar e o que
-       o veredito significa já estão escritos e provados; falta ligar esse texto ao painel.</p>
-    <p><b>Ainda não existe</b> — a conta que transforma a força do sinal em metros de área coberta:
-       o raio de hoje é uma distância declarada por quem conhece o salão, e o banco de dados não
-       tem campo para guardá-la por zona. Sinal nenhum vira metro sozinho. Não há pacote para
-       instalar. <a href="#estado">Estado de hoje, inteiro aqui embaixo.</a></p>
+    <p><b>Já decidido e provado</b> — o que cada alavanca pode afirmar, o raio declarado pela casa (e
+       recusado quando ninguém declarou) e o selo de certeza que acompanha cada item. Nada disso
+       depende de internet nem de outro produto.</p>
+    <p><b>Ainda em validação</b> — o cartão com o raio e o selo de certeza na tela do aparelho, a
+       leitura em etiqueta física, o ajuste que liga e desliga o apoio por rede do local, e a tela que
+       mostra a conta aproximada junto da linha. O que cada alavanca pode afirmar e o que cada selo
+       significam já estão escritos e provados; falta ligar esse texto à tela.</p>
+    <p><b>Ainda não existe</b> — transformar a força do sinal em metros de área coberta: o raio de hoje
+       é uma distância declarada por quem conhece o salão, e o app ainda não tem onde guardar esse
+       valor por zona. Sinal nenhum vira metro sozinho. Não há pacote para instalar.
+       <a href="#estado">Estado de hoje, inteiro aqui embaixo.</a></p>
   </div>
 </section>
 
 <section id="semaforo">
   <h2>O semáforo que ninguém aciona</h2>
   <p>A cor do Eco não é um botão. É o resultado da conta que o próprio aparelho faz com o que ele
-     mede e com o limite cadastrado para aquele turno ou setor. Não existe comando para pintar,
-     nem API para forçar, nem alarme estridente no fim.</p>
+     mede e com o limite cadastrado para aquele turno ou setor. Não existe comando para pintar, nem
+     atalho para forçar um estado, nem alarme estridente no fim.</p>
   <ul class="semaforo">
     <li class="estado v-verde">
       <strong><span class="sig" aria-hidden="true">●</span>Verde — dentro do combinado</strong>
@@ -289,21 +285,20 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
 
 <section id="local">
   <h2>Seus dados não saem do aparelho</h2>
-  <p>Eco é um aplicativo local por construção. A conta acontece no celular da loja, sobre um banco
-     SQLite no próprio aparelho, e a comunicação opcional só usa a rede local (LAN/Wi-Fi da casa).</p>
+  <p>Eco é um aplicativo local de ponta a ponta. A conta acontece no celular da loja e fica guardada no
+     próprio aparelho, e a comunicação opcional só trafega na rede do imóvel.</p>
   <ul class="regras">
     <li><b>Funciona sem internet</b> — sem nuvem obrigatória, sem conta, sem chave de serviço.
         Modo avião não muda o número.</li>
     <li><b>Só o que a loja já controla</b> — a etiqueta está amarrada à mesa, à comanda ou ao cartão
-        credenciado, nunca ao nome de alguém.</li>
-    <li><b>Só quem aceitou</b> — participante entra na contagem por opt-in (ingresso, pulseira ou
-        sessão do próprio app do evento).</li>
+        cadastrado, nunca ao nome de alguém.</li>
+    <li><b>Só quem aceitou</b> — participante entra na contagem por aceitação explícita: ingresso,
+        pulseira ou o próprio app do evento.</li>
     <li><b>Nada de rastreamento passivo</b> — o app não fica farejando o endereço de Bluetooth
-        aleatório de quem passou na porta. Ele só escuta o serviço que é dele.</li>
+        aleatório de quem passou na porta. Ele só escuta o que é dele.</li>
     <li><b>Redes vizinhas nasce desligado</b> — o modo de apoio que usa o Wi-Fi do entorno é escolha
         explícita, com o porquê escrito na tela, e nunca firma presença sozinho. A regra já está
-        escrita e provada no código da casa; a tela que liga e desliga isto ainda está em
-        validação.</li>
+        escrita e provada; a tela que liga e desliga isto ainda está em validação.</li>
     <li><b>Curto no tempo</b> — as leituras brutas ficam retidas por 30 dias por padrão; o resumo
         continua disponível. Descartou a pulseira, a série daquele objeto termina ali.</li>
   </ul>
@@ -313,37 +308,34 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
 
 <section id="aberto">
   <h2>Código aberto, pacote verificável</h2>
-  <p>O CaraCore Eco é código aberto sob <b>licença MIT</b>. A casa publica junto o caminho para
-     compilar, a licença e as provas de que o arquivo baixado é o arquivo que a casa distribuiu.</p>
-  <p>O código, a licença e os scripts de bancada estão em
+  <p>O CaraCore Eco é código aberto sob <b>licença MIT</b>. Ninguém precisa aceitar de boa-fé: a casa
+     publica junto o caminho para montar o aplicativo e as provas de que o arquivo baixado é o arquivo
+     que a casa distribui.</p>
+  <p>O código e a licença estão em
      <a href="https://github.com/chmulato/caracore-eco">github.com/chmulato/caracore-eco</a> — público
-     desde 28/11/2026, na branch <code>master</code>. O que ainda não está lá é o pacote: abrir o
-     repositório não publica aplicativo.</p>
+     desde 28/11/2026. Abrir o repositório não publica aplicativo: o pacote ainda não existe.</p>
   <ul class="etapas">
     <li class="etapa">
-      <b>1. A lógica é separada do Android</b>
-      O núcleo que faz a conta de tempo de residência não importa nada do Android: compila em Java 8
-      puro e roda numa bancada de testes com o mesmo SQLite do celular. Dá para auditar a matemática
-      sem montar um projeto de celular.
+      <b>A conta pode ser conferida sem montar um celular</b>
+      A matemática do tempo de residência vive separada do Android. Assim, qualquer pessoa — inclusive
+      um auditor — consegue ler e testar a conta do produto sem ser especialista em celular.
     </li>
     <li class="etapa">
-      <b>2. As regras do banco são provadas, não descritas</b>
-      Um script da casa monta um banco de prova, escreve a ordem de organização inteira e confere
-      conta por conta — inclusive as entradas que <em>não</em> podem existir, como uma mesa com a
-      saída antes da entrada, ou uma etiqueta amarrada a um nome de pessoa.
+      <b>As regras de cadastro são cobradas, não explicadas</b>
+      O aplicativo recusa o que não deveria existir: uma mesa com a saída registrada antes da entrada,
+      uma etiqueta amarrada ao nome de uma pessoa. E a recusa sai com o nome do que estava errado.
     </li>
     <li class="etapa">
-      <b>3. Cada pacote vem com soma e certificado</b>
-      O arquivo <code>.apk</code> sai com um <code>SHA256SUMS.txt</code> ao lado e com a impressão
-      digital do certificado de assinatura publicada em <code>CERT-FINGERPRINT.txt</code>.
-      Conferir leva um comando.
+      <b>Cada pacote vem com soma e certificado</b>
+      O arquivo sai com a sua soma e com a impressão digital da chave que o assina. Conferir leva um
+      comando, e os comandos estão mais abaixo, em
+      <a href="#distribuicao">Onde baixar</a>.
     </li>
   </ul>
 
-  <p>Os campos publicados para cada pacote — versão, tamanho, soma, impressão digital do certificado,
-     data e como instalar — estão na seção <a href="#distribuicao">Onde baixar</a>, com o endereço de
-     onde o arquivo vem. Aqui o que importa é que nada disso é favor de quem compilou: é o que qualquer
-     pessoa pode conferir sozinha, antes de instalar.</p>
+  <p>A ficha inteira de cada pacote — versão, tamanho, soma, certificado, data e como instalar — está
+     na seção <a href="#distribuicao">Onde baixar</a>. O que importa aqui é que nada disso é favor de
+     quem compilou: é o que qualquer pessoa pode conferir sozinha, antes de instalar.</p>
 </section>
 
 <section id="distribuicao" data-estado="sem-pacote">
@@ -361,10 +353,10 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
 
   <h3>A ficha do pacote</h3>
   <p>Estes são os campos que a casa publica para cada pacote, o valor deles hoje e de onde cada número
-     vem. A ficha é preenchida no dia em que o arquivo nasce, copiando dos arquivos que a própria
-     bancada gera — ninguém digita soma nem impressão digital de cabeça.</p>
+     vem quando existir. A ficha é preenchida no dia em que o arquivo nasce, copiada dos relatórios que
+     a própria casa gera ao montar o pacote — ninguém digita soma nem impressão digital de cabeça.</p>
   <table class="ficha">
-    <caption>Ficha do CaraCore Eco · nenhum pacote publicado ainda (medido em 28/11/2026)</caption>
+    <caption>Ficha do CaraCore Eco · nenhum pacote publicado ainda (visto em 29/11/2026)</caption>
     <thead>
       <tr><th scope="col">Campo</th><th scope="col">Hoje</th><th scope="col">De onde vem, quando existir</th></tr>
     </thead>
@@ -377,24 +369,24 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
       <tr data-campo="tamanho">
         <th scope="row">Tamanho</th>
         <td class="vazio">— não publicado</td>
-        <td>o tamanho exato do arquivo, em bytes, conferido antes de instalar</td>
+        <td>o tamanho exato do arquivo, conferido antes de instalar</td>
       </tr>
       <tr data-campo="sha256">
         <th scope="row">Soma SHA-256</th>
         <td class="vazio">— não publicado</td>
-        <td>as sessenta e quatro caracteres da linha do <code>SHA256SUMS.txt</code> que acompanha o
-            pacote na mesma pasta da loja</td>
+        <td>a linha da soma que acompanha o pacote na mesma pasta da loja, no arquivo
+            <code>SHA256SUMS.txt</code></td>
       </tr>
       <tr data-campo="certificado">
         <th scope="row">Impressão digital do certificado</th>
         <td class="vazio">— não publicado</td>
-        <td>a chave que assina o pacote, publicada em <code>CERT-FINGERPRINT.txt</code> junto do
-            primeiro arquivo — e é ela que se repete em todas as versões</td>
+        <td>a marca da chave que assina o pacote, publicada no <code>CERT-FINGERPRINT.txt</code> junto
+            do primeiro arquivo — e é ela que se repete em todas as versões</td>
       </tr>
       <tr data-campo="publicado">
         <th scope="row">Publicado em</th>
         <td class="vazio">— não publicado</td>
-        <td>o instante, em Greenwich, em que a casa colocou o arquivo na loja</td>
+        <td>o dia e a hora em que a casa colocou o arquivo na loja</td>
       </tr>
       <tr data-campo="instalar">
         <th scope="row">Como instalar</th>
@@ -405,9 +397,9 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
     </tbody>
   </table>
   <p>Enquanto a coluna do meio estiver assim, <b>não há botão de download nesta página e não há link
-     quebrado</b>: link de download só entra junto do arquivo que ele aponta. Medido em 28/11/2026: a
-     Central de downloads da casa ainda não lista o Eco — e não lista porque não há arquivo, não porque
-     falte cadastro. Se aparecer um botão prometendo o Eco antes desta ficha estar preenchida, o botão
+     quebrado</b>: link de download só entra junto do arquivo que ele aponta. Nesta data, a Central de
+     downloads da casa ainda não lista o Eco — e não lista porque não há arquivo, não porque falte
+     cadastro. Se aparecer um botão prometendo o Eco antes desta ficha estar preenchida, o botão
      é que está errado — avise o suporte.</p>
 
   <h3>Conferir antes de instalar</h3>
@@ -417,7 +409,7 @@ certutil -hashfile caracore-eco-&lt;versão&gt;.apk SHA256
 
 # no Linux ou macOS, com o SHA256SUMS.txt na mesma pasta
 sha256sum -c SHA256SUMS.txt</pre>
-  <p>Os sessenta e quatro caracteres têm de ser iguais aos publicados. Se qualquer um dos dois
+  <p>Os caracteres da soma têm de ser iguais aos publicados. Se qualquer um dos dois
      conferir diferente, <b>não instale</b>: avise o suporte e descarte o arquivo.</p>
 
   <h3>Instalar no Android, quando houver pacote</h3>
@@ -431,13 +423,14 @@ sha256sum -c SHA256SUMS.txt</pre>
         É a permissão padrão do sistema, pedida no momento da instalação; a casa não pede para deixar
         isso ligado o tempo todo, nem para dar acesso a mais nada.</li>
     <li class="etapa"><b>4. Instale por cima</b> — se já houver uma versão do Eco no aparelho, instale
-        por cima do mesmo aplicativo. É a mesma chave de liberação em todas as versões que faria isso
-        funcionar sem perder o que o aparelho já mediu: <b>seu histórico de mesas e turnos fica lá</b>.
+        por cima do mesmo aplicativo. A casa assina todas as versões com a mesma chave, de propósito:
+        é isso que permite atualizar sem perder o que o aparelho já mediu — <b>seu histórico de mesas e
+        turnos fica lá</b>.
         Se o Android recusar com aviso de assinatura diferente, não insista: é o caso da chave ter
         mudado, e a casa avisa nesta página antes de publicar qualquer pacote assinado com a nova.</li>
   </ol>
-  <p>O passo a passo de quem monta o pacote — inclusive os comandos da ferramenta — está no arquivo
-     <code>BUILD.md</code> do repositório, em linguagem de bancada.</p>
+  <p>Quem monta o pacote encontra o passo a passo e os comandos no arquivo <code>BUILD.md</code> do
+     repositório.</p>
 
   <h3>Privacidade deste caminho</h3>
   <p>A consulta de atualização é opcional e nunca segura o uso do app: ela acontece por tempo, não a
@@ -450,24 +443,21 @@ sha256sum -c SHA256SUMS.txt</pre>
 
 <section id="estado">
   <h2>Estado de hoje, para não prometer o que não existe</h2>
-  <p><span class="selo">28 de novembro de 2026</span></p>
+  <p><span class="selo">29 de novembro de 2026</span></p>
   <ul class="regras">
-    <li><b>Já é de pé e provado</b> — o motor de tempo de residência e de histerese de sinal, as
-        regras de entrada, saída e perda, as duas alavancas de alcance com o que cada uma pode
-        afirmar, o veredito por item que o painel local monta, o modelo de dados com as guardas no
-        próprio banco e a definição do painel de quatro cores na tela.</li>
-    <li><b>Ainda em bancada</b> — leitura de etiqueta física em aparelho real, as telas (incluindo o
-        cartão que mostra o raio e o veredito por zona e o ajuste que liga o apoio por rede do
-        local) e a caixa postal do canal de atualização. É esta validação que abre o portão do
-        pacote.</li>
-    <li><b>Ainda não existe</b> — <em>não há <code>.apk</code> para baixar</em> desta página, nem
-        etiqueta de versão, nem release, nem ficha do Eco na Central de downloads da casa, nem campo
-        no banco de dados para guardar um raio em metros por zona. O código já é público; o pacote
-        ainda não. Enquanto não houver arquivo, não há botão.</li>
+    <li><b>Já é de pé e provado</b> — o motor de tempo de residência, com a regra que não deixa a
+        leitura tremer na fronteira, as regras de entrada, saída e perda, as duas alavancas de alcance
+        com o que cada uma pode afirmar, o selo de certeza que acompanha cada item, as travas do
+        cadastro e o painel de quatro cores da tela.</li>
+    <li><b>Ainda em validação</b> — a leitura de etiqueta física num aparelho de verdade, as telas
+        (incluindo o cartão que mostra o raio e o selo de certeza por zona e o ajuste que liga o apoio
+        por rede do local) e o endereço que o app consulta para avisar quando existe versão nova. É
+        dessa validação que depende sair o primeiro pacote.</li>
+    <li><b>Ainda não existe</b> — <em>não há <code>.apk</code> para baixar</em> desta página, nem versão
+        publicada, nem ficha do Eco na Central de downloads da casa, nem onde guardar um raio em metros
+        por zona dentro do aplicativo. O código já é público; o pacote ainda não. Enquanto não houver
+        arquivo, não há botão.</li>
   </ul>
-  <p>Esta página é a base do site. O repositório onde o código mora está no ar, e o endereço
-     <code>eco.caracore.com.br</code> também responde (medido em 28/11/2026). O que ainda não subiu
-     é esta versão do texto: o site publicado é a rodada anterior da página.</p>
 </section>
 
 <section id="cso">
@@ -501,14 +491,14 @@ sha256sum -c SHA256SUMS.txt</pre>
   <p>Quem contrata o Eco leva o Eco: ele roda no aparelho da casa, sem conta e sem chave de serviço,
      e <b>não exige contratação do CSO</b> para operar. O mesmo vale nos outros sentidos — usar o CSO
      Frotas hoje não inclui Transportes, e nenhum dos dois inclui o Eco. Cada frente tem seu instalar,
-     sua release e seu contrato.</p>
+     sua versão e seu contrato.</p>
   <p>O que muda quando as frentes se encontram é a visão, não a fatura: o CSO responde pelo veículo e
      pela prova documental; o Eco responde pelo fluxo, pela ocupação e pelo tempo de residência no
      salão ou no evento. É nesse sentido que o Eco é a porta de entrada visual da linha Cara Core —
      um produto com vida própria, não um apêndice de outro.</p>
-  <p style="font-size:15px;color:var(--tinta-suave)">Os rótulos de status acima foram lidos hoje nas
-     páginas públicas da casa (<code>disponibilidade.html</code> e a Central de downloads), medidos em
-     28/11/2026, e não são inventados por esta página.</p>
+  <p style="font-size:15px;color:var(--tinta-suave)">Os rótulos de status acima foram lidos nas páginas
+     públicas da casa — a página de disponibilidade do CSO e a Central de downloads — em
+     29/11/2026, e não são inventados aqui.</p>
 </section>
 
 <section id="perguntas">
@@ -532,10 +522,10 @@ sha256sum -c SHA256SUMS.txt</pre>
   </details>
   <details>
     <summary>O número que aparece é exato?</summary>
-    <p>É aproximado por construção, e a tela diz de que tipo de aproximação se trata: quantas
-       etiquetas credenciadas o aparelho sustenta dentro do raio combinado para aquela zona.
-       O que ficou ambíguo ou além do raio aparece como incerto e vai para revisão de alguém —
-       não entra somado como se fosse certeza, e não aparece como mesa vazia por falta de leitura.</p>
+    <p>É aproximado de propósito, e a tela diz de que tipo de aproximação se trata: quantas etiquetas
+       cadastradas o aparelho sustenta dentro da fronteira combinada para aquela zona.
+       O que ficou incerto ou além da fronteira aparece separado — não entra somado como se fosse
+       certeza, e não aparece como mesa vazia por falta de leitura.</p>
   </details>
   <details>
     <summary>O que eu preciso comprar?</summary>
@@ -546,9 +536,10 @@ sha256sum -c SHA256SUMS.txt</pre>
   </details>
   <details>
     <summary>Alguém na loja pode saber em que mesa eu estou?</summary>
-    <p>O que se mede é a etiqueta do objeto, não a pessoa. Uma pessoa só entra na contagem se aceitou
-       (opt-in). O app não fica varrendo endereços de Bluetooth aleatórios de quem passou na porta,
-       e o nome de ninguém pode ser cadastrado como etiqueta — isto é barrado no próprio banco.</p>
+    <p>O que se mede é a etiqueta do objeto, não a pessoa. Uma pessoa só entra na contagem se aceitou —
+       por ingresso, pulseira ou no próprio app do evento. O app não fica varrendo endereços de
+       Bluetooth aleatórios de quem passou na porta, e o nome de ninguém pode ser cadastrado como
+       etiqueta: isto é barrado na entrada do cadastro.</p>
   </details>
   <details>
     <summary>E se a leitura falhar?</summary>
@@ -559,7 +550,7 @@ sha256sum -c SHA256SUMS.txt</pre>
     <summary>Preciso contratar o CaraCore CSO para usar o Eco?</summary>
     <p>Não. O Eco fecha a conta no aparelho da casa e não pergunta se você tem CSO. A
        linha CSO cuida de veículo, carga e prova documental; quando as duas frentes aparecem na
-       mesma operação, cada uma continua com sua contratação, seu instalar e sua release. O que muda
+       mesma operação, cada uma continua com sua contratação, seu instalar e sua versão. O que muda
        é a visão, não a fatura.</p>
   </details>
   <details>
@@ -582,7 +573,8 @@ sha256sum -c SHA256SUMS.txt</pre>
 
 <footer class="rodape colar">
   <p>CaraCore Eco — código aberto sob <a href="https://opensource.org/license/mit">licença MIT</a>.
-     Cada frente da casa tem seu instalar, sua release e seu contrato: o Eco é um produto próprio.</p>
+     Cada frente da casa tem seu instalar, seu contrato e seu ritmo de versão: o Eco é um produto
+     próprio.</p>
   <p>Esta página não carrega nada de outro servidor: sem CDN, sem fonte externa, sem analytics.
      <a href="https://caracore.com.br/">caracore.com.br</a>.</p>
 </footer>
