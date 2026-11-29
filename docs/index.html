@@ -149,6 +149,14 @@ section:last-of-type{border-bottom:0}
 .selo-status .sig{font-size:15px;line-height:1}
 .st-live{color:var(--verde)}
 .st-dev{color:var(--neutro)}
+/* ficha */
+.ficha{width:100%;border-collapse:collapse;font-size:16px;margin:20px 0 1em}
+.ficha caption{caption-side:bottom;font-size:14px;color:var(--tinta-suave);text-align:left;padding-top:6px}
+.ficha th,.ficha td{border:1px solid var(--linha);padding:9px 11px;text-align:left;vertical-align:top}
+.ficha thead th{background:var(--linho);font-size:14.5px}
+.ficha tbody th{font-weight:600}
+.ficha .vazio{color:var(--tinta-suave)}
+@media(max-width:560px){.ficha{font-size:15px}.ficha th,.ficha td{padding:8px 9px}}
 /* Rodape no padrao comercial da casa: faixa escura, tres colunas, bloco de base. */
 .rodape{background:var(--chapa);color:var(--arco);padding:48px 0 28px;font-size:15px}
 .rodape-grid{display:grid;gap:28px;grid-template-columns:1fr}
@@ -194,7 +202,7 @@ section:last-of-type{border-bottom:0}
       <a class="botao" href="mailto:suporte@caracore.com.br?subject=CaraCore%20Eco%20-%20quero%20testar">Quero testar</a>
       <a class="botao-sec" href="#disponibilidade">Disponibilidade</a>
     </p>
-    <p class="aviso">Ainda não há aplicativo para baixar.</p>
+    <p class="aviso">Em desenvolvimento — previsão de chegada até 1º de dezembro de 2026.</p>
 
     <div class="faixa">
       <svg viewBox="0 0 900 250" role="img" aria-label="Pessoa, mesa ocupada, tempo contado, painel.">
@@ -404,7 +412,54 @@ section:last-of-type{border-bottom:0}
 
 <section id="disponibilidade" data-estado="sem-pacote">
   <h2>Disponibilidade</h2>
-  <p class="lead">O aplicativo ainda não está disponível para download. Quando houver uma versão pública, ela aparecerá aqui.</p>
+  <p class="lead"><b>Em desenvolvimento</b> — previsão de chegada até 1º de dezembro de 2026.</p>
+  <p style="margin-top:1em">A porta de entrada é a Central de downloads da casa:
+     <code>download.caracore.com.br/eco/</code>.</p>
+  <p style="margin-top:1em">Hoje não há arquivo nessa pasta. <b>Por isso esta página não tem botão de
+     download nem link quebrado.</b> O botão entra junto do arquivo assinado.</p>
+
+  <table class="ficha">
+    <caption>Ficha do CaraCore Eco · nenhum pacote publicado ainda (visto em 29/11/2026)</caption>
+    <thead>
+      <tr><th scope="col">Campo</th><th scope="col">Hoje</th><th scope="col">O que a casa publica junto</th></tr>
+    </thead>
+    <tbody>
+      <tr data-campo="versao">
+        <th scope="row">Versão</th>
+        <td class="vazio">— não publicado</td>
+        <td>o número do pacote, repetido no nome do arquivo</td>
+      </tr>
+      <tr data-campo="tamanho">
+        <th scope="row">Tamanho</th>
+        <td class="vazio">— não publicado</td>
+        <td>o tamanho exato do arquivo</td>
+      </tr>
+      <tr data-campo="sha256">
+        <th scope="row">Soma SHA-256</th>
+        <td class="vazio">— não publicado</td>
+        <td>a linha da soma que acompanha o arquivo, no <code>SHA256SUMS.txt</code></td>
+      </tr>
+      <tr data-campo="certificado">
+        <th scope="row">Certificado</th>
+        <td class="vazio">— não publicado</td>
+        <td>a marca da chave que assina, no arquivo <code>CERT-FINGERPRINT.txt</code></td>
+      </tr>
+      <tr data-campo="publicado">
+        <th scope="row">Publicado em</th>
+        <td class="vazio">— não publicado</td>
+        <td>o dia em que a casa colocou o arquivo na loja</td>
+      </tr>
+      <tr data-campo="instalar">
+        <th scope="row">Como instalar</th>
+        <td class="vazio">— não há arquivo para instalar</td>
+        <td>os passos na <a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="abrigo">
+    <p>O Eco funciona sozinho: não exige conta, chave de serviço nem contratação da linha CSO para operar.</p>
+  </div>
 </section>
 
 <section id="cso">
@@ -421,7 +476,7 @@ section:last-of-type{border-bottom:0}
       <p class="selo-status st-dev"><span class="sig" aria-hidden="true">○</span>Em desenvolvimento · alvo 08/11/2028</p>
       <h3>CaraCore CSO Gestão de Transportes</h3>
       <p>Operação de transportes com o celular do motorista.</p>
-      <p><a href="https://cso-transp.caracore.com.br/">cso-transp.caracore.com.br</a></p>
+      <p><a href="https://cso-transp.caracore.com.br/disponibilidade.html">cso-transp.caracore.com.br</a></p>
     </div>
   </div>
 </section>

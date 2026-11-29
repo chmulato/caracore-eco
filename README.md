@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/assets/img/mascote-eco-frente.png" alt="Eco, o mascote que acompanha o movimento da casa" width="180" height="217">
+</p>
+
+<p align="center">
   <strong>CaraCore Eco</strong><br>
   <em>O retorno do sinal: o que o movimento da sua casa está dizendo, antes de alguém perguntar.</em>
 </p>
