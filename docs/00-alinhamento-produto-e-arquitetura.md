@@ -83,8 +83,13 @@ separacao, todo relatorio de ocupacao seria uma fotografia borrada.
 
 ```
 android/src/main/java/br/com/caracore/eco/
-  dominio/     ← 34 arquivos. NENHUM import de Android. Roda no celular, no teste unitario
-                 e no replay de bancada com o mesmo byte-code.
+  dominio/     ← 37 arquivos. NENHUM import de Android. Roda no celular, no teste unitario
+                 e no replay de bancada com o mesmo byte-code. Os tres ultimos, da Onda H de
+                 28/11/2026, sao a doutrina da secao 6.1 em conta: `AlavancaDeAvaliacao` (o par
+                 explicito Wi-Fi / Bluetooth e a escada de autoridade), `RaioDeAcao` (o metro
+                 declarado pelo operador, sempre junto da faixa calibrada da zona, e a recusa de
+                 converter dBm em metro) e `LinhaDeCobertura` (a frase do painel por item e por
+                 zona, com os sete vereditos e o estado incerto).
   dados/       ← 4 arquivos: EsquemaBanco (DDL puro), Executor, ProjetorBanco, RecomposerBanco.
                  Tambem sem Android. Falta so o EcoBanco (esta em aparelho/, onda 3).
   atualizacao/ ← 14 arquivos: LeitorJson, ManifestoEco, RecusaCanal, ChaveDoCanal,
@@ -97,11 +102,13 @@ android/src/main/java/br/com/caracore/eco/
                  inteiro e provado na bancada, sem emulador (docs/01). E so um abre soquete:
                  `ClienteDeCanal`, medido como o unico arquivo do `src/main` com `openConnection`
                  (1 linha); o `PlanejadorDeCanal` continua sem saber se ha rede.
-  aparelho/    ← 4 arquivos: EcoBanco (SQLite do Android), IntentDeInstalacao (a traducao do
+  aparelho/    ← 5 arquivos: EcoBanco (SQLite do Android), IntentDeInstalacao (a traducao do
                  `content://` para `Intent`), FaixaDeAviso (a traducao do `AvisoDeNovidade`
-                 para `TextView`/`View`/`Intent`) e CartaoDeConvite (a traducao do
-                 `ConviteDaCasa`, 28/11). Unicos arquivos do repo que precisam do SDK,
-                 e os quatro so **compilam** aqui: nada de widget executa na bancada.
+                 para `TextView`/`View`/`Intent`), CartaoDeConvite (a traducao do
+                 `ConviteDaCasa`, 28/11) e CartaoDeCobertura (a traducao da `LinhaDeCobertura`
+                 e das duas alavancas para quatro `TextView` e dois `View`, Onda H de
+                 28/11). Unicos arquivos do repo que precisam do SDK, e os cinco so
+                 **compilam** aqui: nada de widget executa na bancada.
   sensor/      ← esqueleto vazio (onda 4)
   ui/          ← esqueleto vazio (onda 5, incluida aqui a superficie do Eco)
   comum/       ← 3 arquivos desde 28/11 (onda do convite): MarcaCaraCore (as palavras da
@@ -115,13 +122,18 @@ android/src/test/java/.../dominio/  ← MotorResidenciaBancadaTest (13),
                 FiltroDeVarredura, o que o celular registra no filtro), SintoniaRssiTest (8),
                 LinhaDeOperacaoTest (19, a frase da linha de operacao: proxima janela do
                 turno, degradacao "dados indisponiveis" e a recusa da agenda de transacoes)
+                e, desde a Onda H de 28/11, AlavancaDeAvaliacaoTest (17, o par explicito e a
+                escada de autoridade), RaioDeAcaoTest (18, o metro declarado contra a faixa
+                calibrada, e a recusa de converter dBm em metro) e LinhaDeCoberturaTest (38,
+                os sete vereditos por item e por zona, a recusa de objeto nao cadastrado e a
+                varredura de 45 combinacoes alavanca x estado x fonte)
 android/src/test/java/.../atualizacao/  ← ClienteDeCanalTest (23): o cliente do
                 canal contra um HttpServer real que sobe em 127.0.0.1 dentro
                 do teste; AvisoDeNovidadeTest (32): a decisao da faixa, sem
                 soquete nenhum.
 android/src/test/java/.../comum/  ← ConviteDaCasaTest (44): o cartao do convite,
                 sem soquete e sem `View`.
-                Total medido da corrida: 13+22+8+19+23+32+44 = 161
+                Total medido da corrida: 13+22+8+19+17+18+38+23+32+44 = 234
 ferramentas/  ← ReplayBancada, DerramarEsquema, ExecutorSqlite3, ProvaCamadaDados,
                 ProvaCanalAtualizacao, prova-esquema.sql, os cinco .bat e gera-checksums.ps1
 docs/         ← este documento, 01-canal-de-atualizacao-gateway.md, 02-tecnico.md (a leitura
@@ -138,17 +150,17 @@ continuarao rodando quando o Gradle quebrar. O que so existe no celular (`aparel
 por **compilacao contra o `android.jar`**, e a linha de saida quando a maquina nao tem SDK e
 `[pulou]`, nunca aprovacao antecipada.
 
-Medido nesta maquina em 28/11/2026 (reexecutado na noite desta data, na arvore da Onda G —
-secao 13.14; os placares das ondas das 14:25, das 14:53 e do convite ficam como registro nas secoes
-13.10, 13.11 e 13.12):
+Medido nesta maquina em 28/11/2026 (reexecutado na noite desta data, na arvore da Onda H —
+secao 13.15; os placares das ondas das 14:25, das 14:53, do convite e da linha de operacao ficam
+como registro nas secoes 13.10, 13.11, 13.12 e 13.14):
 
 | Instrumento | Resultado |
 |---|---|
-| `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE`, exit 0 (compilado com `--release 8`) |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (161 tests)` em 7,882 s → `PORTAO VERDE`, exit 0 (arvore da Onda G, congelada em 47 arquivos com `sha256sum -c` 47/47; log `$TEMP\gg_rodar-testes-unitarios.log`) — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (13) + `ResilienciaVarreduraTest` (22) + `SintoniaRssiTest` (8) + `LinhaDeOperacaoTest` (19) + `ClienteDeCanalTest` (23) + `AvisoDeNovidadeTest` (32) + `ConviteDaCasaTest` (44). Reexecutado em 28/11/2026 cinco vezes na mesma data: a rodada que fechou os buracos de entrada e o ramo do Android 8.0/8.1 da cartilha de resiliencia (43), a onda do cliente de canal, que somou os 23 casos dele com servidor em 127.0.0.1 (66), a onda da faixa, que somou os 32 casos da decisao sem soquete (98), a onda do convite, que somou os 44 casos do cartao (142), e a onda da linha de operacao, que somou os 19 casos da frase (161). O preco de medir o transporte de verdade e um caso so: o do prazo de leitura, que espera os 6 s acontecerem |
-| `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas`, exit 0 |
-| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`**, exit 1 — onda 3 aberta, com **seis causas distintas** medidas hoje (duas remessas barradas por `FOREIGN KEY`, um `Parse error: no such column: S1` por `id` interpolado sem aspa, estado recomposto diferente do gravado, alerta reconhecido ainda listado como aberto, media de `INVALIDA` nula e um `NullPointerException` no teste de fuso). A onda do convite tocou so a **lista de fontes** deste portao (entrou `comum\`, porque ele compila `ferramentas\*.java` inteiro e o instrumento do canal agora le as palavras do cartao): a contagem voltou identica, 58/7, e quem prova o cartao e o portao do canal, nao este. Nada e empacotado com isto aberto |
-| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, exit 0, com `[ok] todo arquivo de aparelho\ compila contra o SDK` — sessao 10 (loja e gateway) somou 26 ao total que era 94 e a sessao 11 (cartao e vitrine) somou os 12 que vao de 120 a **132**; o `[2/3]` hoje compila os **quatro** arquivos de `aparelho\`, e `CartaoDeConvite.class` (+ `$1`, `$2`, `$Controle`) tem hora de gravacao posterior ao ultimo toque no codigo (15:56:27 x 15:53:14, relogio da maquina em UTC-3) |
+| `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE`, exit 0 (compilado com `--release 8`) — **identico a onda G, a onda F e a onda I** (reexecutado na onda da vitrine, log `ferramentas\out\gate-i\bancada.log`): as tres classes novas nao tocam o motor de histerese nem a conta de residencia, e o replay nao chama nenhuma delas |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (234 tests)` em **7,535 s** → `PORTAO VERDE`, exit 0 (reexecutado na onda da vitrine, arvore congelada antes do disparo em **49** arquivos sujos pelo proprio `sha256sum` dos caminhos do `git status --porcelain -uall` — 45 de codigo e instrumento mais `docs/index.html`, `docs/00`, `docs/02` e `BUILD.md` — e conferido **49/49 `OK`** depois das cinco corridas; log `ferramentas\out\gate-i\unitarios.log`. Na onda H a mesma corrida deu 7,785 s com 45 arquivos pinados, e na onda F 7,36 s) — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (13) + `ResilienciaVarreduraTest` (22) + `SintoniaRssiTest` (8) + `LinhaDeOperacaoTest` (19) + `AlavancaDeAvaliacaoTest` (17) + `RaioDeAcaoTest` (18) + `LinhaDeCoberturaTest` (38) + `ClienteDeCanalTest` (23) + `AvisoDeNovidadeTest` (32) + `ConviteDaCasaTest` (44) = 234. A descoberta e no disco, nao em lista: os tres arquivos `*Test.java` novos entraram sem mexer em nenhum `.bat`. Reexecutado em 28/11/2026 seis vezes na mesma data: 43 (guardas de campo), 66 (cliente de canal), 98 (faixa), 142 (convite), 161 (linha de operacao) e **234** (alavancas, raio e linha de cobertura — somaram exatamente os 73 casos das tres cartilhas novas); a onda da vitrine **nao** escreveu cartilha e por isso voltou 234, o que e a prova de que mexer so em superficie nao move o placar do dominio. O preco de medir o transporte de verdade e um caso so: o do prazo de leitura, que espera os 6 s acontecerem; as tres cartilhas desta onda nao abrem soquete nem dormem, e a corrida inteira continuou abaixo de 8 s |
+| `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas`, exit 0 — e as duas linhas que interessam para a onda continuam `11 tabelas criadas` e `5 visoes de leitura criadas`, com o cabecalho do log byte a byte igual ao da onda anterior (`esquema v1 criado: 12 tabelas, 5 visoes, 14 indices`). **Nenhuma tabela e nenhuma view mudou**, e o raio declarado nao virou coluna: ver secao 13.15 e o item de esquema em `docs/02` secao 9.2 |
+| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`**, exit 1 — onda 3 aberta, com **seis causas distintas** medidas hoje (duas remessas barradas por `FOREIGN KEY`, um `Parse error: no such column: S1` por `id` interpolado sem aspa, estado recomposto diferente do gravado, alerta reconhecido ainda listado como aberto, media de `INVALIDA` nula e um `NullPointerException` no teste de fuso). A onda do convite tocou so a **lista de fontes** deste portao (entrou `comum\`, porque ele compila `ferramentas\*.java` inteiro e o instrumento do canal agora le as palavras do cartao): a contagem voltou identica, 58/7, e quem prova o cartao e o portao do canal, nao este. A Onda H **nao** mexeu neste portao e ele voltou 58/7, e a Onda I (a da vitrine, que nao escreveu uma linha de `android/src`) tambem nao o mexeu — `verificacoes: 58 | falhas: 7` com exit 1, log `ferramentas\out\gate-i\camada.log`. Fora de escopo, como combinado, e ele e o portao do que vem depois. Nada e empacotado com isto aberto |
+| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, exit 0, com `[ok] todo arquivo de aparelho\ compila contra o SDK` — sessao 10 (loja e gateway) somou 26 ao total que era 94 e a sessao 11 (cartao e vitrine) somou os 12 que vao de 120 a **132**. O `[2/3]` hoje compila os **cinco** arquivos de `aparelho\` contra `android-36\android.jar`, e ai esta a unica prova que este repo tem de `CartaoDeCobertura`: ele **compila**, nao executa — o pixel continua onda 5. A contagem do portao nao mudou com a onda: nenhuma verificacao nova foi escrita aqui, e o cartao de cobertura e do painel, nao do canal. **Reexecutado na onda da vitrine (secao 13.16), mesma contagem 132/0 com a pagina nova** — as sessoes `j` e `k` passaram a imprimir `docs/index.html tem 35.502 caracteres` (liam 28.984 na onda H), e nenhuma das assercoes literais da pagina precisou mudar de texto: o pino e de conteudo obrigatorio, nao de tamanho |
 | `ferramentas\gera-checksums.ps1` | `[ok] 1 arquivo(s)` contra arquivos reais + manifesto relido por `sha256sum -c` (`OK`) e por `certutil` (mesmos 64 caracteres); contra `dist/` de hoje: `[NADA]` com exit 1 (secao 13) |
 
 Um defeito real de dominio foi achado por essa bancada e corrigido: a tela de sintonia
@@ -207,6 +219,36 @@ Dois relogios, sempre gravados: `instante_captura` (governa as janelas fisicas d
   identidade.
 - **Fallback manual sempre disponivel**: o operador marca entrada/saida. O registro fica com
   `confianca = MANUAL` e entra na conta sem fingir que foi radio.
+
+### 6.1 As duas alavancas explicitas e o raio de acao inicial (Onda H, 28/11/2026)
+
+O paragrafo acima e doutrina; esta secao e o lugar do codigo onde a doutrina virou conta.
+O dono pediu, em 28/11/2026, que a avaliacao por **Wi-Fi existente** (cobertura ampla, util em
+shopping e evento) e a avaliacao por **Bluetooth** (alcance curto calibrado por zona, ex.: mesa
+compartilhada a ~8 m em meio a multidao) aparecam como **controles explicitos**, com o **raio de
+acao inicial** visivel por item e por zona no painel local, e que leitura ambigua ou fora do raio
+dega **estado incerto**, nunca falso positivo. Tres classes em `dominio/`, nenhuma delas no `dados/`:
+
+| Classe | O que e | O que ela **nao** faz |
+|---|---|---|
+| `AlavancaDeAvaliacao` | o par de alavancas (`WIFI_DO_LOCAL`, `BLUETOOTH_DA_ZONA`, mais a escada de autoridade `NADA < CORROBORAR < ALIMENTAR_HISTERESE < DECIDIR`) e a origem de cada estado. O padrao da casa sai do `EsquemaBanco`: Wi-Fi desligado (`wifi_vizinhos_ligado = "0"`), Bluetooth ligado como fonte primaria | nao le banco, nao guarda estado (imutavel; `comAlavanca` devolve copia), nao da ao Wi-Fi teto maior que `CORROBORAR` |
+| `RaioDeAcao` | o metro que o **operador declarou** para a zona, sempre acompanhado da faixa calibrada da propria zona (`rssiEntrada` / `rssi_saida` / `rssi_piso`), e as quatro respostas possiveis de uma amostra contra ele: `DENTRO_DO_RAIO`, `ALEM_DO_RAIO`, `RADIO_SEM_RESPOSTA`, `RAIO_NAO_DECLARADO` (mais `AMBIGUA`, a banda morta) | **nao converte dBm em metro**: `conversaoRecusada` devolve a recusa com o motivo, porque nao ha constante de propagacao medida neste aparelho; nao existe coluna de distancia no esquema, entao o numero so entra como declaracao do operador nesta sessao |
+| `LinhaDeCobertura` | a frase do painel por item e por zona, com veredito (`CONFIRMADA`, `CORROBORADA`, `AGUARDANDO`, `FORA_DO_RAIO`, `AMBIGUA`, `NADA_COLHENDO`, `ITEM_NAO_CADASTRADO`), o motivo e a saida `ehIncerto()`. Compositora: o veredito de presenca vem de `RastreadorPresenca`/`MotorResidencia`, a faixa de `ZonaConfig`, o teto de `AlavancaDeAvaliacao`, o metro de `RaioDeAcao` | nao decide histerese, nao le radio, nao pinta cor (a cor continua nas secoes 9 e 9.3), nao escreve numero de esquema na frase |
+
+O que segura as tres exigencias do dono, medido cartilha a cartilha (secao 13.15):
+
+- **Falso positivo**: nenhuma linha sai `CONFIRMADA` sem que o motor tenha dito `PRESENTE`, e mesmo
+  com `PRESENTE` a firma so com Bluetooth `DENTRO_DO_RAIO` ou com o toque do operador. Amostra da
+  banda morta, de chao de radio (`-120 dBm`), de alavanca desligada ou de Wi-Fi e **incerta** por
+  construcao; `ALEM_DO_RAIO` com motor `AUSENTE` diz "fora do raio esperado", que e o jeito honesto
+  de nao afirmar presenca em lugar nenhum.
+- **Nunca pessoa**: a linha so nasce de `CatalogoTags.Registro`, cujo tipo e `UnidadeSessao`
+  (`MESA`, `COMANDA`, `CARTAO`, `OBJETO`). Tag sem unidade, tag desativada ou tag fora do catalogo
+  cai em `ITEM_NAO_CADASTRADO`, e o motivo da recusa e a regra escrita: "o Eco so monitora objeto
+  cadastrado - mesa, comanda, cartao, objeto - e nunca pessoa".
+- **Alavanca como escolha**: ligar o Wi-Fi **nao** compra autoridade de sessao; o console escreve ao
+  lado de cada alavanca o teto dela e de onde veio o estado. Desligar as duas com nenhuma amostra
+  escrita e `NADA_COLHENDO`, nao ausencia: tela vazia nao e medida.
 
 ## 7. Modelo de dados local (SQLite)
 
@@ -440,6 +482,13 @@ enviados nao tocaram a pagina). A API do Pages confirma: `status: built`,
 disco, porque a pagina no ar ainda e a anterior as ondas da distribuicao, do convite e do corte do
 Gaspar.
 
+**Superado em parte na onda da vitrine (secao 13.16), medida no mesmo dia:** o `HEAD` remoto deixou de
+coincidir com a pagina servida. `origin/master` ja e `8336371`, cujo blob de `docs/index.html` tem
+29.598 bytes (`17213d48b42e`), e o dominio continua devolvendo os 26.166 bytes de `c7a75fe2498a` —
+o blob de `898546d`. A API de Pages ainda diz `status: built`, e a unica execucao de
+`pages-build-deployment` do repositorio e a de `2026-11-28T11:44:59Z`. O "nao enviado do disco"
+deixou de ser o motivo: o que esta no ar e o ultimo commit que o Pages reconstruiu.
+
 > Este paragrafo substitui a linha que dizia "O que continua nao feito: Pages, registro de dominio,
 > etiqueta e release", medida naquela manha como `000` (nao resolve). A medicao nova e do mesmo dia,
 > e o que mudou foi o estado la fora, nao o texto aqui: os quatro passos de `BUILD.md` secao 8 hoje
@@ -447,7 +496,7 @@ Gaspar.
 
 | Arquivo | O que e | Prova de hoje |
 |---|---|---|
-| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento; 491 linhas; 29.598 bytes; sha256 `17213d48b42e`; `lang="pt-BR"`, `charset="utf-8"`; recontado na onda que tirou o Gaspar da loja (secao 13.13). O mesmo confere-aninhamento devolve 438 linhas / 26.166 bytes / sha256 `c7a75fe2498a` para o blob de `HEAD`, e e assim que a linha deixa de ser memoria |
+| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento e 0 tag aberta no fim; **584 linhas; 36.297 bytes; sha256 `a8703325995a`; 35.502 caracteres**; `lang="pt-BR"`, `charset="utf-8"`. Recontado na onda da vitrine (secao 13.16), depois das ondas do corte do Gaspar (13.13) e do convite (13.12). O mesmo confere-aninhamento devolve 491 linhas / 29.598 bytes / sha256 `17213d48b42e` para o blob de `HEAD` (`8336371`) e 438 linhas / 26.166 bytes / `c7a75fe2498a` para o blob de `898546d` — que e o que o dominio serve hoje, e assim que a linha deixa de ser memoria |
 | `docs/CNAME` | `eco.caracore.com.br` em uma linha | formato da casa (mesmo arquivo existe em `caracore-site`, `caracore-pdv-releases`, `caracore-ink-releases`, `caracore-hub-releases`); servido pelo raw do remoto com esse conteudo |
 | `docs/.nojekyll` | desliga o processador Jekyll do Pages | presente nos cinco repositorios de superficie citados acima (nos `*-releases`, em `docs/`; no `caracore-site`, na raiz) |
 
@@ -455,8 +504,8 @@ Gaspar.
 
 A pagina carrega **zero** recurso externo: sem CDN de CSS, sem framework, sem
 fonte do Google, sem icone de terceiros, sem analitica. Medido no proprio
-arquivo: **10 URLs distintas** em `href` de `<a>` (**11 ocorrencias**, porque o link do
-repositorio aparece duas vezes — botao do topo e secao `#aberto`), todas de saida para conteudo,
+arquivo: **10 URLs distintas** em `href` de `<a>` (**10 ocorrencias** — desde a onda da
+secao 13.16 nenhum destino se repete, porque o botao do topo virou navegacao interna), todas de saida para conteudo,
 suporte ou vizinhanca da casa, e **0** recurso em `src` ou `link rel=stylesheet`. O CSS e o SVG vao
 dentro do arquivo; o
 resultado e uma pagina que abre do disco, copiada por e-mail, e que continua
@@ -464,14 +513,28 @@ identica em 2036.
 
 > Ate o corte registrado na secao 13.13 esta linha dizia "11 URLs distintas (12 ocorrencias, porque
 > o Gaspar aparece duas vezes)". O numero mudou junto da lista; a conclusao desta secao — **zero
-> terceiros** — nao mudou, e continua sendo o motivo da decisao.
+> terceiros** — nao mudou, e continua sendo o motivo da decisao. A onda da secao 13.16 mudou a linha
+> de novo, e desta vez sem mexer em lista de saida nenhuma: o botao `Ver o codigo do Eco` saiu do
+> topo e deu o lugar a `Como ele alcanca o salão` (mesma classe, mesmo tamanho, ancora interna), e o
+> repositorio ficou com um unico `href` — o da secao `#aberto`, em `docs/index.html:313`. Recontado
+> com `grep -oE '<a [^>]*href="https?://"'`: **10 ocorrencias / 10 destinos**, cada um uma vez.
+> Continua **0** em `src`, **0** em `link rel=stylesheet` e **0** em `<script`, e esses tres zeros
+> sao tambem as assercoes de ausencia da sessao 11 do portao do canal, que reprovam a pagina se
+> alguma delas voltar. **O que nao re-medir nesta onda:** o navegador nao foi reaberto (o painel da
+> Browser desta conversa nao esta visivel, e a chamada de leitura da pagina ficou pendurada e foi
+> cancelada — duas tentativas). A ultima re-medicao de `performance.getEntriesByType('resource')` e
+> a da onda da distribuicao: **0 pedidos de rede** ao abrir a pagina. Como a pagina e um arquivo
+> unico e a regra dos tres zeros foi reprovada por texto nesta rodada, o numero antigo continua
+> valendo; ele sera reaberto junto com o pixel da tela, na bancada com aparelho.
 
 A unica URL do arquivo que nao e saida e o `link rel="canonical"` com
 `https://eco.caracore.com.br/`. Nao quebra a regra: navegador nao baixa
 canonical, entao ele nao conta como recurso externo (V-29) nem como link que
-precisa responder (V-30). E um compromisso com o dominio — depois de publicado
-(V-37) passa a apontar para a propria pagina; hoje aponta para um endereco que
-ainda nao responde, e e isso que a secao 12.2 declara em voz alta.
+precisa responder (V-30). E um compromisso com o dominio, e o dominio passou a responder: medido
+em 28/11/2026 `eco.caracore.com.br` devolve **200** e serve o `index.html` do repositorio (secao
+12, paragrafo do estado do envio, e secao 12.7). Entao o canonical ja aponta para a propria pagina
+publicada — que e exatamente o que a regra dele pede — e a ressalva honesta que a vitrine faz hoje
+nao e mais "nada esta no ar", e sim que **o ar ainda mostra a rodada anterior da pagina**.
 
 Isto e divergencia deliberada da pagina do Gaspar, lida sem alterar: o `index.html`
 dela puxa Tailwind por CDN, Font Awesome por CDN e Inter do Google Fonts. Nao e
@@ -519,6 +582,14 @@ registro, nem Pages) e `github.com/chmulato/caracore-eco` devolve **200** (o rep
   > **onzeavo** literal `http` do arquivo (11 `href` + 1 canonical = 12 literais) e devolve **200** —
   > nao mais uma promessa de publicacao. Aprendizado escrito para a proxima vez: numero igual nao e
   > fato igual, e conta de link sem dizer o que foi contado nao e prova.
+  >
+  > **Recontado na onda da secao 13.16 com o mesmo instrumento:** o arquivo deste disco tem agora
+  > **10 ocorrencias / 10 destinos** de `href` com `http` — nenhum destino se repete, porque o botao
+  > do topo perdeu o `github` e ganhou uma ancora interna. Somando o canonical, sao **11 literais
+  > `http`** no arquivo (10 `href` + 1 canonical), nao 12. As duas frases acima ("hoje o repetido e o
+  > repositorio" e "onzeavo literal: 11 + 1 = 12") passam a valer so para a arvore em que foram
+  > medidas. Os dez destinos sao os mesmos dez, e os dez foram reabertos um por um nesta onda: todos
+  > **200**, inclusive o canonical `eco.caracore.com.br/` — **onze URLs conferidas, zero falha**.
 - tem uma secao "Estado de hoje, para nao prometer o que nao existe" com tres
   listas: o que ja e de pe e provado, o que ainda esta em bancada, o que ainda
   nao existe;
@@ -653,6 +724,16 @@ como pendencia da mesma forma que o painel visual da onda 5.
   > "gaspar" e ainda contem a frase "ele nao resolve (medido em 28/11/2026)", que hoje contraria a
   > propria tela em que esta escrita. Corrigir superficie publicada = enviar versao nova, nao trocar
   > o arquivo por fora; e enviar e ato do dono, com o gate desta rodada por cima.
+  >
+  > **Re-medido de novo na onda da vitrine (secao 13.16), ainda 28/11/2026 — e a pendencia trocou de
+  > nome.** O envio aconteceu: `origin/master` ja e `8336371`, e o blob dele para `docs/index.html` e
+  > 29.598 bytes (`17213d48b42e`, zero ocorrencias de "gaspar"). O dominio continua devolvendo
+  > 26.166 / `c7a75fe2498a`, que e o blob `dbede71` escrito em `c81c211` e herdado sem alteracao por
+  > `898546d`, `c818788` e `df6f30b` — **nao** o primeiro `index.html` importado (blob `5072252`,
+  > 25.765 bytes em `52c0760`), como este bloco dizia. A API de Pages segue `status: built` com
+  > `build_type: workflow`, e a unica execucao de `pages-build-deployment` do repo e a de
+  > `2026-11-28T11:44:59Z`, head `898546d7`. O que falta, medida aqui, nao e commit nem push: e o
+  > Pages reconstruir — e pedir a reconstrucao e ato do dono.
 
 ### 12.8 Linha CaraCore CSO na vitrine (o que foi lido, nao o que foi inventado)
 
@@ -1233,7 +1314,7 @@ Gaspar**. O recorte e de superficie de venda (`README.md`, `docs/index.html`,
 |---|---|---|
 | `docs/index.html`, meta descricao | "parceiro do Gaspar e vizinho da linha CSO" | "da mesma casa da linha CaraCore CSO" |
 | `docs/index.html`, marca | o contorno `#A9D93B` (4 tracos + 3 pontos) e o token `--limao` do `:root` | so os tres arcos, centralizados por transformacao; o `<title>` da marca nomeia apenas o Eco |
-| `docs/index.html`, botoes do topo | `Conheca o Gaspar` → `gaspar.caracore.com.br` | `Ver o codigo do Eco` → `https://github.com/chmulato/caracore-eco` (medido `200` nesta rodada) |
+| `docs/index.html`, botoes do topo | `Conheca o Gaspar` → `gaspar.caracore.com.br` | `Ver o codigo do Eco` → `https://github.com/chmulato/caracore-eco` (medido `200` nesta rodada). **Superado na onda seguinte, secao 13.16:** o secundario do topo voltou a ser navegacao interna (`Como ele alcanca o salão` → `#cobertura`) e o github ficou so em `#aberto` |
 | `docs/index.html`, nav e secoes | item "Gaspar + Eco", secao `#dupla` (25 linhas) e secao `#gaspar` (6 linhas) | a etimologia do nome e a postura do Eco ("nao pergunta nada, nao manda tocar em nada, nao grita") realocadas para dentro de `#produto`; nada apagado sem destino |
 | `docs/index.html`, `#estado` | "definicao da dupla na tela" | "definicao do painel de quatro cores na tela" |
 | `docs/index.html`, FAQ e rodape | "tem CSO **ou Gaspar**" e a clausula "Gaspar e Eco tem releases separadas" | "tem CSO" e "cada frente da casa tem seu instalar, sua release e seu contrato" |
@@ -1254,7 +1335,14 @@ O que foi medido nesta onda:
   `mailto:` de suporte que nao e `http`. `README.md`: 176 linhas (eram 184), 9.767 bytes.
   O blob publicado de `HEAD`, medido pelo mesmo instrumento, continua **438 linhas / 26.166 bytes /
   sha256 `c7a75fe2498a`** — e a diferenca entre as duas linhas e exatamente o que esta onda cortou
-  e ainda nao enviou.
+  e ainda nao enviou. **Recontado duas vezes depois desta onda, na mesma data:** a onda G comitou e
+  enviou o lote, entao aqueles 491 / 29.598 / `17213d48b42e` deixaram de ser arvore suja e viraram
+  o blob de `HEAD` e de `origin/master`; e a onda da vitrine (secao 13.16) escreveu por cima
+  **584 linhas / 36.297 bytes / sha256 `a8703325995a` / 35.502 caracteres**, com **10** secoes,
+  **13** `id`, **11** ancoras internas distintas em **16** ocorrencias e nenhuma ancora morta,
+  **10** destinos `http` distintos em **11** literais (10 `href` de `<a>` + 1 canonical) e o mesmo
+  1 `mailto:`. O que esta no ar nao mudou com nada disso: segue `c7a75fe2498a`, o blob que o Pages
+  reconstruiu pela ultima vez as 11:44:59Z.
 - CSS morto removido com prova de uso zero antes de tirar: `.dupla` (2 regras, o unico
   consumidor era a secao cortada) e `--limao` (`var(--limao)` = 0 ocorrencias).
 - Contraste (secao 12.5): o arco do Eco sobre o papel e **1,57:1**, abaixo do piso 3,0
@@ -1421,6 +1509,220 @@ O que esta onda **nao** fecha:
   que ainda nao foi enviada; e o `.bat` da onda do convite que exige os dois pacotes continua no
   disco. Nenhum desses tres e novidade desta onda, e a ausencia esta escrita na secao 9 de `docs/02`.
 
+### 13.15 A onda das alavancas e do raio de acao (Onda H): o alcance passou a ter dono, e a conversao passou a ter recusa
+
+**Pedido do dono, 28/11/2026** — levar para o app/painel do Eco a avaliacao com o **Wi-Fi ja
+existente no local** (cobertura ampla, util em shopping e evento) e a avaliacao com **Bluetooth**
+(alcance curto calibrado por zona, como a mesa compartilhada a ~8 m no meio da multidao), tratando as
+duas como **alavancas explicitas** e mostrando o **raio de acao inicial por item e por zona** no
+console. Duas clausulas do mesmo pedido viraram assercao de cartilha, e nao preferencia de escrita:
+monitorar **so objetos, mesas e comandas cadastradas (nunca pessoas)** e tratar leitura **ambigua ou
+fora do raio esperado como estado incerto**, nunca como falso positivo.
+
+**Premissas medidas antes de editar** — o que a onda encontrou no disco:
+
+- `Tecnologia.WIFI` (`dominio/Tecnologia.java:12`) era uma letra sem nenhum consumidor em `dominio/`:
+  "cobertura por Wi-Fi" nao tinha onde ser decidida. Hoje tem dois, os dois dentro da linha que monta
+  a frase (`LinhaDeCobertura.java:125` e `:207`).
+- A chave `wifi_vizinhos_ligado` esta declarada em `dados/EsquemaBanco.java:341`, nasce com `"0"` e e
+  pinada por extenso em `ferramentas/prova-esquema.sql:41`. Ela nao tinha leitura de dominio nenhuma,
+  e `docs/02` secao 9 dizia isso; a frase foi corrigida nesta onda. Continua valendo para a **leitura
+  do disco**: `AlavancaDeAvaliacao.deChaveWifi(String)` sabe interpretar `"0"`, `"1"` e o valor
+  estranho, mas nenhum codigo do app chama o metodo ainda.
+- **Nao existe coluna de distancia em lugar nenhum**: `zona` carrega `rssi_entrada` / `rssi_saida` /
+  `rssi_piso` (`EsquemaBanco.java:51-53`) com a margem de 6 dB travada em `:67`, e nenhuma das 11
+  tabelas guarda metros. O raio nao tinha onde morar, e esta onda **nao** abriu coluna para preencher
+  o buraco.
+
+**O que entrou** — tres classes de decisao, um widget mecanico e tres cartilhas (73 casos):
+
+| Arquivo | O que decide | O que recusa, por nome |
+|---|---|---|
+| `dominio/AlavancaDeAvaliacao.java` (252 linhas) | o par explicito `WIFI_DO_LOCAL` / `BLUETOOTH_DA_ZONA` e a escada de autoridade `NADA < CORROBORAR < ALIMENTAR_HISTERESE < DECIDIR`; o padrao da casa vem do esquema (Wi-Fi desligado com a origem escrita na frase, Bluetooth ligado como fonte primaria) | emprestar ao Wi-Fi teto acima de `CORROBORAR`; lembrar estado (a classe e imutavel e `comAlavanca` devolve copia); ler banco ou abrir soquete |
+| `dominio/RaioDeAcao.java` (240 linhas) | tres origens (`DECLARADO_PELO_OPERADOR`, `NAO_DECLARADO`, `CONVERSAO_RECUSADA`) e cinco compatibilidades de sinal, emprestando sempre a faixa calibrada da **propria** zona (`-68 / -84 / -95` no salao, `-70 / -86 / -95` no ponto) | pedir metros a partir do sinal: `conversaoRecusada(zona)` devolve recusa com a palavra `propagacao` e **sem numero**; metros `<= 0` ou acima da trava de entrada (`METROS_MAXIMOS = 300`); zona nula, porque a faixa e o que da sentido ao metro |
+| `dominio/LinhaDeCobertura.java` (264 linhas) | a linha do painel por item, em sete vereditos (`CONFIRMADA`, `CORROBORADA`, `AGUARDANDO`, `FORA_DO_RAIO`, `AMBIGUA`, `NADA_COLHENDO`, `ITEM_NAO_CADASTRADO`): quem pode firmar (motor `PRESENTE` + Bluetooth dentro do raio, ou toque do operador) e o que so acompanha (contagem de estacoes do Wi-Fi, sem nenhuma identidade) | registro fora do catalogo, sem unidade ou inativo — `-(sem codigo)` quando nao veio nada; amostra de alavanca desligada; digito de esquema dentro da frase de tela |
+| `aparelho/CartaoDeCobertura.java` (121 linhas) | nada: e o widget que pinta os tres textos e repassa o toque ao ouvinte | — |
+
+As cartilhas sao `AlavancaDeAvaliacaoTest` (17), `RaioDeAcaoTest` (18) e `LinhaDeCoberturaTest` (38).
+A maior e uma varredura de 3 alavancas x 5 estados do motor x 3 fontes, com `EnumSet` provando que
+nenhum dos sete vereditos ficou sem caso — armadilha que so pega cartilha escrita por quem ja sabia a
+resposta.
+
+**Decisoes desta onda, datadas de 28/11/2026**
+
+1. **O metro nao se deduz do sinal.** As duas constantes que a formula de propagacao precisa (potencia
+   do radio e indice de perdas) nao estao medidas em lugar nenhum deste repo, entao quem pede metros a
+   partir de RSSI recebe uma recusa com nome, nao um chute arredondado. E o mesmo criterio que fechou
+   a margem de 6 dB fabricada da sintonia (secao 4).
+2. **O Wi-Fi corrobora, nunca firma.** O teto dele e travado por construcao, e a frase da recusa diz o
+   que ele faz ("contagem agregada") e o que ele nao faz ("abrir ou fechar sessao de mesa"). A
+   contagem de estacoes entra como `CORROBORADA` e continua `ehIncerto() == true`.
+3. **Ambiguo e fora-do-raio viram estado, nao saida.** `RaioDeAcao.exigeEstadoIncerto` e verdadeiro
+   para as quatro compatibilidades que nao sao `DENTRO_DO_RAIO`, e `LinhaDeCobertura.ehIncerto()` e
+   verdadeiro para os seis vereditos que nao sao `CONFIRMADA`. Os dois tem caso que varre a enum
+   inteira, porque a regra do dono e sobre o conjunto, nao sobre um exemplo.
+4. **Nunca-pessoa e estrutural, nao de copy.** As entradas do cartao sao `CatalogoTags.Registro` e
+   `UnidadeSessao`, que so sabem de mesa, comanda, cartao e objeto; sem catalogo ativo nao ha linha, e
+   a recusa nomina o que se procurou.
+5. **Numero nao declarado aparece como ausencia**, nao como zero nem como default inventado
+   (`raio inicial: nao declarado`), inclusive quando a zona existe e so falta o metro.
+
+**O que esta onda nao fecha**
+
+- **O pixel.** Pelo mesmo motivo declarado na Onda G: `ui/` tem 0 arquivos `.java`, nao ha
+  `AndroidManifest.xml` nem projeto Gradle. `CartaoDeCobertura` aparece no portao do canal porque
+  **compila** contra `android-36\android.jar` no `[2/3]` (V-74), nao porque alguem o mostrou.
+- **Ler a chave do disco.** `deChaveWifi` recebe o valor por parametro; quem o le da tabela `config` e
+  a camada de dados, que continua nos mesmos 7 vermelhos (item 1 da secao 9 de `docs/02`) e nao foi
+  tocada.
+- **Guardar a escolha.** O esquema tem 12 chaves (`EsquemaBanco.java:336-350`) e nenhuma delas e de
+  Bluetooth; o raio declarado nao tem coluna. As duas alavancas e o metro vivem na memoria do
+  processo — o mesmo desenho do cartao do convite, cuja escolha de recolhimento tambem nao e
+  persistida.
+- **O roteiro do raio no esquema, escrito para nao ser inventado depois.** Se o metro um dia for
+  gravado, entra como coluna nova em `zona` (`raio_inicial_metros`, `NULL` = nao declarado, com
+  `CHECK (raio_inicial_metros > 0)`), sobe `VERSAO` de `1` (`EsquemaBanco.java:42`, `EcoBanco.java:49`)
+  e `onUpgrade` deixa de lancar `UnsupportedOperationException` (`EcoBanco.java:83-87`). O que nao muda
+  com isso: as tres contagens pinadas em `ferramentas/prova-esquema.sql:16` / `:22` / `:26`
+  continuariam `11` / `5` / `>= 14` — e e justamente por isso que a coluna nova nao pode entrar
+  "porque o portao deixa".
+
+**Placar medido desta onda** — arvore congelada em **45** arquivos de codigo e instrumento (39 em
+`android/src`, 6 em `ferramentas/`), `sha256sum -c` **45/45** antes e depois da corrida, com `docs/`
+fora do pino pela regra da casa (editar so documento nao invalida gate de codigo); logs em
+`ferramentas\out\gate-h\`:
+
+- `rodar-testes-unitarios.bat` → `OK (234 tests)` em 7,785 s, `PORTAO VERDE`
+- `compilar-e-rodar-bancada.bat` → `verificacoes: 66 | falhas: 0`, `PORTAO VERDE` — identico a onda G:
+  nenhuma das tres classes novas entra no motor de histerese nem no replay
+- `validar-esquema.bat` → `PORTAO VERDE - 26 provas no banco, zero falhas`, com `11 tabelas criadas` e
+  `5 visoes de leitura criadas` intactas e o cabecalho do log igual ao da onda anterior
+- `validar-canal-atualizacao.bat` → `verificacoes: 132 | falhas: 0`, `PORTAO VERDE`, agora com os
+  **cinco** arquivos de `aparelho\` compilados no `[2/3]`
+- `validar-camada-dados.bat` → `verificacoes: 58 | falhas: 7`, `PORTAO VERMELHO` — fora de escopo por
+  decisao do dono, e continua sendo o portao do que vem depois
+
+A cadeia de contagem da casa em 28/11/2026 e **43 → 66 → 98 → 142 → 161 → 234**: os 73 casos novos
+somam exatamente as tres cartilhas, porque o `.bat` descobre os `*Test.java` no disco e **nenhum
+`.bat` foi editado nesta onda**. Nada foi commitado, pushado ou etiquetado — o pedido desta onda diz
+nao fazer isso, e a arvore continua suja com `HEAD == origin/master` em `8336371`.
+
+### 13.16 A onda da vitrine: o CTA passa a explicar os dois alcances (Onda I)
+
+Pedido do dono, em 28/11/2026: ajustar a loja e o CTA para que o visitante entenda de cara (a) a
+cobertura por Wi-Fi, com o celular da casa plugado na rede do local; (b) a cobertura por Bluetooth,
+com o Wi-Fi desligado ou em zona curta; (c) o raio de acao e a conta aproximada da loja ou da zona
+— com honestidade de produto, sem prometer o que ainda nao existe e sem fingir precisao
+absoluta. A regra mais antiga da casa continua no texto: medem-se etiquetas credenciadas de mesa,
+comanda, cartao ou objeto, nunca pessoa.
+
+**O que foi escrito na superficie** — `docs/index.html`, cinco blocos tocados e uma sessao nova:
+
+| Bloco | Antes | Depois |
+|---|---|---|
+| `<meta name="description">` | "...quantas mesas estao ocupadas, ha quanto tempo e onde o fluxo esta apertando — medido no proprio aparelho, sem nuvem" | acrescenta "com alcance pela rede Wi-Fi do local e pelo Bluetooth da zona, conta aproximada com o grau de certeza de cada item" |
+| `.sub` + `.acoes` (hero) | botao `Codigo aberto e verificavel` → `#aberto` e botao secundario `Ver o codigo do Eco` → github | `.sub` nomeia o que da alcance ("a rede do local para ver longe e o Bluetooth da zona para ver perto"); CTA primario `Como ele alcanca o salon` → `#cobertura`, secundario `O que ja existe e o que ainda nao` → `#estado` |
+| `nav.indice` | nove itens | dez itens, com `Wi-Fi e Bluetooth` → `#cobertura` entre "O que resolve" e "O semaforo" |
+| `#produto` | tres itens (`Ocupacao agora`, `Tempo de cada mesa`, `O que ja passou`) | quatro itens: entram `Ocupacao aproximada` (com o "o que ele nao confirma aparece como nao confirmado, nunca como ocupado nem como vazio") e `Raio de acao por zona` antes do tempo de cada mesa; paragrafo-ponte com link para `#cobertura` |
+| `#cobertura` | **nao existia** | sessao nova: as duas alavancas como `.etapa`, o raio em linguagem de chao, os sete vereditos um por um e o cartao "Ate onde isto vale hoje" com tres estados |
+| `#perguntas` | cinco perguntas e "Precisa de internet?" | duas perguntas novas: "Sem Wi-Fi no local, o Eco para?" e "O numero que aparece e exato?" |
+
+**Nada foi apagado sem destino.** O botao do github saiu do hero e o mesmo endereco continua em
+`#aberto` (`docs/index.html:313`, medido `200` nesta rodada). E a regra de nao-promessa passou a
+valer sobre tres linhas que a propria onda H deixou vencidas:
+
+1. `#local` dizia que o apoio por Wi-Fi do entorno "e escolha explicita **na tela de ajustes**, com
+   o porque escrito na tela". Medido: `AlavancaDeAvaliacao.deChaveWifi` e o interprete da chave, e
+   nenhum leitor da tabela `config` existe no dominio (secao 13.15). A linha agora diz o que e:
+   regra escrita e provada no codigo, tela ainda em validacao.
+2. `#cso` abria com "O Eco mede **pessoas** e mesas", contradizendo a guarda do item nao cadastrado
+   e a propria pagina, que em `#local` e no FAQ escreve que se mede o objeto, nao a pessoa. Virou
+   "O Eco mede mesas, comandas e objetos credenciados".
+3. `#estado` afirmava que o endereco "passa a responder quando o site for publicado a partir dele —
+   enquanto isso, ele nao resolve (medido em 28/11/2026)". A medicao desta onda devolve **200**. A
+   linha foi reescrita com o que se pode medir hoje: o endereco responde, e o que ainda nao subiu e
+   esta versao do texto.
+
+**Palavras que nao entraram:** nenhum "exato", nenhum "100%", nenhum "ja pode instalar", nenhuma
+distancia em metros atribuida ao app. O unico metro da pagina e o exemplo de chao ("a mesa
+compartilhada a algo em torno de 8 metros"), e a frase ao lado diz que o Eco nao deduz metro nenhum
+a partir da forca do sinal — a mesma decisao datada da secao 13.15, agora escrita para quem compra.
+
+**Fatos recontados na pagina nova:**
+
+- 35.502 caracteres / 36.297 bytes / 584 linhas / sha256 `a8703325995a`. O instrumento do canal
+  imprime o mesmo 35.502 duas vezes (sessoes `j` e `k`), contra o 28.984 que ele lia na onda H.
+- secoes: 9 → 10 (`#cobertura` entrou). Links internos: 16 `href="#…"`, **0** quebrados — cada um
+  bate com um `id="…"` da pagina.
+- literais `http(s)://`: eram 12 (11 `href` de `<a>` + 1 `rel=canonical`), agora **11** (10 `href` +
+  1 canonical). A saida e o href duplicado do github no hero, nao um destino perdido. V-29
+  recontado nesta onda.
+- `src=` 0, `url(` 0, `@import` 0, `<script` 0, `.apk"` 0 — a pagina continua sem servidor de
+  terceiros e sem link de download.
+- os 11 destinos absolutos, conferidos um a um com `curl -sIL` em 28/11/2026: **todos 200**. A lista
+  sai do proprio arquivo (`grep -oE '<a [^>]*href="https?://[^"]*"'` + o canonical) e o resultado
+  esta gravado em `ferramentas\out\gate-i\links.log`, com 11 linhas.
+- as 11 ancoras internas (`href="#…"`) tem todas um `id` correspondente na pagina: `comm -23` entre
+  a lista de ancoras e a de `id=` devolve **vazio** — nenhum apontamento quebrado depois de criada
+  a secao `#cobertura`. Listas em `ferramentas\out\gate-i\ancoras.txt` e `…\ids.txt`.
+- **nao re-medido nesta onda, declarado:** o pixel da pagina reescrita. A tentativa de reabrir a
+  Browser desta conversa para contar `performance.getEntriesByType('resource')` prendeu e foi
+  cancelada duas vezes (o painel da Browser nao esta visivel, e sem painel aberto a leitura da pagina
+  nao e liberada). O unico 0 de rede registrado continua sendo o da onda da distribuicao (secao
+  13.9, linha "Medida no navegador"), e a captura nova segue devolvida na V-46.
+
+- o que as sessoes `j` e `k` de `ferramentas/ProvaCanalAtualizacao.java` pinam continua igual: os
+  seis `data-campo` (`versao`, `tamanho`, `sha256`, `certificado`, `publicado`, `instalar`),
+  `data-estado="sem-pacote"` (1), `download.caracore.com.br` (2), `/eco/` (1), `SHA-256` (1),
+  `CERT-FINGERPRINT` (2), os dois enderecos da linha CSO, os dois nomes longos, `em producao`,
+  `Em desenvolvimento`, `08/11/2028`, `funciona sozinho` — e ausentes `Release Candidate` e
+  `lancamento final` (com ou sem acento).
+
+**Placar medido desta onda** — arvore congelada em **49** arquivos sujos pelo `sha256sum` dos
+prorios caminhos (`git status --porcelain -uall`), 45 de codigo e instrumento mais 4 de superficie
+e documento (`docs/index.html`, `docs/00`, `docs/02`, `BUILD.md`); `sha256sum -c` **49/49 `OK`**
+depois das cinco corridas, com nenhum arquivo de codigo tocado durante elas. Logs em
+`ferramentas\out\gate-i\`:
+
+- `rodar-testes-unitarios.bat` → `OK (234 tests)` em **7,535 s**, `PORTAO VERDE`. Mesma contagem da
+  onda H: esta onda nao escreveu cartilha, escreveu superficie.
+- `compilar-e-rodar-bancada.bat` → `verificacoes: 66 | falhas: 0`, `PORTAO VERDE`
+- `validar-esquema.bat` → `PORTAO VERDE - 26 provas no banco, zero falhas`, com as `11 tabelas` e as
+  `5 visoes` intactas
+- `validar-canal-atualizacao.bat` → `verificacoes: 132 | falhas: 0`, `PORTAO VERDE`, 6 pacotes e 29
+  recusas nomeadas — a mesma contagem da onda H, agora sobre a pagina reescrita
+- `validar-camada-dados.bat` → `verificacoes: 58 | falhas: 7`, `PORTAO VERMELHO` — inalterado e
+  fora de escopo por decisao do dono; continua sendo o portao do que vem depois
+- o sexto instrumento da casa, `ferramentas\gera-checksums.ps1`, nao estava na lista pedida e foi
+  rodado mesmo assim: `[NADA]` com saida **1** (`ferramentas\out\gate-i\checksums.log`) e `dist/`
+  intacto — so o `README.md`, **0** entradas sujas em `dist\` em `git status --porcelain -uall`. E
+  exatamente a regra da V-34: sem `.apk` nao ha soma, e nao se escreve manifesto de favor.
+
+**O que se mexeu depois das cinco corridas, nomeado.** Reexecutar o `sha256sum -c` do mesmo
+`congelado-i.csv` no fim da onda devolve **46 `OK` e 3 `FAILED`**, e os tres sao documento puro, sem
+instrumento que os leia: `BUILD.md` (`f1f491aadd1f` → `56bf6a4338b2`),
+`docs/00-alinhamento-produto-e-arquitetura.md` (`d6a2f6a37e1e` → `9c431fae8d7d`) e
+`docs/02-tecnico.md` (`7427af49a5b3` → `a9c562a05135`). **`docs/index.html` esta entre os 46 `OK`**
+— sumario `a8703325995a` dos dois lados —, entao a pagina que o portao do canal leu e exatamente
+a pagina desta entrega, e nenhum `.java`, `.bat` ou `.ps1` mudou. Um quinto arquivo entrou na lista
+de sujos depois do congelamento: `docs/01-canal-de-atualizacao-gateway.md`, que na hora da lista
+ainda estava limpo e recebeu a linha da contagem nova de caracteres. Por isso a arvore hoje tem **50**
+entradas sujas, nao 49, e o placar acima e o placar da lista de 49.
+
+**O que o dominio serve, medido nesta onda.** `curl https://eco.caracore.com.br/` devolve **200**
+com 26.166 bytes e sha256 `c7a75fe2498a`, que e letra por letra o blob de `docs/index.html` em
+`898546d` — **nao** o de `origin/master` (`8336371`), cujo blob e 29.598 bytes / `17213d48b42e`. A
+API de Pages devolve `status: built` com `build_type: workflow`, e a unica execucao de
+`pages-build-deployment` registrada no repositorio e a de `2026-11-28T11:44:59Z`, com head
+`898546d7`. Ou seja: o push da onda G subiu, o Pages nao reconstroi desde aquele horario, e a
+pagina no ar ainda e a que dizia que o endereco "nao resolve". Pedir a reconstricao e decisao do
+dono, nao deste lote.
+
+Nada foi commitado, pushado ou etiquetado nesta onda — o pedido diz isso expressamente. A arvore
+continua suja, agora com **50** entradas no `git status --porcelain -uall` (os 49 do congelamento
+mais `docs/01-canal-de-atualizacao-gateway.md`, que so recebeu linha depois das corridas), com
+`HEAD == origin/master` em `8336371` e `## master...origin/master` sem divergencia.
+
 ## 14. Pontos de validacao — Eco Validator
 
 Pessoa/instrumento de fora do desenvolvimento, **somente leitura**: audita e prova, nao homologa
@@ -1448,8 +1750,8 @@ nomeado.
 | V-14 | Guardas fisicas no banco: histerese invertida, banda < 6 dB, perda <= saida, RSSI absurdo, `unidade = PESSOA`, saida antes da entrada | `validar-esquema.bat` |
 | V-15 | LGPD de escrita: `dia_local`/`minuto_entrada` gravados; visoes de resumo excludem `INFERIDA`/`INVALIDA` | `validar-esquema.bat` |
 | V-16 | `PRAGMA foreign_keys` por conexao (e nao dentro de transacao) | linha de aviso esperada em `out\esquema\prova-aviso.log` + `EcoBanco.onConfigure`, **quando existir** |
-| V-29 | A pagina nao chama servidor de fora: zero CSS/JS/fonte/imagem externos | contagem de recursos externos = `0` (medido 28/11): `src=` = 0, `url(` = 0, `@import` = 0. O `grep` de `http://`/`https://` em `docs/index.html` devolve **12 literais** e so destes tipos: **11 `href` de `<a>`** (saida para conteudo, suporte, a linha CSO e o proprio codigo) + **1 `rel=canonical`** (que navegador nao baixa). O rodape nao contem URL nenhuma. Prova no navegador, mesmo dia: `performance.getEntriesByType('resource')` = 0. **Re-contado na onda da secao 13.13:** antes do corte eram 13 literais (12 `href` + 1 canonical); saiu o `gaspar`, que era o membro repetido |
-| V-30 | Todo link de saida da pagina responde | `curl -sI -o /dev/null -w "%{http_code} "` em cada `href` de `<a>`: **10 URLs distintas (11 ocorrencias)**, todas `200` — re-medido uma por uma na noite de 28/11/2026, depois do corte do Gaspar. O `mailto:` de suporte fica fora porque nao e `http`. O `rel=canonical` nao e baixar e por isso nao entra aqui, mas **hoje ele tambem devolve 200** (V-37 fechou; a frase antiga "ainda nao resolve" estava vencida) |
+| V-29 | A pagina nao chama servidor de fora: zero CSS/JS/fonte/imagem externos | contagem de recursos externos = `0` (medido 28/11): `src=` = 0, `url(` = 0, `@import` = 0. O `grep` de `http://`/`https://` em `docs/index.html` devolve **12 literais** e so destes tipos: **11 `href` de `<a>`** (saida para conteudo, suporte, a linha CSO e o proprio codigo) + **1 `rel=canonical`** (que navegador nao baixa). O rodape nao contem URL nenhuma. Prova no navegador, mesmo dia: `performance.getEntriesByType('resource')` = 0 (captura da onda da distribuicao, secao 13.9 — **reabrir o navegador nao foi possivel na onda da vitrine**, declarado na secao 13.16). **Re-contado na onda da secao 13.13:** antes do corte eram 13 literais (12 `href` + 1 canonical); saiu o `gaspar`, que era o membro repetido. **Re-contado de novo na onda da vitrine (13.16), mesmo dia:** **11 literais** (10 `href` de `<a>` + 1 canonical), porque o `href` do github estava escrito duas vezes — no botao do hero e em `#aberto` — e o botao passou a apontar para `#cobertura`. O destino continua na pagina, uma unica vez (`docs/index.html:313`), e `src=` / `url(` / `@import` / `<script` seguem em **0** |
+| V-30 | Todo link de saida da pagina responde | `curl -sI -o /dev/null -w "%{http_code} "` em cada `href` de `<a>`: **10 URLs distintas (11 ocorrencias)**, todas `200` — re-medido uma por uma na noite de 28/11/2026, depois do corte do Gaspar. O `mailto:` de suporte fica fora porque nao e `http`. O `rel=canonical` nao e baixar e por isso nao entra aqui, mas **hoje ele tambem devolve 200** (V-37 fechou; a frase antiga "ainda nao resolve" estava vencida). **Recontado na onda da vitrine (secao 13.16), mesmo dia:** **10 distintas em 10 ocorrencias** — a repeticao que sobrava era o github, que aparecia no hero e em `#aberto`; saiu do hero. Os 10 destinos mais o canonical foram conferidos um a um com `curl -sIL` nesta rodada: **todos 200** |
 | V-31 | Contraste da pagina nos numeros da formula WCAG | razoes da tabela da secao 12.5 refeitas a partir dos HEX de `docs/index.html` (texto 4,5:1, nao-texto 3:1). Esta caixa listava sete valores soltos que nao correspondiam a nenhuma linha da tabela — sobra de uma paleta antiga; a lista saiu, e a tabela da secao 12.5 passa a ser a unica fonte dos numeros |
 | V-32 | A pagina nao promete o que nao existe | `grep -o 'href="[^"]*"' docs/index.html` sem nenhuma terminacao `.apk`; bloco "Estado de hoje" diz que nao ha pacote, e `ls dist/` nao tem `.apk` |
 | V-33 | O manifesto e legivel pelos dois mundos | `gera-checksums.ps1` + `sha256sum -c` (`OK`) + `certutil -hashfile` (os mesmos 64 caracteres) contra um arquivo real de bancada |
@@ -1479,10 +1781,13 @@ nomeado.
 | V-66 | As duas guardas de campo sao dominio puro, e nada fora da cartilha as chama | comando 6 da secao 8 de `docs/02-tecnico.md`: `grep -c "^import android"` em `ScanThrottleGuard.java` e `FiltroDeVarredura.java` = **0 / 0**, e `grep -rl "ScanThrottleGuard\|FiltroDeVarredura" android/src` devolve exatamente **3** nomes (as duas guardas + a cartilha). Quem chama a guarda na tela e no leitor de radio e onda 4/5, e esta escrito na secao 9 |
 | V-69 | O canal tem dono de transporte, e o local-first dele e medido com soquete real | cartilha `ClienteDeCanalTest` (23 casos), medida 28/11/2026 dentro de `rodar-testes-unitarios.bat` → `OK (66 tests)` em 8,238 s, com um `HttpServer` real em 127.0.0.1 (sem duble de transporte no repo, e sem chamada a `api.caracore.com.br`). O que sai provado, por caso nomeado: os dois prazos (4 s conexao / 6 s leitura) com o `SocketTimeoutException` **nomeado** na frase e o `tempoDeRespostaMs()` abaixo do prazo; conexao recusada vira estado, nao excecao; 404/410 viram `CANAL_NAO_PUBLICADO` com `not_found`/`no_release` lidos do corpo de erro; HTML de portal cativo vira `RESPOSTA_INVALIDA` com `NAO_CONFERIDA` (e o cache nao e tocado); corpo acima do teto de 64 KiB vira recusa com o teto na frase; **ausencia de anuncio deixa a memoria conferida assumir a frase, recusa de anuncio nunca e engolida pela memoria** (o caso da chave estrangeira e o do arquivo de cache trocado a mao); o pedido que chega ao servidor e `GET` sem consulta, com `User-Agent` fixo `CaraCore Eco`, sem `Cookie`/`Authorization` e sem nenhum cabecalho que carregue nome de maquina; e o portao de endereco recusa http fora de volta-para-si-mesmo, `?`, `#`, usuario na URL, esquema estranho, relativo, vazio e nulo **antes** de abrir soquete. **Nota de superacao da contagem:** o `OK (66 tests)` e o placar da rodada das 14:25; na mesma data, as 14:53, a onda da faixa levou a corrida a `OK (98 tests)` com estes mesmos 23 casos dentro — ver V-70 e secao 13.11 |
 | V-70 | A decisao do aviso existe sem tela, e o que a tela pode escrever esta pinado caso a caso | cartilha `AvisoDeNovidadeTest` (32 casos, `Time` proprio de 0,193 s, **sem abrir soquete**), medida 28/11/2026 dentro de `rodar-testes-unitarios.bat` → `OK (98 tests)`. Sai provado, por caso nomeado: faixa e botao so aparecem em `NOVIDADE` com assinatura `CONFERIDA` e anuncio presente — as recusas (`RESPOSTA_INVALIDA`, `ASSINATURA_RECUSADA`) e as ausencias (`SEM_REDE`, `CANAL_NAO_PUBLICADO`) nunca viram popup, e o motivo delas vai nomeado para a linha do painel, jamais para o silencio; `eModal()` e `false` por construcao e nenhum metodo desta classe toca em `View`; a acao abre **exatamente** o `apkUrl` assinado (o caso do host fora da guarda da casa e o do nome de arquivo fora do canonico da loja recusam na construcao do anuncio, antes de existir aviso); o aparelho abaixo do `minVersionCode` muda o titulo sem travar nada; a memoria conferida abre a faixa e diz que foi a memoria; `SHA-256` aparece so como resumo de 12 digitos mais a origem da assinatura, e a palavra "verificado" nao sai daqui porque quem valida o arquivo e a `ConferenciaDePacote`; e `podeOferecerInstalacao` exige que a soma do `PacoteValidado` seja a soma **deste** anuncio (pacote conferido contra anuncio anterior recusa). O que fica de fora e declarado: nenhum pixel — `FaixaDeAviso` e visto apenas compilando no `[2/3]`. **Nota de superacao da contagem:** o `OK (98 tests)` e o placar da rodada das 14:53; ainda em 28/11, a onda do convite levou a corrida a `OK (142 tests)`, com estes mesmos 32 casos dentro — ver V-71 e secao 13.12 |
-| V-71 | O cartao do convite escreve o que a vitrine publica, e nem uma linha a mais | cartilha `ConviteDaCasaTest` (44 casos, **sem soquete e sem `View`**) + sessao 11 do `validar-canal-atualizacao.bat` (metodo `cartaoEsuperficiePublica()`, 12 assercoes), ambos medidos 28/11/2026 na arvore congelada em 44 arquivos (`sha256sum -c` 44/44 `OK`): corrida `OK (142 tests)` → `PORTAO VERDE` e `132 verificacoes / 0 falhas` → `PORTAO VERDE`. Sai provado, por caso nomeado: `estadoInicial()` e `RECOLHIDO` (decisao datada 28/11, a tela operacional nao pode ser empurrada pelo panfleto) e recolhido sobra **exatamente uma linha**, sem botao e sem endereco; `eModal()`, `requerInternet()`, `prometeArquivo()` e `precisaDePermissao()` sao `false` por construcao e cada um tem o seu caso; `ancorarNaCasa` so aceita os dois enderecos pinados **inteiros** — o host que imita a casa, o `http` no lugar do `https` e o caminho diferente recusam com campo `url`, e a sessao 11 confere os dois enderecos contra os `href` lidos de `docs/index.html` da arvore (31.181 caracteres); os dois nomes longos, os dois rotulos de status e a data-alvo `08/11/2028` sao iguais letra por letra nas duas superficies, e `Release Candidate` / `lancamento final` estao **ausentes** das duas (a decisao do dono de seguir a superficie publicada, secao 12.8 item 1, virou assercao, nao preferencia estilistica); os tres numeros da legenda do painel (80 / 100 / 130) sao comparados um por um com `NivelAlerta.AVISO/CRITICO/EXTREMO`, entao se o limiar do dominio mudar a copy do cartao fica vermelha antes de virar tela; a linha do cinza carrega o "nao e vermelho, e nunca aparece como verde" da secao 9.2; a frase de independencia e a mesma medida na vitrine (V-41); e o log do cartao nunca afirma que a pagina abriu, carregou, baixou ou instalou nada — os cinco verbos estao asseridos ausentes. **Mordida medida por mutacao** (28/11): as quatro guardas trocadas de proposito deram exatamente 4 testes vermelhos, um por guarda, e a data mutada fechou a sessao 11 com `[FALHA]` + `PORTAO VERMELHO`; o fonte voltou byte a byte (`sha256` `339d18ac…`). Independencia conferida por medida, nao por assertiva: os imports de `comum\` sao somente `java.util`, `openConnection` continua em 1 linha no `src/main` inteiro e `^import android` fora de `aparelho/` continua vazio. O que fica de fora e declarado: nenhum pixel (`CartaoDeConvite` so compila), nenhuma `Activity`, nenhuma chave de configuracao guardando o recolhimento (onda 5) |
+| V-71 | O cartao do convite escreve o que a vitrine publica, e nem uma linha a mais | cartilha `ConviteDaCasaTest` (44 casos, **sem soquete e sem `View`**) + sessao 11 do `validar-canal-atualizacao.bat` (metodo `cartaoEsuperficiePublica()`, 12 assercoes), ambos medidos 28/11/2026 na arvore congelada em 44 arquivos (`sha256sum -c` 44/44 `OK`): corrida `OK (142 tests)` → `PORTAO VERDE` e `132 verificacoes / 0 falhas` → `PORTAO VERDE`. Sai provado, por caso nomeado: `estadoInicial()` e `RECOLHIDO` (decisao datada 28/11, a tela operacional nao pode ser empurrada pelo panfleto) e recolhido sobra **exatamente uma linha**, sem botao e sem endereco; `eModal()`, `requerInternet()`, `prometeArquivo()` e `precisaDePermissao()` sao `false` por construcao e cada um tem o seu caso; `ancorarNaCasa` so aceita os dois enderecos pinados **inteiros** — o host que imita a casa, o `http` no lugar do `https` e o caminho diferente recusam com campo `url`, e a sessao 11 confere os dois enderecos contra os `href` lidos de `docs/index.html` da arvore (31.181 caracteres; **recontado na onda da vitrine, secao 13.16: 35.502 caracteres na arvore desta rodada, e e este numero que o log do canal imprime hoje**); os dois nomes longos, os dois rotulos de status e a data-alvo `08/11/2028` sao iguais letra por letra nas duas superficies, e `Release Candidate` / `lancamento final` estao **ausentes** das duas (a decisao do dono de seguir a superficie publicada, secao 12.8 item 1, virou assercao, nao preferencia estilistica); os tres numeros da legenda do painel (80 / 100 / 130) sao comparados um por um com `NivelAlerta.AVISO/CRITICO/EXTREMO`, entao se o limiar do dominio mudar a copy do cartao fica vermelha antes de virar tela; a linha do cinza carrega o "nao e vermelho, e nunca aparece como verde" da secao 9.2; a frase de independencia e a mesma medida na vitrine (V-41); e o log do cartao nunca afirma que a pagina abriu, carregou, baixou ou instalou nada — os cinco verbos estao asseridos ausentes. **Mordida medida por mutacao** (28/11): as quatro guardas trocadas de proposito deram exatamente 4 testes vermelhos, um por guarda, e a data mutada fechou a sessao 11 com `[FALHA]` + `PORTAO VERMELHO`; o fonte voltou byte a byte (`sha256` `339d18ac…`). Independencia conferida por medida, nao por assertiva: os imports de `comum\` sao somente `java.util`, `openConnection` continua em 1 linha no `src/main` inteiro e `^import android` fora de `aparelho/` continua vazio. O que fica de fora e declarado: nenhum pixel (`CartaoDeConvite` so compila), nenhuma `Activity`, nenhuma chave de configuracao guardando o recolhimento (onda 5). **Nota de superacao da contagem:** o `OK (142 tests)` e o placar da rodada do convite; na mesma data a linha de operacao levou a corrida a 161 e as alavancas e o raio a **234**, com estes mesmos 44 casos dentro — ver V-72, V-74 e secao 13.15 |
 | V-73 | A linha de operacao aparece no painel local, com cor e sem sobrepor nada | **Nao medido e nao medivel hoje** (28/11/2026, onda G): a decisao e a frase ja tem dono em `dominio/LinhaDeOperacao` e 19 casos na cartilha, mas `android/src/main/java/.../ui/` tem **0 arquivos `.java`**, nao ha `AndroidManifest.xml`, `res/layout` nem projeto Gradle — entao nao existe onde colar a linha. Dependencia: ondas 4 e 5 (leitor real + telas). A emenda nao e escolher cor nova: e ligar `proximaJanela(agenda, agora)` numa `TextView` ja existente, com o `dados indisponiveis` do mesmo objeto, e medir que a linha nao tapa os contadores do painel (mesma regra de nao obstruir do cartao, secao 13.12) |
 
-| V-72 | A linha de operacao existe sem tela, e o que ela promete ou recusa esta pinado caso a caso | cartilha `LinhaDeOperacaoTest` (19 casos) medida 28/11/2026 na arvore congelada em 47 arquivos (`sha256sum -c` 47/47), corrida `OK (161 tests) em 7,882 s` → `PORTAO VERDE`. Sai provado, por nome: dentro do turno a frase e o **fechamento** com o horario escrito (`fecha em 180 min (Almoco, ate 14:30)`), fora dele e a **abertura** (`abre em 60 min (Almoco, 11:00)`); um segundo antes de abrir **nao** diz "0 min"; o turno que atravessa a madrugada mostra o fim de hoje, e o caso so confere o rotulo e o minuto do dia no instante prometido, porque o intervalo em minutos e justamente o que o horario de verao mexe; `agenda ausente`, `agenda vazia`, `todos desligados` e `relogio quebrado` dao frases diferentes de `nenhuma janela futura agendada` — ausencia de cadastro nao e cadastro desligado; a recusa de agenda de transacao nomeia o que se procurou (`transacao`, `pedido`, `reserva`, `evento`) e **recusa escrever digito de esquema na frase**, porque `dominio/` nao le `dados/` e um "11 tabelas" ali envelheceria mudo na primeira migracao; nenhum estado escreve texto vazio ou `null`, e duas chamadas no mesmo instante dao a mesma linha, porque a linha e relida a cada tick. Limitacoes declaradas em caso proprio, nao escondidas: horizonte ate amanha (a agenda e de minuto-do-dia, nao de calendario) e periodo preso a uma zona entrando na linha global (`proximaJanela` nao recebe zona). O que fica de fora e declarado: nenhum pixel — a linha ainda nao esta em tela nenhuma, porque `ui/` tem 0 arquivos (V-73) |
+| V-72 | A linha de operacao existe sem tela, e o que ela promete ou recusa esta pinado caso a caso | cartilha `LinhaDeOperacaoTest` (19 casos) medida 28/11/2026 na arvore congelada em 47 arquivos (`sha256sum -c` 47/47), corrida `OK (161 tests) em 7,882 s` → `PORTAO VERDE`. Sai provado, por nome: dentro do turno a frase e o **fechamento** com o horario escrito (`fecha em 180 min (Almoco, ate 14:30)`), fora dele e a **abertura** (`abre em 60 min (Almoco, 11:00)`); um segundo antes de abrir **nao** diz "0 min"; o turno que atravessa a madrugada mostra o fim de hoje, e o caso so confere o rotulo e o minuto do dia no instante prometido, porque o intervalo em minutos e justamente o que o horario de verao mexe; `agenda ausente`, `agenda vazia`, `todos desligados` e `relogio quebrado` dao frases diferentes de `nenhuma janela futura agendada` — ausencia de cadastro nao e cadastro desligado; a recusa de agenda de transacao nomeia o que se procurou (`transacao`, `pedido`, `reserva`, `evento`) e **recusa escrever digito de esquema na frase**, porque `dominio/` nao le `dados/` e um "11 tabelas" ali envelheceria mudo na primeira migracao; nenhum estado escreve texto vazio ou `null`, e duas chamadas no mesmo instante dao a mesma linha, porque a linha e relida a cada tick. Limitacoes declaradas em caso proprio, nao escondidas: horizonte ate amanha (a agenda e de minuto-do-dia, nao de calendario) e periodo preso a uma zona entrando na linha global (`proximaJanela` nao recebe zona). O que fica de fora e declarado: nenhum pixel — a linha ainda nao esta em tela nenhuma, porque `ui/` tem 0 arquivos (V-73). **Nota de superacao da contagem:** o `OK (161 tests)` e o placar da rodada da linha de operacao, escrito na arvore entao congelada em 47 arquivos; na mesma data a Onda H levou a corrida a `OK (234 tests)` na arvore congelada em 45 — congelado que se reconta a cada onda, nunca herdado do vizinho — ver V-74 e secao 13.15 |
+| V-74 | As duas alavancas e o raio de acao existem sem tela, e a conversao de sinal em metros esta recusada por nome | cartilhas `AlavancaDeAvaliacaoTest` (17), `RaioDeAcaoTest` (18) e `LinhaDeCoberturaTest` (38) — **73 casos novos** — medidas 28/11/2026 dentro de `rodar-testes-unitarios.bat` → `OK (234 tests)` em 7,785 s na arvore congelada em 45 arquivos (`sha256sum -c` 45/45 antes e depois), com `validar-esquema.bat` ainda em `11 tabelas criadas` / `5 visoes de leitura criadas` e `validar-canal-atualizacao.bat` em `132 verificacoes / 0 falhas`. Sai provado, por nome: o padrao da casa nao e escolha de quem escreveu a classe — Wi-Fi **desligado** com a origem na frase (`semente do esquema: wifi_vizinhos_ligado = 0`, a mesma chave pinada em `ferramentas/prova-esquema.sql:41`) e Bluetooth **ligado** como fonte primaria, porque nenhuma das 12 chaves do esquema fala de Bluetooth; o teto do Wi-Fi e `CORROBORAR` por construcao, e pedir mais que isso devolve recusa com o nome da alavanca; `conversaoRecusada(zona)` e o unico caminho para quem pede metros a partir de sinal, e a recusa traz `propagacao` **sem numero**; metros `<= 0` e acima da trava de entrada (`METROS_MAXIMOS = 300`) recusam na porta, zona nula recusa ("a faixa calibrada e o que da sentido aos metros"); `exigeEstadoIncerto` e verdadeiro para as quatro compatibilidades que nao sao `DENTRO_DO_RAIO` e `ehIncerto()` para os seis vereditos que nao sao `CONFIRMADA`, ambos com caso que varre a enum; amostra de alavanca desligada vira `AMBIGUA` com o nome dela na frase, jamais saida confirmada; item sem cadastro, sem unidade ou inativo devolve `ITEM_NAO_CADASTRADO` com a palavra `objeto cadastrado` e sem nome de pessoa; nenhuma saida escreve texto vazio, `null` ou digito de esquema, e nenhuma escreve cor. **Varredura de mordida:** 3 alavancas x 5 estados do motor x 3 fontes, com `EnumSet` conferindo que os sete vereditos aparecem — dois deles como ausencia provada (`FORA_DO_RAIO`, `NADA_COLHENDO`), que e o lado que cartilha otimista nao escreve. O que fica de fora e declarado: nenhum pixel (V-75), nenhuma leitura da chave no disco (a camada de dados continua `58 / 7`), nenhuma persistencia do raio ou da escolha |
+| V-75 | O cartao de cobertura aparece no painel local com as duas alavancas e o raio do item | **Nao medido e nao medivel hoje** (28/11/2026, onda H): `aparelho/CartaoDeCobertura.java` (121 linhas) existe e o portao do canal prova a unica coisa que este repo pode provar dele — ele **compila** contra `android-36\android.jar` no `[2/3]`, hoje com os **cinco** arquivos de `aparelho\`. Mas `ui/` tem **0 arquivos `.java`**, nao ha `AndroidManifest.xml` nem projeto Gradle, entao nao ha onde montar o cartao nem toque para repassar. Dependencia: ondas 4 e 5 (leitor real + telas), mesmo degrau da V-73. Quando for a hora, a medicao nao e de gosto: ligar `LinhaDeCobertura` na tela, conferir que alternar o Wi-Fi **nao** abre nem fecha sessao nenhuma, que o `raio inicial: nao declarado` aparece quando ninguem declarou, e que o cartao nao tapa os contadores do painel (mesma regra de nao obstruir do convite, secao 13.12) |
+| V-76 | A vitrine explica os dois alcances, o raio e a conta aproximada sem prometer tela nem pacote | Onda I, 28/11/2026. `docs/index.html` recontado a **35.502 caracteres / 36.297 bytes / 584 linhas / sha256 `a8703325995a`**, com parser devolvendo 0 erros de aninhamento e 0 tag aberta no fim. Entraram: a sessao `#cobertura` (as duas alavancas como `.etapa`, o raio em linguagem de chao, os sete vereditos um por um e o cartao "Ate onde isto vale hoje" com tres estados), o CTA do hero movido de `#aberto` para `#cobertura` com o secundario em `#estado`, o `.sub` nomeando o que da alcance, a nav com **10** itens e `#produto` com **4** itens (`Ocupacao aproximada` e `Raio de acao por zona` na frente). Prova de que nada quebrou, medida e nao lida: as assercoes das sessoes `j` e `k` de `ferramentas/ProvaCanalAtualizacao.java` seguem verdes (`132 verificacoes / 0 falhas`) com os seis `data-campo`, `data-estado="sem-pacote"`, o host e o caminho da loja, `SHA-256`, `CERT-FINGERPRINT`, os dois enderecos e os dois nomes longos da linha CSO, `em producao`, `Em desenvolvimento`, `08/11/2028` e `funciona sozinho` presentes, e `Release Candidate`, `lancamento final` (com ou sem acento), `.apk"`, `<script`, `src="http`, `@import` e `<link rel="stylesheet"` **ausentes**. 16 links internos com **0** quebrados; 10 destinos `href` + 1 canonical conferidos um a um com `curl -sIL`: **todos 200**. A onda corrigiu tres frases da propria loja que o codigo da onda H deixou vencidas (a tela de ajustes que ainda nao existe como escolha do Wi-Fi vizinho; "O Eco mede pessoas e mesas"; "o endereco nao resolve", medido 200) e nao escreveu: numero de precisao absoluta, promessa de instalacao, nem metro atribuido ao app — o unico metro da pagina e o exemplo de chao, com a frase ao lado dizendo que o Eco nao converte forca de sinal em distancia. Fecha com o sexto instrumento (`gera-checksums.ps1` → `[NADA]`, saida **1**, `dist\` com **0** entradas sujas) e com o `sha256sum -c` reexecutado no fechamento da onda: **46 `OK` / 3 `FAILED`**, os tres apenas documento, com `docs/index.html` entre os `OK` (`a8703325995a` dos dois lados) — ou seja, o placar das cinco corridas e da mesma pagina que esta no disco |
 
 **AGUARDANDO HOMOLOGACAO (o artefato ainda nao existe — nao homologar por antecipacao):**
 
@@ -1502,7 +1807,7 @@ nomeado.
 | V-28 | Sem telemetria indevida: nenhuma analitica no APK, vizinhos desligado | `grep` de pacotes + `config` default |
 | V-46 | O que o painel de 463 px nao alcancou: layout largo (≥ 640 px, duas colunas no semaforo e nos cartoes CSO — a `.dupla` saiu da pagina na onda da loja sem Gaspar, entao sobram dois grids, nao tres), impressao real em PDF (inclusive o contorno dos selos, hoje fora da regra `print`), `prefers-reduced-motion` ligado no sistema e TalkBack no celular; **e, desde 28/11, o pixel da marca agora que ela e so Eco** (a chapa escura com tres arcos centralizados por transformacao geometrica) | navegador desta maquina nao tem operacao para alargar nem para imprimir (medido: `resize_page`, `set_device_metrics_override`, `emulate_media`, `print_to_pdf` = `Unsupported`; `Control+-` nao mexe no viewport). Precisa de janela larga do painel, ou do navegador do dono com F12 em 1.280 px + Ctrl+P; o TalkBack e do aparelho fisio da onda de bancada. Nesta rodada o navegador da conversa nem abriu (`tabs.new()`/`goto` penduraram, depois canceladas), entao a marca nova segue nao renderizada |
 | V-48 | Fim de linha deterministico no repo publicado (`.gitattributes` da casa) | **Decisao do dono, nao executada nesta etapa** (o recorte aprovado era os 50 arquivos que ja existiam). Medido no primeiro commit, byte a byte: os tres `.bat` estao no disco com CRLF (56 CR em `compilar-e-rodar-bancada.bat`) e o **blob saiu com 0 CR** porque `core.autocrlf=true` normaliza e nao ha `.gitattributes` neste repo; `gera-checksums.ps1` ja e LF dos dois lados, entao ele nao muda. `BUILD.md` secao 9 diz que o `.bat` precisa de CRLF porque "Windows exige" — quem clona no Windows com o padrao do instalador recebe CRLF de volta e funciona, mas quem clona com `autocrlf=input` ou em Linux recebe LF. `caracore-site` e `caracore-pdv` possuem `.gitattributes` (`* text=auto eol=lf` + `.bat/.cmd/.ps1` em CRLF + binarios); `caracore-mascote` e este repo nao possuem. Fechar isto e acrescentar o arquivo e reexecutar o `dry-run` da guarda |
-| V-37 | O Pages serve o dominio: `curl -sI https://eco.caracore.com.br/` devolve 200 e o `CNAME` | **FECHADO na noite de 28/11/2026, medido nesta onda:** `eco.caracore.com.br` = 200, `Server: GitHub.com`, 26.166 bytes, sha256 `c7a75fe2498a` igual ao blob de `docs/index.html` em `origin/master`; `/CNAME` = 200; `/.nojekyll` = 200; caminho inventado = 404 (descarta parking de registro); API `repos/chmulato/caracore-eco/pages` = `status: built` com `cname: eco.caracore.com.br`, nao mais 404. **Ressalva que nao e deste item:** o que o dominio serve e o `master` enviado, nao a arvore deste disco — a pagina publicada ainda tem a dupla e ainda diz que o endereco "nao resolve". Ver secoes 12.7 e 13.13 |
+| V-37 | O Pages serve o dominio: `curl -sI https://eco.caracore.com.br/` devolve 200 e o `CNAME` | **FECHADO na noite de 28/11/2026, medido nesta onda:** `eco.caracore.com.br` = 200, `Server: GitHub.com`, 26.166 bytes, sha256 `c7a75fe2498a` igual ao blob de `docs/index.html` em `origin/master`; `/CNAME` = 200; `/.nojekyll` = 200; caminho inventado = 404 (descarta parking de registro); API `repos/chmulato/caracore-eco/pages` = `status: built` com `cname: eco.caracore.com.br`, nao mais 404. **Ressalva que nao e deste item:** o que o dominio serve e o `master` enviado, nao a arvore deste disco — a pagina publicada ainda tem a dupla e ainda diz que o endereco "nao resolve". Ver secoes 12.7 e 13.13. **Re-medido na onda da vitrine (secao 13.16), no mesmo dia:** a igualdade com `origin/master` deixou de valer — o remoto ja e `8336371` (blob da pagina: 29.598 bytes / `17213d48b42e`) e o dominio continua devolvendo `c7a75fe2498a`, que e o blob de `898546d`. A unica execucao de `pages-build-deployment` do repositorio e a de `2026-11-28T11:44:59Z`, head `898546d7`, e a API segue em `status: built` com `build_type: workflow`. A ressalva antiga ("o envio do que esta no disco") virou outra coisa: o push aconteceu e o Pages e que nao reconstroi desde entao. Pedir a reconstricao e decisao do dono |
 | V-38 | Primeira release traz `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` com o `CN` da chave da casa (e nao `Android Debug`), e a pagina passa a apontar para o arquivo medido | Gradle (secao 15, item 6) + chave de liberacao do Eco (pedido do dono). Medido em 28/11 como tecnica: `apksigner.bat verify --print-certs` num `.apk` real le o certificado sem instalar nada |
 | V-44 | O Eco entra na Central de downloads com versao, SHA-256 e ressalva de homologacao — e so depois disso a vitrine ganha link de download | Gradle + chave + publicacao pelo dono. A vitrine ja aponta para a central como caminho, sem fingir que la existe arquivo |
 | V-45 | Quando a linha CSO promover o Transportes, os selos da vitrine do Eco sao reescritos no mesmo ciclo | Envelhecimento deliberado: a caixa so fecha com uma leitura nova de `disponibilidade.html`. Recheca a cada toque na pagina do Eco |
@@ -1575,12 +1880,16 @@ publicacao abaixo continuam atos do dono.
    `apksigner.bat verify --print-certs` (o `apkanalyzer` instalado nao tem o verbo
    `signature`; medido em 28/11 — secao 13.4).
 7. **Os seis instrumentos de bancada** devem continuar verdes antes de qualquer expansao, e a
-   contagem de hoje (28/11/2026, nesta maquina, reexecutada na arvore da Onda G e congelada em
-   47 arquivos com `sha256sum -c` 47/47 no fim da corrida — o resto desta linha esta na secao 13.14)
+   contagem de hoje (28/11/2026, nesta maquina, reexecutada na arvore da Onda I — a da vitrine — e
+   congelada em 49 arquivos sujos pelo `sha256sum` dos caminhos do `git status --porcelain -uall`,
+   45 de codigo e instrumento mais 4 de superficie e documento, com `sha256sum -c` 49/49 `OK` no fim
+   da corrida — recontado no fechamento da onda em 46 `OK` / 3 `FAILED`, os tres apenas documento e
+   `docs/index.html` entre os `OK` (bloco "O que se mexeu depois das cinco corridas", secao 13.16);
+   o resto desta linha esta nas secoes 13.15 e 13.16)
    e **quatro verdes, um vermelho e um que recusa por
    desenho**: `compilar-e-rodar-bancada.bat` (66 verificacoes / 0 falhas),
-   `rodar-testes-unitarios.bat` (161 testes desde a onda da linha de operacao — eram 98 na rodada da
-   faixa, 66 na do cliente e 142 na do convite), `validar-esquema.bat` (26 provas),
+   `rodar-testes-unitarios.bat` (234 testes desde a onda das alavancas e do raio — eram 161 na da
+   linha de operacao, 142 na do convite, 98 na da faixa e 66 na do cliente), `validar-esquema.bat` (26 provas),
    `validar-canal-atualizacao.bat` (132 verificacoes / 0 falhas, com a sessao 11 do cartao),
    `validar-camada-dados.bat`
    (**58 / 7 — `PORTAO VERMELHO`, item 1 desta secao**) e `gera-checksums.ps1` (`[ok]` com

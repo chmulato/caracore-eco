@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o fluxo está apertando — medido no próprio aparelho, sem nuvem. Código aberto (MIT), da mesma casa da linha CaraCore CSO (Gestão de Frotas e Gestão de Transportes).">
+<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o fluxo está apertando — com alcance pela rede Wi-Fi do local e pelo Bluetooth da zona, conta aproximada com o grau de certeza de cada item, medido no próprio aparelho, sem nuvem. Código aberto (MIT), da mesma casa da linha CaraCore CSO (Gestão de Frotas e Gestão de Transportes).">
 <meta name="theme-color" content="#FBFAF7">
 <link rel="canonical" href="https://eco.caracore.com.br/">
 <title>CaraCore Eco — o tempo da sua casa, no seu celular, sem nuvem</title>
@@ -117,11 +117,12 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
     </g>
   </svg>
   <h1>CaraCore Eco</h1>
-  <p class="sub">O salão já sabe quantas mesas estão ocupadas. O Eco conta, sem você pedir,
-     em que ponto o fluxo está apertando — no celular da casa, sem nuvem.</p>
+  <p class="sub">O salão já sabe quantas mesas estão ocupadas — e com que grau de certeza.
+     O Eco usa a rede do local para ver longe e o Bluetooth da zona para ver perto,
+     no celular da casa, sem nuvem.</p>
   <p class="acoes">
-    <a class="botao" href="#aberto">Código aberto e verificável</a>
-    <a class="botao-sec" href="https://github.com/chmulato/caracore-eco">Ver o código do Eco</a>
+    <a class="botao" href="#cobertura">Como ele alcança o salão</a>
+    <a class="botao-sec" href="#estado">O que já existe e o que ainda não</a>
   </p>
   <p class="legenda-marca">A arte definitiva ainda é decisão da casa. O desenho acima é um
      marcador de lugar que já respeita o combinado: arcos concêntricos finos, uma única coisa em
@@ -132,6 +133,7 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
   <div class="colar">
     <ul>
       <li><a href="#produto">O que resolve</a></li>
+      <li><a href="#cobertura">Wi-Fi e Bluetooth</a></li>
       <li><a href="#semaforo">O semáforo</a></li>
       <li><a href="#local">Seus dados</a></li>
       <li><a href="#aberto">Código aberto</a></li>
@@ -152,8 +154,13 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
      Quantas mesas estão ocupadas agora, há quanto tempo cada uma está e onde o tempo está
      estourando antes que vira reclamação na fila.</p>
   <ul class="regras">
-    <li><b>Ocupação agora</b> — quantas mesas o salão está segurando neste minuto, e quais estão
-        esperando uma decisão de alguém.</li>
+    <li><b>Ocupação aproximada</b> — quantas mesas o salão está segurando neste minuto, e quais estão
+        esperando uma decisão de alguém. É uma leitura aproximada por construção: o Eco conta
+        etiquetas credenciadas que ele enxerga dentro do raio combinado, e o que ele não confirma
+        aparece como não confirmado, nunca como ocupado nem como vazio.</li>
+    <li><b>Raio de ação por zona</b> — cada mesa, setor ou área de evento tem a fronteira que a casa
+        desenhou: até onde aquela etiqueta ainda é conta daquele lugar. Passou da fronteira, vira
+        dúvida e vai para a revisão de alguém; não vira ausência por educação.</li>
     <li><b>Tempo de cada mesa</b> — quanto tempo a mesa está em casa, comparado ao limite combinado
         para aquele turno.</li>
     <li><b>O que já passou</b> — o resumo do turno ou da janela do evento, pronto para consultar
@@ -161,12 +168,78 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
   </ul>
   <p>A ideia é simples: o número aparece enquanto ainda dá tempo de virar a mesa, abrir uma segunda
      fila no buffete ou antecipar a sobremesa. Não é relatório para ler na segunda-feira.</p>
+  <p>O que dá alcance a essa conta são duas alavancas separadas — a rede que o local já tem e o
+     Bluetooth da própria zona. <a href="#cobertura">Ver como cada uma funciona e o que elas não
+     podem afirmar sozinhas.</a></p>
   <p>O nome vem de <em>èco</em>: o que volta depois de um chamado. A casa acontece, e o Eco devolve a
      leitura — fluxo, ocupação e tempo de residência por setor. Ele não pergunta nada, não manda você
      tocar em nada e não grita.</p>
   <p style="font-size:15px;color:var(--tinta-suave)">O conceito que segura tudo isto é o
      <em>tempo de residência</em>, descrito no estudo técnico da própria casa:
      <a href="https://caracore.com.br/publications/livros/tcc.html">tempo de residência em filas e atendimentos</a>.</p>
+</section>
+
+<section id="cobertura">
+  <h2>Como ele alcança o salão: rede do local e Bluetooth da zona</h2>
+  <p>São duas alavancas separadas, cada uma com sua autoridade, e elas trabalham juntas. Uma não
+     substitui a outra: a rede do local reforça o que a zona começou a ver, e a zona é quem firma o
+     fato. As duas só medem etiquetas credenciadas de mesa, comanda, cartão ou objeto — nunca
+     pessoa.</p>
+  <ul class="etapas">
+    <li class="etapa">
+      <b>Rede do local (Wi-Fi) — alcance largo, usando o que já existe</b>
+      É o modo do chão grande: shopping com corredor longo, evento em dois andares, cozinha
+      afastada do salão, área externa. A ideia é aproveitar a rede Wi-Fi que o local já tem, com o
+      celular da casa plugado nela, para ganhar alcance sem colocar mais um aparelho no ar. O que
+      esta alavanca faz é <em>corroborar</em>: sustenta e amplia uma leitura que a zona começou. Ela
+      não abre sozinha a conta de uma mesa que ninguém viu antes. Nasce desligada e só entra com
+      escolha explícita de quem administra.
+    </li>
+    <li class="etapa">
+      <b>Bluetooth da zona — alcance curto, calibrado por área</b>
+      É o modo padrão, e é o que resolve o caso difícil: a mesa compartilhada a algo em torno de
+      8&nbsp;metros, no meio de uma multidão com dezenas de celulares ligados. Funciona com o Wi-Fi
+      do local desligado, congestionado ou indisponível. A fronteira não é número mágico: são três
+      marcas combinadas por zona — o sinal que diz <em>chegou</em>, o sinal que diz
+      <em>saiu</em> e o piso a partir do qual o Eco admite <em>não sei mais onde isto está</em>.
+    </li>
+  </ul>
+  <h3>O raio de ação, em linguagem de chão</h3>
+  <p>Raio de ação é a resposta para uma pergunta simples: até onde esta mesa, esta zona ou esta
+     comanda ainda é conta daqui? Ele é declarado por quem conhece o salão — quem monta o turno, o
+     produtor do evento, a casa que instala. O Eco não deduz metro nenhum a partir da força do
+     sinal: sinal diz perto ou longe, não diz sete metros. Por isso leitura ambígua e leitura fora
+     do raio esperado aparecem como <em>estado incerto</em>, e não como ocupado nem como
+     liberado.</p>
+  <h3>Como a conta aproximada é apresentada</h3>
+  <p>O número de presença nunca vem sozinho. Cada item do salão sai com um veredito, e só um deles
+     afirma:</p>
+  <ul class="regras">
+    <li><b>Confirmada</b> — a zona afirma a presença e o alcance sustenta. É o único que conta como
+        fato.</li>
+    <li><b>Corroborada</b> — o fato existe, mas o alcance não está sustentado: a tela mostra com
+        reserva, e a soma aproximada continua separando este grupo.</li>
+    <li><b>Aguardando</b> — está entrando, saindo ou perdeu o sinal no meio do caminho. Ainda não é
+        decisão de ninguém.</li>
+    <li><b>Fora do raio</b> — a amostra diz que o item passou da fronteira calibrada. Ele não some
+        da conta: aparece como fora.</li>
+    <li><b>Ambígua</b> — leitura na faixa de dúvida, no chão do rádio, ou duas amostras que não
+        fecham entre si. Vai para revisão humana.</li>
+    <li><b>Nada colhendo</b> — as duas alavancas de rádio estão desligadas. Aqui o Eco não mostra
+        zero: zero sem escuta é um número mentindo.</li>
+    <li><b>Item não cadastrado</b> — etiqueta que não pertence a nenhuma mesa, comanda, cartão ou
+        objeto da casa. Recusa com nome: cadastro é a porta de entrada de tudo.</li>
+  </ul>
+  <div class="cartao">
+    <h3>Até onde isto vale hoje</h3>
+    <p><b>Já decidido e provado no código da casa</b> — as duas alavancas com o que cada uma pode
+       afirmar, o raio declarado (e recusado quando ninguém declarou), e a linha de veredito que o
+       painel local monta. Nada disso depende de internet nem de outro produto.</p>
+    <p><b>Ainda em bancada</b> — o cartão com o raio e o veredito na tela do aparelho, a leitura em
+       etiqueta física, e o caminho que liga e desliga o apoio por rede do local nos ajustes.</p>
+    <p><b>Ainda não existe</b> — o banco de dados de hoje não tem onde guardar um raio em metros por
+       zona, e não há pacote para instalar. <a href="#estado">Estado de hoje, inteiro aqui embaixo.</a></p>
+  </div>
 </section>
 
 <section id="semaforo">
@@ -222,7 +295,9 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
     <li><b>Nada de rastreamento passivo</b> — o app não fica farejando o endereço de Bluetooth
         aleatório de quem passou na porta. Ele só escuta o serviço que é dele.</li>
     <li><b>Redes vizinhas nasce desligado</b> — o modo de apoio que usa o Wi-Fi do entorno é escolha
-        explícita na tela de ajustes, com o porquê escrito na tela.</li>
+        explícita, com o porquê escrito na tela, e nunca firma presença sozinho. A regra já está
+        escrita e provada no código da casa; a tela que liga e desliga isto ainda está em
+        validação.</li>
     <li><b>Curto no tempo</b> — as leituras brutas ficam retidas por 30 dias por padrão; o resumo
         continua disponível. Descartou a pulseira, a série daquele objeto termina ali.</li>
   </ul>
@@ -372,22 +447,26 @@ sha256sum -c SHA256SUMS.txt</pre>
   <p><span class="selo">28 de novembro de 2026</span></p>
   <ul class="regras">
     <li><b>Já é de pé e provado</b> — o motor de tempo de residência e de histerese de sinal, as
-        regras de entrada, saída e perda, o modelo de dados com as guardas no próprio banco e a
-        definição do painel de quatro cores na tela.</li>
-    <li><b>Ainda em bancada</b> — leitura de etiqueta física em aparelho real, as telas e a caixa
-        postal do canal de atualização. É esta validação que abre o portão do pacote.</li>
+        regras de entrada, saída e perda, as duas alavancas de alcance com o que cada uma pode
+        afirmar, o veredito por item que o painel local monta, o modelo de dados com as guardas no
+        próprio banco e a definição do painel de quatro cores na tela.</li>
+    <li><b>Ainda em bancada</b> — leitura de etiqueta física em aparelho real, as telas (incluindo o
+        cartão que mostra o raio e o veredito por zona e o ajuste que liga o apoio por rede do
+        local) e a caixa postal do canal de atualização. É esta validação que abre o portão do
+        pacote.</li>
     <li><b>Ainda não existe</b> — <em>não há <code>.apk</code> para baixar</em> desta página, nem
-        etiqueta de versão, nem release, nem ficha do Eco na Central de downloads da casa. O código
-        já é público; o pacote ainda não. Enquanto não houver arquivo, não há botão.</li>
+        etiqueta de versão, nem release, nem ficha do Eco na Central de downloads da casa, nem campo
+        no banco de dados para guardar um raio em metros por zona. O código já é público; o pacote
+        ainda não. Enquanto não houver arquivo, não há botão.</li>
   </ul>
-  <p>Esta página é a base do site. O repositório onde o código mora já está no ar; o endereço
-     <code>eco.caracore.com.br</code> passa a responder quando o site for publicado a partir dele —
-     enquanto isso, ele não resolve (medido em 28/11/2026).</p>
+  <p>Esta página é a base do site. O repositório onde o código mora está no ar, e o endereço
+     <code>eco.caracore.com.br</code> também responde (medido em 28/11/2026). O que ainda não subiu
+     é esta versão do texto: o site publicado é a rodada anterior da página.</p>
 </section>
 
 <section id="cso">
   <h2>A linha CaraCore CSO, lado a lado</h2>
-  <p>O Eco mede pessoas e mesas. A linha <b>CaraCore CSO</b> mede veículos, carga e a prova
+  <p>O Eco mede mesas, comandas e objetos credenciados. A linha <b>CaraCore CSO</b> mede veículos, carga e a prova
      operacional por trás do documento. São duas frentes da mesma casa, cada uma comprada e instalada
      à parte — e é justamente por isso que a conta fecha nas duas pontas da operação: o que sai do
      depósito com o veículo, e o que chega à mesa com o tempo.</p>
@@ -437,6 +516,20 @@ sha256sum -c SHA256SUMS.txt</pre>
     <summary>Funciona em restaurante sem evento?</summary>
     <p>Sim. O mesmo motor serve os dois formatos: turnos de almoço e jantar no restaurante, janelas
        por setor no evento. Só muda o que você cadastra como limite.</p>
+  </details>
+  <details>
+    <summary>Sem Wi-Fi no local, o Eco para?</summary>
+    <p>Não. O modo padrão é o Bluetooth da zona, e ele continua funcionando com a rede do local
+       desligada, congestionada ou caída. O Wi-Fi é a alavanca de apoio para chão grande: nasce
+       desligada, serve para corroborar o alcance de uma leitura que a zona começou e não segurar
+       sozinha a conta de uma mesa.</p>
+  </details>
+  <details>
+    <summary>O número que aparece é exato?</summary>
+    <p>É aproximado por construção, e a tela diz de que tipo de aproximação se trata: quantas
+       etiquetas credenciadas o aparelho sustenta dentro do raio combinado para aquela zona.
+       O que ficou ambíguo ou além do raio aparece como incerto e vai para revisão de alguém —
+       não entra somado como se fosse certeza, e não aparece como mesa vazia por falta de leitura.</p>
   </details>
   <details>
     <summary>O que eu preciso comprar?</summary>

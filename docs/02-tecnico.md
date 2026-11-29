@@ -1,9 +1,11 @@
 # CaraCore Eco — documento tecnico do repositorio
 
 Documento aberto, para desenvolvedor, auditor e usuario tecnico. Atualizado em
-**28/11/2026**, medido na arvore desta data: tronco local `df6f30b` (2 commits a
-frente de `origin/master` `898546d`, nenhuma etiqueta), com as ondas do canal, do
-aviso da faixa e do convite da casa ainda **no disco da bancada, nao versionadas**.
+**28/11/2026**, medido na arvore desta data: tronco local `8336371` (`0` commits de
+distancia para `origin/master`, nenhuma etiqueta), com as ondas do canal, do aviso da
+faixa, do convite da casa, das alavancas e do raio e da vitrine ainda **no disco da bancada, nao
+versionadas** — 39 arquivos novos sem rastreamento e 10 modificados, medidos em
+`git status --porcelain -uall`.
 
 Este documento **nao inventa fato novo**: ele organiza o que ja esta na arvore,
 diz onde cada coisa mora em `arquivo:linha`, e marca o que ainda e plano. O que
@@ -57,15 +59,15 @@ que o repositorio carrega, nao o que a bancada deixa no disco.
 
 | Caminho | Arquivos | Papel |
 |---|---|---|
-| `android/src/main/java/br/com/caracore/eco/dominio/` | 34 | a conta: histerese, residencia, alertas, estatistica, as duas guardas de campo (`ScanThrottleGuard`, `FiltroDeVarredura`) e, desde a Onda G de 28/11, a linha de operacao (`LinhaDeOperacao`). **Sem Android, sem thread, sem tela** |
+| `android/src/main/java/br/com/caracore/eco/dominio/` | 37 | a conta: histerese, residencia, alertas, estatistica, as duas guardas de campo (`ScanThrottleGuard`, `FiltroDeVarredura`), a linha de operacao (`LinhaDeOperacao`, Onda G) e as tres classes da Onda H, todas de 28/11: `AlavancaDeAvaliacao` (o par Wi-Fi do local / Bluetooth da zona e a escada de autoridade), `RaioDeAcao` (o metro declarado, com a conversao de sinal recusada por nome) e `LinhaDeCobertura` (a frase do console por item). **Sem Android, sem thread, sem tela** |
 | `.../eco/dados/` | 4 | `EsquemaBanco` (DDL como texto), `Executor` (interface), `ProjetorBanco`, `RecomposerBanco` |
 | `.../eco/atualizacao/` | 14 | manifesto, Ed25519, SHA-256, cadencia, ordem de instalacao, ficha da loja, e desde 28/11 o cliente de consulta (`ClienteDeCanal`), a memoria do canal (`CacheDoCanal`), o modelo de resposta (`ResultadoDaConferencia`) e a decisao da tela (`AvisoDeNovidade`). **Nenhum dos 14 esta versionado no tronco**: a onda do canal inteira segue no disco da bancada, a espera do "versiona" |
-| `.../eco/aparelho/` | 4 | `EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso` e, desde 28/11, `CartaoDeConvite` — os unicos que importam `android.*`. Os quatro sao conferidos **somente compilando** contra `android.jar` no passo `[2/3]` dos portoes; nenhum deles roda na bancada |
+| `.../eco/aparelho/` | 5 | `EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso`, `CartaoDeConvite` e, desde a Onda H de 28/11, `CartaoDeCobertura` — os unicos que importam `android.*`. Os cinco sao conferidos **somente compilando** contra `android.jar` no passo `[2/3]` dos portoes; nenhum deles roda na bancada |
 | `.../eco/sensor/` | **0** | esqueleto vazio: onda 4 ([nao existe] leitor BLE/Wi-Fi) |
 | `.../eco/ui/` | **0** | segue vazio de proposito: sem `AndroidManifest.xml` nem Gradle, nao ha `Activity` nem layout para montar. A decisao do aviso mora em `atualizacao/AvisoDeNovidade` (testavel sem aparelho) e a traducao para widgets em `aparelho/FaixaDeAviso` (somente compilada) — ver secao 3.5 |
 | `.../eco/comum/` | 3 | `MarcaCaraCore` (as palavras da marca num unico lugar), `RecusaConvite` e `ConviteDaCasa` (o que o cartao pode escrever sobre o Eco e sobre a linha CSO). Java puro: importa somente `java.util` — e **nao** importa `atualizacao`, `dados` nem `dominio`. Fora do tronco, como o pacote que ele acompanha; ver secao 3.6 |
 | `android/src/main/res/{values,layout,xml,mipmap-anydpi-v26}/` | **0** | esqueletos vazios |
-| `android/src/test/java/.../dominio/` | 4 | cartilha JUnit 4 da conta (62 dos 161 testes da corrida): o motor por replay, as guardas de campo, a sintonia de RSSI e, desde a Onda G de 28/11, `LinhaDeOperacaoTest` |
+| `android/src/test/java/.../dominio/` | 7 | cartilha JUnit 4 da conta (135 dos 234 testes da corrida): o motor por replay, as guardas de campo, a sintonia de RSSI, `LinhaDeOperacaoTest` (Onda G) e as tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` (17), `RaioDeAcaoTest` (18) e `LinhaDeCoberturaTest` (38) |
 | `android/src/test/java/.../atualizacao/` | 2 | `ClienteDeCanalTest` (23 casos, servidor em 127.0.0.1) e `AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) — **fora do tronco**, como o pacote que elas testam |
 | `android/src/test/java/.../comum/` | 1 | `ConviteDaCasaTest`, 44 casos do cartao, sem soquete e sem `View` — **fora do tronco** |
 | `ferramentas/` | 12 | os seis instrumentos e as provas de bancada |
@@ -76,7 +78,10 @@ que o repositorio carrega, nao o que a bancada deixa no disco.
 disco de quem escreve, mas Git nao rastreia diretorio vazio. Uma clonagem limpa
 recebe os `.java` e **nao** recebe `sensor/`, `ui/` nem `res/`, porque estao vazios;
 e **nao** recebe `comum/`, que ja tem 3 arquivos no disco da bancada mas ainda esta
-fora do tronco — o mesmo vale para os 14 de `atualizacao/` e para `CartaoDeConvite`.
+fora do tronco — o mesmo vale, medido em `git status --porcelain -uall` (**39** arquivos
+sem rastreamento nesta data), para os 14 de `atualizacao/`, os 5 de `aparelho/` inteiros
+(`CartaoDeConvite` e o novo `CartaoDeCobertura` inclusive), os 3 novos de `dominio/` da
+Onda H, os 3 de `dados/` e as 6 cartilhas de teste que ainda nao chegaram la.
 Quem for avaliar o projeto pelo que chega no clone deve esperar isso, e a secao 9
 confirma que nao ha codigo perdido ali.
 
@@ -108,7 +113,7 @@ A divisao de trabalho e rigida:
   continua trabalhando com bytes que ja chegaram, e nada aqui dentro decide hora de ligar.
   A frase da interface tambem nasceu aqui: `AvisoDeNovidade` traduz o resultado da
   conferencia em faixa, botao e painel, sem saber o que e um `View` (secao 3.5).
-- `aparelho/` — a traducao mecanica para a plataforma. Os quatro arquivos importam
+- `aparelho/` — a traducao mecanica para a plataforma. Os cinco arquivos importam
   `android.*` e por isso so compilam contra `android.jar`; o comportamento deles
   so e conferido de verdade no aparelho ([`EcoBanco.java:36-41`](../android/src/main/java/br/com/caracore/eco/aparelho/EcoBanco.java)).
 
@@ -235,7 +240,7 @@ telas e passaram a morar em
 | o cartao **nao toma a tela**: abre recolhido, e recolhido sobra exatamente uma linha, sem botao e sem endereco | `estadoInicial()`, `linhasDoCorpo(Estado)`, `ofereceAcao(Estado)` | `oCartaoAbreRecolhidoParaNaoEmpurrarOPainel` e os casos de corpo vazio; virar `ABERTO` no codigo deixa a cartilha vermelha (medido por mutacao em 28/11) |
 | o cartao **nao e janela modal**, nao exige rede, nao promete arquivo e nao pede permissao | `eModal()`, `requerInternet()`, `prometeArquivo()`, `precisaDePermissao()` — os quatro `false` por construcao | `oCartaoNuncaEModal` (e os tres irmaos das outras guardas); trocar um `false` por `true` quebrou o teste na mesma passada |
 | o endereco aberto e **um dos dois pinados**, letra por letra | `ancorarNaCasa(String)`, com `ENDERECO_FROTAS` e `ENDERECO_TRANSPORTES` | host que imita a casa (`cso.caracore.com.br.promo.example`), `http` no lugar de `https` e caminho diferente viram `RecusaConvite` com campo `url`; provado na cartilha e na sessao 11 do portao do canal |
-| o texto sobre a linha CSO e **o que a pagina do CSO publica**, nao o vocabulario interno de canal | `seloDa(Frente)`, `ressalvaDa(Frente)` | a sessao 11 de `ProvaCanalAtualizacao` le `docs/index.html` da arvore (31.181 caracteres medidos) e compara os dois nomes longos, os dois rotulos, a data-alvo e a frase de independencia; escrever `08/11/2029` no cartao deu `[FALHA]` + `PORTAO VERMELHO`, e `Release Candidate` / `lancamento final` sao asseridos **ausentes** nas duas superficies |
+| o texto sobre a linha CSO e **o que a pagina do CSO publica**, nao o vocabulario interno de canal | `seloDa(Frente)`, `ressalvaDa(Frente)` | a sessao 11 de `ProvaCanalAtualizacao` le `docs/index.html` da arvore (31.181 caracteres medidos na rodada do convite; **35.502 na arvore da onda da vitrine**, e e esse o numero que o log imprime hoje) e compara os dois nomes longos, os dois rotulos, a data-alvo e a frase de independencia; escrever `08/11/2029` no cartao deu `[FALHA]` + `PORTAO VERMELHO`, e `Release Candidate` / `lancamento final` sao asseridos **ausentes** nas duas superficies |
 | os tres numeros da legenda do painel sao os do dominio | `painelDeCores()` x `NivelAlerta.AVISO/CRITICO/EXTREMO` | `osLimiaresDaLegendaSaoOsDoDominio` compara 80 / 100 / 130 um por um; escrever `85 %` na linha do verde deixou a cartilha vermelha |
 | o quarto estado nao e vermelho e nunca aparece como verde | linha do cinza em `painelDeCores()` | assercao nominal da palavra `Cinza` na quarta posicao mais a guarda de redacao (docs/00 secao 9.2) |
 
@@ -518,7 +523,7 @@ ja exige para a amostragem do inventario, agora declarado tambem para o radio.
 
 Quem chama as duas guardas hoje e so a cartilha
 [`ResilienciaVarreduraTest.java`](../android/src/test/java/br/com/caracore/eco/dominio/ResilienciaVarreduraTest.java)
-(22 casos dos 161 da corrida do `rodar-testes-unitarios.bat`, recontados 28/11/2026 na onda da faixa, na do convite e na da linha de operacao). O chamador real — o leitor BLE da onda
+(22 casos dos 234 da corrida do `rodar-testes-unitarios.bat`, recontados 28/11/2026 na onda da faixa, na do convite, na da linha de operacao e na das alavancas e do raio). O chamador real — o leitor BLE da onda
 4 e a tela de limites da onda 5 — ainda nao existe, e isto **[nao existe]** declarado na
 secao 9, nao um detalhe de implementacao adiado.
 
@@ -827,10 +832,10 @@ anterior:
 | Comando (raiz do repo) | Veredito medido hoje | O que **nao** prova |
 |---|---|---|
 | `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` | nada de Android: e conta pura, por replay de trilha de RSSI |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (161 tests)` em 7,882 s → `PORTAO VERDE` (reexecutado na arvore da Onda G, congelada em 47 arquivos com `sha256sum -c` 47/47; as 45 entradas da onda do convite mais a linha de operacao e a sua cartilha) | a cartilha JUnit cobre `dominio/` (62, dos quais 19 da `LinhaDeOperacaoTest`), `atualizacao/ClienteDeCanalTest` (23, servidor em 127.0.0.1 — nunca `api.caracore.com.br`), `atualizacao/AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) e `comum/ConviteDaCasaTest` (44 casos do cartao, sem soquete e sem `View`); nao cobre `aparelho/`, nem o aparelho em si — `FaixaDeAviso` e `CartaoDeConvite` sao vistos apenas compilando, no passo `[2/3]` do portao do canal — as guardas de campo da secao 4.7 sao conta, nao radio medido em celular, `LinhaDeOperacao` e a conta da frase, nao o pixel de uma tela que ainda nao existe, e o canal real publicado so aparece na secao 3.1 do docs/01 |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (234 tests)` em 7,535 s → `PORTAO VERDE` (reexecutado na arvore da Onda I, a da vitrine, congelada em **49** arquivos sujos pelo `sha256sum` dos proprios caminhos do `git status --porcelain -uall` — os 45 de codigo e instrumento da Onda H (39 em `android/src`, 6 em `ferramentas/`) mais `BUILD.md`, `docs/00`, `docs/02` e `docs/index.html` — e conferido 49/49 `OK` depois das cinco corridas; na Onda H a mesma corrida deu 7,785 s com 45 pinados. Os 73 casos novos somam exatamente as tres cartilhas da onda H, nenhum `.bat` foi editado para isso, e a Onda I **nao** escreveu cartilha: voltou 234 porque mexer so em superficie nao move o placar do dominio) | a cartilha JUnit cobre `dominio/` (135, dos quais 19 da `LinhaDeOperacaoTest` e 73 das tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` 17, `RaioDeAcaoTest` 18, `LinhaDeCoberturaTest` 38), `atualizacao/ClienteDeCanalTest` (23, servidor em 127.0.0.1 — nunca `api.caracore.com.br`), `atualizacao/AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) e `comum/ConviteDaCasaTest` (44 casos do cartao, sem soquete e sem `View`); nao cobre `aparelho/`, nem o aparelho em si — `FaixaDeAviso`, `CartaoDeConvite` e `CartaoDeCobertura` sao vistos apenas compilando, no passo `[2/3]` do portao do canal — as guardas de campo da secao 4.7 sao conta, nao radio medido em celular, `LinhaDeOperacao` e a conta da frase, nao o pixel de uma tela que ainda nao existe, e o canal real publicado so aparece na secao 3.1 do docs/01 |
 | `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas` | comportamento do `EcoBanco` no celular (e SQLite de escritorio) |
 | `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** | — (a onda esta aberta: 6 causas distintas, listado em `BUILD.md` secao 2; **nada deve ser empacotado enquanto isto estiver vermelho**) |
-| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, com `[2/3]` compilando os quatro arquivos de `aparelho\` contra `android-36` | o aparelho: assinatura de release, FileProvider real, `download.caracore.com.br` no ar, e qualquer pixel do cartao ou da faixa |
+| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, com `[2/3]` compilando os cinco arquivos de `aparelho\` contra `android-36` (a contagem do portao nao mudou na Onda H: nenhuma verificacao nova foi escrita ali, e `CartaoDeCobertura` entra so como arquivo que compila) | o aparelho: assinatura de release, FileProvider real, `download.caracore.com.br` no ar, e qualquer pixel do cartao ou da faixa |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | `[NADA] nenhum baixavel (*.apk) para somar` + saida 1 | o artefato (inexistente por desenho, nao por esquecimento) |
 
 O instrumento do canal e o que mais interessa a um auditor deste repo: 132
@@ -927,6 +932,9 @@ planejado esta indicado.
 | Etiquetas `v*` e qualquer release | GitHub | decisao do dono. O Pages **deixou de ser ausencia** nesta rodada: re-medido 28/11/2026, a API do repo responde `status: built` com `cname: eco.caracore.com.br` ([`BUILD.md` secao 8](../BUILD.md)) |
 | Loja publicada igual ao disco | `origin/master` | **falta enviar** o corte desta rodada: o dominio ja responde `200` e serve o blob antigo, ainda com a dupla Gaspar + Eco e ainda dizendo que o endereco "nao resolve" ([`BUILD.md` secao 8, passo 5](../BUILD.md)) |
 | Agenda de transacoes futuras (o que a Onda G pediu para ler) | `dados/EsquemaBanco.java`, como 12a tabela `agendamento` | **nao aprovado.** O Caminho 1, decidido pelo dono em 28/11/2026, recusa esse dado por nome em `dominio/LinhaDeOperacao.semAgendaDeTransacoes()`; o roteiro do que mudaria se um dia for aprovado esta na secao 9.2 |
+| O painel mostrando o raio declarado e o estado das duas alavancas (o cartao de cobertura colado numa `Activity`) | `.../eco/ui/` | onda 5 — `dominio/LinhaDeCobertura` ja decide a frase, e `aparelho/CartaoDeCobertura` so traduz estado para widget: a unica prova que este repo tem dele e que **compila** no `[2/3]` |
+| Quem entrega o valor de `wifi_vizinhos_ligado` lido da tabela `config` para a alavanca | `.../eco/dados/` (leitor de `config`) | onda 3 (a camada, hoje `58 / 7`) com a onda 4 por cima — o interprete do valor ja existe em `dominio/AlavancaDeAvaliacao.deChaveWifi`, o que falta e a entrega |
+| Coluna de distancia em `zona` (o metro do raio declarado virar dado gravado) | `dados/EsquemaBanco.java:46-69` | **nao aprovado, e nao executado.** O roteiro com o que ela move no esquema (`VERSAO`, `onUpgrade`, as contagens pinadas) esta em `docs/00` secao 13.15 |
 
 ### 9.1 Divergencias lidas nesta rodada, declaradas em vez de escondidas
 
@@ -938,13 +946,28 @@ planejado esta indicado.
   intervalo como parametro, entao enquanto o leitor da onda 4 nao existir nao ha onde
   salvar o numero que a guarda confere. Nao se criou chave nova aqui: chave sem
   consumidor e exatamente o tipo de linha que este documento recusa.
-- **`modo_ultra_economia` e `wifi_vizinhos_ligado` nao tem consumidor no dominio.**
-  Medido com `grep -rn "WIFI_VIZINHOS_LIGADO\|ULTRA_BAHIA" --include=*.java .`: so
+- **`modo_ultra_economia` segue sem consumidor; `wifi_vizinhos_ligado` agora tem
+  interprete, mas continua sem leitor.** Medido com
+  `grep -rn "WIFI_VIZINHOS_LIGADO\|ULTRA_BAHIA" --include=*.java .`: ainda devolve so
   `EsquemaBanco` (escreve o padrao `"0"` na primeira abertura, `:394` e `:396`) e
-  `ferramentas/ProvaCamadaDados.java` (confere o padrao). As duas chaves existem,
-  viram linha editavel na tela de configuracao, e hoje nenhuma decisao de radio nem de
-  desenho obedece a elas. E a primeira coisa que as guardas da secao 4.7 vao encontrar
-  quando o leitor nascer.
+  `ferramentas/ProvaCamadaDados.java` (confere o padrao) — 8 linhas nos mesmos 2
+  arquivos. A Onda H de 28/11 mudou o outro lado da fila:
+  [`AlavancaDeAvaliacao.java`](../android/src/main/java/br/com/caracore/eco/dominio/AlavancaDeAvaliacao.java)
+  com `deChaveWifi(String)` e o dono do que `"0"`, `"1"` e um valor torto significam, e a
+  frase do padrao da casa cita a propria chave (`semente do esquema:
+  wifi_vizinhos_ligado = 0`). `dominio/` nao pode importar `dados/` (regra da secao 3.1),
+  entao o que falta nao e interprete e **entrega**: alguem ler a linha da tabela `config`
+  e passar o valor — o que e onda 3 (a camada, 58/7) com a tela da onda 5 por cima.
+  `modo_ultra_economia` continua sem interprete nenhum, e e a primeira coisa que as
+  guardas da secao 4.7 vao encontrar quando o leitor nascer.
+- **O raio de acao nao tem onde morar.** `zona` guarda a faixa calibrada em dBm
+  (`EsquemaBanco.java:51-53`) e nenhuma das 12 chaves do esquema fala de distancia,
+  portanto nao ha coluna onde gravar o metro. `dominio/RaioDeAcao` declara o valor em
+  memoria, com a origem escrita na frase (`declarado pelo operador`), e recusa converter
+  sinal em metros porque as duas constantes da formula de propagacao nao estao medidas em
+  lugar nenhum deste repo. O roteiro de uma coluna nova, com o que ela move no esquema,
+  esta em `docs/00` secao 13.15. Nao se abriu coluna nesta onda pelo mesmo motivo de
+  sempre: decisao sem dono e o que este documento recusa, e aqui a decisao ja tem dono.
 - **O nome do constante `CHAVE_ULTRA_BAHIA`** ([`EsquemaBanco.java:343`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java))
   nao bate com a string que ele guarda, `modo_ultra_economia`: quem procurar "economia"
   no codigo acha a chave de configuracao e nao acha o constante. Ficou declarado em vez
@@ -1046,11 +1069,12 @@ O caminho, se e quando o dono aprovar:
 6. **Tela so na onda 5.** `android/src/main/.../ui/` e `.../sensor/` tem **0 arquivos `.java`**, nao
    ha `AndroidManifest.xml` nem Gradle. Nada de um "widget de agenda" antes do projeto que o compile.
 
-O que a rodada **atual** entrega, e nada alem disso: `dominio/LinhaDeOperacao.java` com quatro
+O que a **Onda G** entregou, e nada alem disso: `dominio/LinhaDeOperacao.java` com quatro
 estados (`PROXIMA_JANELA`, `NENHUMA_JANELA`, `DADOS_INDISPONIVEIS`, `TRANSACAO_NAO_MODELIZADA`), a
 frase degrada `"dados indisponiveis (<motivo>)"` com o motivo sempre junto, e a recusa nomeada ao
 pedido de agenda de transacoes. Cartilha: 19 casos; placar `rodar-testes-unitarios.bat` **OK (161
-tests)**, antes 142.
+tests)**, antes 142. **Registro datado, nao a corrida de hoje:** na mesma data a Onda H levou o mesmo
+instrumento a **OK (234 tests)** — os numeros vivos estao na tabela da secao 7.
 
 ## 10. Como este documento envelhece
 
