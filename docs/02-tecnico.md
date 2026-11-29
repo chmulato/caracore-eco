@@ -1,9 +1,12 @@
 # CaraCore Eco — documento tecnico do repositorio
 
 Documento aberto, para desenvolvedor, auditor e usuario tecnico. Atualizado em
-**28/11/2026**, medido na arvore desta data: tronco local `d3c3050` (`0` commits de
-distancia para `origin/master`, nenhuma etiqueta), depois de o lote da vitrine ter sido
-enviado — a pagina, o `BUILD.md` e os tres documentos de projeto ja estao no tronco com ele.
+**29/11/2026**. A medicao do cabecalho anterior, de 28/11 ("tronco local `d3c3050`, `0` commits
+de distancia para `origin/master`, nenhuma etiqueta, depois de o lote da vitrine ter sido enviado"),
+valeu ate as manhas de 29/11: o tronco ainda recebeu `130bf3d` (a pagina sem os dois buracos), `9a53214`
+(o registro daquele envio nos textos internos) e `cd4131c` (a pagina em tom comercial) — os tres em
+29/11/2026. O que nao mudou e o resto da frase: **nenhuma etiqueta**, e a pagina, o `BUILD.md` e os
+documentos de projeto estao no tronco.
 Seguem **no disco da bancada, nao versionadas** as ondas do canal, do aviso da
 faixa, do convite da casa, das alavancas e do raio: **39** arquivos novos sem rastreamento
 (34 em `android/src`, 5 em `ferramentas/`) mais **6** modificados — 5 de codigo e o
@@ -19,12 +22,20 @@ pagina corrigida. Nenhuma das duas paginas esta no ar: o dominio segue servindo 
 lote porque o Pages nao reconstruiu desde `2026-11-28T11:44:59Z`, e pedir a reconstrucao e ato do
 dono. **Segunda rodada do mesmo 29/11/2026:** a vitrine passou por uma reescrita de tom — fala com
 o dono da loja na pagina, e o bastidor tecnico ficou aqui dentro e no `docs/00` (secao 13.18, com a
-tabela de nao-perda linha a linha do que saiu da pagina). A pagina do disco e outra:
+tabela de nao-perda linha a linha do que saiu da pagina). A pagina reescrita e
 `67905f3665ab`, 582 linhas / 35.884 bytes / 35.112 caracteres, contra `a82766bccfed` / 590 /
-36.851 no `130bf3d`. **Nada dessa rodada esta no remoto**: nenhum commit, nenhum push, nenhuma
-etiqueta — o `130bf3d` continua sendo a pagina mais nova do tronco, e o que o dominio serve e ainda
-mais antigo que ela. O portao do canal foi rodado na pagina nova e ficou verde (`132 verificacoes /
-0 falhas`), porque a reescrita preservou cada literal que o instrumento pina.
+36.851 no `130bf3d`, **e ela esta no tronco**: o pedido proprio do dono que fechou aquela rodada
+levou o commit `cd4131cbe5336dc2f96a155fc7d5106b59d00429` (push `9a53214..cd4131c`, os quatro textos
+do lote, +268 / −128, diff de codigo vazio, **0** etiquetas), e o blob da pagina naquele commit tem o
+mesmo sumario do disco, conferido tambem no raw com o SHA pinado. Este paragrafo nasceu num commit de
+registro, um a mais na ponta, entao a unica conta que nao envelhece aqui e a ancestralidade:
+`cd4131c` e ancestral de `master`. Continua fora, declarado: os **45** arquivos de codigo e
+instrumento (39 em `android/src`, 6 em `ferramentas/`) que a vitrine descreve sem que o remoto os
+tenha, e a reconstrucao do Pages — o dominio segue `c7a75fe2498a` / 26.166 bytes porque a unica
+construcao continua a de `2026-11-28T11:44:59Z`, e pedi-la e ato do dono. O portao do canal foi
+rodado na pagina nova e ficou verde (`132 verificacoes / 0 falhas`), porque a reescrita preservou
+cada literal que o instrumento pina; ele le `docs/index.html` e o `dist/README.md`, entao os tres
+textos deste registro nao entram na conta dele.
 
 Este documento **nao inventa fato novo**: ele organiza o que ja esta na arvore,
 diz onde cada coisa mora em `arquivo:linha`, e marca o que ainda e plano. O que

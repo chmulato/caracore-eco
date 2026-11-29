@@ -503,9 +503,21 @@ SHA pinado. O dominio segue `c7a75fe2498a` e a unica construcao do Pages continu
 `11:44:59Z`: pedir a reconstrucao e ato do dono, e a prova de que virou e o sumario servido bater em
 `a82766bccfed6f56d516fa2c183fb4c0920df16640442df7bd475e405774cc83`. **Recontado na onda da secao
 13.18, 29/11/2026:** a pagina do disco mudou de novo, agora so de tom — 582 linhas / 35.884 bytes /
-`67905f3665ab` — e **nao** foi commitada nem enviada, porque esta etapa nao teve autorizacao de push.
-O remoto continua `9a53214ce0e7` com a pagina de `130bf3d`: se o Pages for reconstruido hoje, sobe
-`a82766bccfed`, nao a pagina comercial.
+`67905f3665ab` — e **essa pagina esta no tronco**. O pedido proprio do dono que fechou aquela onda
+levou o commit `cd4131cbe5336dc2f96a155fc7d5106b59d00429` com exatamente os quatro textos do lote
+(`docs/index.html`, este arquivo, `docs/02` e `BUILD.md`): +268 / −128, diff de codigo vazio contra
+o pai, push `9a53214..cd4131c`, `HEAD` == `origin/master` == `git ls-remote origin refs/heads/master`
+medidos no instante do envio, **0** etiquetas, nenhum `merge`, nenhum `.apk` em `dist\` e nenhuma
+reconstrucao do Pages pedida. No raw com o SHA pinado, `docs/index.html` de `cd4131c` devolve os
+mesmos 35.884 bytes / `67905f3665ab` do disco. A frase desta secao que dizia "o remoto continua
+`9a53214ce0e7` com a pagina de `130bf3d`" valeu ate aquele push e nao vale mais: o que se sustenta
+depois de qualquer commit e a ancestralidade — `git merge-base --is-ancestor cd4131c HEAD` devolve 0,
+e o registro deste paragrafo e um commit a mais na ponta. Consequencia pratica para o Pages: falta
+**um** ato do dono, `gh api -X POST repos/chmulato/caracore-eco/pages/builds`. Sem ele, o dominio
+segue servindo `c7a75fe2498a` (26.166 bytes), a unica construcao continua a de
+`2026-11-28T11:44:59Z`, e a prova de que a comercial virou e o sumario servido bater em
+`67905f3665abb28ced73a6052fc8ac16c31274f87ff3221e0ff1364f1d673484`. Os **45** arquivos de codigo e
+instrumento continuaram fora deste envio.
 
 > Este paragrafo substitui a linha que dizia "O que continua nao feito: Pages, registro de dominio,
 > etiqueta e release", medida naquela manha como `000` (nao resolve). A medicao nova e do mesmo dia,
@@ -514,7 +526,7 @@ O remoto continua `9a53214ce0e7` com a pagina de `130bf3d`: se o Pages for recon
 
 | Arquivo | O que e | Prova de hoje |
 |---|---|---|
-| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento e 0 tag aberta no fim; **582 linhas; 35.884 bytes; sha256 `67905f3665ab`; 35.112 caracteres** no disco desde a onda comercial da secao 13.18 — pagina ainda **nao commitada**, entao o blob do `HEAD` segue sendo **590 linhas; 36.851 bytes; `a82766bccfed`; 36.043 caracteres** (recontado na secao 13.17, 29/11/2026, depois da correcao dos dois buracos; a pagina enviada em `d3c3050` e **584 linhas; 36.297 bytes; `a8703325995a`; 35.502 caracteres**); `lang="pt-BR"`, `charset="utf-8"`. Recontado na onda da vitrine (secao 13.16), depois das ondas do corte do Gaspar (13.13) e do convite (13.12). **O blob de `HEAD` foi o mesmo disco ate a onda 13.17:** `git cat-file -s d3c3050:docs/index.html` = 36.297 bytes e o sumario `a8703325995a`, conferido tambem no raw com SHA pinado. O confere-aninhamento ainda devolve 438 linhas / 26.166 bytes / `c7a75fe2498a` para o blob de `898546d` — que e o que o dominio serve hoje, e assim que a linha deixa de ser memoria |
+| `docs/index.html` | a pagina do produto, autocontida | parser: 0 erros de aninhamento e 0 tag aberta no fim; **582 linhas; 35.884 bytes; sha256 `67905f3665ab`; 35.112 caracteres** — no disco e no tronco desde o envio da onda comercial da secao 13.18 (commit `cd4131c`, 29/11/2026; `git show cd4131c:docs/index.html` e o raw com o SHA pinado devolvem o mesmo sumario do disco). O blob anterior do tronco era **590 linhas; 36.851 bytes; `a82766bccfed`; 36.043 caracteres** em `130bf3d` (recontado na secao 13.17, 29/11/2026, depois da correcao dos dois buracos; a pagina enviada em `d3c3050` e **584 linhas; 36.297 bytes; `a8703325995a`; 35.502 caracteres**); `lang="pt-BR"`, `charset="utf-8"`. Recontado na onda da vitrine (secao 13.16), depois das ondas do corte do Gaspar (13.13) e do convite (13.12). **O blob de `HEAD` foi o mesmo disco ate a onda 13.17:** `git cat-file -s d3c3050:docs/index.html` = 36.297 bytes e o sumario `a8703325995a`, conferido tambem no raw com SHA pinado. O confere-aninhamento ainda devolve 438 linhas / 26.166 bytes / `c7a75fe2498a` para o blob de `898546d` — que e o que o dominio serve hoje, e assim que a linha deixa de ser memoria |
 | `docs/CNAME` | `eco.caracore.com.br` em uma linha | formato da casa (mesmo arquivo existe em `caracore-site`, `caracore-pdv-releases`, `caracore-ink-releases`, `caracore-hub-releases`); servido pelo raw do remoto com esse conteudo |
 | `docs/.nojekyll` | desliga o processador Jekyll do Pages | presente nos cinco repositorios de superficie citados acima (nos `*-releases`, em `docs/`; no `caracore-site`, na raiz) |
 
@@ -1916,13 +1928,24 @@ arquivo unico, sem `src`, sem `@import`, sem `<script`, sem stylesheet externo �
 re-confirados por texto), entao a contagem de pedidos de rede ao abrir a pagina continua a da onda da
 distribuicao (0). O pixel da tela em aparelho real segue sendo a onda 5 da bancada.
 
-**Estado do disco contra o remoto.** A pagina comercial **nao foi commitada nem enviada** — nao houve
-autorizacao nesta etapa. `HEAD` e `origin/master` seguem `9a53214ce0e7`, cujo blob de
-`docs/index.html` e a pagina corrigida de `130bf3d`: 36.851 bytes / `a82766bccfed`. O disco tem
-35.884 bytes / `67905f3665ab`. Consequencia pratica para o Pages: se a reconstrucao for disparada
-hoje, sobe `a82766bccfed`, **nao** esta pagina. Para ela chegar ao ar sao dois atos do dono, nesta
-ordem: autorizar o commit e o push desta onda, e so depois `gh api -X POST
-repos/chmulato/caracore-eco/pages/builds`, com a prova sendo o sumario servido bater em `67905f3665ab`.
+**Estado do disco contra o remoto, reescrito no pedido que registrou o envio.** A pagina comercial
+**foi commitada e enviada** no pedido proprio do dono que fechou esta onda, 29/11/2026: o commit
+`cd4131cbe5336dc2f96a155fc7d5106b59d00429` levou exatamente os quatro textos do lote (+268 / −128 no
+`git diff --numstat 9a53214 cd4131c`, distribuidos em `BUILD.md` 30/0, este arquivo 101/6, `docs/02`
+26/3 e `docs/index.html` 111/119), com diff de codigo vazio contra o pai e mensagem ASCII; o push
+`9a53214..cd4131c` deixou `HEAD`, `refs/heads/master` e `git ls-remote origin refs/heads/master` no
+mesmo hash, medidos logo em seguida. `git show HEAD:docs/index.html` somado deu `67905f3665ab` — o
+mesmo sumario do disco, conferido tambem no raw com o SHA pinado. Este paragrafo e um registro
+escrito **depois** daquele push, entao ele nao afirma no presente que `master` e `cd4131c` (isso
+envelheceria no proprio commit deste texto, que e um a mais na ponta) e afirma o que resiste:
+`cd4131c` e ancestral de `master`, e o blob de `docs/index.html` no tronco e `67905f3665ab` ate uma
+onda mexer na pagina. Pages: nenhum push dispara construcao, a unica continua a de
+`2026-11-28T11:44:59Z`, o dominio segue `c7a75fe2498a` / 26.166 bytes (a pagina anterior aos tres
+envios) e o ato que falta e **um so**, do dono — `gh api -X POST
+repos/chmulato/caracore-eco/pages/builds`, com a prova sendo o sumario servido bater em
+`67905f3665ab`. Os **45** arquivos de codigo e instrumento continuaram fora dos dois commits: o
+congelado `ferramentas/out/gate-k/retidos-45.csv` conferiu `45/45 OK` antes do stage, com o stage
+feito e depois do push.
 
 **Destino dos 45 arquivos que continuam fora do HEAD (6 modificados + 39 novos).**
 

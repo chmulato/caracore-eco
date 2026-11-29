@@ -297,12 +297,21 @@ Publicar o site é decisão do dono, nesta ordem:
    nessa página: `verificacoes: 132 | falhas: 0`, `PORTAO VERDE` — a reescrita preservou cada literal
    que `ferramentas/ProvaCanalAtualizacao.java` pina nas sessões `j` e `k`, inclusive os seis
    `data-campo`, o `data-estado="sem-pacote"` e as duas ausências que reprovam pacote plantado.
-   **Nada desta rodada está no remoto**: nenhum commit, nenhum push, nenhuma etiqueta. Consequência
-   direta para o passo 4: se a reconstrução for pedida hoje, sobe `a82766bccfed` (a página do
-   `130bf3d`), não a comercial. A ordem para a comercial aparecer no ar é pedir o commit+push deste
-   lote, depois `gh api -X POST repos/chmulato/caracore-eco/pages/builds`, e a prova é o `sha256sum`
-   do servido bater com `67905f3665ab` — hoje o domínio continua devolvendo `c7a75fe2498a`
-   (26.166 bytes), a página anterior aos dois ajustes.
+   **O envio desta rodada aconteceu, no pedido próprio do dono que a fechou (29/11/2026, 10:06Z):**
+   o commit `cd4131cbe5336dc2f96a155fc7d5106b59d00429` levou exatamente os quatro textos do lote
+   (`docs/index.html`, `docs/00`, `docs/02` e este `BUILD.md`; +268/−128 no `git diff --numstat
+   9a53214 cd4131c`), com diff de código vazio contra o pai e mensagem ASCII; o push `9a53214..cd4131c`
+   deixou `HEAD`, `refs/heads/master` e `git ls-remote origin refs/heads/master` no mesmo hash,
+   medidos logo em seguida, com **0** etiquetas, nenhum `merge`, nenhum `.apk` em `dist\` e nenhuma
+   reconstrução do Pages pedida. No raw com o SHA pinado, `docs/index.html` de `cd4131c` devolve
+   `67905f3665ab` / 35.884 bytes — o mesmo sumário do disco, então **a vitrine comercial já está no
+   tronco**. Isto muda a natureza do passo 4 da lista acima: não falta mais enviar a página, falta
+   só o ato do dono — `gh api -X POST repos/chmulato/caracore-eco/pages/builds` — e a prova de que
+   virou é o `sha256sum` do servido bater com `67905f3665ab`, não mais com `a82766bccfed`. Enquanto
+   ele não for pedido, o domínio continua devolvendo `c7a75fe2498a` (26.166 bytes), a página
+   anterior aos dois ajustes. Os **45** arquivos de código e instrumento ficaram fora deste envio e
+   do registro que escreve esta linha, conferidos `45/45 OK` no congelado
+   `ferramentas/out/gate-k/retidos-45.csv` antes do stage, com o stage feito e depois do push.
 
 Os passos 2, 3 e 4 não foram executados por quem escreveu este arquivo, e o texto ficou uma tarde
 dizendo que eles faltavam. O passo 1 foi executado pelo dono e o primeiro envio por ele autorizado
