@@ -1,11 +1,20 @@
 # CaraCore Eco — documento tecnico do repositorio
 
 Documento aberto, para desenvolvedor, auditor e usuario tecnico. Atualizado em
-**28/11/2026**, medido na arvore desta data: tronco local `8336371` (`0` commits de
-distancia para `origin/master`, nenhuma etiqueta), com as ondas do canal, do aviso da
-faixa, do convite da casa, das alavancas e do raio e da vitrine ainda **no disco da bancada, nao
-versionadas** — 39 arquivos novos sem rastreamento e 10 modificados, medidos em
-`git status --porcelain -uall`.
+**28/11/2026**, medido na arvore desta data: tronco local `d3c3050` (`0` commits de
+distancia para `origin/master`, nenhuma etiqueta), depois de o lote da vitrine ter sido
+enviado — a pagina, o `BUILD.md` e os tres documentos de projeto ja estao no tronco com ele.
+Seguem **no disco da bancada, nao versionadas** as ondas do canal, do aviso da
+faixa, do convite da casa, das alavancas e do raio: **39** arquivos novos sem rastreamento
+(34 em `android/src`, 5 em `ferramentas/`) mais **6** modificados — 5 de codigo e o
+`rodar-testes-unitarios.bat` —, medidos em `git status --porcelain -uall`. A vitrine publicada
+descreve, entao, um comportamento cuja metade de codigo ainda nao esta no remoto; o envio dessa
+metade e pedido proprio do dono. **Somado a isso, 29/11/2026:** a pagina do remoto tem dois
+buracos de promessa que a releitura da secao 13.17 do `docs/00` achou e este disco ja corrigiu
+(`docs/index.html` em `a82766bccfed`, 590 linhas / 36.851 bytes, contra `a8703325995a` /
+584 / 36.297 no `d3c3050`), e nenhuma das duas paginas esta no ar — o dominio segue servindo o
+blob anterior ao lote porque o Pages nao reconstruiu desde `2026-11-28T11:44:59Z`. Enviar a
+correcao e pedir a reconstrucao sao atos do dono, cada um em pedido proprio.
 
 Este documento **nao inventa fato novo**: ele organiza o que ja esta na arvore,
 diz onde cada coisa mora em `arquivo:linha`, e marca o que ainda e plano. O que
@@ -968,6 +977,21 @@ planejado esta indicado.
   lugar nenhum deste repo. O roteiro de uma coluna nova, com o que ela move no esquema,
   esta em `docs/00` secao 13.15. Nao se abriu coluna nesta onda pelo mesmo motivo de
   sempre: decisao sem dono e o que este documento recusa, e aqui a decisao ja tem dono.
+- **A soma aproximada entre `CONFIRMADA` e `CORROBORADA` nao tem dono escrito.** As pecas
+  existem, e cada uma conta uma coisa: `LinhaDeCobertura.texto()` monta o veredito de **um**
+  item, `Inventario` da presentes e pendentes de confirmacao por zona,
+  `SerieOcupacao.contagemEm(instante)` da a serie de ocupacao. O que nao existe em
+  `dominio/` e alguem somando os vereditos da linha de cobertura para a frase "quantas mesas,
+  com que grau de certeza": `confirmadas` somado com `corroboradas` nao aparece em lugar
+  nenhum. **[especificacao]** na vitrine, **[nao existe]** no codigo, e quem colar isso na
+  tela da onda 5 decide em que unidade o numero ainda e honesto. A vitrine nao promete numero
+  antes disso desde a secao 13.17 do `docs/00`.
+- **Sem escuta ligada nao ha numero, e isso ja tinha dono mas nao tinha frase.**
+  `AlavancaDeAvaliacao.modoDeEscuta()` devolve `SEM_ESCUTA` quando as duas alavancas estao
+  desligadas e a linha escreve `nada_colhendo` em vez de zero. A regra so aparecia na lista de
+  vereditos da vitrine; desde a onda da secao 13.17 ela tambem esta na abertura da secao
+  `#cobertura`, porque ninguem vai procurar na lista de estados para descobrir que o aparelho
+  precisa estar no salao e escutando.
 - **O nome do constante `CHAVE_ULTRA_BAHIA`** ([`EsquemaBanco.java:343`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java))
   nao bate com a string que ele guarda, `modo_ultra_economia`: quem procurar "economia"
   no codigo acha a chave de configuracao e nao acha o constante. Ficou declarado em vez

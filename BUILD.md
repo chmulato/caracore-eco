@@ -246,6 +246,28 @@ Publicar o site é decisão do dono, nesta ordem:
    do convite, do corte do Gaspar e da vitrine das duas coberturas — inclusive na frase sobre o
    próprio endereço.
 
+   **Re-medido depois do push do lote da vitrine (28/11/2026, noite):** `origin/master` agora é
+   `d3c3050`, e o blob de `docs/index.html` no remoto é byte a byte o deste disco — 36.297 bytes /
+   `a8703325995a`, 584 linhas, com a seção `#cobertura` e **zero** ocorrências de "gaspar" (prova no
+   raw com SHA pinado, não no nome da branch). O domínio não se mexeu: continua devolvendo os
+   26.166 bytes de `c7a75fe2498a`, a página que ainda tem a dupla e ainda escreve "ele não resolve".
+   `GET /repos/chmulato/caracore-eco/pages/builds` segue listando **uma única** construção
+   (`2026-11-28T11:44:59Z`, commit `898546d7`), e `GET /repos/…/pages` responde `status: built` com
+   `source: {branch: master, path: /docs}` e `build_type: workflow`. Ou seja: quatro pushes depois
+   daquele horário, nenhuma construção nova. Para a vitrine nova aparecer no ar o ato é do dono —
+   `gh api -X POST repos/chmulato/caracore-eco/pages/builds` — e a prova de que virou é o `sha256sum`
+   do servido bater com a página que se quer ver no ar.
+
+   **Recontado na onda da correção da vitrine (29/11/2026, 05:21Z, seção 13.17 do `docs/00`):** a
+   igualdade "byte a byte o deste disco" valeu até ali. A releitura da página enviada achou duas
+   frases que prometiam o que o código não entrega — a conta aproximada nascendo da força do sinal,
+   e as duas alavancas desligáveis sem dizer o que o aparelho mostra quando não está escutando — e
+   elas foram corrigidas no disco. Agora o remoto (`d3c3050`) tem 36.297 bytes / `a8703325995a`, e o
+   disco tem 36.851 bytes / 590 linhas / `a82766bccfed`. O portão do canal foi reexecutado na página
+   corrigida: `verificacoes: 132 | falhas: 0`, `PORTAO VERDE`, lendo 36.043 caracteres. Enviar essa
+   correção é pedido próprio do dono, e nenhuma etiqueta, release ou `.apk` se mexeu. O domínio segue
+   servindo a página anterior ao lote, então nenhum visitante leu as duas frases erradas.
+
 Os passos 2, 3 e 4 não foram executados por quem escreveu este arquivo, e o texto ficou uma tarde
 dizendo que eles faltavam. O passo 1 foi executado pelo dono e o primeiro envio por ele autorizado
 levou só código, textos e site: **nenhuma etiqueta, nenhuma release, nenhum `.apk`, nenhum cambio de
