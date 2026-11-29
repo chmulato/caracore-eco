@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="CaraCore Eco: o app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o aperto está virando reclamação. A conta é aproximada de propósito, e cada leitura vem com o seu grau de certeza. Roda no celular da casa, sem nuvem. Código aberto (MIT), da mesma casa da linha CaraCore CSO.">
+<meta name="description" content="CaraCore Eco: veja quanto tempo cada mesa fica ocupada. Instale o sensor, abra o app e entenda o movimento do local em tempo real. Os dados ficam com você.">
 <meta name="theme-color" content="#FBFAF7">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="author" content="Cara Core Informática">
@@ -11,26 +11,24 @@
 <meta property="og:site_name" content="Cara Core Informática">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://eco.caracore.com.br/">
-<meta property="og:title" content="CaraCore Eco — o tempo da sua casa, no seu celular, sem nuvem">
-<meta property="og:description" content="O app Android que mostra, sem você perguntar, quantas mesas estão ocupadas, há quanto tempo e onde o aperto está virando reclamação. Cada leitura vem com o seu grau de certeza. Roda no celular da casa, sem nuvem. Código aberto (MIT).">
+<meta property="og:title" content="CaraCore Eco — veja quanto tempo cada mesa fica ocupada">
+<meta property="og:description" content="Instale o sensor. Abra o app. Entenda o movimento do local em tempo real. Sem depender de serviços externos.">
 <meta property="og:image" content="https://eco.caracore.com.br/assets/og-cara-core-1200x630.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Cartão institucional da Cara Core Informática — Engenharia de Software Antifrágil B2B, offline-first. Não é a arte definitiva do CaraCore Eco.">
+<meta property="og:image:alt" content="Cartão institucional da Cara Core Informática — não é a arte definitiva do CaraCore Eco.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="CaraCore Eco — o tempo da sua casa, no seu celular, sem nuvem">
-<meta name="twitter:description" content="Quantas mesas ocupadas, há quanto tempo e com que grau de certeza — no celular da casa, sem nuvem. Código aberto (MIT).">
+<meta name="twitter:title" content="CaraCore Eco — veja quanto tempo cada mesa fica ocupada">
+<meta name="twitter:description" content="Instale o sensor. Abra o app. Entenda o movimento do local em tempo real.">
 <meta name="twitter:image" content="https://eco.caracore.com.br/assets/og-cara-core-1200x630.png">
 <meta name="twitter:image:alt" content="Cartão institucional da Cara Core Informática, não a arte definitiva do Eco.">
 <link rel="canonical" href="https://eco.caracore.com.br/">
 <link rel="icon" href="assets/favicon.ico" sizes="32x32">
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<!-- JSON-LD (WebSite + SoftwareApplication) fica de fora desta passada. O portao do
-     canal do Eco, em ferramentas/ProvaCanalAtualizacao.java:668, exige contagem zero de
-     abertura-de-script na vitrine, e todo JSON-LD precisa de um element script com
-     type="application/ld+json". Medido nesta passada: com o bloco, 132 verificacoes /
-     1 falha / PORTAO VERMELHO. Entra quando o Eco Builder aceitar a assercao estreitada. -->
-<title>CaraCore Eco — o tempo da sua casa, no seu celular, sem nuvem</title>
+<!-- Dados estruturados (JSON-LD) ficam de fora desta página: ela não carrega
+     nenhum arquivo de fora, e o bloco de dados estruturados exige uma abertura
+     de script. Entra em passada própria, com a vitrine conferida depois. -->
+<title>CaraCore Eco — veja quanto tempo cada mesa fica ocupada</title>
 <style>
 /* Página autocontida: nada aqui vem de outro servidor. Sem CDN, sem fonte
    externa, sem analytics. É a mesma promessa do produto, na superfície.
@@ -51,16 +49,16 @@
   --link:#0B5C3B;
   --chapa:#232B33; --arco:#C2CBD4; --linho:#F2EFE8;
   /* O arco e o linho só têm contraste sobre a chapa: 8,73:1 e 12,48:1 medidos. Sobre o papel, não se usam. */
-  /* estados do semáforo: continuam os da vitrine, para não mudar o significado das cores */
+  /* estados: as mesmas cores do painel, para não mudar o significado das cores */
   --verde:#2E7D32; --amarelo:#B26A00; --vermelho:#C62828; --neutro:#5F6B74;
   --raio:16px; --sombra:0 24px 60px rgba(31,41,51,.12);
-  --largura:72ch; --largura-heroi:980px;
+  --largura:68ch; --largura-heroi:1020px;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{
   margin:0; background:var(--papel); color:var(--tinta);
-  font:17px/1.62 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  font:18px/1.6 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
 }
 a{color:var(--link)}
 a:focus-visible,button:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
@@ -70,111 +68,146 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--amarelo);outline-of
 .colar-hero{max-width:var(--largura-heroi);margin:0 auto;padding:0 20px}
 header.topo{padding:26px 0 0}
 .hero{
-  border-radius:var(--raio);padding:clamp(22px,4vw,42px);box-shadow:var(--sombra);
+  border-radius:var(--raio);padding:clamp(22px,4vw,44px);box-shadow:var(--sombra);
   background:radial-gradient(760px 420px at 88% 6%,rgba(255,255,255,.10),transparent 62%),
              linear-gradient(135deg,#1b222a 0%,var(--chapa) 46%,#2f3d47 100%);
   color:var(--linho)
 }
-.hero-grid{display:grid;gap:clamp(18px,3vw,32px);align-items:center}
-@media(min-width:820px){.hero-grid{grid-template-columns:minmax(0,1.12fr) minmax(250px,.88fr)}}
+.hero-grid{display:grid;gap:clamp(20px,3vw,36px);align-items:center}
+@media(min-width:860px){.hero-grid{grid-template-columns:minmax(0,1.15fr) minmax(240px,.85fr)}}
 .pixel{
   margin:0;font-size:12.5px;letter-spacing:.15em;text-transform:uppercase;
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--arco)
 }
-h1{margin:.35em 0 .1em;font-size:clamp(30px,6vw,44px);letter-spacing:-.01em}
-.hero h1{
-  margin:.24em 0 .3em;color:#fff;font-weight:800;letter-spacing:-.02em;
-  max-width:19ch;font-size:clamp(29px,4.6vw,44px);line-height:1.12
-}
-.hero h1 em{font-style:normal;color:var(--arco)}
-.sub{margin:0 auto;max-width:34ch;color:var(--tinta-suave);font-size:clamp(17px,3.2vw,21px)}
-.hero .sub{margin:0;max-width:46ch;color:var(--arco)}
-.chips{margin:16px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+h1{margin:.3em 0 .2em;font-size:clamp(32px,6.4vw,50px);letter-spacing:-.02em;line-height:1.1;
+  font-weight:800;color:#fff;max-width:17ch}
+h2{font-size:clamp(24px,4.8vw,32px);margin:0 0 .4em;letter-spacing:-.01em}
+h3{font-size:20px;margin:0 0 .3em}
+p{margin:0 0 1em}
+.sub{margin:0;color:var(--arco);font-size:clamp(18px,3.2vw,22px);max-width:38ch;line-height:1.45}
+.sub b{color:var(--linho);font-weight:700}
+.chips{margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .chip{
-  display:inline-block;border-radius:999px;padding:.3em .8em;font-size:13.5px;
+  display:inline-block;border-radius:999px;padding:.3em .8em;font-size:14px;
   border:1px solid rgba(255,255,255,.34);background:rgba(255,255,255,.10);color:var(--linho)
 }
-.legenda-marca{margin:10px auto 0;max-width:52ch;color:var(--tinta-suave);font-size:14px}
-.hero .legenda-marca{margin:12px 0 0;text-align:center;color:var(--arco)}
-.hero-aviso{margin:16px 0 0;font-size:14px;color:var(--arco);max-width:52ch}
-.acoes{margin:22px 0 0;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.hero .acoes{justify-content:flex-start;margin:20px 0 0}
+.chip-papel{border:1px solid var(--linha);background:#fff;color:var(--tinta-suave)}
+.acoes{margin:24px 0 0;display:flex;gap:12px;flex-wrap:wrap}
 .botao,.botao-sec{
-  display:inline-block;padding:.72em 1.15em;border-radius:12px;text-decoration:none;
-  font-weight:700;border:2px solid var(--link)
+  display:inline-block;padding:.85em 1.4em;border-radius:12px;text-decoration:none;
+  font-weight:700;border:2px solid var(--linho);font-size:18px
 }
-.botao{background:var(--link);color:#fff}
-.botao-sec{background:transparent;color:var(--link)}
-.hero .botao{background:var(--linho);color:var(--tinta);border-color:var(--linho)}
-.hero .botao-sec{background:transparent;color:var(--linho);border-color:rgba(255,255,255,.58)}
-.marca{display:block;margin:0 auto;width:260px;height:140px;background:var(--chapa);border-radius:18px;padding:8px 12px}
-.hero .marca{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+.botao{background:var(--linho);color:var(--tinta)}
+.botao-sec{background:transparent;color:var(--linho);border-color:rgba(255,255,255,.58)}
+.hero .aviso{margin:16px 0 0;font-size:15px;color:var(--arco);max-width:48ch}
+.mascote{display:block;margin:0 auto;width:min(300px,86%);height:auto}
+/* O corpo do Eco é azul-petróleo escuro. Sobre o fundo escuro do herói a
+   silhueta daria 1,5:1; o quadro claro é o que separa a figura do fundo. */
+.mascote-quadro{background:var(--linho);border:1px solid rgba(255,255,255,.5);
+  border-radius:var(--raio);padding:18px 14px;margin:0 auto;max-width:340px}
+.faixa{margin:clamp(20px,3vw,30px) 0 0;background:var(--chapa);border:1px solid rgba(255,255,255,.16);
+  border-radius:var(--raio);padding:16px 14px 8px}
+.faixa svg{display:block;width:100%;height:auto}
+@media(prefers-reduced-motion:no-preference){
+  /* Uma única propriedade animada, e só para quem aceita movimento. */
+  .mascote{animation:flutuar 6s ease-in-out infinite}
+  @keyframes flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+}
 nav.indice{border-top:1px solid var(--linha);border-bottom:1px solid var(--linha);margin-top:34px}
 nav.indice ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:12px 0}
 nav.indice a{text-decoration:none;font-size:15px;color:var(--tinta-suave)}
 nav.indice a:hover{text-decoration:underline}
-section{padding:34px 0 6px;border-bottom:1px solid var(--linha)}
-h2{font-size:clamp(22px,4.6vw,28px);margin:0 0 .5em;letter-spacing:-.005em}
-h3{font-size:18px;margin:1.4em 0 .3em}
-p{margin:0 0 1em}
-.cartao{border:1px solid var(--linha);border-radius:12px;padding:16px 18px;background:#fff}
-.cartao h3{margin-top:0}
-.regras{border:1px solid var(--linha);border-radius:12px;background:#fff;padding:6px 18px 2px}
+section{padding:46px 0 24px;border-bottom:1px solid var(--linha)}
+section:last-of-type{border-bottom:0}
+.lead{margin:0;color:var(--tinta-suave);font-size:18px;max-width:44ch}
+/* passos */
+.passos{display:grid;gap:16px;margin:24px 0 6px;padding:0;list-style:none}
+@media(min-width:760px){.passos{grid-template-columns:repeat(3,1fr)}}
+.passo{border:1px solid var(--linha);border-radius:var(--raio);padding:24px 20px;background:#fff;text-align:center}
+.passo svg{width:84px;height:84px;display:block;margin:0 auto 12px}
+.passo .ordem{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--neutro)}
+.passo h3{margin:.35em 0 .25em;font-size:23px}
+.passo p{margin:0;color:var(--tinta-suave);font-size:17px}
+/* figuras */
+.figura{border:1px solid var(--linha);border-radius:var(--raio);background:var(--chapa);
+  padding:18px 16px;margin:24px 0 0}
+.figura svg{display:block;width:100%;height:auto}
+.figura figcaption{font-size:14.5px;color:var(--arco);margin-top:12px}
+.figura-claro{background:var(--linho);border-color:var(--linha)}
+.figura-claro figcaption{color:var(--tinta-suave)}
+/* listas de checagem */
+.vistos{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:12px}
+@media(min-width:640px){.vistos{grid-template-columns:1fr 1fr}}
+.vistos li{display:flex;gap:12px;align-items:baseline;font-size:20px;font-weight:600;
+  border:1px solid var(--linha);border-radius:12px;padding:14px 16px;background:#fff}
+.vistos .ok{color:var(--verde);font-weight:800;flex:none}
+/* para quem serve */
+.publicos{display:grid;gap:14px;margin:24px 0 6px;padding:0;list-style:none;grid-template-columns:repeat(2,1fr)}
+@media(min-width:700px){.publicos{grid-template-columns:repeat(3,1fr)}}
+.publico{border:1px solid var(--linha);border-radius:var(--raio);background:#fff;padding:22px 14px;text-align:center}
+.publico .emo{font-size:44px;line-height:1;display:block}
+.publico b{display:block;margin-top:10px;font-size:19px}
+.publico span{display:block;margin-top:2px;font-size:14.5px;color:var(--tinta-suave)}
+/* privacidade */
+.abrigo{background:#fff;border:1px solid var(--linha);border-left:6px solid var(--verde);
+  border-radius:12px;padding:22px 24px;margin:20px 0 0}
+.abrigo p{margin:0 0 .5em;font-size:21px}
+.abrigo p:last-child{margin-bottom:0}
+/* cartoes */
+.cartao{border:1px solid var(--linha);border-radius:12px;padding:18px 20px;background:#fff}
+.cartao p:last-child{margin-bottom:0;font-size:16px}
+.regras{border:1px solid var(--linha);border-radius:12px;background:#fff;padding:8px 20px;margin:22px 0 0}
 .regras li{margin:.5em 0}
-.semaforo{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}
-@media(min-width:700px){.semaforo{grid-template-columns:1fr 1fr}}
-.estado{border:1px solid var(--linha);border-left-width:6px;border-radius:10px;padding:12px 16px;background:#fff;margin:0}
-.estado .sig{font-size:19px;line-height:1;margin-right:.4em}
-.estado strong{display:block;font-size:17px;margin-bottom:.15em}
-.estado p{margin:0;font-size:15.5px;color:var(--tinta-suave)}
-.v-verde{border-left-color:var(--verde)} .v-verde .sig{color:var(--verde)}
-.v-amarelo{border-left-color:var(--amarelo)} .v-amarelo .sig{color:var(--amarelo)}
-.v-vermelho{border-left-color:var(--vermelho)} .v-vermelho .sig{color:var(--vermelho)}
-.v-neutro{border-left-color:var(--neutro)} .v-neutro .sig{color:var(--neutro)}
-.selo{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.02em;
-  border:1px solid var(--linha);border-radius:999px;padding:.25em .8em;color:var(--tinta-suave);background:#fff}
-.selo-status{display:inline-flex;gap:.45em;align-items:center;font-size:13px;font-weight:700;
-  letter-spacing:.02em;border:1px solid var(--linha);border-radius:999px;padding:.28em .85em;background:#fff;margin:0 0 .4em}
+.duas{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:640px){.duas{grid-template-columns:1fr 1fr}}
+.selo-status{display:inline-flex;gap:.45em;align-items:center;font-size:13.5px;font-weight:700;
+  letter-spacing:.02em;border:1px solid var(--linha);border-radius:999px;padding:.3em .85em;background:#fff;margin:0 0 .5em}
 .selo-status .sig{font-size:15px;line-height:1}
 .st-live{color:var(--verde)}
 .st-dev{color:var(--neutro)}
-.cso{display:grid;gap:16px;grid-template-columns:1fr}
-@media(min-width:640px){.cso{grid-template-columns:1fr 1fr}}
-.cso .cartao p:last-child{margin-bottom:0;font-size:15px}
-.etapas{display:grid;gap:14px;margin:18px 0 6px;padding:0;list-style:none}
-.etapa{border:1px solid var(--linha);border-radius:12px;padding:12px 16px;background:#fff}
-.etapa b{display:block;margin-bottom:.2em}
-.ficha{width:100%;border-collapse:collapse;font-size:15.5px;margin:0 0 1em}
-.ficha caption{caption-side:bottom;font-size:13.5px;color:var(--tinta-suave);text-align:left;padding-top:6px}
-.ficha th,.ficha td{border:1px solid var(--linha);padding:8px 10px;text-align:left;vertical-align:top}
-.ficha thead th{background:var(--linho);font-size:14px}
+/* ficha */
+.ficha{width:100%;border-collapse:collapse;font-size:16px;margin:20px 0 1em}
+.ficha caption{caption-side:bottom;font-size:14px;color:var(--tinta-suave);text-align:left;padding-top:6px}
+.ficha th,.ficha td{border:1px solid var(--linha);padding:9px 11px;text-align:left;vertical-align:top}
+.ficha thead th{background:var(--linho);font-size:14.5px}
 .ficha tbody th{font-weight:600}
 .ficha .vazio{color:var(--tinta-suave)}
-@media(max-width:560px){.ficha{font-size:14.5px}.ficha th,.ficha td{padding:7px 8px}}
-details{border:1px solid var(--linha);border-radius:10px;background:#fff;padding:2px 16px;margin:0 0 10px}
-details summary{font-weight:600;cursor:pointer;padding:12px 0}
-details[open]{padding-bottom:10px}
-pre,code{font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
-pre{background:var(--linho);border:1px solid var(--linha);border-radius:10px;padding:12px 14px;overflow-x:auto}
-footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
-.onda{opacity:.5}
-@media(prefers-reduced-motion:no-preference){
-  /* Uma única propriedade animada, e só para quem aceita movimento. */
-  .onda{animation:retorno 4s ease-in-out infinite}
-  @keyframes retorno{0%,100%{opacity:.22}45%{opacity:.75}}
-}
+@media(max-width:560px){.ficha{font-size:15px}.ficha th,.ficha td{padding:8px 9px}}
+code{font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
+/* Rodape no padrao comercial da casa: faixa escura, tres colunas, bloco de base. */
+.rodape{background:var(--chapa);color:var(--arco);padding:48px 0 28px;font-size:15px}
+.rodape-grid{display:grid;gap:28px;grid-template-columns:1fr}
+@media(min-width:700px){.rodape-grid{grid-template-columns:1.3fr 1fr 1fr}}
+.rodape h3{color:#fff;font-size:15px;font-weight:700;margin:0 0 12px}
+.rodape p{margin:0 0 10px}
+.rodape-marca{color:#fff;font-size:17px;font-weight:700;margin-bottom:8px}
+.rodape-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rodape a{color:var(--arco);text-decoration:none}
+.rodape a:hover{color:#fff;text-decoration:underline}
+/* O fio de 1.48:1 e divisor decorativo, nao texto: nao carrega informacao. */
+.rodape-base{border-top:1px solid #3a4650;margin-top:28px;padding-top:18px;display:flex;
+  flex-wrap:wrap;gap:6px 22px;font-size:13.5px}
+.rodape-base p{margin:0;font-size:13.5px}
+.rodape-base .larga{flex-basis:100%}
+@media(max-width:560px){.rodape{padding:38px 0 24px}.rodape-grid{gap:22px}}
 @media print{
   body{background:#fff;color:#000}
-  .marca,.acoes,nav.indice{display:none}
+  .mascote,.mascote-quadro,.acoes,nav.indice,.faixa{display:none}
+  /* A legenda do mascote descreve o desenho; sem o desenho, sobrava moldura vazia. */
+  #mascote .figura{display:none}
   .hero{background:none;box-shadow:none;padding:0;color:#000;border-bottom:1px solid #000;border-radius:0}
-  .hero h1,.hero .sub,.hero .legenda-marca,.hero-aviso,.pixel{color:#000}
-  .hero h1 em{color:#000;text-decoration:underline}
+  .hero h1,.sub,.hero .aviso,.pixel{color:#000}
   .chip{border-color:#000;background:#fff;color:#000}
-  .cartao,.estado,.etapa,.regras,details,pre{border-color:#000;background:#fff}
+  .figura,.abrigo{background:#fff;color:#000;border-color:#000}
+  .cartao,.regras,.passo,.publico{border-color:#000;background:#fff}
   .ficha th,.ficha td{border-color:#000;background:#fff}
   .ficha thead th{background:#fff}
-  .estado{border-left-width:2px}
   a{color:#000;text-decoration:underline}
+  /* A faixa escura nao vai para o papel: tinta de rodape em fundo branco. */
+  .rodape{background:#fff;color:#000;padding:22px 0 0}
+  .rodape h3,.rodape-marca,.rodape p,.rodape a,.rodape-base{color:#000}
+  .rodape a,.rodape a:hover{text-decoration:underline}
+  .rodape-base{border-top-color:#000}
 }
 </style>
 </head>
@@ -186,37 +219,50 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
   <div class="hero">
     <div class="hero-grid">
       <div>
-        <p class="pixel">CaraCore Eco · app Android para o celular da casa</p>
-        <h1>Há quanto tempo aquela mesa está ocupada? <em>Sem ninguém precisar perguntar.</em></h1>
-        <p class="sub">O Eco mostra quantas mesas estão ocupadas, há quanto tempo e onde o aperto
-           está virando reclamação — e diz com que grau de certeza. A conta é aproximada de propósito,
-           e roda no celular da casa, sem nuvem.</p>
-        <p class="chips">
-          <span class="chip">sem nuvem</span>
-          <span class="chip">aproximado de propósito</span>
-          <span class="chip">código aberto (MIT)</span>
-          <span class="chip">da mesma casa do CSO</span>
-        </p>
+        <p class="pixel">CaraCore Eco</p>
+        <h1>Veja quanto tempo cada mesa fica ocupada.</h1>
+        <p class="sub">Instale o sensor. Abra o app. <b>Entenda o movimento do local em tempo real.</b></p>
         <p class="acoes">
-          <a class="botao" href="mailto:suporte@caracore.com.br?subject=CaraCore%20Eco">Falar com a casa sobre meu salão</a>
-          <a class="botao-sec" href="#estado">O que já existe e o que ainda não</a>
+          <a class="botao" href="mailto:suporte@caracore.com.br?subject=CaraCore%20Eco%20-%20quero%20testar">Quero testar</a>
+          <a class="botao-sec" href="#onde-baixar">O que falta para baixar</a>
         </p>
-        <p class="hero-aviso">Ainda não há pacote para baixar: o Eco está em desenvolvimento, e a
-           seção «Onde baixar» e o «Estado de hoje» dizem exatamente o que falta.</p>
+        <p class="aviso">Ainda não há app para baixar. A seção «Onde baixar» diz o que falta.</p>
       </div>
       <div>
-  <svg class="marca" viewBox="0 0 260 140" role="img" aria-labelledby="marca-titulo">
-    <title id="marca-titulo">Eco, em arcos concêntricos finos em volta de um ponto: o sinal que volta.</title>
-    <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round" transform="translate(130 72) scale(1.5) translate(-205 -72)">
-      <circle cx="176" cy="72" r="8" fill="#C2CBD4" stroke="none"/>
-      <path d="M188 60 a18 18 0 0 1 0 24"/>
-      <path d="M198 52 a26 26 0 0 1 0 40"/>
-      <path class="onda" d="M208 44 a34 34 0 0 1 0 56"/>
-    </g>
-  </svg>
-  <p class="legenda-marca">A marca definitiva ainda é decisão da casa. O desenho acima já cumpre o
-     combinado: uma coisa só em movimento e nenhum alarme piscando.</p>
+        <div class="mascote-quadro" aria-hidden="true">
+          <img class="mascote" src="assets/img/mascote-eco-frente.png" alt="" width="362" height="437" decoding="async">
+        </div>
+        <p class="chips">
+          <span class="chip">sem cadastro</span>
+          <span class="chip">tempo real</span>
+        </p>
       </div>
+    </div>
+
+    <div class="faixa">
+      <svg viewBox="0 0 760 150" role="img" aria-label="A sequência: pessoa chega, senta na mesa, o tempo é contado e aparece no painel.">
+        <g fill="none" stroke="#C2CBD4" stroke-width="4" stroke-linecap="round">
+          <circle cx="70" cy="46" r="14"/>
+          <path d="M46 96 a24 24 0 0 1 48 0"/>
+          <rect x="196" y="52" width="76" height="12" rx="6"/>
+          <path d="M206 64 v30 M262 64 v30"/>
+          <circle cx="360" cy="62" r="26"/>
+          <path d="M360 46 v18 l13 8"/>
+          <rect x="490" y="34" width="80" height="58" rx="8"/>
+          <path d="M502 78 v-12 M520 78 v-24 M538 78 v-18 M556 78 v-32"/>
+        </g>
+        <g fill="none" stroke="#F2EFE8" stroke-width="4" stroke-linecap="round" opacity=".75">
+          <path d="M116 62 h54 M160 52 l12 10 l-12 10"/>
+          <path d="M294 62 h42 M326 52 l12 10 l-12 10"/>
+          <path d="M408 62 h58 M456 52 l12 10 l-12 10"/>
+        </g>
+        <g fill="#F2EFE8" font-size="17" font-family="Inter,system-ui,sans-serif" text-anchor="middle">
+          <text x="70" y="132">Pessoa</text>
+          <text x="234" y="132">Mesa</text>
+          <text x="360" y="132">Tempo contado</text>
+          <text x="530" y="132">Painel</text>
+        </g>
+      </svg>
     </div>
   </div>
   </div>
@@ -225,16 +271,13 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
 <nav class="indice" aria-label="Seções desta página">
   <div class="colar">
     <ul>
-      <li><a href="#produto">O que resolve</a></li>
-      <li><a href="#comeca">Como começa</a></li>
-      <li><a href="#cobertura">Wi-Fi e Bluetooth</a></li>
-      <li><a href="#semaforo">O semáforo</a></li>
-      <li><a href="#local">Seus dados</a></li>
-      <li><a href="#aberto">Código aberto</a></li>
-      <li><a href="#distribuicao">Onde baixar</a></li>
-      <li><a href="#estado">Estado de hoje</a></li>
-      <li><a href="#cso">CaraCore CSO</a></li>
-      <li><a href="#perguntas">Perguntas</a></li>
+      <li><a href="#passos">Como funciona</a></li>
+      <li><a href="#o-que-voce-ve">O que você vê</a></li>
+      <li><a href="#para-quem">Para quem serve</a></li>
+      <li><a href="#privacidade">Seus dados</a></li>
+      <li><a href="#mascote">O mascote</a></li>
+      <li><a href="#onde-baixar">Onde baixar</a></li>
+      <li><a href="#cso">Outras frentes</a></li>
       <li><a href="#suporte">Suporte</a></li>
     </ul>
   </div>
@@ -242,471 +285,283 @@ footer.rodape{padding:30px 0 60px;color:var(--tinta-suave);font-size:14.5px}
 
 <main id="conteudo" class="colar">
 
-<section id="produto">
-  <h2>O que ele resolve na loja</h2>
-  <p>Almoço, jantar, buffete, evento com pulseira: a conta que importa é sempre a mesma.
-     Quantas mesas estão ocupadas agora, há quanto tempo cada uma está e onde o tempo está
-     estourando antes que vira reclamação na fila.</p>
-  <ul class="regras">
-    <li><b>Ocupação aproximada</b> — quantas mesas o salão está segurando neste minuto, e quais estão
-        esperando uma decisão de alguém. É uma conta aproximada de propósito: o Eco soma as etiquetas
-        cadastradas que ele alcança na zona, e o que ele não confirma aparece como não confirmado,
-        nunca como ocupado nem como vazio.</li>
-    <li><b>Raio de ação por zona</b> — cada mesa, setor ou área de evento tem a fronteira que a casa
-        desenhou: até onde aquela etiqueta ainda é conta daquele lugar. Passou da fronteira, vira
-        dúvida e vai para a revisão de alguém; não vira ausência por educação.</li>
-    <li><b>Tempo de cada mesa</b> — quanto tempo a mesa está em casa, comparado ao limite combinado
-        para aquele turno.</li>
-    <li><b>O que já passou</b> — o resumo do turno ou da janela do evento, pronto para consultar
-        depois, com o que foi medido separado do que foi presumido.</li>
-  </ul>
-  <p>A ideia é simples: o número aparece enquanto ainda dá tempo de virar a mesa, abrir uma segunda
-     fila no buffete ou antecipar a sobremesa. Não é relatório para ler na segunda-feira.</p>
-  <p>O que dá alcance a essa conta são duas alavancas separadas — a rede que o local já tem e o
-     Bluetooth da própria zona. <a href="#cobertura">Ver como cada uma funciona e o que elas não
-     podem afirmar sozinhas.</a></p>
-  <p>O nome vem de <em>èco</em>: o que volta depois de um chamado. A casa acontece, e o Eco devolve a
-     leitura — fluxo, ocupação e tempo de residência por setor. Ele não pergunta nada, não manda você
-     tocar em nada e não grita.</p>
-  <p style="font-size:15px;color:var(--tinta-suave)">Tudo isto se apoia num conceito só: o
-     <em>tempo de residência</em>, descrito num estudo da própria casa —
-     <a href="https://caracore.com.br/publications/livros/tcc.html">tempo de residência em filas e atendimentos</a>.</p>
-</section>
-
-<section id="comeca">
-  <h2>Como começa, na ordem em que acontece</h2>
-  <p>Não há cadastro em site nem carrinho: a conversa é com gente, porque cada ambiente precisa de
-     sintonia própria. É este o caminho, e ele vale tanto para um salão de almoço quanto para um
-     evento com pulseira.</p>
-  <ol class="etapas">
-    <li class="etapa"><b>1. Conversa sobre o ambiente</b> — quantas zonas, quantas mesas por zona e
-        qual é o limite combinado em cada turno. Quem desenha a fronteira é quem conhece o salão;
-        a casa pergunta antes de prometer número.</li>
-    <li class="etapa"><b>2. Etiquetas e sintonia</b> — o que entra na conta é etiqueta cadastrada,
-        amarrada a mesa, comanda ou cartão. A escolha do modelo é de mercado e de custo, e a casa
-        ajuda na sintonia, porque é numa instalação malfeita que a conta erra.</li>
-    <li class="etapa"><b>3. Contrato e implantação</b> — suporte, implantação e sintonia do ambiente
-        são contratados com a casa. Quem preferir montar o próprio pacote não combina nada: o código
-        é aberto e o caminho está publicado.</li>
+<section id="passos">
+  <h2>Funciona em 3 passos</h2>
+  <p class="lead">Nada para configurar a cada dia. Você põe o sensor e o app trabalha sozinho.</p>
+  <ol class="passos">
+    <li class="passo">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Sensor sendo colocado sobre a mesa.">
+        <g fill="none" stroke="#0B5C3B" stroke-width="3.5" stroke-linecap="round">
+          <rect x="8" y="40" width="48" height="8" rx="4"/>
+          <path d="M16 48 v10 M48 48 v10"/>
+          <circle cx="32" cy="26" r="9"/>
+          <path d="M32 17 v-9"/>
+          <path d="M45 20 a10 10 0 0 1 0 12" opacity=".55"/>
+        </g>
+      </svg>
+      <span class="ordem">Passo 1</span>
+      <h3>Instale</h3>
+      <p>Posicione o dispositivo no local.</p>
+    </li>
+    <li class="passo">
+      <svg viewBox="0 0 64 64" role="img" aria-label="O tempo sendo registrado sozinho.">
+        <g fill="none" stroke="#0B5C3B" stroke-width="3.5" stroke-linecap="round">
+          <circle cx="32" cy="34" r="20"/>
+          <path d="M32 22 v12 l9 6"/>
+          <path d="M24 8 h16"/>
+        </g>
+      </svg>
+      <span class="ordem">Passo 2</span>
+      <h3>Acompanhe</h3>
+      <p>O tempo de permanência é registrado automaticamente.</p>
+    </li>
+    <li class="passo">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Barras comparando o uso dos espaços.">
+        <g fill="none" stroke="#0B5C3B" stroke-width="3.5" stroke-linecap="round">
+          <path d="M10 54 h44"/>
+          <path d="M18 54 V34 M32 54 V20 M46 54 V42"/>
+        </g>
+      </svg>
+      <span class="ordem">Passo 3</span>
+      <h3>Entenda</h3>
+      <p>Veja quais espaços são mais usados.</p>
+    </li>
   </ol>
-  <p><span class="selo">Hoje</span> ainda não há arquivo para instalar desta página — o que já está
-     de pé é a conta e as regras dela, e é da primeira leitura validada em aparelho que depende sair
-     o pacote. <a href="#estado">Estado de hoje, inteiro aqui embaixo.</a></p>
-  <p class="acoes">
-    <a class="botao" href="mailto:suporte@caracore.com.br?subject=CaraCore%20Eco">Falar com a casa sobre meu salão</a>
-    <a class="botao-sec" href="#distribuicao">Ver o que a casa publica de cada pacote</a>
-  </p>
 </section>
 
-<section id="cobertura">
-  <h2>Como ele alcança o salão: rede do local e Bluetooth da zona</h2>
-  <p>São duas alavancas separadas, cada uma com seu alcance, e elas trabalham juntas. Quem mede
-     é o aparelho da casa, e ele precisa estar no salão e escutando: sem escuta ligada não há
-     número nenhum, e o Eco mostra esse estado em vez de inventar zero. Uma alavanca não
-     substitui a outra: a rede do local reforça o que a zona começou a ver, e a zona é quem firma o
-     fato. As duas só contam etiquetas cadastradas de mesa, comanda, cartão ou objeto — nunca
-     pessoa.</p>
-  <ul class="etapas">
-    <li class="etapa">
-      <b>Rede do local (Wi-Fi) — alcance largo, usando o que já existe</b>
-      É o modo do chão grande: shopping com corredor longo, evento em dois andares, cozinha
-      afastada do salão, área externa. A ideia é aproveitar a rede Wi-Fi que o local já tem, com o
-      celular da casa plugado nela, para ganhar alcance sem colocar mais um aparelho no ar. O que
-      esta alavanca faz é <em>reforçar</em>: sustenta e amplia uma leitura que a zona começou. Ela
-      não abre sozinha a conta de uma mesa que ninguém viu antes. Nasce desligada e só entra com
-      escolha explícita de quem administra.
-    </li>
-    <li class="etapa">
-      <b>Bluetooth da zona — alcance curto, calibrado por área</b>
-      É o modo padrão, e é o que resolve o caso difícil: a mesa compartilhada a algo em torno de
-      8&nbsp;metros, no meio de uma multidão com dezenas de celulares ligados. Funciona com o Wi-Fi
-      do local desligado, congestionado ou indisponível. E a fronteira não é número mágico: são três
-      marcas combinadas por zona — o sinal que diz <em>chegou</em>, o sinal que diz
-      <em>saiu</em> e o ponto a partir do qual o Eco admite <em>não sei mais onde isto está</em>.
-    </li>
+<section id="o-que-voce-ve">
+  <h2>Informação fácil de entender</h2>
+  <p class="lead">Uma tela, quatro respostas. Cada mesa tem uma cor e um tempo.</p>
+
+  <figure class="figura">
+    <svg viewBox="0 0 760 330" role="img" aria-label="Exemplo do painel: seis mesas ocupadas de nove, tempo médio de quarenta e dois minutos, e duas mesas passaram do tempo.">
+      <rect x="0" y="0" width="760" height="330" rx="18" fill="#FBFAF7"/>
+      <text x="28" y="42" fill="#1F2933" font-size="21" font-weight="700" font-family="Inter,system-ui,sans-serif">Salão · hoje</text>
+      <!-- quatro respostas -->
+      <g font-family="Inter,system-ui,sans-serif">
+        <rect x="28" y="62" width="160" height="86" rx="12" fill="#fff" stroke="#DCD7CB"/>
+        <text x="44" y="92" fill="#4A5763" font-size="15">Mesas ocupadas</text>
+        <text x="44" y="128" fill="#1F2933" font-size="30" font-weight="800">6 de 9</text>
+
+        <rect x="204" y="62" width="160" height="86" rx="12" fill="#fff" stroke="#DCD7CB"/>
+        <text x="220" y="92" fill="#4A5763" font-size="15">Livres agora</text>
+        <text x="220" y="128" fill="#1F2933" font-size="30" font-weight="800">3</text>
+
+        <rect x="380" y="62" width="160" height="86" rx="12" fill="#fff" stroke="#DCD7CB"/>
+        <text x="396" y="92" fill="#4A5763" font-size="15">Tempo médio</text>
+        <text x="396" y="128" fill="#1F2933" font-size="30" font-weight="800">42 min</text>
+
+        <rect x="556" y="62" width="176" height="86" rx="12" fill="#fff" stroke="#DCD7CB"/>
+        <text x="572" y="92" fill="#4A5763" font-size="15">Passaram do tempo</text>
+        <text x="572" y="128" fill="#C62828" font-size="30" font-weight="800">2</text>
+      </g>
+      <!-- filas por setor -->
+      <g font-family="Inter,system-ui,sans-serif" font-size="16">
+        <text x="28" y="196" fill="#1F2933" font-size="18" font-weight="700">Por setor</text>
+        <circle cx="42" cy="224" r="7" fill="#2E7D32"/>
+        <text x="60" y="229" fill="#1F2933">Salão</text>
+        <rect x="150" y="216" width="150" height="16" rx="8" fill="#2E7D32" opacity=".85"/>
+        <text x="486" y="229" fill="#1F2933">34 min &#183; tranquilo</text>
+
+        <circle cx="42" cy="256" r="7" fill="#B26A00"/>
+        <text x="60" y="261" fill="#1F2933">Varanda</text>
+        <rect x="150" y="248" width="255" height="16" rx="8" fill="#B26A00" opacity=".85"/>
+        <text x="486" y="261" fill="#1F2933">58 min &#183; quase no tempo</text>
+
+        <circle cx="42" cy="288" r="7" fill="#C62828"/>
+        <text x="60" y="293" fill="#1F2933">Mezanino</text>
+        <rect x="150" y="280" width="320" height="16" rx="8" fill="#C62828" opacity=".9"/>
+        <text x="486" y="293" fill="#1F2933">1h12 &#183; chamou alguém</text>
+      </g>
+    </svg>
+    <figcaption>Ilustração do painel — não é tela gravada. O app ainda não está publicado.</figcaption>
+  </figure>
+
+  <ul class="vistos">
+    <li><span class="ok" aria-hidden="true">✔</span> Mesas ocupadas</li>
+    <li><span class="ok" aria-hidden="true">✔</span> Tempo de permanência</li>
+    <li><span class="ok" aria-hidden="true">✔</span> Fluxo do ambiente</li>
+    <li><span class="ok" aria-hidden="true">✔</span> Histórico</li>
   </ul>
-  <h3>O raio de ação, em linguagem de chão</h3>
-  <p>Raio de ação é a resposta para uma pergunta simples: até onde esta mesa, esta zona ou esta
-     comanda ainda é conta daqui? Ele é declarado por quem conhece o salão — quem monta o turno, o
-     produtor do evento, a casa que instala. O Eco não deduz metro nenhum a partir da força do
-     sinal: sinal diz perto ou longe, não diz sete metros. Por isso leitura ambígua e leitura fora
-     do raio esperado aparecem como <em>estado incerto</em>, e não como ocupado nem como
-     liberado.</p>
-  <h3>Como o número vem apresentado</h3>
-  <p>A conta de presença nunca vem sozinha: cada item do salão chega com um selo de certeza, e só um
-     deles afirma.</p>
-  <ul class="regras">
-    <li><b>Contado como fato</b> — a zona viu e a rede do local sustenta. É o único que entra na conta
-        como certeza.</li>
-    <li><b>Contado com reserva</b> — o item existe, mas o alcance não sustenta: aparece com ressalva na
-        tela e continua separado na soma aproximada.</li>
-    <li><b>Contado como incerto</b> — está entrando, saindo, perdeu o sinal no meio do caminho, caiu na
-        faixa de dúvida ou passou da fronteira. Não vira ausente nem liberado: vai para a revisão de
-        alguém.</li>
-    <li><b>Etiqueta fora do cadastro</b> — o que não pertence a nenhuma mesa, comanda, cartão ou objeto
-        da casa é recusado pelo nome. Cadastro é a porta de entrada de tudo.</li>
-    <li><b>Nada colhendo</b> — as duas alavancas de rádio estão desligadas. Aqui o Eco não mostra zero:
-        zero sem escuta é um número mentindo.</li>
+
+  <p class="chips"><span class="chip chip-papel">Sem números técnicos na tela principal.</span></p>
+</section>
+
+<section id="para-quem">
+  <h2>Para quem serve</h2>
+  <p class="lead">O Eco serve onde o tempo da mesa é o que rende.</p>
+  <ul class="publicos">
+    <li class="publico"><span class="emo" aria-hidden="true">☕</span><b>Cafés</b><span>mesa livre mais rápido</span></li>
+    <li class="publico"><span class="emo" aria-hidden="true">🍔</span><b>Restaurantes</b><span>fila no almoço</span></li>
+    <li class="publico"><span class="emo" aria-hidden="true">🛋️</span><b>Coworkings</b><span>mesas realmente usadas</span></li>
+    <li class="publico"><span class="emo" aria-hidden="true">🏢</span><b>Escritórios</b><span>salas ocupadas</span></li>
+    <li class="publico"><span class="emo" aria-hidden="true">🎓</span><b>Escolas</b><span>salas e laboratórios</span></li>
+    <li class="publico"><span class="emo" aria-hidden="true">🏥</span><b>Clínicas</b><span>tempo de espera</span></li>
   </ul>
-  <div class="cartao">
-    <h3>Até onde isto vale hoje</h3>
-    <p><b>Já decidido e provado</b> — o que cada alavanca pode afirmar, o raio declarado pela casa (e
-       recusado quando ninguém declarou) e o selo de certeza que acompanha cada item. Nada disso
-       depende de internet nem de outro produto.</p>
-    <p><b>Ainda em validação</b> — o cartão com o raio e o selo de certeza na tela do aparelho, a
-       leitura em etiqueta física, o ajuste que liga e desliga o apoio por rede do local, e a tela que
-       mostra a conta aproximada junto da linha. O que cada alavanca pode afirmar e o que cada selo
-       significam já estão escritos e provados; falta ligar esse texto à tela.</p>
-    <p><b>Ainda não existe</b> — transformar a força do sinal em metros de área coberta: o raio de hoje
-       é uma distância declarada por quem conhece o salão, e o app ainda não tem onde guardar esse
-       valor por zona. Sinal nenhum vira metro sozinho. Não há pacote para instalar.
-       <a href="#estado">Estado de hoje, inteiro aqui embaixo.</a></p>
+</section>
+
+<section id="privacidade">
+  <h2>Os dados ficam com você</h2>
+  <div class="abrigo">
+    <p>O Eco funciona sozinho, sem serviços externos.</p>
+    <p>O controle permanece no seu ambiente.</p>
   </div>
 </section>
 
-<section id="semaforo">
-  <h2>O semáforo que ninguém aciona</h2>
-  <p>A cor do Eco não é um botão. É o resultado da conta que o próprio aparelho faz com o que ele
-     mede e com o limite cadastrado para aquele turno ou setor. Não existe comando para pintar, nem
-     atalho para forçar um estado, nem alarme estridente no fim.</p>
-  <ul class="semaforo">
-    <li class="estado v-verde">
-      <strong><span class="sig" aria-hidden="true">●</span>Verde — dentro do combinado</strong>
-      <p>Fluxo e tempo dentro da faixa esperada. Ninguém precisa fazer nada, e a tela não insiste.</p>
-    </li>
-    <li class="estado v-amarelo">
-      <strong><span class="sig" aria-hidden="true">▲</span>Amarelo — dá tempo de agir</strong>
-      <p>Pré-alarme: algumas mesas se aproximando do limite, ou a ocupação subindo na direção da
-         capacidade. É o aviso para abrir a segunda fila, liberar mesa, antecipar o café.</p>
-    </li>
-    <li class="estado v-vermelho">
-      <strong><span class="sig" aria-hidden="true">■</span>Vermelho — passou do limite</strong>
-      <p>O tempo combinado foi ultrapassado ou a lotação está acima do cadastrado. Aqui a cor
-         apoia uma resposta rápida de segurança e de conforto.</p>
-    </li>
-    <li class="estado v-neutro">
-      <strong><span class="sig" aria-hidden="true">◌</span>Cinza — o instrumento não sabe</strong>
-      <p>A escuta parou, a leitura está estreita demais ou alguém ainda não decidiu. Isto
-         <em>não é</em> tranquilidade nem alerta: é um buraco de observação, e quem fecha ele é gente.</p>
-    </li>
-  </ul>
-  <p>Cada estado traz um símbolo e um nome, então a leitura não depende só da cor — funciona com
-     daltonismo, com o brilho no máximo sob sol, em print em preto e branco e com o leitor de tela.</p>
-  <h3>Por que isto reduz falha operacional</h3>
-  <p>Num evento de alta densidade, quem decide não está olhando para planilha: está no meio do salão,
-     com um celular no bolso e trinta segundos. Uma cor que já significa uma coisa só — e que nunca
-     mente quando o instrumento está cego — encurta o caminho entre <em>algo está apertando</em> e
-     <em>alguém vai até lá</em>. O objetivo da casa é que o estado seja lido de longe e rápido,
-     sem abrir relatório; esta leitura em campo ainda está em validação, e é tratada como tal.</p>
-  <p>Sem som e sem piscada por padrão: o verde e o amarelo mudam em silêncio e o relógio da mesa
-     continua na tela. Som e vibração pertencem às regras de alerta do turno — não à cor. E falha
-     de leitura nunca vira vermelho: vira cinza e chama alguém.</p>
+<section id="mascote">
+  <h2>Conheça o mascote</h2>
+  <div class="duas">
+    <figure class="figura figura-claro">
+      <img class="mascote" src="assets/img/mascote-eco-explicando.png" alt="Mascote Eco apontando, com relógio no peito e sinal sobre a cabeça" width="448" height="454" loading="lazy" decoding="async">
+      <figcaption>Ele aponta para o que merece sua atenção. O relógio no peito é o tempo da mesa; os três arcos, o sinal que volta.</figcaption>
+    </figure>
+    <div>
+      <p class="lead">O Eco cuida do tempo das mesas. Ele aparece para explicar, não para vigiar.</p>
+      <ul class="regras">
+        <li><b>Guia</b> — mostra onde olhar em cada tela.</li>
+        <li><b>Destaca</b> — chama a atenção para a dica do momento.</li>
+        <li><b>Acompanha</b> — deixa o app simpático de usar o dia inteiro.</li>
+      </ul>
+      <p style="font-size:16px;color:var(--tinta-suave);margin-top:14px">Traços limpos, sem cara de
+         desenho infantil: é tecnologia simples e confiável. Ele entra no app, que ainda não está
+         para download.</p>
+    </div>
+  </div>
 </section>
 
-<section id="local">
-  <h2>Seus dados não saem do aparelho</h2>
-  <p>Eco é um aplicativo local de ponta a ponta. A conta acontece no celular da loja e fica guardada no
-     próprio aparelho, e a comunicação opcional só trafega na rede do imóvel.</p>
-  <ul class="regras">
-    <li><b>Funciona sem internet</b> — sem nuvem obrigatória, sem conta, sem chave de serviço.
-        Modo avião não muda o número.</li>
-    <li><b>Só o que a loja já controla</b> — a etiqueta está amarrada à mesa, à comanda ou ao cartão
-        cadastrado, nunca ao nome de alguém.</li>
-    <li><b>Só quem aceitou</b> — participante entra na contagem por aceitação explícita: ingresso,
-        pulseira ou o próprio app do evento.</li>
-    <li><b>Nada de rastreamento passivo</b> — o app não fica farejando o endereço de Bluetooth
-        aleatório de quem passou na porta. Ele só escuta o que é dele.</li>
-    <li><b>Redes vizinhas nasce desligado</b> — o modo de apoio que usa o Wi-Fi do entorno é escolha
-        explícita, com o porquê escrito na tela, e nunca firma presença sozinho. A regra já está
-        escrita e provada; a tela que liga e desliga isto ainda está em validação.</li>
-    <li><b>Curto no tempo</b> — as leituras brutas ficam retidas por 30 dias por padrão; o resumo
-        continua disponível. Descartou a pulseira, a série daquele objeto termina ali.</li>
-  </ul>
-  <p>Isto é LGPD tratada como projeto, não como cláusula no fim do contrato: mede-se tempo e lugar
-     de um objeto, não a identidade de uma pessoa.</p>
-</section>
+<section id="onde-baixar" data-estado="sem-pacote">
+  <h2>Onde baixar</h2>
+  <p class="lead">Uma porta de entrada só: a Central de downloads da casa.</p>
+  <p style="margin-top:.4em">A pasta é <code>download.caracore.com.br/eco/</code>.</p>
+  <p style="margin-top:1em">Hoje não há arquivo nessa pasta. <b>Por isso esta página não tem botão de
+     download nem link quebrado.</b> O botão entra junto do arquivo.</p>
 
-<section id="aberto">
-  <h2>Código aberto, pacote verificável</h2>
-  <p>O CaraCore Eco é código aberto sob <b>licença MIT</b>. Ninguém precisa aceitar de boa-fé: a casa
-     publica junto o caminho para montar o aplicativo e as provas de que o arquivo baixado é o arquivo
-     que a casa distribui.</p>
-  <p>O código e a licença estão em
-     <a href="https://github.com/chmulato/caracore-eco">github.com/chmulato/caracore-eco</a> — público
-     desde 28/11/2026. Abrir o repositório não publica aplicativo: o pacote ainda não existe.</p>
-  <p>O que a licença libera é o código. A marca Cara Core, o nome Eco, o desenho do mascote
-     e os textos desta página não entram nessa liberação: são propriedade intelectual exclusiva
-     de Christian Vladimir Uhdre Mulato e da Cara Core Informática, com todos os direitos
-     reservados, protegidos pela Lei de Software (Lei nº 9.609/1998) e pela Lei de Direitos
-     Autorais (Lei nº 9.610/1998).</p>
-  <ul class="etapas">
-    <li class="etapa">
-      <b>A conta pode ser conferida sem montar um celular</b>
-      A matemática do tempo de residência vive separada do Android. Assim, qualquer pessoa
-      consegue ler e testar a conta do produto sem ser especialista em celular.
-    </li>
-    <li class="etapa">
-      <b>As regras de cadastro são cobradas, não explicadas</b>
-      O aplicativo recusa o que não deveria existir: uma mesa com a saída registrada antes da entrada,
-      uma etiqueta amarrada ao nome de uma pessoa. E a recusa sai com o nome do que estava errado.
-    </li>
-    <li class="etapa">
-      <b>Cada pacote vem com soma e certificado</b>
-      O arquivo sai com a sua soma e com a impressão digital da chave que o assina. Conferir leva um
-      comando, e os comandos estão mais abaixo, em
-      <a href="#distribuicao">Onde baixar</a>.
-    </li>
-  </ul>
-
-  <p>A ficha inteira de cada pacote — versão, tamanho, soma, certificado, data e como instalar — está
-     na seção <a href="#distribuicao">Onde baixar</a>. O que importa aqui é que nada disso é favor de
-     quem montou o pacote: é o que qualquer pessoa pode conferir sozinha, antes de instalar.</p>
-</section>
-
-<section id="distribuicao" data-estado="sem-pacote">
-  <h2>Onde baixar, e o que a casa publica junto</h2>
-  <p>O CaraCore Eco tem <b>uma porta de entrada só</b>: a
-     <a href="https://download.caracore.com.br/">Central de downloads da Cara Core</a>, na pasta
-     <code>download.caracore.com.br/eco/</code>. O pacote se chama sempre
-     <code>caracore-eco-&lt;versão&gt;.apk</code> — o nome diz a versão, e não existe um segundo
-     endereço para a mesma versão.</p>
-  <p>Quando o app avisa que há uma versão nova, o endereço que ele consulta é assinado pela casa, e
-     aponta para <em>este mesmo arquivo</em>, na <em>mesma pasta</em>, com <em>este mesmo nome</em>. A
-     loja e o aviso de atualização não são dois caminhos: são duas leituras de um pacote só, com a
-     mesma soma e o mesmo certificado. Se um dia as duas pontas discordarem sobre o nome do arquivo,
-     o app recusa — e a recusa aparece com o nome do que estava errado.</p>
-
-  <h3>A ficha do pacote</h3>
-  <p>Estes são os campos que a casa publica para cada pacote, o valor deles hoje e de onde cada número
-     vem quando existir. A ficha é preenchida no dia em que o arquivo nasce, copiada dos relatórios que
-     a própria casa gera ao montar o pacote — ninguém digita soma nem impressão digital de cabeça.</p>
   <table class="ficha">
     <caption>Ficha do CaraCore Eco · nenhum pacote publicado ainda (visto em 29/11/2026)</caption>
     <thead>
-      <tr><th scope="col">Campo</th><th scope="col">Hoje</th><th scope="col">De onde vem, quando existir</th></tr>
+      <tr><th scope="col">Campo</th><th scope="col">Hoje</th><th scope="col">O que a casa publica junto</th></tr>
     </thead>
     <tbody>
       <tr data-campo="versao">
         <th scope="row">Versão</th>
         <td class="vazio">— não publicado</td>
-        <td>o número dentro do pacote, repetido no nome do arquivo e no aviso assinado</td>
+        <td>o número do pacote, repetido no nome do arquivo</td>
       </tr>
       <tr data-campo="tamanho">
         <th scope="row">Tamanho</th>
         <td class="vazio">— não publicado</td>
-        <td>o tamanho exato do arquivo, conferido antes de instalar</td>
+        <td>o tamanho exato do arquivo</td>
       </tr>
       <tr data-campo="sha256">
         <th scope="row">Soma SHA-256</th>
         <td class="vazio">— não publicado</td>
-        <td>a linha da soma que acompanha o pacote na mesma pasta da loja, no arquivo
-            <code>SHA256SUMS.txt</code></td>
+        <td>a linha da soma que acompanha o arquivo, no <code>SHA256SUMS.txt</code></td>
       </tr>
       <tr data-campo="certificado">
-        <th scope="row">Impressão digital do certificado</th>
+        <th scope="row">Certificado</th>
         <td class="vazio">— não publicado</td>
-        <td>a marca da chave que assina o pacote, publicada no <code>CERT-FINGERPRINT.txt</code> junto
-            do primeiro arquivo — e é ela que se repete em todas as versões</td>
+        <td>a marca da chave que assina, no arquivo <code>CERT-FINGERPRINT.txt</code></td>
       </tr>
       <tr data-campo="publicado">
         <th scope="row">Publicado em</th>
         <td class="vazio">— não publicado</td>
-        <td>o dia e a hora em que a casa colocou o arquivo na loja</td>
+        <td>o dia em que a casa colocou o arquivo na loja</td>
       </tr>
       <tr data-campo="instalar">
         <th scope="row">Como instalar</th>
         <td class="vazio">— não há arquivo para instalar</td>
-        <td>os passos abaixo, que já valem para qualquer pacote da casa baixado fora da loja do
-            celular</td>
+        <td>os passos na <a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a></td>
       </tr>
     </tbody>
   </table>
-  <p>Enquanto a coluna do meio estiver assim, <b>não há botão de download nesta página e não há link
-     quebrado</b>: link de download só entra junto do arquivo que ele aponta. Nesta data, a Central de
-     downloads da casa ainda não lista o Eco — e não lista porque não há arquivo, não porque falte
-     cadastro. Se aparecer um botão prometendo o Eco antes desta ficha estar preenchida, o botão
-     é que está errado — avise o suporte.</p>
 
-  <h3>Conferir antes de instalar</h3>
-  <p>Isto é para quem quer conferir o arquivo sozinho, e leva um comando só. Quem preferir pede à
-     casa para conferir junto, pelo <a href="#suporte">suporte</a>. A conferência é esta:</p>
-  <pre># no Windows, na pasta do arquivo baixado
-certutil -hashfile caracore-eco-&lt;versão&gt;.apk SHA256
-
-# no Linux ou macOS, com o SHA256SUMS.txt na mesma pasta
-sha256sum -c SHA256SUMS.txt</pre>
-  <p>Os caracteres da soma têm de ser iguais aos publicados. Se qualquer um dos dois
-     conferir diferente, <b>não instale</b>: avise o suporte e descarte o arquivo.</p>
-
-  <h3>Instalar no Android, quando houver pacote</h3>
-  <ol class="etapas">
-    <li class="etapa"><b>1. Baixe da Central</b> — o arquivo <code>caracore-eco-&lt;versão&gt;.apk</code>
-        da pasta <code>eco/</code>. Se o aparelho oferecer outro nome ou outro endereço, pare e pergunte.</li>
-    <li class="etapa"><b>2. Confira a soma</b> — um comando, como acima. Bateu? Siga. Não bateu? Apague
-        o arquivo e avise o suporte.</li>
-    <li class="etapa"><b>3. Autorize este arquivo</b> — o Android pede, uma vez, permissão para instalar
-        apps de fontes desconhecidas para o app que abriu o arquivo (o navegador ou o arquivo baixado).
-        É a permissão padrão do sistema, pedida no momento da instalação; a casa não pede para deixar
-        isso ligado o tempo todo, nem para dar acesso a mais nada.</li>
-    <li class="etapa"><b>4. Instale por cima</b> — se já houver uma versão do Eco no aparelho, instale
-        por cima do mesmo aplicativo. A casa assina todas as versões com a mesma chave, de propósito:
-        é isso que permite atualizar sem perder o que o aparelho já mediu — <b>seu histórico de mesas e
-        turnos fica lá</b>.
-        Se o Android recusar com aviso de assinatura diferente, não insista: é o caso da chave ter
-        mudado, e a casa avisa nesta página antes de publicar qualquer pacote assinado com a nova.</li>
-  </ol>
-  <p>Quem monta o pacote encontra o passo a passo e os comandos no arquivo <code>BUILD.md</code> do
-     repositório.</p>
-
-  <h3>Privacidade deste caminho</h3>
-  <p>A consulta de atualização é opcional e nunca segura o uso do app: ela acontece por tempo, não a
-     cada toque, e o endereço que o aparelho pede é sempre o mesmo, fixo — sem consulta, sem
-     número de série, sem endereço de Bluetooth, sem identificação de quem usa. Sem internet, o Eco
-     continua contando as mesas do mesmo jeito; ele só fica sem saber se existe versão nova até a
-     rede voltar, e nesse intervalo mostra o último número que a casa assinou e que já está guardado
-     no próprio aparelho — nunca um número chutado.</p>
-</section>
-
-<section id="estado">
-  <h2>Estado de hoje, para não prometer o que não existe</h2>
-  <p><span class="selo">29 de novembro de 2026</span></p>
+  <h3 style="margin-top:26px">O que já existe hoje</h3>
   <ul class="regras">
-    <li><b>Já é de pé e provado</b> — o motor de tempo de residência, com a regra que não deixa a
-        leitura tremer na fronteira, as regras de entrada, saída e perda, as duas alavancas de alcance
-        com o que cada uma pode afirmar, o selo de certeza que acompanha cada item, as travas do
-        cadastro e o painel de quatro cores da tela.</li>
-    <li><b>Ainda em validação</b> — a leitura de etiqueta física num aparelho de verdade, as telas
-        (incluindo o cartão que mostra o raio e o selo de certeza por zona e o ajuste que liga o apoio
-        por rede do local) e o endereço que o app consulta para avisar quando existe versão nova. É
-        dessa validação que depende sair o primeiro pacote.</li>
-    <li><b>Ainda não existe</b> — <em>não há arquivo para baixar</em> desta página, nem versão
-        publicada, nem ficha do Eco na Central de downloads da casa, nem onde guardar um raio em metros
-        por zona dentro do aplicativo. O código já é público; o pacote ainda não. Enquanto não houver
-        arquivo, não há botão.</li>
+    <li><b>Pronto por dentro</b> — a conta do tempo e a hora do aviso.</li>
+    <li><b>Falta por fora</b> — a tela e o arquivo para baixar.</li>
+    <li><b>Sem data</b> — nada nesta página promete dia de entrega.</li>
   </ul>
+  <p style="font-size:16px;color:var(--tinta-suave)">O código é aberto (licença MIT) e está em
+     <a href="https://github.com/chmulato/caracore-eco">github.com/chmulato/caracore-eco</a>.
+     Abrir o repositório não publica aplicativo.</p>
 </section>
 
 <section id="cso">
-  <h2>A linha CaraCore CSO, lado a lado</h2>
-  <p>O Eco mede mesas, comandas e objetos credenciados. A linha <b>CaraCore CSO</b> mede veículos, carga e a prova
-     operacional por trás do documento. São duas frentes da mesma casa, cada uma comprada e instalada
-     à parte — e é justamente por isso que a conta fecha nas duas pontas da operação: o que sai do
-     depósito com o veículo, e o que chega à mesa com o tempo.</p>
-  <div class="cso">
+  <h2>Outras frentes da casa</h2>
+  <p class="lead">O Eco cuida de mesas. A linha CaraCore CSO cuida de veículos e carga. Cada uma é
+     contratada à parte.</p>
+  <div class="duas" style="margin-top:22px">
     <div class="cartao">
       <p class="selo-status st-live"><span class="sig" aria-hidden="true">●</span>Disponível · em produção</p>
       <h3>CaraCore CSO Gestão de Frotas</h3>
-      <p>Inventário de veículos, abastecimento, manutenção e qualidade operacional, no navegador, sem
-         instalar nada. A própria página da casa diz o que ele não faz, e a gente repete do mesmo
-         jeito: não emite nota fiscal e não é rastreador.</p>
+      <p>Veículos, abastecimento e manutenção no navegador, sem instalar nada. Não emite nota fiscal e
+         não é rastreador.</p>
       <p><a href="https://cso.caracore.com.br/">cso.caracore.com.br</a> ·
-         <a href="https://cso-transp.caracore.com.br/disponibilidade.html">o que já dá para usar hoje</a></p>
+         <a href="https://cso-transp.caracore.com.br/disponibilidade.html">o que dá para usar hoje</a></p>
     </div>
     <div class="cartao">
       <p class="selo-status st-dev"><span class="sig" aria-hidden="true">○</span>Em desenvolvimento · alvo 08/11/2028</p>
       <h3>CaraCore CSO Gestão de Transportes</h3>
-      <p>Operação de transportes, com a capacidade de localização pelo celular do motorista
-         (a casa chama isso de <em>Virtual Tracker</em>). A página de disponibilidade do CSO é literal:
-         não há arquivo público agora, o instalador espera validação e homologação, e a data não libera
-         a entrega sozinha — o botão fica desativado de propósito até lá.</p>
-      <p><a href="https://cso-transp.caracore.com.br/">cso-transp.caracore.com.br</a> ·
-         <a href="https://cso-transp.caracore.com.br/tecnologia.html#virtual-tracker">tecnologia e Virtual Tracker</a></p>
+      <p>Operação de transportes, com a localização pelo celular do motorista. Ainda não há arquivo
+         público. A data não libera a entrega sozinha.</p>
+      <p><a href="https://cso-transp.caracore.com.br/disponibilidade.html">cso-transp.caracore.com.br</a></p>
     </div>
   </div>
-  <h3>O Eco funciona sozinho</h3>
-  <p>Quem contrata o Eco leva o Eco: ele roda no aparelho da casa, sem conta e sem chave de serviço,
-     e <b>não exige contratação do CSO</b> para operar. O mesmo vale nos outros sentidos — usar o CSO
-     Frotas hoje não inclui Transportes, e nenhum dos dois inclui o Eco. Cada frente tem seu instalar,
-     sua versão e seu contrato.</p>
-  <p>O que muda quando as frentes se encontram é a visão, não a fatura: o CSO responde pelo veículo e
-     pela prova documental; o Eco responde pelo fluxo, pela ocupação e pelo tempo de residência no
-     salão ou no evento. É nesse sentido que o Eco é a porta de entrada visual da linha Cara Core —
-     um produto com vida própria, não um apêndice de outro.</p>
-  <p style="font-size:15px;color:var(--tinta-suave)">Os rótulos de status acima foram lidos nas páginas
-     públicas da casa — a página de disponibilidade do CSO e a Central de downloads — em
-     29/11/2026, e não são inventados aqui.</p>
-</section>
-
-<section id="perguntas">
-  <h2>Perguntas diretas</h2>
-  <details>
-    <summary>Precisa de internet?</summary>
-    <p>Não. A conta, o histórico e o resumo do turno acontecem no aparelho. A rede local é opcional,
-       para quando mais de um celular ou uma tela da casa precisam ver o mesmo número.</p>
-  </details>
-  <details>
-    <summary>Funciona em restaurante sem evento?</summary>
-    <p>Sim. O mesmo motor serve os dois formatos: turnos de almoço e jantar no restaurante, janelas
-       por setor no evento. Só muda o que você cadastra como limite.</p>
-  </details>
-  <details>
-    <summary>Sem Wi-Fi no local, o Eco para?</summary>
-    <p>Não. O modo padrão é o Bluetooth da zona, e ele continua funcionando com a rede do local
-       desligada, congestionada ou caída. O Wi-Fi é a alavanca de apoio para chão grande: nasce
-       desligada, serve para confirmar o alcance de uma leitura que a zona começou e não segurar
-       sozinha a conta de uma mesa.</p>
-  </details>
-  <details>
-    <summary>O número que aparece é exato?</summary>
-    <p>É aproximado de propósito, e a tela diz de que tipo de aproximação se trata: quantas etiquetas
-       cadastradas o aparelho sustenta dentro da fronteira combinada para aquela zona.
-       O que ficou incerto ou além da fronteira aparece separado — não entra somado como se fosse
-       certeza, e não aparece como mesa vazia por falta de leitura.</p>
-  </details>
-  <details>
-    <summary>O que eu preciso comprar?</summary>
-    <p>Etiquetas Bluetooth credenciadas, amarradas a mesa, comanda ou cartão. A escolha do modelo é
-       de mercado e de custo, e a casa ajuda na sintonia do ambiente — que é onde uma instalação
-       ruim se esconde. Cada ambiente precisa de sintonia própria: a casa não inventa margem para
-       caber em qualquer etiqueta.</p>
-  </details>
-  <details>
-    <summary>Alguém na loja pode saber em que mesa eu estou?</summary>
-    <p>O que se mede é a etiqueta do objeto, não a pessoa. Uma pessoa só entra na contagem se aceitou —
-       por ingresso, pulseira ou no próprio app do evento. O app não fica varrendo endereços de
-       Bluetooth aleatórios de quem passou na porta, e o nome de ninguém pode ser cadastrado como
-       etiqueta: isto é barrado na entrada do cadastro.</p>
-  </details>
-  <details>
-    <summary>E se a leitura falhar?</summary>
-    <p>O Eco mostra cinza e diz o que falta, em vez de mostrar verde por educação. Um número que
-       não prova nada sozinho aparece separado nos relatórios e vai para a lista de revisão humana.</p>
-  </details>
-  <details>
-    <summary>Preciso contratar o CaraCore CSO para usar o Eco?</summary>
-    <p>Não. O Eco fecha a conta no aparelho da casa e não pergunta se você tem CSO. A
-       linha CSO cuida de veículo, carga e prova documental; quando as duas frentes aparecem na
-       mesma operação, cada uma continua com sua contratação, seu instalar e sua versão. O que muda
-       é a visão, não a fatura.</p>
-  </details>
-  <details>
-    <summary>Quanto custa?</summary>
-    <p>O código é aberto (MIT) e pode ser compilado por qualquer pessoa. Suporte, implantação e
-       sintonia do ambiente são contratados com a casa.</p>
-  </details>
+  <p style="font-size:15px;color:var(--tinta-suave)">Os rótulos vêm das páginas públicas da casa.
+     Foram lidos em 29/11/2026. Nada aqui é inventado.</p>
 </section>
 
 <section id="suporte">
   <h2>Suporte</h2>
-  <p>Dúvidas, instalação e casos de campo entram pela
-     <a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a>, que é a entrada única de suporte
-     da casa, ou por <a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a>.
-     Ao escrever, informe o modelo do aparelho, a versão do pacote instalada e o que a tela mostrava —
-     com isso a casa consegue reproduzir o que você viu.</p>
+  <p class="lead">Dúvidas, instalação e casos de campo entram pela
+     <a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a>.</p>
+  <p>Ou escreva para <a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a>.</p>
 </section>
 
 </main>
 
-<footer class="rodape colar">
-  <p>CaraCore Eco — código aberto sob <a href="https://opensource.org/license/mit">licença MIT</a>.
-     Cada frente da casa tem seu instalar, seu contrato e seu ritmo de versão: o Eco é um produto
-     próprio.</p>
-  <p>&copy; 2026 Christian Vladimir Uhdre Mulato e Cara Core Informática — marca, desenho do
-     mascote, arte e textos com todos os direitos reservados, nos termos da Lei de Software
-     (Lei nº 9.609/1998) e da Lei de Direitos Autorais (Lei nº 9.610/1998). A licença MIT cobre o
-     código, não a marca.</p>
-  <p>Esta página não carrega nada de outro servidor: sem CDN, sem fonte externa, sem analytics.
-     <a href="https://caracore.com.br/">caracore.com.br</a>.</p>
+<footer class="rodape" id="rodape">
+  <div class="colar-hero">
+    <div class="rodape-grid">
+      <div>
+        <p class="rodape-marca">Cara Core Informática</p>
+        <p>CaraCore Eco cuida do tempo das mesas do seu salão.</p>
+        <p>A conta roda no seu computador, sem cadastro e sem internet.</p>
+      </div>
+      <div>
+        <h3>O CaraCore Eco</h3>
+        <ul class="rodape-lista">
+          <li><a href="#passos">Funciona em 3 passos</a></li>
+          <li><a href="#o-que-voce-ve">O que você vê na tela</a></li>
+          <li><a href="#para-quem">Para quem serve</a></li>
+          <li><a href="#privacidade">Os dados ficam com você</a></li>
+          <li><a href="#mascote">Conheça o mascote</a></li>
+          <li><a href="#onde-baixar">Onde baixar</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Ajuda e suporte</h3>
+        <ul class="rodape-lista">
+          <li><a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a></li>
+          <li><a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a></li>
+          <li><a href="https://github.com/chmulato/caracore-eco">Código-fonte no GitHub</a></li>
+          <li><a href="https://opensource.org/license/mit">Licença MIT do código</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="rodape-base">
+      <p>&copy; 2026 Cara Core Informática · CNPJ 23.969.028/0001-37 ·
+         <a href="https://caracore.com.br/">www.caracore.com.br</a></p>
+      <p>CaraCore Eco · o tempo das mesas, contado na sua própria casa</p>
+      <p class="larga">Marca, nome, desenho do mascote e textos têm todos os direitos reservados.
+         Autoria: Christian Vladimir Uhdre Mulato e Cara Core Informática. O código-fonte segue
+         a licença MIT, que não libera marca nem desenho. Base legal: Lei de Software,
+         9.609/1998, e Lei de Direitos Autorais, 9.610/1998.</p>
+      <p class="larga">Esta página não carrega nada de outro servidor. Sem imagem, sem letra
+         e sem contagem de visitas vindas de fora.</p>
+    </div>
+  </div>
 </footer>
 </body>
 </html>
