@@ -262,11 +262,17 @@ Publicar o site é decisão do dono, nesta ordem:
    igualdade "byte a byte o deste disco" valeu até ali. A releitura da página enviada achou duas
    frases que prometiam o que o código não entrega — a conta aproximada nascendo da força do sinal,
    e as duas alavancas desligáveis sem dizer o que o aparelho mostra quando não está escutando — e
-   elas foram corrigidas no disco. Agora o remoto (`d3c3050`) tem 36.297 bytes / `a8703325995a`, e o
-   disco tem 36.851 bytes / 590 linhas / `a82766bccfed`. O portão do canal foi reexecutado na página
-   corrigida: `verificacoes: 132 | falhas: 0`, `PORTAO VERDE`, lendo 36.043 caracteres. Enviar essa
-   correção é pedido próprio do dono, e nenhuma etiqueta, release ou `.apk` se mexeu. O domínio segue
-   servindo a página anterior ao lote, então nenhum visitante leu as duas frases erradas.
+   Naquela rodada o remoto (`d3c3050`) tinha 36.297 bytes / `a8703325995a`, e o
+   disco tinha 36.851 bytes / 590 linhas / `a82766bccfed`. O portão do canal foi reexecutado na página
+   corrigida: `verificacoes: 132 | falhas: 0`, `PORTAO VERDE`, lendo 36.043 caracteres. **Essa
+   correção foi enviada no pedido próprio do dono de 29/11/2026, 08:41Z** — commit
+   `130bf3da076d125bae5f77eea36ae020750f8bf9`, push `d3c3050..130bf3d`, os quatro arquivos de texto do
+   lote (+199/−31, diff de código vazio, `HEAD == origin/master == git ls-remote`, 0 etiquetas) —, então
+   o remoto já tem os 36.851 bytes / `a82766bccfed` e o `a8703325995a` citado acima é o blob de
+   `d3c3050`, não o de agora. Nenhuma etiqueta, release ou `.apk` se mexeu, e nenhum pedido de
+   reconstrução do Pages foi feito: o domínio segue servindo a página anterior ao lote
+   (`c7a75fe2498a`), porque a única construção continua a de `2026-11-28T11:44:59Z` — então nenhum
+   visitante leu as duas frases erradas, e pedir a reconstrução continua sendo ato do dono.
 
 Os passos 2, 3 e 4 não foram executados por quem escreveu este arquivo, e o texto ficou uma tarde
 dizendo que eles faltavam. O passo 1 foi executado pelo dono e o primeiro envio por ele autorizado

@@ -9,12 +9,15 @@ faixa, do convite da casa, das alavancas e do raio: **39** arquivos novos sem ra
 (34 em `android/src`, 5 em `ferramentas/`) mais **6** modificados — 5 de codigo e o
 `rodar-testes-unitarios.bat` —, medidos em `git status --porcelain -uall`. A vitrine publicada
 descreve, entao, um comportamento cuja metade de codigo ainda nao esta no remoto; o envio dessa
-metade e pedido proprio do dono. **Somado a isso, 29/11/2026:** a pagina do remoto tem dois
-buracos de promessa que a releitura da secao 13.17 do `docs/00` achou e este disco ja corrigiu
+metade e pedido proprio do dono. **Somado a isso, 29/11/2026:** a pagina do remoto tinha dois
+buracos de promessa que a releitura da secao 13.17 do `docs/00` achou; a correcao
 (`docs/index.html` em `a82766bccfed`, 590 linhas / 36.851 bytes, contra `a8703325995a` /
-584 / 36.297 no `d3c3050`), e nenhuma das duas paginas esta no ar — o dominio segue servindo o
-blob anterior ao lote porque o Pages nao reconstruiu desde `2026-11-28T11:44:59Z`. Enviar a
-correcao e pedir a reconstrucao sao atos do dono, cada um em pedido proprio.
+584 / 36.297 no `d3c3050`) **foi enviada no pedido proprio do dono de 29/11/2026 as 08:41Z**, no
+commit `130bf3da076d125bae5f77eea36ae020750f8bf9` (`d3c3050..130bf3d`, quatro arquivos de texto,
++199 / −31, diff de codigo vazio, `HEAD == origin/master`, 0 etiquetas), entao o remoto ja tem a
+pagina corrigida. Nenhuma das duas paginas esta no ar: o dominio segue servindo o blob anterior ao
+lote porque o Pages nao reconstruiu desde `2026-11-28T11:44:59Z`, e pedir a reconstrucao e ato do
+dono.
 
 Este documento **nao inventa fato novo**: ele organiza o que ja esta na arvore,
 diz onde cada coisa mora em `arquivo:linha`, e marca o que ainda e plano. O que
