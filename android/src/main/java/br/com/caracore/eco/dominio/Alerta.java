@@ -125,6 +125,11 @@ public final class Alerta {
         return som && nivel.pedeSom();
     }
 
+    /** O que a regra pedia de vibracao no momento do disparo, sem filtro de nivel. */
+    public boolean vibracao() {
+        return vibracao;
+    }
+
     public String textoCurto() {
         if (nivel == NivelAlerta.REVISAO) {
             return rotuloAlvo + ": sem sinal ha " + FormatadorTempo.deMs(observadoMs) + ", confirmar saida";

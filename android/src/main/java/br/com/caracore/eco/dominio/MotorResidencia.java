@@ -99,6 +99,49 @@ public final class MotorResidencia {
         }
     }
 
+    // ------------------------------------------------------------------ recomposicao depois de reinicio
+
+    /**
+     * Devolve ao motor uma visita que veio do arquivo, depois de reinicio do
+     * aparelho ou de processo morto. Nao emite transicao nem chama o ouvidor:
+     * o fato ja esta gravado, e reanunciar seria duplicar a prova de radio.
+     *
+     * O que uma visita carregada nao recupera sao as maquinas de histerese:
+     * quem tinha sinal no instante em que o app caiu precisa de novo as
+     * amostras da janela para reafirmar a zona, e isso esta certo -- a janela e
+     * o custo de afirmar. Tampouco se escreve aqui um avistamento novo: o
+     * ultimo avistamento continua o que o arquivo guarda, porque dizer que a
+     * tag foi vista agora seria apagar justamente o buraco de sinal que a tela
+     * de revisao precisa mostrar.
+     */
+    public void reAdotar(Sessao s, long agora) {
+        registrarIdVisto(s.idLocal());
+        if (s.estaFechada()) {
+            guardarParaEmenda(s.codigoTag(), s);
+        } else {
+            abertasPorTag.put(s.codigoTag(), s);
+        }
+    }
+
+    /**
+     * O proximo id local nunca pode repetir uma visita que ja esta no arquivo:
+     * `id_local` e unico no DDL e e o que o operador ve na tela. Um reinicio
+     * com tabela cheia comecando em S1 ia esbarrar na primeira entrada do
+     * turno e perder a escrita.
+     */
+    private void registrarIdVisto(String idLocal) {
+        long digito = 0L;
+        for (int i = 0; i < idLocal.length(); i++) {
+            char c = idLocal.charAt(i);
+            if (c >= '0' && c <= '9') {
+                digito = digito * 10L + (long) (c - '0');
+            }
+        }
+        if (digito >= proximoId) {
+            proximoId = digito + 1L;
+        }
+    }
+
     // ------------------------------------------------------------------ via de dados
 
     /** Alimenta o motor com uma leitura de radio. Leitura manual tem metodo proprio. */

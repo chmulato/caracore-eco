@@ -1,0 +1,145 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+rem ============================================================================================
+rem  CaraCore Eco - prova do canal de atualizacao (manifesto assinado + pacote + instalacao)
+rem
+rem  O que isto faz, em linguagem de loja: monta um anuncio de versao nova como o
+rem  gateway da casa monta, assina com uma chave que e gerada agora e jogada fora
+rem  no fim, e confere se o programa do celular aceita somente o que esta certo.
+rem  Depois escreve um pacote de mentira na pasta privada, troca um byte dentro
+rem  dele e mostra que o arquivo e apagado antes de virar opcao de instalar.
+rem  Se alguma promessa for quebrada, a linha sai com FALHA e este arquivo volta
+rem  com codigo 1.
+rem
+rem  O que isto NAO prova:
+rem    - nada de rede: quem busca o manifesto em api.caracore.com.br e o
+rem      ClienteDeCanal (android/.../atualizacao/), e a cartilha JUnit dele roda
+rem      contra um servidor em 127.0.0.1; aqui o corpo do canal e montado na
+rem      maquina e nao abre soquete nenhum;
+rem    - nada de chave real: o par Ed25519 desta prova e descartavel. A chave de
+rem      liberacao do Eco ainda nao existe (BUILD.md, secao 6), e a ultima secao
+rem      da prova confere que o app recusa o canal enquanto ela nao for embutida;
+rem    - nada de instalacao de verdade: a tela do instalador e do Android, e a
+rem      troca de certificado com o app ja instalado so pode ser conferida num
+rem      aparelho;
+rem    - nada de aparencia de tela. A sessao 11 confere texto do cartao do
+rem      aplicativo contra o texto da vitrine publicada; ela nao abre navegador,
+rem      nao mede pixel e nao roda nenhuma View.
+rem
+rem  COMO USAR
+rem    1. De dois cliques em "validar-canal-atualizacao.bat", ou na janela preta:
+rem         cd /d D:\onedrive\dev\caracore-eco
+rem         ferramentas\validar-canal-atualizacao.bat
+rem    2. Precisa de um JDK 15 ou mais novo no PATH (e ele que tem o Ed25519 da
+rem      prova). Sem javac, ou sem Ed25519, a janela avisa e volta com codigo 2.
+rem    3. "PORTAO VERDE" no fim = aprovado. "PORTAO VERMELHO" = tem linha com
+rem      FALHA acima; nada de canal aberto, etiqueta ou release enquanto isso
+rem      estiver aqui.
+rem    4. Os arquivos de prova vao para uma pasta temporaria da maquina e sao
+rem      apagados no fim. Nenhum dado da loja e tocado aqui.
+rem    5. O passo "aparelho" so compila: sem android.jar na maquina a saida e
+rem      [pulou], e isso nao e falha nem aprovacao.
+rem ============================================================================================
+
+set "RAIZ=%~dp0.."
+set "SRC=%RAIZ%\android\src\main\java"
+set "DOMINIO=%SRC%\br\com\caracore\eco\dominio"
+set "DADOS=%SRC%\br\com\caracore\eco\dados"
+set "CANAL=%SRC%\br\com\caracore\eco\atualizacao"
+set "COMUM=%SRC%\br\com\caracore\eco\comum"
+set "APARELHO=%SRC%\br\com\caracore\eco\aparelho"
+set "OUT=%RAIZ%\out\canal"
+rem O caminho da lista de arquivos do celular e definido aqui, fora de qualquer
+rem bloco ( ): dentro do bloco o cmd expande %VAR% na hora de ler o bloco todo,
+rem e o set ainda nao teria acontecido.
+set "LISTA2=%OUT%\aparelho.txt"
+
+where javac >nul 2>nul
+if errorlevel 1 (
+    echo [FALHA] nao encontrei o javac. Instale o JDK 17 ou aponte o PATH para ele.
+    exit /b 2
+)
+
+if exist "%OUT%" rmdir /s /q "%OUT%"
+mkdir "%OUT%"
+
+echo.
+echo [1/3] compilando dominio, camada de dados, canal de atualizacao, convite da casa e as provas
+set "LISTA=%OUT%\fontes.txt"
+for /f "delims=" %%f in ('dir /b /s "%DOMINIO%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+for /f "delims=" %%f in ('dir /b /s "%DADOS%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+for /f "delims=" %%f in ('dir /b /s "%CANAL%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+for /f "delims=" %%f in ('dir /b /s "%COMUM%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+for /f "delims=" %%f in ('dir /b "%~dp0*.java"') do (
+    set "P=%~dp0%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+javac --release 8 -encoding UTF-8 -Xlint:-options -d "%OUT%" @"%LISTA%"
+if errorlevel 1 (
+    echo [FALHA] nao compilou. Corrija o Java antes de reclamar do canal.
+    exit /b 1
+)
+
+echo [2/3] conferindo o codigo que so existe no celular
+set "ANDROID_JAR="
+for /d %%d in ("%LOCALAPPDATA%\Android\Sdk\platforms\android-*") do (
+    if exist "%%d\android.jar" set "ANDROID_JAR=%%d\android.jar"
+)
+if not defined ANDROID_JAR (
+    if exist "%ANDROID_HOME%\platforms" (
+        for /d %%d in ("%ANDROID_HOME%\platforms\android-*") do (
+            if exist "%%d\android.jar" set "ANDROID_JAR=%%d\android.jar"
+        )
+    )
+)
+if not defined ANDROID_JAR (
+    if exist "%USERPROFILE%\AppData\Local\Android\Sdk\platforms" (
+        for /d %%d in ("%USERPROFILE%\AppData\Local\Android\Sdk\platforms\android-*") do (
+            if exist "%%d\android.jar" set "ANDROID_JAR=%%d\android.jar"
+        )
+    )
+)
+if not defined ANDROID_JAR (
+    echo         [pulou] sem android.jar na maquina: a pasta aparelho\ nao foi conferida.
+    echo                 Compilacao do app e coisa do Gradle, nao deste portao.
+) else (
+    echo         conferindo aparelho\ contra !ANDROID_JAR!
+    if exist "%LISTA2%" del "%LISTA2%"
+    for /f "delims=" %%f in ('dir /b /s "%APARELHO%\*.java"') do (
+        set "P2=%%f"
+        echo !P2:\=/!>> "%LISTA2%"
+    )
+    javac --release 8 -encoding UTF-8 -Xlint:-options -cp "!ANDROID_JAR!;%OUT%" -d "%OUT%\aparelho" @"%LISTA2%"
+    if errorlevel 1 (
+        echo [FALHA] o codigo do celular nao compila contra o SDK. Veja a linha acima.
+        exit /b 1
+    )
+    echo         [ok] todo arquivo de aparelho\ compila contra o SDK
+)
+
+echo [3/3] rodando a prova do canal, do pacote e da instalacao
+java -Dfile.encoding=UTF-8 -cp "%OUT%" ProvaCanalAtualizacao
+set "CODIGO=%ERRORLEVEL%"
+
+if "%CODIGO%"=="0" (
+    echo.
+    echo [canal de atualizacao] pode seguir: o que o app aceita vem assinado pela casa,
+    echo         o pacote e conferido byte a byte na pasta privada e o que nao confere e apagado.
+) else (
+    echo.
+    echo [canal de atualizacao] ha promessas quebradas na lista acima. Canal nenhum deve
+    echo         ser aberto, nem etiqueta, nem release, nem pacote, ate aqui.
+)
+exit /b %CODIGO%

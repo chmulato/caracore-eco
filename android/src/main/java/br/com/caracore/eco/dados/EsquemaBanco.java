@@ -342,6 +342,12 @@ public final class EsquemaBanco {
     public static final String CHAVE_SOM_ALERTAS_LIGADO = "som_alertas_ligado";
     public static final String CHAVE_ULTRA_BAHIA = "modo_ultra_economia";
     public static final String CHAVE_FUSO_INSTALACAO = "fuso_instalacao";
+    /** Acima deste atraso de entrega, a amostra e rejeitada pelo motor ( PoliticaSessao ). */
+    public static final String CHAVE_ATRASO_MAXIMO_AMOSTRA_MS = "atraso_maximo_amostra_ms";
+    /** Tag fora do catalogo abre visita ou nao. Vem de PoliticaSessao.abrirSomenteComCatalogo(). */
+    public static final String CHAVE_EXIGIR_CATALOGO = "abrir_somente_com_catalogo";
+    /** Reentrada sem saida conta como emenda (0) ou abre visita nova (1). */
+    public static final String CHAVE_PERMITIR_SOBREPOSICAO = "permitir_sobreposicao";
 
     public static final int RETENCAO_LEITURAS_PADRAO_DIAS = 30;
     public static final int RETENCAO_AMOSTRAS_PADRAO_DIAS = 180;
@@ -375,6 +381,11 @@ public final class EsquemaBanco {
                 String.valueOf(politica.toleranciaEmendaMs()), agoraMs));
         ordens.add(insertConfig(CHAVE_AMOSTRAGEM_INVENTARIO_MS,
                 String.valueOf(politica.intervaloAmostragemInventarioMs()), agoraMs));
+        ordens.add(insertConfig(CHAVE_ATRASO_MAXIMO_AMOSTRA_MS,
+                String.valueOf(politica.atrasoMaximoAceitoDeAmostraMs()), agoraMs));
+        ordens.add(insertConfig(CHAVE_EXIGIR_CATALOGO, politica.abrirSomenteComCatalogo() ? "1" : "0", agoraMs));
+        ordens.add(insertConfig(CHAVE_PERMITIR_SOBREPOSICAO, politica.permitirSobreposicao() ? "1" : "0",
+                agoraMs));
         ordens.add(insertConfig(CHAVE_RETENCAO_LEITURAS_DIAS,
                 String.valueOf(RETENCAO_LEITURAS_PADRAO_DIAS), agoraMs));
         ordens.add(insertConfig(CHAVE_RETENCAO_AMOSTRAS_DIAS,

@@ -7,6 +7,21 @@ rem  vai dentro do celular) junto com a cartilha de testes e roda a cartilha. Se
 rem  alguma promessa de deteccao ou de tempo de residencia tiver caido, este
 rem  arquivo mostra a linha com FALHA e sai com codigo 1.
 rem
+rem  Desde a onda do canal, ele tambem compila o pacote "atualizacao" e roda a
+rem  cartilha do ClienteDeCanal, que sobe um servidor em 127.0.0.1 e fala com ele
+rem  por soquete de verdade. Nada deste arquivo sai da maquina: o endereco
+rem  externo nunca e chamado, e nao ha pedido a api.caracore.com.br. O preco e o
+rem  caso de prazo de leitura, que espera o servidor calar por seis segundos e
+rem  passa a classe inteira a 8,2 s (medido em 28/11/2026, 23 casos) - e o custo
+rem  de provar que os 6 s prometidos existem, em vez de estarem escritos.
+rem
+rem  Desde a onda do convite, ele tambem compila o pacote "comum" (a marca e o
+rem  cartao de convite da casa) e roda a cartilha do ConviteDaCasa, 44 casos que
+rem  nao abrem soquete nenhum: ela confere o que a tela pode escrever sobre o Eco
+rem  e sobre a linha CSO, e o que ela nunca pode escrever. A comparacao do cartao
+rem  com a vitrine publicada nao passa por aqui - quem le docs/index.html e o
+rem  instrumento do canal, na sessao 11.
+rem
 rem  Por que isto existe fora do celular: o dominio nao importa nada do Android,
 rem  entao da para conferir a matematica em segundos, com o mesmo JUnit dos outros
 rem  produtos da casa, antes de gastar dez minutos num build de APK. Quando o
@@ -30,6 +45,8 @@ cd /d "%~dp0.."
 
 set "TESTROOT=android\src\test\java"
 set "DOMINIO=android\src\main\java\br\com\caracore\eco\dominio"
+set "CANAL=android\src\main\java\br\com\caracore\eco\atualizacao"
+set "COMUM=android\src\main\java\br\com\caracore\eco\comum"
 set "OUT=ferramentas\out\unitarios"
 set "LISTA=%OUT%\fontes.txt"
 set "M2=%USERPROFILE%\.m2\repository"
@@ -42,6 +59,14 @@ if errorlevel 1 (
 
 if not exist "%DOMINIO%\MotorResidencia.java" (
     echo [FALHA] nao encontrei o dominio em %CD%\%DOMINIO%
+    exit /b 2
+)
+if not exist "%CANAL%\ClienteDeCanal.java" (
+    echo [FALHA] nao encontrei o canal de atualizacao em %CD%\%CANAL%
+    exit /b 2
+)
+if not exist "%COMUM%\ConviteDaCasa.java" (
+    echo [FALHA] nao encontrei o convite da casa em %CD%\%COMUM%
     exit /b 2
 )
 if not exist "%TESTROOT%" (
@@ -72,6 +97,14 @@ for /f "delims=" %%f in ('dir /b /s "%DOMINIO%\*.java"') do (
     set "P=%%f"
     echo !P:\=/!>> "%LISTA%"
 )
+for /f "delims=" %%f in ('dir /b /s "%CANAL%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+for /f "delims=" %%f in ('dir /b /s "%COMUM%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
 for /f "delims=" %%f in ('dir /b /s "%TESTROOT%\*Test.java"') do (
     set "P=%%f"
     echo !P:\=/!>> "%LISTA%"
@@ -98,7 +131,7 @@ if not defined CLASSES (
 )
 
 echo.
-echo [1/2] compilando dominio + cartilha
+echo [1/2] compilando dominio + canal + convite + cartilha
 javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%J%;%H%" -d "%OUT%" @"%LISTA%"
 if errorlevel 1 (
     echo [FALHA] nao compilou - nada foi medido.

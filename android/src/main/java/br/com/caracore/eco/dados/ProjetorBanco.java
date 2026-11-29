@@ -1,0 +1,475 @@
+package br.com.caracore.eco.dados;
+
+import br.com.caracore.eco.dominio.Alerta;
+import br.com.caracore.eco.dominio.AvaliadorAlerta;
+import br.com.caracore.eco.dominio.CatalogoTags;
+import br.com.caracore.eco.dominio.FormatadorTempo;
+import br.com.caracore.eco.dominio.Inventario;
+import br.com.caracore.eco.dominio.Leitura;
+import br.com.caracore.eco.dominio.OuvidorDoMotor;
+import br.com.caracore.eco.dominio.PeriodoOperacao;
+import br.com.caracore.eco.dominio.PoliticaSessao;
+import br.com.caracore.eco.dominio.RegraAlerta;
+import br.com.caracore.eco.dominio.SegmentoResidencia;
+import br.com.caracore.eco.dominio.Sessao;
+import br.com.caracore.eco.dominio.Transicao;
+import br.com.caracore.eco.dominio.ZonaConfig;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TimeZone;
+
+/**
+ * Projecao: o que o motor afirmou vira linha de banco.
+ *
+ * Esta classe e a unica que escreve fato de visita, e ela nao inventa fato
+ * nenhum: quem decide o que e entrada, saida, perda e emenda continua sendo o
+ * dominio. Aqui so ha traducao de objeto para coluna, e e por isso que ela
+ * implementa OuvidorDoMotor em vez de ser chamada pelo motor: o motor ja
+ * anunciava, so faltava alguem que anotasse.
+ *
+ * Tres relogios convivem aqui e cada um responde uma pergunta. O instante do
+ * fato (quando a pessoa entrou de verdade) e do dominio. O instante da decisao
+ * (quando o app teve coragem de afirmar) tambem. O instante da escrita (quando
+ * a linha entrou no arquivo) e deste arquivo, relogio do aparelho, e e o que um
+ * auditor usa para saber quando a casa registrou. Um relatorio com so o
+ * primeiro nao diz quando foi gravado; com so o ultimo nao diz o que aconteceu.
+ *
+ * O que esta classe deliberadamente nao faz:
+ * - nao escreve `updated_at` num UPDATE: quem faz isso e o gatilho do proprio
+ *   banco (EsquemaBanco.GATILHOS), escolha provada na bancada;
+ * - nao calcula media, ocupacao nem cor: conta de consulta mora nas visoes;
+ * - nao apaga nada, fora o buffer de radio cru em purgarVencidas(), que le a
+ *   retencao da tabela config em vez de carregar numero fixo de programa.
+ */
+public final class ProjetorBanco implements OuvidorDoMotor {
+
+    /** Quantos vinculos transicao->sessao o projector segura em memoria. */
+    private static final int MEMORIA_DE_VINCULO = 256;
+
+    private final Executor exec;
+    private final Map<String, Long> rowidPorIdLocal = new HashMap<String, Long>();
+    private final Map<Long, Integer> segmentosEscritos = new HashMap<Long, Integer>();
+    private final Map<Transicao, Long> rowidPorTransicao = new HashMap<Transicao, Long>();
+
+    private TimeZone fuso = TimeZone.getDefault();
+    private boolean radioCruLigado = true;
+
+    private long escritas;
+    private long saltos;
+
+    public ProjetorBanco(Executor exec) {
+        if (exec == null) {
+            throw new IllegalArgumentException("executor obrigatorio");
+        }
+        this.exec = exec;
+    }
+
+    // ------------------------------------------------------------------ criterios de escrita
+
+    /**
+     * O fuso com que `dia_local` e `minuto_entrada` sao gravados. Decisao 4 do
+     * EsquemaBanco: o criterio sai junto do fato, porque fuso e horario de
+     * verao mudam e o relatorio do ano que vem precisa bater com o deste ano.
+     */
+    public void fusoDeInstalacao(TimeZone novoFuso) {
+        if (novoFuso != null) {
+            this.fuso = novoFuso;
+        }
+    }
+
+    public TimeZone fusoAtual() {
+        return fuso;
+    }
+
+    /** Radio cru desligado = nenhuma linha nova em `leitura`; as contas de visita seguem iguais. */
+    public void ligarRadioCru(boolean ligado) {
+        this.radioCruLigado = ligado;
+    }
+
+    public long totalDeEscritas() {
+        return escritas;
+    }
+
+    public long totalDeSaltos() {
+        return saltos;
+    }
+
+    /** Guarda o fuso em vigor na tabela config, para a recomposicao nao depender do aparelho. */
+    public void registrarFusoDeInstalacao(long agoraMs) {
+        escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_FUSO_INSTALACAO, fuso.getID(), agoraMs));
+    }
+
+    /**
+     * Os cinco parametros de politica de sessao viram linhas de config. Sem
+     * isso, reiniciar o app volta a rodar com a opiniao do programador, e a
+     * promessa escrita no EsquemaBanco e que a loja muda sem a gente.
+     */
+    public void registrarPolitica(final PoliticaSessao politica, final long agoraMs) {
+        exec.emTransacao(new Runnable() {
+            @Override
+            public void run() {
+                escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_TOLERANCIA_EMENDA_MS,
+                        String.valueOf(politica.toleranciaEmendaMs()), agoraMs));
+                escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_AMOSTRAGEM_INVENTARIO_MS,
+                        String.valueOf(politica.intervaloAmostragemInventarioMs()), agoraMs));
+                escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_ATRASO_MAXIMO_AMOSTRA_MS,
+                        String.valueOf(politica.atrasoMaximoAceitoDeAmostraMs()), agoraMs));
+                escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_EXIGIR_CATALOGO,
+                        ligouDesligou(politica.abrirSomenteComCatalogo()), agoraMs));
+                escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_PERMITIR_SOBREPOSICAO,
+                        ligouDesligou(politica.permitirSobreposicao()), agoraMs));
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ o que a loja cadastra
+
+    public void criarZona(ZonaConfig zona, long agoraMs) {
+        escrever(EsquemaBanco.insertZona(zona, agoraMs));
+    }
+
+    public void criarPeriodo(PeriodoOperacao periodo) {
+        escrever(EsquemaBanco.insertPeriodo(periodo));
+    }
+
+    public void criarRegra(RegraAlerta regra) {
+        escrever(EsquemaBanco.insertRegra(regra));
+    }
+
+    public void criarCatalogo(CatalogoTags catalogo, long agoraMs) {
+        String[] ordens = EsquemaBanco.popularTags(catalogo, agoraMs);
+        for (int i = 0; i < ordens.length; i++) {
+            escrever(ordens[i]);
+        }
+    }
+
+    // ------------------------------------------------------------------ OuvidorDoMotor
+
+    @Override
+    public void transicao(Transicao t) {
+        String chave = t.chaveSerie();
+        int corte = chave.lastIndexOf('@');
+        String codigoTag = corte < 0 ? chave : chave.substring(0, corte);
+        String codigoZona = corte < 0 ? "DESCONHECIDA" : chave.substring(corte + 1);
+        long rowidDeTransicao = inserir("INSERT INTO transicao (chave_serie, codigo_tag, codigo_zona,"
+                + " tipo, instante_fato, instante_decisao, confianca, motivo, votos_dentro, votos_fora,"
+                + " rssi_ultimo, tecnologia, gravada_em) VALUES ("
+                + EsquemaBanco.texto(chave) + ", " + EsquemaBanco.texto(codigoTag) + ", "
+                + EsquemaBanco.texto(codigoZona) + ", " + EsquemaBanco.texto(t.tipo().name()) + ", "
+                + t.instanteFato() + ", " + t.instanteDecisao() + ", "
+                + EsquemaBanco.texto(t.confianca().name()) + ", "
+                + EsquemaBanco.textoOpcional(t.motivo()) + ", " + t.amostrasDentro() + ", "
+                + t.amostrasFora() + ", " + t.rssiUltimo() + ", "
+                + EsquemaBanco.texto(t.tecnologia().name()) + ", " + relogioDoAparelho() + ")");
+        if (rowidPorTransicao.size() >= MEMORIA_DE_VINCULO) {
+            rowidPorTransicao.clear();
+        }
+        rowidPorTransicao.put(t, Long.valueOf(rowidDeTransicao));
+    }
+
+    @Override
+    public void sessaoAberta(Sessao s, Transicao causa) {
+        long rowid = inserir("INSERT INTO sessao (id_local, codigo_tag, codigo_zona, unidade,"
+                + " codigo_objeto, entrada_em, confianca_entrada, motivo_entrada, estado,"
+                + " tempo_cego_ms, contador_emendas, ultimo_avistamento_em, observacao, dia_local,"
+                + " minuto_entrada, created_at, updated_at) VALUES ("
+                + EsquemaBanco.texto(s.idLocal()) + ", " + EsquemaBanco.texto(s.codigoTag()) + ", "
+                + EsquemaBanco.texto(s.codigoZona()) + ", " + EsquemaBanco.texto(s.unidade().name())
+                + ", " + EsquemaBanco.textoOpcional(s.codigoMesa()) + ", " + s.entradaEm() + ", "
+                + EsquemaBanco.texto(s.confiancaEntrada().name()) + ", "
+                + EsquemaBanco.textoOpcional(s.motivoEntrada()) + ", "
+                + EsquemaBanco.texto(s.estado().name()) + ", " + s.tempoCegoMs() + ", "
+                + s.contadorEmendas() + ", " + s.ultimoAvistamentoEm() + ", "
+                + EsquemaBanco.textoOpcional(s.observacao()) + ", "
+                + EsquemaBanco.texto(diaLocal(s.entradaEm())) + ", " + minutoDoDia(s.entradaEm()) + ", "
+                + relogioDoAparelho() + ", " + relogioDoAparelho() + ")");
+        s.marcarPersistidaEm(Long.valueOf(rowid));
+        rowidPorIdLocal.put(s.idLocal(), Long.valueOf(rowid));
+        vincular(causa, rowid);
+        gravarSegmentos(s, rowid);
+    }
+
+    @Override
+    public void sessaoFechada(Sessao s, Transicao causa) {
+        long rowid = rowid(s);
+        atualizarSessao(s, rowid);
+        vincular(causa, rowid);
+        gravarSegmentos(s, rowid);
+    }
+
+    @Override
+    public void sessaoEmendada(Sessao s, Transicao causa) {
+        long rowid = rowid(s);
+        atualizarSessao(s, rowid);
+        vincular(causa, rowid);
+        gravarSegmentos(s, rowid);
+    }
+
+    @Override
+    public void sessaoSuspensa(Sessao s, Transicao causa) {
+        long rowid = rowid(s);
+        atualizarSessao(s, rowid);
+        vincular(causa, rowid);
+    }
+
+    @Override
+    public void sessaoRetomada(Sessao s, Transicao causa) {
+        atualizarSessao(s, rowid(s));
+    }
+
+    @Override
+    public void sessaoAcimaDoTeto(Sessao s, long agora) {
+        atualizarSessao(s, rowid(s));
+    }
+
+    @Override
+    public void leituraRejeitada(Leitura leitura, String motivo) {
+        gravarLeitura(leitura);
+        saltos++;
+    }
+
+    @Override
+    public void leituraAvulsa(Leitura leitura, String motivo) {
+        gravarLeitura(leitura);
+        saltos++;
+    }
+
+    @Override
+    public void saidaSemSessao(Transicao causa) {
+        // O fato de radio ja esta escrito, na tabela transicao. Aqui so fica a
+        // contagem: divergencia entre a maquina e a conta e o numero que a tela
+        // de sintonia mostra, e nao ha coluna para ele no banco.
+        saltos++;
+    }
+
+    @Override
+    public void inventarioAmostrado(Inventario inventario) {
+        escrever("INSERT INTO inventario_amostra (instante, codigo_zona, em_curso, pendentes) VALUES ("
+                + inventario.instante() + ", " + EsquemaBanco.texto(inventario.codigoZona()) + ", "
+                + inventario.emCurso() + ", " + inventario.pendentesDeConfirmacao() + ")");
+    }
+
+    // ------------------------------------------------------------------ entrada de radio
+
+    /**
+     * O caminho normal do radio cru. Nao vem do ouvidor porque o motor so
+     * anuncia o que decidiu, e o buffer existe justamente para guardar o que nao
+     * decidiu nada.
+     */
+    public void gravarLeitura(Leitura leitura) {
+        if (!radioCruLigado) {
+            saltos++;
+            return;
+        }
+        escrever("INSERT INTO leitura (codigo_tag, codigo_zona, leitor, rssi, instante_captura,"
+                + " instante_recebimento, tecnologia) VALUES ("
+                + EsquemaBanco.texto(leitura.codigoTag()) + ", "
+                + EsquemaBanco.texto(leitura.codigoZona()) + ", "
+                + EsquemaBanco.texto(leitura.codigoLeitor()) + ", " + leitura.rssi() + ", "
+                + leitura.instanteCaptura() + ", " + leitura.instanteRecebimento() + ", "
+                + EsquemaBanco.texto(leitura.tecnologia().name()) + ")");
+    }
+
+    // ------------------------------------------------------------------ alertas
+
+    /**
+     * Anota o que uma passada do avaliador mudou. O id da linha nao volta do
+     * dominio (Alerta nao tem campo de id), entao a linha e procurada pelo que
+     * ela e: regra mais alvo, enquanto estiver aberta. E isso que faz um app
+     * reiniciado no meio do turno nao gravar de novo o aviso que ja esta no
+     * arquivo.
+     */
+    public void registrarAlertas(AvaliadorAlerta.Resultado resultado, long agora) {
+        for (int i = 0; i < resultado.disparados.size(); i++) {
+            inserirAlertaSeNaoEstiverAberto(resultado.disparados.get(i));
+        }
+        for (int i = 0; i < resultado.resolvidos.size(); i++) {
+            Alerta morto = resultado.resolvidos.get(i);
+            escrever("UPDATE alerta SET resolvido_em = " + agora + " WHERE codigo_regra = "
+                    + EsquemaBanco.texto(morto.codigoRegra()) + " AND identificador_alvo = "
+                    + EsquemaBanco.texto(morto.identificadorAlvo()) + " AND resolvido_em IS NULL");
+        }
+    }
+
+    private void inserirAlertaSeNaoEstiverAberto(Alerta a) {
+        String aberta = "SELECT COUNT(*) FROM alerta WHERE codigo_regra = "
+                + EsquemaBanco.texto(a.codigoRegra()) + " AND identificador_alvo = "
+                + EsquemaBanco.texto(a.identificadorAlvo()) + " AND resolvido_em IS NULL";
+        if (exec.primeiroLongo(aberta, 0L) > 0L) {
+            saltos++;
+            return;
+        }
+        inserir("INSERT INTO alerta (codigo_regra, rotulo_regra, nivel, identificador_alvo, rotulo_alvo,"
+                + " limite_ms, observado_ms, unidade, disparado_em, som, vibracao) VALUES ("
+                + EsquemaBanco.texto(a.codigoRegra()) + ", " + EsquemaBanco.texto(a.rotuloRegra()) + ", "
+                + EsquemaBanco.texto(a.nivel().name()) + ", " + EsquemaBanco.texto(a.identificadorAlvo())
+                + ", " + EsquemaBanco.texto(a.rotuloAlvo()) + ", " + a.limiteMs() + ", "
+                + a.observadoMs() + ", " + EsquemaBanco.texto(a.unidade()) + ", " + a.disparadoEm()
+                + ", " + (a.tocaSom() ? 1 : 0) + ", " + (a.vibracao() ? 1 : 0) + ")");
+    }
+
+    /** O operador deu o "ok" na tela: o alarme cala, a linha fica e ganha quem reconheceu. */
+    public void reconhecerAlertas(String identificadorAlvo, long agora, String quem) {
+        escrever("UPDATE alerta SET reconhecido_em = " + agora + ", reconhecido_por = "
+                + EsquemaBanco.texto(quem) + " WHERE identificador_alvo = "
+                + EsquemaBanco.texto(identificadorAlvo)
+                + " AND resolvido_em IS NULL AND reconhecido_em IS NULL");
+    }
+
+    // ------------------------------------------------------------------ manutencao
+
+    /**
+     * O corte de retencao que a loja configurou. Devolve quanto saiu de cada
+     * buffer e ate onde foi a corte, porque "apaguei o que venceu" sem dizer
+     * quanto e conversa, e porque a linha cortada e o que a tela de_configuracao
+     * precisa mostrar antes de alguem mexer no parametro.
+     */
+    public long[] purgarVencidas(long agora) {
+        long diasLeituras = diasDeConfig(EsquemaBanco.CHAVE_RETENCAO_LEITURAS_DIAS,
+                EsquemaBanco.RETENCAO_LEITURAS_PADRAO_DIAS);
+        long diasAmostas = diasDeConfig(EsquemaBanco.CHAVE_RETENCAO_AMOSTRAS_DIAS,
+                EsquemaBanco.RETENCAO_AMOSTRAS_PADRAO_DIAS);
+        long corteLeituras = agora - diasLeituras * 86_400_000L;
+        long corteAmostas = agora - diasAmostas * 86_400_000L;
+        long antesLeituras = exec.contar("leitura");
+        long antesAmostas = exec.contar("inventario_amostra");
+        escrever("DELETE FROM leitura WHERE instante_captura < " + corteLeituras);
+        escrever("DELETE FROM inventario_amostra WHERE instante < " + corteAmostas);
+        return new long[] { antesLeituras - exec.contar("leitura"),
+                antesAmostas - exec.contar("inventario_amostra"), corteLeituras, corteAmostas };
+    }
+
+    /**
+     * O operador anulou a visita pelo atalho da tela (MotorResidencia.anularSessao
+     * nao passa pelo ouvidor). O arquivo precisa acabar com o mesmo estado que
+     * a memoria do motor tem, senao a media do dia seguinte nao bate.
+     */
+    public void registrarInvalidacao(Sessao s) {
+        long rowid = rowid(s);
+        atualizarSessao(s, rowid);
+        gravarSegmentos(s, rowid);
+    }
+
+    // ------------------------------------------------------------------ pecas internas
+
+    /**
+     * Escreve o estado inteiro da sessao, nao o pedaco que mudou. Coluna
+     * esquecida num UPDATE e o tipo de erro que so aparece seis meses depois,
+     * quando o arquivo nao bate com a tela.
+     */
+    private void atualizarSessao(Sessao s, long rowid) {
+        escrever("UPDATE sessao SET saida_em = " + EsquemaBanco.numero(ouNull(s.saidaEm()))
+                + ", confianca_saida = "
+                + EsquemaBanco.textoOpcional(s.confiancaSaida() == null ? null : s.confiancaSaida().name())
+                + ", motivo_saida = " + EsquemaBanco.textoOpcional(s.motivoSaida())
+                + ", estado = " + EsquemaBanco.texto(s.estado().name())
+                + ", tempo_cego_ms = " + s.tempoCegoMs()
+                + ", contador_emendas = " + s.contadorEmendas()
+                + ", ultimo_avistamento_em = " + s.ultimoAvistamentoEm()
+                + ", observacao = " + EsquemaBanco.textoOpcional(s.observacao())
+                + " WHERE id = " + rowid);
+    }
+
+    /** Amarra a linha de transicao que causou este efeito a sessao que ele mexeu. */
+    private void vincular(Transicao causa, long rowidDeSessao) {
+        Long rowid = causa == null ? null : rowidPorTransicao.remove(causa);
+        if (rowid != null) {
+            escrever("UPDATE transicao SET sessao_id = " + rowid.longValue() + " WHERE id = "
+                    + rowid.longValue());
+        }
+    }
+
+    /**
+     * Append-only dos termos da equacao 4.5: o que ainda nao virou linha entra,
+     * e o trecho que estava aberto recebe o fim. Inicio nunca e reescrito,
+     * porque inicio e fato.
+     */
+    private void gravarSegmentos(Sessao s, long rowid) {
+        List<SegmentoResidencia> segmentos = s.segmentos();
+        int escritosAntes = antesEscritos(rowid);
+        for (int i = escritosAntes; i < segmentos.size(); i++) {
+            SegmentoResidencia g = segmentos.get(i);
+            inserir("INSERT INTO segmento (sessao_id, codigo_zona, rotulo_zona, inicio_em, fim_em)"
+                    + " VALUES (" + rowid + ", " + EsquemaBanco.texto(g.codigoZona()) + ", "
+                    + EsquemaBanco.texto(g.rotuloZona()) + ", " + g.inicioEm() + ", "
+                    + EsquemaBanco.numero(g.estaAberto() ? null : Long.valueOf(g.fimEm())) + ")");
+        }
+        if (escritosAntes > 0) {
+            SegmentoResidencia ultimo = segmentos.get(escritosAntes - 1);
+            if (!ultimo.estaAberto()) {
+                escrever("UPDATE segmento SET fim_em = " + ultimo.fimEm() + " WHERE sessao_id = " + rowid
+                        + " AND inicio_em = " + ultimo.inicioEm() + " AND fim_em IS NULL");
+            }
+        }
+        segmentosEscritos.put(Long.valueOf(rowid), Integer.valueOf(segmentos.size()));
+    }
+
+    private int antesEscritos(long rowid) {
+        Long chave = Long.valueOf(rowid);
+        Integer ja = segmentosEscritos.get(chave);
+        return ja == null ? 0 : ja.intValue();
+    }
+
+    private long rowid(Sessao s) {
+        if (s.idPersistida() != null) {
+            return s.idPersistida().longValue();
+        }
+        Long porId = rowidPorIdLocal.get(s.idLocal());
+        if (porId != null) {
+            return porId.longValue();
+        }
+        throw new IllegalStateException("sessao " + s.idLocal() + " nunca passou por sessaoAberta:"
+                + " o projector so escreve visita que ele viu nascer");
+    }
+
+    private String diaLocal(long instanteMs) {
+        return FormatadorTempo.diaLocal(instanteMs, deslocamentoMinutos(instanteMs));
+    }
+
+    private int minutoDoDia(long instanteMs) {
+        return FormatadorTempo.minutoDoDia(instanteMs, deslocamentoMinutos(instanteMs));
+    }
+
+    private int deslocamentoMinutos(long instanteMs) {
+        return fuso.getOffset(instanteMs) / 60_000;
+    }
+
+    private long diasDeConfig(String chave, long padrao) {
+        String valor = exec.primeiroTexto("SELECT valor FROM config WHERE chave = "
+                + EsquemaBanco.texto(chave));
+        if (valor == null) {
+            return padrao;
+        }
+        try {
+            return Long.parseLong(valor.trim());
+        } catch (NumberFormatException e) {
+            return padrao;
+        }
+    }
+
+    private static Long ouNull(long instante) {
+        return instante < 0L ? null : Long.valueOf(instante);
+    }
+
+    private static String ligouDesligou(boolean valor) {
+        return valor ? "1" : "0";
+    }
+
+    /** Relogio do aparelho, nao o relogio da historia: "gravada em" e sobre o arquivo. */
+    private static long relogioDoAparelho() {
+        return System.currentTimeMillis();
+    }
+
+    private void escrever(String sql) {
+        exec.executar(sql);
+        escritas++;
+    }
+
+    private long inserir(String sql) {
+        long rowid = exec.inserir(sql);
+        escritas++;
+        return rowid;
+    }
+}

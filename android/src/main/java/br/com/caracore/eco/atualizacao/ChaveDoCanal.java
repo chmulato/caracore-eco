@@ -1,0 +1,124 @@
+package br.com.caracore.eco.atualizacao;
+
+import java.security.KeyFactory;
+import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.spec.InvalidKeySpecException;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
+
+/**
+ * A chave publica do canal, embutida no aplicativo.
+ *
+ * O que ela serve para: conferir a assinatura Ed25519 do manifesto antes de o
+ * Eco aceitar que existe versao nova. Ela nao serve para assinar nada, e nao ha
+ * nela segredo nenhum -- o que precisa ficar guardado e a chave privada, que
+ * mora fora deste repositorio (docs/01, secao 5).
+ *
+ * Por que uma constante em Java e nao um arquivo de chave no pacote: o
+ * `.gitignore` desta casa barra `*.pem` (a guarda foi provada com nomes
+ * isca), entao uma chave em arquivo seria barrada por engano ou exigiria uma
+ * excecao nominal; e um recurso que o empacotador pode cortar ou trocar sem que
+ * ninguem leia. Compilada no codigo, a ausente da chave e uma falha de build
+ * visivel, nao um arquivo que sumiu do APK.
+ *
+ * O que esta aqui hoje e o espaco vazio, preenchido de proposito: a chave de
+ * liberacao do Eco ainda nao existe (BUILD.md, secao 6). Por isso
+ * {@link #chavePublicaDoApp()} recusa com nome e sobra -- o aplicativo que
+ * nascer sem esta linha nao baixa pacote nenhum, em vez de confiar em qualquer
+ * endereco que apareca na rede.
+ */
+public final class ChaveDoCanal {
+
+    /**
+     * Chave publica Ed25519 no formato SubjectPublicKeyInfo (X.509), em base64,
+     * com ou sem as linhas PEM. Vazia ate a chave da casa existir; preencher
+     * este campo e pedido do dono, junto da primeira release.
+     */
+    public static final String CHAVE_PUBLICA_BASE64 = "";
+
+    /** Algoritmo usado nas duas pontas (app e ferramenta que assina). */
+    public static final String ALGORITMO = "Ed25519";
+
+    private ChaveDoCanal() {
+    }
+
+    /** Se ha chave embutida: sem isso, o resto do fluxo nem chega a comecar. */
+    public static boolean haChaveEmbutida() {
+        return normalizar(CHAVE_PUBLICA_BASE64).length() > 0;
+    }
+
+    /**
+     * A chave do aplicativo. Recusa nomeada quando o campo esta vazio, para a
+     * tela dizer "o canal ainda nao tem chave desta casa" em vez de um erro de
+     * cifragem solto.
+     */
+    public static PublicKey chavePublicaDoApp() {
+        if (!haChaveEmbutida()) {
+            throw new RecusaCanal("o canal de atualizacao do Eco ainda nao tem chave publica embutida;"
+                    + " criar a chave e publicar a publica e pedido do dono");
+        }
+        return deBase64(CHAVE_PUBLICA_BASE64);
+    }
+
+    /** Le uma chave publica Ed25519 em base64 (aceita as cercas de PEM). */
+    public static PublicKey deBase64(String chave) {
+        String limpo = normalizar(chave);
+        if (limpo.length() == 0) {
+            throw new RecusaCanal("chave publica vazia");
+        }
+        byte[] der;
+        try {
+            der = Base64.getDecoder().decode(limpo);
+        } catch (IllegalArgumentException e) {
+            throw new RecusaCanal("chave publica nao e base64", "chave");
+        }
+        try {
+            return KeyFactory.getInstance(ALGORITMO).generatePublic(new X509EncodedKeySpec(der));
+        } catch (NoSuchAlgorithmException e) {
+            throw new RecusaCanal("este android ainda nao fala Ed25519 na caixa de seguranca;"
+                    + " veja docs/01, secao 8", ALGORITMO);
+        } catch (InvalidKeySpecException e) {
+            throw new RecusaCanal("chave publica nao e uma chave Ed25519 valida", "chave");
+        }
+    }
+
+    /**
+     * Tira as cercas de PEM, os espacos e as quebras de linha, sem aceitar
+     * outra coisa. A cerca e dropada linha a linha porque o texto que o dono
+     * cola aqui vem de um `openssl ed25519 -pubout`, que imprime as linhas de
+     * cabecalho e rodape: tirar so os tracos deixaria "BEGINPUBLICKEY" dentro
+     * do base64, e a chave seria lida como lixo.
+     */
+    private static String normalizar(String chave) {
+        if (chave == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(chave.length());
+        int i = 0;
+        while (i < chave.length()) {
+            int fim = chave.indexOf('\n', i);
+            if (fim < 0) {
+                fim = chave.length();
+            }
+            String linha = chave.substring(i, fim).trim();
+            i = fim + 1;
+            if (linha.startsWith("-----")) {
+                continue;
+            }
+            for (int p = 0; p < linha.length(); p++) {
+                char c = linha.charAt(p);
+                if (c == '-' || c == ':' || Character.isWhitespace(c)) {
+                    continue;
+                }
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                        || c == '+' || c == '/' || c == '=') {
+                    sb.append(c);
+                    continue;
+                }
+                throw new RecusaCanal("chave publica com caractere que nao e base64", "chave");
+            }
+        }
+        return sb.toString();
+    }
+}

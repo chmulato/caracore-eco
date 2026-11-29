@@ -15,6 +15,7 @@ public final class FormatadorTempo {
     private static final long SEGUNDO = 1000L;
     private static final long MINUTO = 60L * SEGUNDO;
     private static final long HORA = 60L * MINUTO;
+    private static final long DIA_MS = 24L * HORA;
 
     private FormatadorTempo() {
     }
@@ -72,6 +73,42 @@ public final class FormatadorTempo {
         long local = epochMs + deslocamentoMs;
         int minuto = (int) Math.floorMod(local / MINUTO, 1440L);
         return minuto;
+    }
+
+    /**
+     * Minuto do dia com o deslocamento dado em minutos, sem perguntar nada ao
+     * fuso de quem executa. E a sobrecarga que o projector usa para gravar
+     * `minuto_entrada` e a que a prova de bancada usa para escrever o numero a
+     * mao: um valor que so pode ser conferido rodando o codigo nao e prova.
+     */
+    public static int minutoDoDia(long epochMs, int deslocamentoMinutos) {
+        return (int) Math.floorMod(epochMs / MINUTO + (long) deslocamentoMinutos, 1440L);
+    }
+
+    /** Data local (aaaa-mm-dd) no fuso do aparelho. */
+    public static String diaLocal(long epochMs) {
+        return diaLocal(epochMs, (int) (java.util.TimeZone.getDefault().getOffset(epochMs) / MINUTO));
+    }
+
+    /**
+     * Data local (aaaa-mm-dd) com o deslocamento dado em minutos. A conta e
+     * inteira, sobre a contagem de dias desde 1970, sem Calendar e sem
+     * SimpleDateFormat: os dois dependem do fuso do ambiente, e o mesmo
+     * instante virar dois dias diferentes numa bancada com --user.timezone
+     * trocado seria justo o erro que esta coluna existe para evitar.
+     */
+    public static String diaLocal(long epochMs, int deslocamentoMinutos) {
+        long dias = Math.floorDiv(epochMs + (long) deslocamentoMinutos * MINUTO, DIA_MS);
+        int z = (int) (dias + 719_468L);
+        int era = (z >= 0 ? z : z - 146_096) / 146_097;
+        int doe = z - era * 146_097;
+        int yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+        int y = yoe + era * 400;
+        int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        int mp = (5 * doy + 14) / 153;
+        int dia = doy - (153 * mp + 2) / 5 + 1;
+        int mes = mp < 10 ? mp + 3 : mp - 9;
+        return String.format(Locale.US, "%04d-%02d-%02d", mes <= 2 ? y + 1 : y, mes, dia);
     }
 
     public static long deMinutoDoDia(int minutoDoDia, long epochReferencia) {

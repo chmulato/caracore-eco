@@ -1,0 +1,676 @@
+package br.com.caracore.eco.atualizacao;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+/**
+ * Cartilha do cliente de canal, com soquete de verdade.
+ *
+ * O que esta cartilha trava nao e a matematica do manifesto -- isso ja mora na
+ * bancada de {@code ferramentas/ProvaCanalAtualizacao.java}, que roda sem rede
+ * nenhuma. Aqui o que se prova e a costura: o que {@link ClienteDeCanal} faz
+ * quando um soquete responde, quando um soquete nao responde, e quando um soquete
+ * responde uma coisa que nao e o que foi combinado.
+ *
+ * Por que servidor real, e nao um duble de transporte: porque o transporte e
+ * justamente a parte em questao. Um duble responderia o que eu mandasse, e a
+ * cartilha ficaria verde sem nunca ter passado por {@code HttpURLConnection}, que
+ * e onde moram o prazo de conexao, o prazo de leitura, o corpo de erro e a queda
+ * no meio. Entao cada caso sobe um {@link HttpServer} em 127.0.0.1 com porta
+ * escolhida pelo sistema e aponta o cliente para ele. Nada aqui sai da maquina:
+ * nem pedido a {@code api.caracore.com.br}, nem dependencia de provedor, e por
+ * isso a cartilha roda sem internet.
+ *
+ * As chaves sao geradas a cada caso e descartadas no mesmo minuto. O que importa
+ * para a prova e a relacao entre a chave embutida no verificador e a chave que
+ * assinou o corpo -- a mesma guarda do produto, com outros numeros.
+ *
+ * O caso de prazo de leitura e o preco desta cartilha: ele espera o servidor
+ * calar alem do {@link ClienteDeCanal#PRAZO_LEITURA_MS}, de proposito, porque um
+ * prazo que nunca foi disparado na bancada e um prazo que nao existe. Medido em
+ * 28/11/2026: a classe inteira roda em 8,2 s com 23 casos, e seis desses segundos
+ * sao daquele caso. Os outros 22 custam milissegundos.
+ *
+ * Onde isto roda: na JVM da bancada. {@code com.sun.net.httpserver} e API da
+ * maquina que compila, nao do Android, entao quando o projeto Gradle nascer esta
+ * classe pertence aos testes de unidade da JVM, e nao aos de aparelho.
+ */
+public class ClienteDeCanalTest {
+
+    /** Endereco canonico da loja para a versao 1.1.0, montado por quem e dono dele. */
+    private static final String URL_LOJA_1_1_0 = FichaDaLoja.urlOficial("1.1.0");
+
+    /** Dois hashes de demonstracao: 64 hex minusculos cada, sem serem de arquivo real. */
+    private static final String SHA_A =
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    private static final String SHA_B =
+            "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    private static final String PUBLICADO_EM = "2026-11-28T14:00:00Z";
+
+    private HttpServer servidor;
+    private File pastaCache;
+    private String endereco;
+    private CacheDoCanal cache;
+
+    private volatile int statusServido = 200;
+    private volatile byte[] corpoServido = "{}".getBytes(StandardCharsets.UTF_8);
+    private volatile long atrasoServidoMs = 0L;
+    private volatile Headers ultimosCabecalhos;
+    private volatile String ultimoCaminho;
+    private volatile String ultimaConsulta;
+    private volatile String ultimoMetodo;
+
+    // ------------------------------------------------------------------ sobe e desce a bancada
+
+    @Before
+    public void sobeServidorLocalEpreparaPasta() throws IOException {
+        pastaCache = Files.createTempDirectory("eco-canal-cache").toFile();
+        servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/latest.json", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange troca) throws IOException {
+                try {
+                    ultimoMetodo = troca.getRequestMethod();
+                    URI pedido = troca.getRequestURI();
+                    ultimoCaminho = pedido.getPath();
+                    ultimaConsulta = pedido.getRawQuery();
+                    ultimosCabecalhos = new Headers();
+                    ultimosCabecalhos.putAll(troca.getRequestHeaders());
+                    if (atrasoServidoMs > 0L) {
+                        Thread.sleep(atrasoServidoMs);
+                    }
+                    byte[] corpo = corpoServido;
+                    if (corpo.length == 0) {
+                        troca.sendResponseHeaders(statusServido, 0);
+                    } else {
+                        troca.sendResponseHeaders(statusServido, corpo.length);
+                        OutputStream saida = troca.getResponseBody();
+                        saida.write(corpo);
+                        saida.close();
+                    }
+                } catch (Exception ignora) {
+                    // o cliente foi embora antes (prazo estourado): aqui isso e o esperado
+                } finally {
+                    troca.close();
+                }
+            }
+        });
+        servidor.start();
+        endereco = "http://127.0.0.1:" + servidor.getAddress().getPort() + "/latest.json";
+        cache = new CacheDoCanal(pastaCache);
+    }
+
+    @After
+    public void derrubaServidorEJogaPastaFora() throws IOException {
+        atrasoServidoMs = 0L;
+        if (servidor != null) {
+            servidor.stop(0);
+        }
+        apagarRecursivo(pastaCache);
+    }
+
+    // ------------------------------------------------------------------ 1. os cinco campos pedidos
+
+    @Test
+    public void anuncioAssinadoMaisNovoDevolveOsCincoCamposEGuardaOsBytes() throws Exception {
+        KeyPair casa = parDeChaves();
+        byte[] envelope = envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), "");
+        sirvo(200, envelope);
+
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals(r.motivo(), ResultadoDaConferencia.Estado.NOVIDADE, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.CONFERIDA, r.statusDaAssinatura());
+        assertEquals("1.1.0", r.versaoMaisRecente());
+        assertEquals(2, r.codigoDeVersao());
+        assertEquals(URL_LOJA_1_1_0, r.enderecoOficialDeDownload());
+        assertEquals(SHA_A, r.sha256Esperado());
+        assertEquals(2_048_576L, r.tamanhoAnunciadoBytes());
+        assertFalse("resposta da vez nao e memoria local", r.veioDoCache());
+        assertTrue("o anuncio da vez tem de virar memoria do aparelho", cache.haResposta());
+        assertTrue("a memoria guarda os bytes que conferiram, nao um resumo",
+                Arrays.equals(envelope, cache.ler()));
+        assertTrue(r.paraExibir(), r.paraExibir().contains("tem versao nova"));
+        assertFalse("nenhum caminho de arquivo sai na linha da tela",
+                r.paraExibir().contains(CacheDoCanal.ARQUIVO_DA_ULTIMA_RESPOSTA));
+    }
+
+    @Test
+    public void mesmaVersaoAnunciadaDevolveJaAtualizadoSemQualquerAviso() throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
+
+        ResultadoDaConferencia r = clienteDe(casa).conferir(2);
+
+        assertEquals(r.motivo(), ResultadoDaConferencia.Estado.JA_ATUALIZADO, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.CONFERIDA, r.statusDaAssinatura());
+        assertFalse("estar na ultima versao nao e novidade", r.anuncioMaisNovoQue(2));
+        assertEquals("assinatura conferida com a chave da casa", r.avisoDeAssinatura());
+        assertTrue(r.paraExibir(), r.paraExibir().contains("voce ja esta na versao 1.1.0"));
+    }
+
+    @Test
+    public void minimoAcimaDoQueEstaNoAparelhoMarcaQueFicarComoEstaNaoEOpcao() throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(5, "1.4.0", urlLoja("1.4.0"), SHA_A, 2_048_576L, 3), ""));
+
+        ClienteDeCanal cliente = clienteDe(casa);
+        ResultadoDaConferencia abaixoDoMinimo = cliente.conferir(2);
+        ResultadoDaConferencia entreMinimoEAnuncio = cliente.conferir(4);
+
+        assertEquals(ResultadoDaConferencia.Estado.NOVIDADE, abaixoDoMinimo.estado());
+        assertTrue("com 2 instalado e minimo 3, a tela nao pode oferecer 'depois'",
+                abaixoDoMinimo.exigeAtualizacaoAcimaDoMinimo(2));
+        assertFalse("com 4 instalado e minimo 3, o aparelho ja esta acima do piso",
+                entreMinimoEAnuncio.exigeAtualizacaoAcimaDoMinimo(4));
+        assertTrue(entreMinimoEAnuncio.anuncioMaisNovoQue(4));
+    }
+
+    // ------------------------------------------------------------------ 2. o canal sem anuncio
+
+    @Test
+    public void gatewayDizNotFoundEIssoNaoERedeNemInvencaoDeVersao() throws Exception {
+        sirvo(404, "{\"error\":\"not_found\"}".getBytes(StandardCharsets.UTF_8));
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.CANAL_NAO_PUBLICADO, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.SEM_RESPOSTA, r.statusDaAssinatura());
+        assertTrue("o motivo nomeia o corpo que a casa devolve hoje: " + r.motivo(),
+                r.motivo().contains("not_found"));
+        assertFalse("sem anuncio nao existe anuncio", r.temAnuncio());
+        assertEquals(ResultadoDaConferencia.SEM_ANUNCIO, r.codigoDeVersao());
+        assertEquals("", r.versaoMaisRecente());
+        assertEquals("", r.enderecoOficialDeDownload());
+        assertEquals("", r.sha256Esperado());
+        assertFalse("nada foi guardado de uma resposta que nao anunciou nada", cache.haResposta());
+        assertTrue(r.paraExibir(), r.paraExibir().contains("ainda nao publicou"));
+    }
+
+    @Test
+    public void gatewayDizNoReleaseEOTambemCanalSemAnuncio() throws Exception {
+        sirvo(404, "{\"error\":\"no_release\"}".getBytes(StandardCharsets.UTF_8));
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.CANAL_NAO_PUBLICADO, r.estado());
+        assertTrue("o motivo nomeia o outro 404 da casa: " + r.motivo(),
+                r.motivo().contains("no_release"));
+    }
+
+    @Test
+    public void statusForaDeQuatroZeroQuatroETratadoComoAusenciaDeAnuncio() throws Exception {
+        sirvo(403, "{\"error\":\"proibido\"}".getBytes(StandardCharsets.UTF_8));
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.SEM_REDE, r.estado());
+        assertTrue("o codigo aparece no motivo, para o suporte: " + r.motivo(), r.motivo().contains("403"));
+        assertFalse(r.temAnuncio());
+    }
+
+    // ------------------------------------------------------------------ 3. ausencia de rede
+
+    @Test
+    public void portaFechadaSemCacheDevolveSemRedeSemInventarUmNumero() throws Exception {
+        servidor.stop(0);
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.SEM_REDE, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.SEM_RESPOSTA, r.statusDaAssinatura());
+        assertFalse(r.temAnuncio());
+        assertFalse(r.veioDoCache());
+        assertEquals(ResultadoDaConferencia.SEM_ANUNCIO, r.codigoDeVersao());
+        assertEquals(ResultadoDaConferencia.SEM_ANUNCIO, r.tamanhoAnunciadoBytes());
+        assertTrue("a recusa nomeia o tipo de falha: " + r.motivo(), r.motivo().contains("ConnectException"));
+        assertEquals("o canal nao respondeu, entao nao houve o que conferir", r.avisoDeAssinatura());
+        assertTrue(r.paraExibir(), r.paraExibir().contains("nada do funcionamento local muda"));
+    }
+
+    @Test
+    public void portaFechadaComCacheValidoDazVersaoConhecidaEAvisaQueNAoFoiAvezQueRespondeu()
+            throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
+        assertEquals(ResultadoDaConferencia.Estado.NOVIDADE, clienteDe(casa).conferir(1).estado());
+
+        servidor.stop(0);
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals("a tela ainda precisa dizer a versao oficial que a casa anunciou",
+                ResultadoDaConferencia.Estado.NOVIDADE, r.estado());
+        assertTrue("e marcar de onde ela saiu", r.veioDoCache());
+        assertTrue(r.temAnuncio());
+        assertEquals("1.1.0", r.versaoMaisRecente());
+        assertEquals(2, r.codigoDeVersao());
+        assertEquals(ResultadoDaConferencia.Assinatura.CONFERIDA, r.statusDaAssinatura());
+        assertTrue("o motivo nomeia a falha de rede antes da memoria: " + r.motivo(),
+                r.motivo().contains("nao respondeu"));
+        assertTrue("e diz que os numeros sao memoria: " + r.motivo(),
+                r.motivo().contains("ultimo anuncio conferido"));
+        assertTrue("a frase do lojista carrega a ressalva: " + r.paraExibir(),
+                r.paraExibir().contains("ultimo anuncio guardado"));
+    }
+
+    @Test
+    public void canalNaoPublicadoComCacheValidoMostraAMemoriaSemEsconderOQuatroZeroQuatro()
+            throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(3, "1.2.0", urlLoja("1.2.0"), SHA_B, 3_072_000L, 1), ""));
+        assertEquals(ResultadoDaConferencia.Estado.NOVIDADE, clienteDe(casa).conferir(1).estado());
+
+        sirvo(404, "{\"error\":\"not_found\"}".getBytes(StandardCharsets.UTF_8));
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.NOVIDADE, r.estado());
+        assertTrue("veio da memoria, e isto a maquina pode ler", r.veioDoCache());
+        assertEquals("1.2.0", r.versaoMaisRecente());
+        assertEquals(3, r.codigoDeVersao());
+        assertEquals(urlLoja("1.2.0"), r.enderecoOficialDeDownload());
+        assertTrue("o motivo continua dizendo o que o canal respondeu agora: " + r.motivo(),
+                r.motivo().contains("404 com not_found"));
+    }
+
+    @Test
+    public void arquivoDeCacheTrocadoAMaoNaoViraAnuncio() throws Exception {
+        KeyPair casa = parDeChaves();
+        KeyPair intrusa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
+        clienteDe(casa).conferir(1);
+        assertTrue(cache.haResposta());
+
+        escreveNoCache(envelope(intrusa, payloadEco(99, "9.9.9", urlLoja("9.9.9"), SHA_A, 1L, 1), ""));
+        servidor.stop(0);
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.SEM_REDE, r.estado());
+        assertEquals("uma memoria que nao confere e um evento, nao um silencio",
+                ResultadoDaConferencia.Assinatura.RECUSADA, r.statusDaAssinatura());
+        assertFalse("memoria adulterada nao pode virar versao na tela", r.temAnuncio());
+        assertEquals(ResultadoDaConferencia.SEM_ANUNCIO, r.codigoDeVersao());
+        assertTrue("a tela de suporte tem de saber que a memoria tambem falhou: " + r.motivo(),
+                r.motivo().contains("tambem nao conferiu"));
+    }
+
+    // ------------------------------------------------------------------ 4. corpo que nao e anuncio
+
+    @Test
+    public void portalCativoHtmlERecusadoEMesmoComCacheNaoAssumeONada() throws Exception {
+        KeyPair casa = parDeChaves();
+        byte[] valido = envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), "");
+        sirvo(200, valido);
+        clienteDe(casa).conferir(1);
+
+        sirvo(200, ("<!DOCTYPE html><html><head><title>Login do hotel</title></head><body>"
+                + "<form>cole sua senha</form></body></html>").getBytes(StandardCharsets.UTF_8));
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals("um corpo que chegou e um evento, nao uma ausencia: a memoria nao o cobre",
+                ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.NAO_CONFERIDA, r.statusDaAssinatura());
+        assertFalse(r.temAnuncio());
+        assertFalse("recusa nao chega por memoria", r.veioDoCache());
+        assertTrue(r.paraExibir(), r.paraExibir().contains("nao e um anuncio valido"));
+        assertTrue("o cache conserva a ultima resposta que conferiu, nao o lixo da vez",
+                Arrays.equals(valido, cache.ler()));
+    }
+
+    @Test
+    public void duzentosSemCorpoERespostaInvalidaComOMotivoCerto() {
+        sirvo(200, new byte[0]);
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals("o corpo vazio tem de chegar ao cliente como corpo vazio: " + r.motivo(),
+                ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.NAO_CONFERIDA, r.statusDaAssinatura());
+        assertTrue("o motivo diz o codigo visto: " + r.motivo(), r.motivo().contains("sem corpo nenhum"));
+    }
+
+    @Test
+    public void corpoMaiorQueOTetoERecusadoSemVirarManifesto() {
+        byte[] enorme = new byte[200_000];
+        Arrays.fill(enorme, (byte) 'A');
+        sirvo(200, enorme);
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.NAO_CONFERIDA, r.statusDaAssinatura());
+        assertTrue("o teto aparece na recusa com o numero: " + r.motivo(),
+                r.motivo().contains("maior que o teto de " + CacheDoCanal.TETO_BYTES));
+        assertFalse("nada de um corpo recusado vira memoria", cache.haResposta());
+    }
+
+    @Test
+    public void envelopeSemPayloadDizQualCampoFalta() throws Exception {
+        sirvo(200, "{\"signature\":\"aGVsbG8=\",\"versionName\":\"1.1.0\"}"
+                .getBytes(StandardCharsets.UTF_8));
+
+        ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.NAO_CONFERIDA, r.statusDaAssinatura());
+        assertTrue("a recusa nomeia o campo: " + r.motivo(), r.motivo().contains("payload"));
+    }
+
+    @Test
+    public void assinaturaDeOutraChaveRecusadaNaoSeCalaAtrasDaMemoriaLocal() throws Exception {
+        KeyPair casa = parDeChaves();
+        KeyPair intrusa = parDeChaves();
+        byte[] valido = envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), "");
+        sirvo(200, valido);
+        clienteDe(casa).conferir(1);
+
+        sirvo(200, envelope(intrusa, payloadEco(99, "9.9.9", urlLoja("9.9.9"), SHA_A, 1L, 1), ""));
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals("a unica recusa que nao pode virar silencio e a de assinatura",
+                ResultadoDaConferencia.Estado.ASSINATURA_RECUSADA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.RECUSADA, r.statusDaAssinatura());
+        assertFalse(r.temAnuncio());
+        assertFalse("a memoria local nao lava uma assinatura quebrada", r.veioDoCache());
+        assertTrue(r.avisoDeAssinatura(), r.avisoDeAssinatura().contains("nao confere"));
+        assertTrue("o cache nao e reescrito por um corpo recusado", Arrays.equals(valido, cache.ler()));
+    }
+
+    @Test
+    public void manifestoDeOutroProdutoTemAssinaturaConferidaMasRecusaONomeDoCampo() throws Exception {
+        KeyPair casa = parDeChaves();
+        byte[] payloadDeGaspar = ("{\"appId\":\"gaspar\",\"channel\":\"stable\",\"versionCode\":9,"
+                + "\"versionName\":\"1.7.4\",\"apkUrl\":\"" + urlLoja("1.7.4") + "\",\"sha256\":\"" + SHA_A
+                + "\",\"sizeBytes\":10,\"publishedAt\":\"" + PUBLICADO_EM + "\",\"minVersionCode\":1}")
+                        .getBytes(StandardCharsets.UTF_8);
+        sirvo(200, envelope(casa, payloadDeGaspar, ""));
+
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals("a casa assinou, e o que assinou nao e do Eco: a assinatura esta conferida",
+                ResultadoDaConferencia.Assinatura.CONFERIDA, r.statusDaAssinatura());
+        assertTrue("o campo aparecido na tela e appId: " + r.motivo(), r.motivo().contains("appId"));
+        assertFalse(r.temAnuncio());
+    }
+
+    @Test
+    public void pacoteAnunciadoNaLojaComNomeQueNaoEODaVersaoERecusadoPeloTransporte() throws Exception {
+        KeyPair casa = parDeChaves();
+        String plantado = "https://download.caracore.com.br/eco/caracore-eco-0.9.0.apk";
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", plantado, SHA_A, 2_048_576L, 1), ""));
+
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals(ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.CONFERIDA, r.statusDaAssinatura());
+        assertTrue("a recusa diz o nome canonico esperado, para quem publica: " + r.motivo(),
+                r.motivo().contains(URL_LOJA_1_1_0));
+        assertFalse("arquivo plantado no servidor certo nao vira endereco de download", r.temAnuncio());
+    }
+
+    @Test
+    public void espelhoAbertoComNomesQueOGatewayUsaDeVerdadeNaoMoveAResposta() throws Exception {
+        KeyPair casa = parDeChaves();
+        byte[] comEspelhoMentiroso = envelope(casa,
+                payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1),
+                "\"key_id\":\"eco-2026-11\",\"version\":\"9.9.9\",\"versionCode\":999,"
+                        + "\"downloadUrl\":\"https://exemplo.com/malicia.apk\",\"sha256\":"
+                        + "\"0000000000000000000000000000000000000000000000000000000000000000\"");
+        byte[] soOPayload = envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), "");
+        ClienteDeCanal cliente = clienteDe(casa);
+
+        sirvo(200, comEspelhoMentiroso);
+        ResultadoDaConferencia comEspelho = cliente.conferir(1);
+        cache.apagar();
+        sirvo(200, soOPayload);
+        ResultadoDaConferencia semEspelho = cliente.conferir(1);
+
+        assertEquals(comEspelho.versaoMaisRecente(), semEspelho.versaoMaisRecente());
+        assertEquals("1.1.0", comEspelho.versaoMaisRecente());
+        assertEquals(2, comEspelho.codigoDeVersao());
+        assertEquals(URL_LOJA_1_1_0, comEspelho.enderecoOficialDeDownload());
+        assertEquals(SHA_A, comEspelho.sha256Esperado());
+        assertFalse("nada de exemplo.com saiu daqui",
+                comEspelho.enderecoOficialDeDownload().contains("exemplo.com"));
+    }
+
+    // ------------------------------------------------------------------ 5. o prazo, medido no relogio
+
+    @Test
+    public void servidorQueDemoraAlmDoPrazoDeLeituraCaiComOMotivoNomeadoENaoPendura() throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
+        atrasoServidoMs = ClienteDeCanal.PRAZO_LEITURA_MS + 500L;
+
+        long antes = System.currentTimeMillis();
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+        long gastou = System.currentTimeMillis() - antes;
+        atrasoServidoMs = 0L;
+
+        assertEquals(ResultadoDaConferencia.Estado.SEM_REDE, r.estado());
+        assertTrue("a recusa nomeia o prazo estourado: " + r.motivo(),
+                r.motivo().contains("SocketTimeoutException"));
+        assertTrue("o prazo de " + ClienteDeCanal.PRAZO_LEITURA_MS + " ms tem de ser o que derruba, e nao"
+                + " a teimosia do servidor: gastou " + gastou + " ms",
+                gastou < ClienteDeCanal.PRAZO_LEITURA_MS + 3_000L);
+        assertTrue("o tempo medido sai no resultado, para a tela de suporte: " + r.tempoDeRespostaMs(),
+                r.tempoDeRespostaMs() >= 1_000L && r.tempoDeRespostaMs() <= gastou + 500L);
+        assertFalse("um corpo que nunca chegou nao vira anuncio", r.temAnuncio());
+    }
+
+    // ------------------------------------------------------------------ 6. o pedido que sai da maquina
+
+    @Test
+    public void pedidoQueSaiNaoCarregaNadaDoAparelhoNemDaLoja() throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
+
+        clienteDe(casa).conferir(1);
+
+        assertEquals("GET", ultimoMetodo);
+        assertEquals("/latest.json", ultimoCaminho);
+        assertNull("consulta no endereco seria o veiculo de um identificador viajando sem ninguem querer",
+                ultimaConsulta);
+        assertNotNull(ultimosCabecalhos);
+        assertEquals(ClienteDeCanal.PEDIDO_USER_AGENT, ultimosCabecalhos.getFirst("User-Agent"));
+        assertEquals("application/json", ultimosCabecalhos.getFirst("Accept"));
+        assertNull("o canal nao precisa saber quem liga: nada de Cookie",
+                ultimosCabecalhos.getFirst("Cookie"));
+        assertNull(ultimosCabecalhos.getFirst("Authorization"));
+        String nomeDeQuemUsa = System.getProperty("user.name", "").toLowerCase(Locale.ROOT);
+        for (Map.Entry<String, List<String>> campo : ultimosCabecalhos.entrySet()) {
+            for (String valor : campo.getValue()) {
+                String baixo = valor.toLowerCase(Locale.ROOT);
+                assertFalse("cabecalho com a maquina que compila: " + valor,
+                        baixo.contains("java") || baixo.contains("jdk") || baixo.contains("hotspot")
+                                || baixo.contains("windows"));
+                if (nomeDeQuemUsa.length() > 2) {
+                    assertFalse("cabecalho com o nome de quem esta na frente do computador",
+                            baixo.contains(nomeDeQuemUsa));
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 7. a guarda de origem
+
+    @Test
+    public void enderecoForaDaGuardaDeOrigemRecusaAntesDeAbrirSoquete() {
+        VerificadorDeCanal verificador = new VerificadorDeCanal(parDeChaves().getPublic());
+        CacheDoCanal pasta = new CacheDoCanal(pastaCache);
+
+        recusaEndereco(verificador, pasta, "http://exemplo.com/latest.json");
+        recusaEndereco(verificador, pasta, "http://api.caracore.com.br/releases/eco/latest.json");
+        recusaEndereco(verificador, pasta, "https://api.caracore.com.br/releases/eco/latest.json?a=1");
+        recusaEndereco(verificador, pasta, "https://api.caracore.com.br/releases/eco/latest.json#x");
+        recusaEndereco(verificador, pasta, "https://casa:senha@api.caracore.com.br/latest.json");
+        recusaEndereco(verificador, pasta, "ftp://127.0.0.1/latest.json");
+        recusaEndereco(verificador, pasta, "latest.json");
+        recusaEndereco(verificador, pasta, "");
+        recusaEndereco(verificador, pasta, null);
+
+        new ClienteDeCanal("http://127.0.0.1:9/latest.json", verificador, pasta);
+        new ClienteDeCanal("http://localhost:9/latest.json", verificador, pasta);
+        new ClienteDeCanal("https://api.caracore.com.br/releases/eco/latest.json", verificador, pasta);
+    }
+
+    @Test
+    public void clienteDoAppRecusaNomeandoAChaveEnquantoNaoHaChaveEmbutida() {
+        try {
+            ClienteDeCanal cliente = ClienteDeCanal.doApp(pastaCache);
+            fail("sem chave embutida nao existe cliente: " + cliente.endereco());
+        } catch (RecusaCanal e) {
+            assertTrue("a recusa diz o que falta e de quem e: " + e.getMessage(),
+                    e.getMessage().contains("chave publica"));
+            assertFalse("sem chave nao se abre soquete nenhum, nem para gastar dados da loja",
+                    cache.haResposta());
+        }
+    }
+
+    @Test
+    public void dependenciaNulaRecusaComNomeEONaoComPonteiroVazio() {
+        try {
+            new ClienteDeCanal(endereco, null, new CacheDoCanal(pastaCache));
+            fail("montar cliente sem verificador tem de recusar");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("verificador"));
+        }
+        try {
+            new ClienteDeCanal(endereco, new VerificadorDeCanal(parDeChaves().getPublic()), null);
+            fail("montar cliente sem cache tem de recusar");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("cache"));
+        }
+    }
+
+    // ------------------------------------------------------------------ ferramentas da cartilha
+
+    private void sirvo(int status, byte[] corpo) {
+        statusServido = status;
+        corpoServido = corpo;
+        atrasoServidoMs = 0L;
+    }
+
+    private ClienteDeCanal clienteDe(KeyPair par) {
+        return new ClienteDeCanal(endereco, new VerificadorDeCanal(par.getPublic()), cache);
+    }
+
+    /** Par descartavel do caso. O que importa e a relacao chave-que-assina x chave-do-verificador. */
+    private KeyPair parDeChaves() {
+        try {
+            return KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        } catch (Exception e) {
+            fail("esta JVM nao fala Ed25519: " + e);
+            return null;
+        }
+    }
+
+    private void recusaEndereco(VerificadorDeCanal verificador, CacheDoCanal pasta, String endereco) {
+        try {
+            new ClienteDeCanal(endereco, verificador, pasta);
+            fail("o endereco passou sem guarda: " + endereco);
+        } catch (RecusaCanal e) {
+            assertTrue("a recusa de endereco nomeia a guarda: " + e.getMessage(),
+                    e.getMessage().contains("endereco do manifesto"));
+        }
+    }
+
+    /** O endereco canonico da loja para a versao que o anuncio traz, montado por quem e dono dele. */
+    private static String urlLoja(String versionName) {
+        return FichaDaLoja.urlOficial(versionName);
+    }
+
+    private static byte[] payloadEco(int versionCode, String versionName, String apkUrl, String sha256,
+            long sizeBytes, int minVersionCode) {
+        StringBuilder sb = new StringBuilder(512);
+        sb.append('{');
+        sb.append("\"appId\":\"eco\",");
+        sb.append("\"channel\":\"stable\",");
+        sb.append("\"versionCode\":").append(versionCode).append(',');
+        sb.append("\"versionName\":\"").append(versionName).append("\",");
+        sb.append("\"apkUrl\":\"").append(apkUrl).append("\",");
+        sb.append("\"sha256\":\"").append(sha256).append("\",");
+        sb.append("\"sizeBytes\":").append(sizeBytes).append(',');
+        sb.append("\"publishedAt\":\"").append(PUBLICADO_EM).append("\",");
+        sb.append("\"minVersionCode\":").append(minVersionCode);
+        sb.append('}');
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** O envelope do gateway: payload e assinatura em base64, e um espelho aberto opcional. */
+    private static byte[] envelope(KeyPair par, byte[] payload, String espelhoAberto) {
+        try {
+            Signature assinatura = Signature.getInstance("Ed25519");
+            assinatura.initSign(par.getPrivate());
+            assinatura.update(payload);
+            StringBuilder sb = new StringBuilder(2048);
+            sb.append("{\"payload\":\"").append(base64(payload))
+                    .append("\",\"signature\":\"").append(base64(assinatura.sign())).append('"');
+            if (espelhoAberto.length() > 0) {
+                sb.append(',').append(espelhoAberto);
+            }
+            sb.append('}');
+            return sb.toString().getBytes(StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            fail("nao deu para montar o envelope de teste: " + e);
+            return null;
+        }
+    }
+
+    private static String base64(byte[] dados) {
+        return Base64.getEncoder().encodeToString(dados);
+    }
+
+    private void escreveNoCache(byte[] corpo) throws IOException {
+        OutputStream saida = new FileOutputStream(cache.arquivo());
+        try {
+            saida.write(corpo);
+        } finally {
+            saida.close();
+        }
+    }
+
+    private static void apagarRecursivo(File origem) {
+        if (origem == null || !origem.exists()) {
+            return;
+        }
+        File[] filhos = origem.listFiles();
+        if (filhos != null) {
+            for (int i = 0; i < filhos.length; i++) {
+                apagarRecursivo(filhos[i]);
+            }
+        }
+        origem.delete();
+    }
+}

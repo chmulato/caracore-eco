@@ -102,6 +102,31 @@ public class ResilienciaVarreduraTest {
         assertEquals(0L, meio.intervaloMinimoDaPlataformaMs());
     }
 
+    @Test
+    public void segundoPlanoNoAndroid80E81DaNumeroPorApp() {
+        // A pagina das API 26 e 27 publica um numero so, e ele e POR APP: 1 varredura a cada
+        // 30 minutos para cada app em segundo plano. Do Android 9 para frente o mesmo 1 por
+        // 30 minutos vira a conta SOMADA entre todos os apps do aparelho. Sao dois
+        // comportamentos com o mesmo numero, e a diferenca morava so no texto do motivo:
+        // sem este caso, alguem refazendo o ramo do if poderia apagar a distincao sem que
+        // nada ficasse vermelho.
+        ScanThrottleGuard.Plano oitoUm = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.WIFI, 27,
+                ScanThrottleGuard.Atividade.SEGUNDO_PLANO_SEM_SERVICO, 30_000L, false);
+        assertEquals(1, oitoUm.varredurasPorJanela);
+        assertEquals(1_800_000L, oitoUm.janelaMs);
+        assertEquals("o teto desta API e 1 varredura por 30 minutos", 1_800_000L, oitoUm.intervaloEfetivoMs);
+        assertTrue(oitoUm.motivo, oitoUm.motivo.contains("cada app em segundo plano"));
+        assertTrue("o motivo tem de dizer que o numero e por app, nao somado",
+                oitoUm.motivo.contains("estas API e por app"));
+        assertFalse("30 s pedido contra 1 por 30 minutos: a plataforma corrige o ritmo", oitoUm.aprovado);
+        assertTrue(oitoUm.gastaOrcamento);
+
+        ScanThrottleGuard.Plano seis = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.WIFI, 26,
+                ScanThrottleGuard.Atividade.SEGUNDO_PLANO_COM_SERVICO, 30_000L, false);
+        assertEquals(1, seis.varredurasPorJanela);
+        assertTrue(seis.motivo, seis.motivo.contains("estas API e por app"));
+    }
+
     // ------------------------------------------------------------------ orcamento BLE
 
     @Test
@@ -137,6 +162,26 @@ public class ResilienciaVarreduraTest {
     }
 
     @Test
+    public void bandeiraDeEscutaPassivaNaoMudaNadaEmBle() {
+        // planejar() promete no comentario que em BLE a bandeira de escuta passiva e
+        // ignorada, porque no Bluetooth nao existe colher a varredura de outro: aquilo e
+        // caminho do Wi-Fi. Promessa de comentario sem caso na cartilha e justamente o que
+        // muda de mao quando alguem reaproveita o parametro nos dois ramos.
+        ScanThrottleGuard.Plano comBandeira = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.BLE, 34,
+                ScanThrottleGuard.Atividade.PRIMEIRO_PLANO, 30_000L, true);
+        ScanThrottleGuard.Plano semBandeira = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.BLE, 34,
+                ScanThrottleGuard.Atividade.PRIMEIRO_PLANO, 30_000L, false);
+
+        assertEquals("em BLE a bandeira nao pode trocar nem o plano nem o motivo",
+                semBandeira.motivo, comBandeira.motivo);
+        assertEquals(30_000L, comBandeira.intervaloEfetivoMs);
+        assertEquals(ScanThrottleGuard.SEM_LIMITE_PUBLICADO, comBandeira.varredurasPorJanela);
+        assertEquals(0L, comBandeira.intervaloMinimoDaPlataformaMs());
+        assertTrue("a bandeira nao transfere o app para o orcamento do Wi-Fi", comBandeira.gastaOrcamento);
+        assertTrue(comBandeira.aprovado);
+    }
+
+    @Test
     public void planoRejeitaEntradaSemSentidoEmVezDeDevolverContaBonita() {
         try {
             ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.BLE, 0,
@@ -151,6 +196,33 @@ public class ResilienciaVarreduraTest {
             fail("intervalo negativo nao e cadencia, e digitacao com sinal trocado");
         } catch (IllegalArgumentException esperado) {
             assertTrue(esperado.getMessage(), esperado.getMessage().contains("negativo"));
+        }
+        // Sem radio, sem atividade, sem zona e sem plano nao ha o que conferir. Devolver
+        // uma conta bonita para entrada vazia seria o pior resultado possivel: a tela de
+        // limites mostraria um orcamento inventado para uma situacao que nao existe.
+        try {
+            ScanThrottleGuard.planejar(null, 34, ScanThrottleGuard.Atividade.PRIMEIRO_PLANO, 30_000L, false);
+            fail("radio vazio: a conta depende de saber de onde vem a amostra");
+        } catch (IllegalArgumentException esperado) {
+            assertTrue(esperado.getMessage(), esperado.getMessage().contains("radio"));
+        }
+        try {
+            ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.WIFI, 34, null, 30_000L, false);
+            fail("atividade vazia: primeiro plano e segundo plano tem orcamentos diferentes");
+        } catch (IllegalArgumentException esperado) {
+            assertTrue(esperado.getMessage(), esperado.getMessage().contains("atividade"));
+        }
+        try {
+            ScanThrottleGuard.intervaloMaximoDeChegada(null);
+            fail("zona vazia: o teto de chegada e uma conta sobre as janelas daquela zona");
+        } catch (IllegalArgumentException esperado) {
+            assertTrue(esperado.getMessage(), esperado.getMessage().contains("zona"));
+        }
+        try {
+            ScanThrottleGuard.conflitoDeJanela(ZonaConfig.padraoSalao("SALAO", "Salao"), null);
+            fail("plano vazio: sem o intervalo que o radio entrega nao ha conflito com o que conferir");
+        } catch (IllegalArgumentException esperado) {
+            assertTrue(esperado.getMessage(), esperado.getMessage().contains("plano"));
         }
     }
 
