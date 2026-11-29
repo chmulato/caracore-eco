@@ -128,8 +128,12 @@ public final class MotorResidencia {
      * `id_local` e unico no DDL e e o que o operador ve na tela. Um reinicio
      * com tabela cheia comecando em S1 ia esbarrar na primeira entrada do
      * turno e perder a escrita.
+     *
+     * Publico porque a recomposicao tem de chamar com toda visita do arquivo, nao
+     * so com as que voltam para a memoria: uma fechada fora da janela de emenda nao
+     * e adotada, mas o numero dela continua queimado.
      */
-    private void registrarIdVisto(String idLocal) {
+    public void registrarIdVisto(String idLocal) {
         long digito = 0L;
         for (int i = 0; i < idLocal.length(); i++) {
             char c = idLocal.charAt(i);
@@ -366,6 +370,11 @@ public final class MotorResidencia {
                 && t.instanteFato() - fechadaRecente.saidaEm() <= politica.toleranciaEmendaMs()) {
             fechadasRecentesPorTag.remove(tag);
             fechadaRecente.reabrirParaEmenda(t.instanteFato());
+            // A saida retractada ja fechou o termo da area com fim gravado, entao a
+            // reafirmacao abre um termo novo. Sem esta linha os segundos observados
+            // depois da emenda ficam sem termo na equacao 4.5, e a prova de ida e
+            // volta chama isso de presenca observada sem termo de zona.
+            fechadaRecente.mudarParaZona(zona.codigo(), zona.rotulo(), t.instanteFato());
             abertasPorTag.put(tag, fechadaRecente);
             historico.remove(fechadaRecente);
             contadorEmendas++;

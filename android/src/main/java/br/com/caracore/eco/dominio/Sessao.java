@@ -36,6 +36,7 @@ public final class Sessao {
     private final List<SegmentoResidencia> segmentos = new ArrayList<SegmentoResidencia>();
     private long ultimoAvistamentoEm;
     private long tempoCegoMs;
+    private long tempoEmendaCegoMs;
     private long inicioCegoEm = SEM_INSTANTE;
     private int contadorEmendas;
     private String observacao;
@@ -79,11 +80,30 @@ public final class Sessao {
         if (estado != EstadoSessao.FECHADA) {
             throw new IllegalStateException("so emenda sessao fechada, estava " + estado);
         }
+        long saidaRetractada = this.saidaEm;
         this.saidaEm = SEM_INSTANTE;
         this.confiancaSaida = null;
         this.motivoSaida = "emendada: a tag voltou antes de fechar a janela de reentrada";
         this.estado = EstadoSessao.EM_CURSO;
         this.contadorEmendas++;
+        contarBuracoDeEmenda(saidaRetractada, agora);
+    }
+
+    /**
+     * Regua do buraco de emenda, escrita uma vez so para que o caminho ao vivo e o
+     * replay do arquivo cheguem ao mesmo numero. Reabrir a visita nao faz existir o
+     * tempo entre a saida retractada e a reafirmacao: nenhum sinal afirmou presenca
+     * na area nesse trecho, entao ele e cego. Fica marcado a parte porque a maquina
+     * mudou de ideia ali, e e isso que a tela de sintonia precisa poder dizer.
+     * Procedencia continua sendo `contadorEmendas`; esta conta nao cria nem apaga
+     * termo de zona -- termo novo comeca no reavistamento.
+     */
+    public void contarBuracoDeEmenda(long saidaRetractada, long reafirmacao) {
+        if (saidaRetractada < 0L || reafirmacao <= saidaRetractada) {
+            return;
+        }
+        tempoCegoMs += reafirmacao - saidaRetractada;
+        tempoEmendaCegoMs += reafirmacao - saidaRetractada;
     }
 
     /**
@@ -111,6 +131,20 @@ public final class Sessao {
         }
         estado = EstadoSessao.EM_CURSO;
         encerrarCegoEm(agora);
+    }
+
+    /**
+     * A saida que o proprio radio registrou tambem encerra a espera cega: foi
+     * assim ao vivo, onde `fechar()` fecha o buraco antes de a emenda reabrir a
+     * conta. Aqui so se move a conta do cego -- estado, saida e confianca
+     * continuam sendo de `fechar()`. Sem este passo, a recomposicao de uma visita
+     * emendada cobra como buraco de sinal o tempo que a maquina ja passou como
+     * ausencia, e a coluna gravada nunca bate com o replay.
+     */
+    public void encerrarCegoNaSaidaRegistrada(long instante) {
+        if (estado.estaAberta()) {
+            encerrarCegoEm(instante);
+        }
     }
 
     /** O operador mandou esquecer: fica no banco, fora da media. */
@@ -284,6 +318,11 @@ public final class Sessao {
 
     public long tempoCegoMs() {
         return tempoCegoMs;
+    }
+
+    /** Dos segundos cegos, quantos vieram de uma saida que a emenda retractou. */
+    public long tempoEmendaCegoMs() {
+        return tempoEmendaCegoMs;
     }
 
     public int contadorEmendas() {

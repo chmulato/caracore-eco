@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.security.Signature;
-import java.util.Base64;
 import java.util.Map;
 
 /**
@@ -137,13 +136,17 @@ public final class VerificadorDeCanal {
         return ((String) valor).trim();
     }
 
-    /** Base64 rigoroso: caractere fora do alfabeto, ou resto no fim, e recusa. */
+    /**
+     * Base64 rigoroso: caractere fora do alfabeto, ou resto no fim, e recusa. A
+     * leitura e do {@link DescodificadorBase64} desta casa, nao do
+     * {@code java.util.Base64}, que so existe da API 26 para cima.
+     */
     private static byte[] base64(String valor, String campo) {
         if (valor.length() == 0) {
             throw new RecusaCanal("campo vazio no envelope", campo);
         }
         try {
-            return Base64.getDecoder().decode(valor);
+            return DescodificadorBase64.decodificar(valor);
         } catch (IllegalArgumentException e) {
             throw new RecusaCanal("campo do envelope nao e base64", campo);
         }

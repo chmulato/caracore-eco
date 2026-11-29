@@ -1,0 +1,57 @@
+CaraCore Eco - impressao digital do certificado de release
+================================================================
+
+Pacote: caracore-eco-1.0.0.apk (225.956 bytes)
+Medido em: 29/11/2026, na pasta dist/, no pacote que o SHA256SUMS.txt desta
+pasta soma. Este arquivo e a publicacao da chave, nao um recado solto: a
+conferencia que a pagina do produto promete e o par SHA-256 + impressao.
+
+Comando que gerou os numeros (build-tools 36.1.0, a ferramenta nao esta no PATH):
+
+  "%LOCALAPPDATA%\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs caracore-eco-1.0.0.apk
+
+Saida, integral:
+
+  Signer #1 certificate DN: CN=Christian Vladimir Uhdre Mulato, OU=Cara Core Informatica, O=Cara Core Informatica, L=Campo Largo, ST=PR, C=BR
+  Signer #1 certificate SHA-256 digest: 5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+  Signer #1 certificate SHA-1 digest: 8b79e187e4a0a48af45374b152e47a3251f35c57
+  Signer #1 certificate MD5 digest: 3144df35dafe22d038b495c3823b9f3c
+
+Verificacao de esquema no mesmo pacote (apksigner verify -v):
+
+  Verifies
+  v1 (JAR signing): false
+  v2 (APK Signature Scheme v2): true
+  v3 / v3.1 / v4: false
+  Number of signers: 1
+
+O par de numeros que a equipe de eventos confere:
+
+  SHA-256 do pacote  a81589fe94c51f16f8c681bd84fb09cf0943d30a731ae3af65f402471183e650
+                     (mesmos 64 caracteres da linha de SHA256SUMS.txt)
+  SHA-256 da chave   5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+
+Certificado (lido no certificado publico correspondente, openssl x509):
+
+  subject/issuer: C=BR, ST=PR, L=Campo Largo, O=Cara Core Informatica,
+                  OU=Cara Core Informatica, CN=Christian Vladimir Uhdre Mulato  (autoassinado)
+  serial:         81AD25974C38FB0B
+  validade:       29/11/2026 -> 16/04/2054
+  algoritmo:      SHA386withRSA, RSA 2048
+  alias:          caracore-eco
+
+Por que esta chave e definitiva
+
+  O Android recusa instalar por cima um pacote assinado com chave diferente.
+  Quem instalar o Eco 1.0.0 assinado por esta chave so recebe atualizacao futura
+  se a mesma chave assinar. Trocar a chave depois obriga desinstalar o app e
+  perder os dados locais do aparelho (o banco do Eco e local-first). Por isso a
+  keystore fica em custodia do dono, fora deste repositorio, e nenhuma chave
+  privada, keystore ou senha existe neste arquivo ou em qualquer pasta do repo:
+  aqui so ha a impressao publica do certificado.
+
+  Regra da casa (BUILD.md, secao 6): mudanca de chave e avisada aqui e na pagina
+  do produto antes de qualquer pacote assinado com a nova.
+
+Se qualquer um dos dois numeros diferir do que foi publicado: nao instalar,
+apagar o arquivo e avisar o suporte (suporte@caracore.com.br).

@@ -1,0 +1,87 @@
+// Projeto do aplicativo Android do CaraCore Eco.
+//
+// Numeros desta casca, e de onde eles vem (medidos nesta maquina em
+// 29/11/2026, nao escolhidos de cabeca):
+//
+// - `compileSdk 35` e `minSdk 24`: sao os valores ja escritos na trilha de
+//   empacotamento do documento de alinhamento (docs/00, item 6 da lista de
+//   proximos passos). O SDK instalado tem as plataformas android-27, -33, -35
+//   e -36; usar -36 exigiria AGP 8.9+, e a maquina tem o 8.7.3 em cache.
+// - `minSdk 24` NAO decide a D-1 (docs/01 secao 8), sobre Ed25519 nativo.
+//   O Base64 do JDK (API 26) nao e mais chamado no app: o pacote usa o
+//   DescodificadorBase64 da casa. Mesmo assim, nenhum aparelho API 24/25 foi
+//   medido, entao a compatibilidade do canal em aparelho antigo segue sem prova.
+// - Java 8 no codigo: os cinco instrumentos de bancada compilam o dominio com
+//   `javac --release 8`, entao o app compila no mesmo nivel para que a
+//   mesma fonte passe nos dois lugares.
+// - O aplicativo nao depende de AndroidX; JUnit e dependencia apenas de teste.
+// - A assinatura de release so e configurada com -PecoAssinarRelease=true.
+
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+def assinarRelease = providers.gradleProperty('ecoAssinarRelease').orNull == 'true'
+def propriedadesAssinatura = new Properties()
+if (assinarRelease) {
+    def arquivo = file('keystore.properties')
+    if (!arquivo.isFile()) {
+        throw new GradleException('A assinatura de release exige android/keystore.properties')
+    }
+    arquivo.withInputStream { propriedadesAssinatura.load(it) }
+    ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each { campo ->
+        if (!propriedadesAssinatura.getProperty(campo)?.trim()) {
+            throw new GradleException("Falta o campo de assinatura: ${campo}")
+        }
+    }
+}
+
+android {
+    namespace 'br.com.caracore.eco'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'br.com.caracore.eco'
+        minSdk 24
+        targetSdk 35
+        // Primeira versao; aumentar o codigo inteiro a cada pacote posterior.
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        if (assinarRelease) {
+            release {
+                storeFile file(propriedadesAssinatura.getProperty('storeFile'))
+                storePassword propriedadesAssinatura.getProperty('storePassword')
+                keyAlias propriedadesAssinatura.getProperty('keyAlias')
+                keyPassword propriedadesAssinatura.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            if (assinarRelease) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    lint {
+        abortOnError true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

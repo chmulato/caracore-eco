@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Texto visivel da casca (onda do Gradle, 29/11/2026).
+
+    So os dois nomes que o manifesto aponta. Os rotulos dos botoes e as dicas de
+    campo moram em Java, na {@code TelaOperacaoLocal}, porque os portoes de
+    bancada compilam `aparelho/` com `javac` contra o `android.jar` - e nesse
+    classpath o `R` gerado pelo AAPT nao existe. O cabecalho da classe explica a
+    troca e aponta a onda 5, onde layout, cores (V-17 a V-24 em docs/00) e a copy
+    revisada da loja chegam juntos.
+
+    Tudo em ASCII, igual ao resto do codigo versionado desta casa: etiqueta com
+    acento pertence a copy da onda 5.
+
+    A linha da marca NAO esta aqui de proposito: `MarcaCaraCore.assinatura()` e a
+    dona da frase, e o rodape e escrito por `FaixaDeAviso.aplicarMarca`.
+-->
+<resources>
+    <string name="nome_do_app">CaraCore Eco</string>
+    <string name="nome_da_tela">Operacao local</string>
+</resources>

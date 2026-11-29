@@ -1,0 +1,35 @@
+// Cabeca do projeto Android do CaraCore Eco.
+//
+// O modulo e a propria pasta `android/`: as fontes ja moravam em
+// `android/src/main/java/br/com/caracore/eco/` desde a onda do dominio, e
+// criar um submodulo `app/` significaria mover 30+ arquivos e quebrar os
+// caminhos que os cinco instrumentos de `ferramentas/` usam hoje. Entao nao
+// ha `include ':app'` aqui -- o projeto raiz e o aplicativo.
+//
+// Os repositorios ficam no `pluginManagement` (e nao no `build.gradle`) para
+// que o plugin do AGP seja resolvido antes de qualquer outro endereco. Os
+// tres juntos sao o padrao do proprio `gradle init`; o `google()` e o que
+// traz o `com.android.application`, que nao existe no portal do Gradle.
+
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+// Os mesmos enderecos, agora para as dependencias do modulo. Sem este bloco o
+// build configura, compila o Java e morre em `processDebugResources` com
+// "no repositories are defined": quem pede o `aapt2` ao Gradle e o proprio AGP,
+// e ele procura no repositorio do projeto, nao no do plugin. Medido nesta
+// maquina em 29/11/2026; o artefato `com.android.tools.build:aapt2:8.7.3-12006047`
+// ja estava em cache, entao nada desceu da rede.
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'caracore-eco'

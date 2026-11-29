@@ -5,7 +5,6 @@ import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.X509EncodedKeySpec;
-import java.util.Base64;
 
 /**
  * A chave publica do canal, embutida no aplicativo.
@@ -61,7 +60,11 @@ public final class ChaveDoCanal {
         return deBase64(CHAVE_PUBLICA_BASE64);
     }
 
-    /** Le uma chave publica Ed25519 em base64 (aceita as cercas de PEM). */
+    /**
+     * Le uma chave publica Ed25519 em base64 (aceita as cercas de PEM). O texto e
+     * lido pelo {@link DescodificadorBase64} desta casa: o {@code java.util.Base64}
+     * so existe da API 26 para cima, e o pacote instala do 24 para cima.
+     */
     public static PublicKey deBase64(String chave) {
         String limpo = normalizar(chave);
         if (limpo.length() == 0) {
@@ -69,7 +72,7 @@ public final class ChaveDoCanal {
         }
         byte[] der;
         try {
-            der = Base64.getDecoder().decode(limpo);
+            der = DescodificadorBase64.decodificar(limpo);
         } catch (IllegalArgumentException e) {
             throw new RecusaCanal("chave publica nao e base64", "chave");
         }

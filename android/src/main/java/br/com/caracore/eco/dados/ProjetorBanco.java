@@ -216,7 +216,13 @@ public final class ProjetorBanco implements OuvidorDoMotor {
 
     @Override
     public void sessaoRetomada(Sessao s, Transicao causa) {
-        atualizarSessao(s, rowid(s));
+        long rowid = rowid(s);
+        atualizarSessao(s, rowid);
+        // A suspensao amarra a PERDA a visita; amarrar so a saida deixava a
+        // RECUPERACAO como prova solta, e o replay nao via a hora em que o buraco
+        // de sinal acabou: cobrava o silencio ate a saida, a mais do que o radio
+        // ficou mudo.
+        vincular(causa, rowid);
     }
 
     @Override
@@ -372,11 +378,18 @@ public final class ProjetorBanco implements OuvidorDoMotor {
                 + " WHERE id = " + rowid);
     }
 
-    /** Amarra a linha de transicao que causou este efeito a sessao que ele mexeu. */
+    /**
+     * Amarra a linha de transicao que causou este efeito a sessao que ele mexeu.
+     * Os dois numeros sao diferentes e trocalos e caro: o `id` da transicao so
+     * localiza a linha, e quem vai para a coluna `sessao_id` e a visita. Escrever
+     * o id da transicao nos dois lados viola a chave estrangeira (a visita com
+     * aquele numero quase nunca existe), a remessa inteira e descartada e o
+     * UPDATE da visita que estava na mesma remessa se perde junto.
+     */
     private void vincular(Transicao causa, long rowidDeSessao) {
         Long rowid = causa == null ? null : rowidPorTransicao.remove(causa);
         if (rowid != null) {
-            escrever("UPDATE transicao SET sessao_id = " + rowid.longValue() + " WHERE id = "
+            escrever("UPDATE transicao SET sessao_id = " + rowidDeSessao + " WHERE id = "
                     + rowid.longValue());
         }
     }

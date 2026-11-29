@@ -132,6 +132,14 @@ public class MotorResidenciaBancadaTest {
         assertEquals(1, b.ouvidor.emendadas().size());
         assertEquals(1, atual.contadorEmendas());
         assertEquals(EstadoSessao.EM_CURSO, atual.estado());
+        long buraco = atual.tempoEmendaCegoMs();
+        assertTrue("a emenda cobra o trecho entre a saida retractada e a reafirmacao", buraco > 0L);
+        assertEquals("regra D6: a saida retractada (BASE+30s) e a reafirmacao (BASE+50s) deixam 20 s",
+                20_000L, buraco);
+        assertEquals("regra D6: o buraco de emenda e tempo cego, nao tempo observado", buraco,
+                atual.tempoCegoMs());
+        assertEquals("regra D6: o unico segundo fora dos termos e o buraco que a maquina declarou",
+                buraco, atual.duracaoMs(BASE + 60_000L) - atual.somaSegmentosMs(BASE + 60_000L));
     }
 
     // ------------------------------------------------------------------ F
@@ -319,6 +327,115 @@ public class MotorResidenciaBancadaTest {
         assertEquals(1, r.invalidas());
     }
 
+    // ------------------------------------------------------------------ M
+
+    @Test
+    public void duasEmendasNaMesmaVisitaSomamOsDoisBuracos() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.forte("MESA01", 0, 30_000L);
+        b.fracas("MESA01", "SALAO", 32_000L, 46_000L);
+        b.forte("MESA01", 50_000L, 60_000L);
+        b.fracas("MESA01", "SALAO", 62_000L, 76_000L);
+        b.forte("MESA01", 80_000L, 90_000L);
+        Sessao s = b.motor.sessaoDaTag("MESA01");
+        b.marcarSaidaManual("MESA01", 100_000L);
+
+        assertEquals(2, b.motor.contadorEmendas());
+        assertEquals(2, s.contadorEmendas());
+        assertEquals("buraco 1: 50s-30s, buraco 2: 80s-60s", 40_000L, s.tempoEmendaCegoMs());
+        assertEquals("as duas emendas sao o unico tempo cego desta visita", 40_000L, s.tempoCegoMs());
+        assertEquals(3, s.segmentos().size());
+        assertEquals("equacao 4.5 com duas emendas: T_res - termos = buracos",
+                s.duracaoMs(BASE + 130_000L) - 40_000L, s.somaSegmentosMs(BASE + 130_000L));
+    }
+
+    @Test
+    public void emendaVindaDeOutraAreaContinuaSendosAMesmaVisita() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        ZonaConfig varanda = ZonaConfig.padraoSalao("VARANDA", "Varanda");
+        b.motor.adicionarZona(varanda);
+        b.forte("MESA01", 0, 30_000L);
+        b.fracas("MESA01", "SALAO", 32_000L, 46_000L);
+        for (long t = 50_000L; t <= 60_000L; t += 2_000L) {
+            b.amostra("MESA01", "VARANDA", FORTE, t);
+        }
+        for (long t = 62_000L; t <= 76_000L; t += 2_000L) {
+            b.amostra("MESA01", "VARANDA", FRACO, t);
+        }
+
+        Sessao s = b.fechada("MESA01");
+        assertNotNull(s);
+        assertEquals("a maquina emenda por tag, nao por zona: a varanda emenda o salao", 1,
+                s.contadorEmendas());
+        assertEquals(20_000L, s.tempoEmendaCegoMs());
+        assertEquals(20_000L, s.tempoCegoMs());
+        assertEquals("VARANDA", s.segmentos().get(1).codigoZona());
+        assertEquals(BASE + 60_000L, s.saidaEm());
+        assertEquals("equacao 4.5 fechada na outra area", 20_000L,
+                s.duracaoMs(BASE + 200_000L) - s.somaSegmentosMs(BASE + 200_000L));
+    }
+
+    @Test
+    public void reafirmacaoComAVisitaAbertaContaEmendaMasNaoCobraBuraco() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.motor.adicionarZona(ZonaConfig.padraoSalao("VARANDA", "Varanda"));
+        b.forte("MESA01", 0, 30_000L);
+        for (long t = 32_000L; t <= 42_000L; t += 2_000L) {
+            b.amostra("MESA01", "VARANDA", FORTE, t);
+        }
+        Sessao s = b.motor.sessaoDaTag("MESA01");
+        b.marcarSaidaManual("MESA01", 60_000L);
+
+        assertEquals("a segunda afirmacao e contada como emenda", 1, s.contadorEmendas());
+        assertEquals("mas nao houve saida entre as duas, entao nao ha buraco", 0L,
+                s.tempoEmendaCegoMs());
+        assertEquals(0L, s.tempoCegoMs());
+        assertEquals("e o termo da area aberta continua sendo o mesmo", 1, s.segmentos().size());
+        assertEquals("equacao 4.5 fecha sem sobra", s.duracaoMs(BASE + 60_000L),
+                s.somaSegmentosMs(BASE + 60_000L));
+    }
+
+    @Test
+    public void buracoDeEmendaMisturadoComPerdaRealNaoSomaDuasVezes() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.forte("MESA01", 0, 20_000L);
+        b.silencioAte(70_000L);
+        b.forte("MESA01", 78_000L, 90_000L);
+        b.fracas("MESA01", "SALAO", 92_000L, 106_000L);
+        b.forte("MESA01", 110_000L, 120_000L);
+        Sessao s = b.motor.sessaoDaTag("MESA01");
+        b.marcarSaidaManual("MESA01", 130_000L);
+
+        assertEquals("a saida retractada e a reafirmacao deixam 20 s", 20_000L, s.tempoEmendaCegoMs());
+        assertEquals("o buraco de sinal comeca no ultimo avistamento (20 s), nao na decisao (65 s)",
+                78_000L, s.tempoCegoMs());
+        assertTrue("o buraco de emenda mora dentro do cego, sem se somar a ele duas vezes",
+                s.tempoEmendaCegoMs() < s.tempoCegoMs());
+        assertEquals(1, s.contadorEmendas());
+        assertEquals(2, s.segmentos().size());
+        assertEquals("equacao 4.5: a perda fica dentro do termo, so a emenda fica de fora",
+                s.duracaoMs(BASE + 130_000L) - s.tempoEmendaCegoMs(),
+                s.somaSegmentosMs(BASE + 130_000L));
+        assertEquals(20_000L + 58_000L, s.duracaoMs(BASE + 130_000L) - s.duracaoObservadaMs(BASE
+                + 130_000L));
+        assertTrue(s.estaSuspeita(BASE + 130_000L));
+    }
+
+    @Test
+    public void relogioViradoParaTrasNaoCobraBuracoNegativo() {
+        Sessao s = new Sessao("SINV", "MESA01", "SALAO", UnidadeSessao.MESA, "01", 10_000L,
+                Confianca.ESTREITA, "visita para a borda do relogio");
+        s.contarBuracoDeEmenda(-1L, 50_000L);
+        s.contarBuracoDeEmenda(40_000L, 40_000L);
+        s.contarBuracoDeEmenda(50_000L, 40_000L);
+        assertEquals("saida inexistente, saida igual e relogio para tras nao abrem buraco", 0L,
+                s.tempoEmendaCegoMs());
+        assertEquals(0L, s.tempoCegoMs());
+        s.contarBuracoDeEmenda(40_000L, 44_500L);
+        assertEquals(4_500L, s.tempoEmendaCegoMs());
+        assertEquals(4_500L, s.tempoCegoMs());
+    }
+
     // ------------------------------------------------------------------ mundo do teste
 
     private static final class Bancada {
@@ -354,6 +471,12 @@ public class MotorResidenciaBancadaTest {
         void forte(String tag, long desdeDelta, long ateDelta) {
             for (long t = desdeDelta; t <= ateDelta; t += passoMs) {
                 amostra(tag, area.codigo(), FORTE, t);
+            }
+        }
+
+        void fracas(String tag, String zona, long desdeDelta, long ateDelta) {
+            for (long t = desdeDelta; t <= ateDelta; t += passoMs) {
+                amostra(tag, zona, FRACO, t);
             }
         }
 

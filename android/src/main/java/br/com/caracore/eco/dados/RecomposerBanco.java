@@ -134,6 +134,14 @@ public final class RecomposerBanco {
             // como candidata a emenda, igual ao caminho do motor ao vivo.
             motor.reAdotar(acervo.fechadasRecentes.get(i), agora);
         }
+        // Fechada fora da janela de emenda nao volta para a memoria, mas o numero
+        // dela continua queimado no arquivo. Reemitir um numero ja usado estoura o
+        // UNIQUE de `sessao.id_local` e a remessa inteira cai: na loja, a visita nova
+        // do turno simplesmente nao aparece no relatorio.
+        List<Executor.Fila> idsDoArquivo = exec.consultar("SELECT id_local FROM sessao ORDER BY id");
+        for (int i = 0; i < idsDoArquivo.size(); i++) {
+            motor.registrarIdVisto(idsDoArquivo.get(i).texto(0));
+        }
         return motor;
     }
 
@@ -229,7 +237,7 @@ public final class RecomposerBanco {
 
     /**
      * O fuso com que a casa gravou os fatos. Se a chave nao existe, o aparelho
-     * que esta lendo opina: e a limitacao declarada em Decisao 4, nao um
+     * que esta lendo opina: e a limitacao declarada na decisao 4 do `EsquemaBanco`, nao um
      * comportamento escondido.
      */
     public TimeZone fusoDeInstalacao(Map<String, String> config) {
@@ -372,14 +380,24 @@ public final class RecomposerBanco {
         return s;
     }
 
-    /** Trechos da equacao 4.5, na ordem em que comecaram. O ultimo volta aberto se a visita nao fechou. */
+    /**
+     * Trechos da equacao 4.5, na ordem em que comecaram. O ultimo volta aberto se a
+     * visita nao fechou. O fim volta tambem: ele e fato gravado, nao conta derivada,
+     * porque uma emenda abre um termo novo da mesma zona depois de um fim ja escrito.
+     * Fechar so no fim da visita juntaria os dois em um termo so e a soma dos termos
+     * passaria a discordar da linha.
+     */
     private void replayTrechos(Sessao s, long rowid, long horizonte) {
-        List<Executor.Fila> linhas = exec.consultar("SELECT codigo_zona, rotulo_zona, inicio_em"
+        List<Executor.Fila> linhas = exec.consultar("SELECT codigo_zona, rotulo_zona, inicio_em, fim_em"
                 + " FROM segmento WHERE sessao_id = " + rowid + " AND inicio_em <= " + horizonte
                 + " ORDER BY inicio_em, id");
         for (int i = 0; i < linhas.size(); i++) {
             Executor.Fila l = linhas.get(i);
             s.mudarParaZona(l.texto(0), l.texto(1), l.longo(2));
+            Long fim = l.longoOpcional(3);
+            if (fim != null && fim.longValue() <= horizonte) {
+                s.fecharSegmentoAtualEm(fim.longValue());
+            }
         }
     }
 
@@ -388,19 +406,48 @@ public final class RecomposerBanco {
      * gravados. O tempo cego sai da mesma formula que usou ao vivo, e e por isso
      * que a prova consegue acusar uma coluna de contagem que nao bate com os
      * fatos que ela resume.
+     *
+     * A saida entra no replay por lealdade ao que o dominio fez: `fechar()` encerrou
+     * a espera no instante da saida, e uma visita emendada tem justamente uma saida
+     * no meio da conta. Sem ela, o buraco aberto pela emenda seria cobrado duas
+     * vezes: como tempo cego e como o buraco que a tela de sintonia mostra.
+     *
+     * A entrada de uma area depois de uma saida retractada e o par que fecha o buraco,
+     * e ela passa pelo mesmo metodo do caminho ao vivo (`contarBuracoDeEmenda`), para
+     * que memoria e arquivo concordem sem que nenhum dos dois leia o numero do outro.
+     * O tipo da zona vem da configuracao gravada, nao da zona em que a visita foi
+     * encontrada: ponto reavistado nao reabre conta nenhuma, e uma visita que terminou
+     * num ponto nao deixaria de cobrar o buraco da area onde ele se abriu.
+     *
+     * A saida e consumida por etiqueta, nao por zona: ao vivo, `fechadasRecentesPorTag`
+     * e uma chave por tag, entao o cliente que sai do salao e e reavistado na varanda
+     * emenda a mesma visita e cobra o buraco do mesmo jeito. Exigir a mesma zona aqui
+     * deixava esse segundo trecho de fora, e o replay cobrava menos do que a memoria.
      */
     private void replaySilencios(Sessao s, long rowid, long entradaEm, long horizonte) {
-        List<Executor.Fila> linhas = exec.consultar("SELECT tipo, instante_fato FROM transicao"
-                + " WHERE sessao_id = " + rowid + " AND tipo IN ('PERDA','RECUPERACAO')"
+        List<Executor.Fila> linhas = exec.consultar("SELECT tipo, instante_fato,"
+                + " (SELECT z.tipo FROM zona z WHERE z.codigo = transicao.codigo_zona) FROM transicao"
+                + " WHERE sessao_id = " + rowid + " AND tipo IN ('PERDA','RECUPERACAO','SAIDA','ENTRADA')"
                 + " AND instante_fato >= " + entradaEm + " AND instante_fato <= " + horizonte
                 + " ORDER BY instante_fato, id");
+        long saidaRetractada = -1L;
         for (int i = 0; i < linhas.size(); i++) {
             Executor.Fila l = linhas.get(i);
+            String tipo = l.texto(0);
             long instante = l.longo(1);
-            if ("PERDA".equals(l.texto(0))) {
+            boolean naArea = "AREA".equals(l.texto(2));
+            if ("PERDA".equals(tipo)) {
                 s.suspenderPorPerdaDeSinal(instante);
-            } else {
+            } else if ("RECUPERACAO".equals(tipo)) {
                 s.retomar(instante);
+            } else if ("ENTRADA".equals(tipo)) {
+                if (naArea && saidaRetractada >= 0L) {
+                    s.contarBuracoDeEmenda(saidaRetractada, instante);
+                }
+                saidaRetractada = -1L;
+            } else if (naArea) {
+                s.encerrarCegoNaSaidaRegistrada(instante);
+                saidaRetractada = instante;
             }
         }
     }

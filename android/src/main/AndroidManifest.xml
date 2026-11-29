@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Manifesto da casca minima do CaraCore Eco (onda do Gradle, 29/11/2026).
+
+    Zero <uses-permission> aqui, e isso e medido, nao descuido:
+
+    - o BLE entra na onda 4 (`sensor/`), junto com o `ServicoLeitura` em
+      primeiro plano; enquanto nao ha leitor, nao ha por que pedir
+      BLUETOOTH_SCAN/CONNECT ou a localizacao que o pareamento exige;
+    - o canal de atualizacao (`atualizacao/`) existe e compila, mas a casca nao
+      o liga: sem INTERNET o app nao abre soquete nenhum, e a faixa de aviso da
+      tela fica para a onda que tem chave do canal (D-1/D-2 em docs/01);
+    - `install-self` e `REQUEST_INSTALL_PACKAGES` tambem nao: o pacote desta
+      onda nunca e distribuido.
+
+    `allowBackup=false` e escolha de dado de loja: o banco guarda permanencia de
+    pessoas por setor, e ir no backup automatico do Google nao e uma decisao que
+    o app toma sozinho. As regras finas de `dataExtractionRules`/`fullBackupContent`
+    precisam de um XML proprio e ficam para a onda 5, junto com as telas.
+
+    O icone do lancador e o mascote da casa: `@mipmap/ic_launcher` e
+    `@mipmap/ic_launcher_round`, gerados de `docs/assets/img/mascote-eco-frente.png`
+    (o mesmo PNG que o README da loja ja usa como cara do produto) nas cinco
+    densidades `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}`. O quadrado centraliza a arte em
+    tela transparente a 84% do lado. O round e um disco: fundo opaco na cor de papel da
+    casa (o mesmo `#F2EFE8` da vitrine) ate a borda do circulo, com a arte a 70,7% do lado
+    (o quadrado inscrito) por cima, para nenhum membro ser cortado.
+
+    Medido, duas vezes, para ninguem repetir o tropeco: (a) quando os dois eram o mesmo
+    arquivo quadrado, o lint abriu `IconDuplicates` e `IconLauncherShape` em cada uma das
+    cinco densidades; (b) quando o round passou a ser so a arte recortada pelo circulo, o
+    `IconDuplicates` sumiu mas o `IconLauncherShape` ficou nos cinco arquivos, com a frase
+    "Launcher icon used as round icon did not have a circular shape": sem tinta ate a borda
+    do disco, a silhueta continua sendo a do boneco, nao um circulo. O disco de papel foi
+    escolhido por contraste medido, nao por gosto: o corpo do mascote e `#104050`, e sobre
+    verde `#2E7D32`/`#0B5C3B` ficaria a 2,19:1 e 1,39:1; sobre o papel fica a 9,77:1.
+    O icone adaptativo (`mipmap-anydpi-v26`, com camada de fundo propria recortada pelo
+    lancador) nao entra aqui: a paleta formal da casa e decisao da onda 5 (docs/02,
+    secao 4.7 e V-17 a V-24).
+
+    Alternativa registrada e nao adotada: deixar sem icone, como estava ate aqui, com
+    o lancador mostrando o padrao do sistema. Isso mantinha o aviso `MissingApplicationIcon`
+    do lint aceso e dava ao lojista um boneco generico no meio dos apps da loja.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:name=".aparelho.EcoAplicacao"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/nome_do_app"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".aparelho.TelaOperacaoLocal"
+            android:exported="true"
+            android:label="@string/nome_da_tela">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".aparelho.ServicoTurnoLocal"
+            android:exported="false" />
+    </application>
+</manifest>

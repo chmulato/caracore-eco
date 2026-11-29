@@ -7,24 +7,24 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import com.sun.net.httpserver.Headers;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,10 +46,20 @@ import org.junit.Test;
  * justamente a parte em questao. Um duble responderia o que eu mandasse, e a
  * cartilha ficaria verde sem nunca ter passado por {@code HttpURLConnection}, que
  * e onde moram o prazo de conexao, o prazo de leitura, o corpo de erro e a queda
- * no meio. Entao cada caso sobe um {@link HttpServer} em 127.0.0.1 com porta
- * escolhida pelo sistema e aponta o cliente para ele. Nada aqui sai da maquina:
+ * no meio. Entao cada caso sobe um soquete de escuta em 127.0.0.1, com porta
+ * escolhida pelo sistema, e aponta o cliente para ele. Nada aqui sai da maquina:
  * nem pedido a {@code api.caracore.com.br}, nem dependencia de provedor, e por
  * isso a cartilha roda sem internet.
+ *
+ * O servidor e escrito a mao, sobre {@link ServerSocket}, e nao tirado de uma
+ * lib: {@code com.sun.net.httpserver} -- que era o que esta classe usava -- e API
+ * da JVM, nao do Android, e por isso a compilacao de testes do Gradle nao a via
+ * (11 erros em 29/11/2026). {@code java.net.ServerSocket} e {@link Socket} estao
+ * nos dois mundos, entao o mesmo arquivo compila e roda na bancada de {@code
+ * javac} e no {@code testDebugUnitTest}. O que ele sabe fazer e o minimo desta
+ * cartilha: uma linha de pedido, as linhas de cabecalho, uma resposta com codigo,
+ * {@code Content-Length} e corpo, e {@code Connection: close} para cada pedido
+ * fechar a sua conexao -- sem keep-alive nao ha estado entre casos.
  *
  * As chaves sao geradas a cada caso e descartadas no mesmo minuto. O que importa
  * para a prova e a relacao entre a chave embutida no verificador e a chave que
@@ -61,9 +71,9 @@ import org.junit.Test;
  * 28/11/2026: a classe inteira roda em 8,2 s com 23 casos, e seis desses segundos
  * sao daquele caso. Os outros 22 custam milissegundos.
  *
- * Onde isto roda: na JVM da bancada. {@code com.sun.net.httpserver} e API da
- * maquina que compila, nao do Android, entao quando o projeto Gradle nascer esta
- * classe pertence aos testes de unidade da JVM, e nao aos de aparelho.
+ * Onde isto roda: na JVM. E teste de unidade, nao de aparelho -- o que inclui o
+ * {@code testDebugUnitTest} do Gradle, que executa estas classes no Java da
+ * maquina, sem Android no caminho.
  */
 public class ClienteDeCanalTest {
 
@@ -78,7 +88,10 @@ public class ClienteDeCanalTest {
 
     private static final String PUBLICADO_EM = "2026-11-28T14:00:00Z";
 
-    private HttpServer servidor;
+    private static final String PULOS = "\r\n";
+
+    private ServerSocket escuta;
+    private volatile boolean escutaViva;
     private File pastaCache;
     private String endereco;
     private CacheDoCanal cache;
@@ -86,7 +99,7 @@ public class ClienteDeCanalTest {
     private volatile int statusServido = 200;
     private volatile byte[] corpoServido = "{}".getBytes(StandardCharsets.UTF_8);
     private volatile long atrasoServidoMs = 0L;
-    private volatile Headers ultimosCabecalhos;
+    private volatile Map<String, List<String>> ultimosCabecalhos;
     private volatile String ultimoCaminho;
     private volatile String ultimaConsulta;
     private volatile String ultimoMetodo;
@@ -96,48 +109,141 @@ public class ClienteDeCanalTest {
     @Before
     public void sobeServidorLocalEpreparaPasta() throws IOException {
         pastaCache = Files.createTempDirectory("eco-canal-cache").toFile();
-        servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        servidor.createContext("/latest.json", new HttpHandler() {
+        escuta = new ServerSocket();
+        escuta.bind(new InetSocketAddress("127.0.0.1", 0), 16);
+        escutaViva = true;
+        Thread fio = new Thread(new Runnable() {
             @Override
-            public void handle(HttpExchange troca) throws IOException {
-                try {
-                    ultimoMetodo = troca.getRequestMethod();
-                    URI pedido = troca.getRequestURI();
-                    ultimoCaminho = pedido.getPath();
-                    ultimaConsulta = pedido.getRawQuery();
-                    ultimosCabecalhos = new Headers();
-                    ultimosCabecalhos.putAll(troca.getRequestHeaders());
-                    if (atrasoServidoMs > 0L) {
-                        Thread.sleep(atrasoServidoMs);
-                    }
-                    byte[] corpo = corpoServido;
-                    if (corpo.length == 0) {
-                        troca.sendResponseHeaders(statusServido, 0);
-                    } else {
-                        troca.sendResponseHeaders(statusServido, corpo.length);
-                        OutputStream saida = troca.getResponseBody();
-                        saida.write(corpo);
-                        saida.close();
-                    }
-                } catch (Exception ignora) {
-                    // o cliente foi embora antes (prazo estourado): aqui isso e o esperado
-                } finally {
-                    troca.close();
-                }
+            public void run() {
+                atendeAEscuta();
             }
-        });
-        servidor.start();
-        endereco = "http://127.0.0.1:" + servidor.getAddress().getPort() + "/latest.json";
+        }, "eco-canal-bancada");
+        fio.setDaemon(true);
+        fio.start();
+        endereco = "http://127.0.0.1:" + escuta.getLocalPort() + "/latest.json";
         cache = new CacheDoCanal(pastaCache);
     }
 
     @After
     public void derrubaServidorEJogaPastaFora() throws IOException {
         atrasoServidoMs = 0L;
-        if (servidor != null) {
-            servidor.stop(0);
-        }
+        derrubaAEscuta();
         apagarRecursivo(pastaCache);
+    }
+
+    /** Aceita conexoes ate a escuta fechar; um pedido por conexao, sem estado entre eles. */
+    private void atendeAEscuta() {
+        while (escutaViva) {
+            Socket soquete = null;
+            try {
+                soquete = escuta.accept();
+                atendeUm(soquete);
+            } catch (IOException ignora) {
+                // a escuta fechou no meio de um caso, ou o cliente foi embora antes
+                // de ler a resposta (o caso de prazo estourado): aqui isso e o esperado.
+            } finally {
+                try {
+                    if (soquete != null) {
+                        soquete.close();
+                    }
+                } catch (IOException ignora) {
+                    // ja era.
+                }
+            }
+        }
+    }
+
+    private void atendeUm(Socket soquete) throws IOException {
+        soquete.setSoTimeout(8_000);
+        InputStream entrada = soquete.getInputStream();
+        String linha = leLinha(entrada);
+        if (linha == null) {
+            return;
+        }
+        String[] pedido = linha.split(" ");
+        if (pedido.length < 2) {
+            return;
+        }
+        ultimoMetodo = pedido[0];
+        URI alvo = URI.create(pedido[1]);
+        ultimoCaminho = alvo.getPath();
+        ultimaConsulta = alvo.getRawQuery();
+        Map<String, List<String>> cabecalhos = new LinkedHashMap<String, List<String>>();
+        while (true) {
+            String campo = leLinha(entrada);
+            if (campo == null || campo.length() == 0) {
+                break;
+            }
+            int doisPontos = campo.indexOf(':');
+            if (doisPontos <= 0) {
+                continue;
+            }
+            String nome = campo.substring(0, doisPontos).trim();
+            String valor = campo.substring(doisPontos + 1).trim();
+            List<String> valores = cabecalhos.get(nome);
+            if (valores == null) {
+                valores = new ArrayList<String>(1);
+                cabecalhos.put(nome, valores);
+            }
+            valores.add(valor);
+        }
+        ultimosCabecalhos = cabecalhos;
+        if (atrasoServidoMs > 0L) {
+            try {
+                Thread.sleep(atrasoServidoMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        byte[] corpo = corpoServido;
+        StringBuilder cab = new StringBuilder(256);
+        cab.append("HTTP/1.1 ").append(statusServido).append(' ').append(motivoHttp(statusServido))
+                .append(PULOS);
+        cab.append("Content-Type: application/json").append(PULOS);
+        cab.append("Content-Length: ").append(corpo.length).append(PULOS);
+        cab.append("Connection: close").append(PULOS).append(PULOS);
+        OutputStream saida = soquete.getOutputStream();
+        saida.write(cab.toString().getBytes(StandardCharsets.US_ASCII));
+        if (corpo.length > 0) {
+            saida.write(corpo);
+        }
+        saida.flush();
+    }
+
+    /** Uma linha do pedido, com CRLF ou LF; {@code null} no fim do fluxo. */
+    private static String leLinha(InputStream entrada) throws IOException {
+        StringBuilder sb = new StringBuilder(64);
+        int b;
+        while ((b = entrada.read()) != -1) {
+            if (b == '\n') {
+                return sb.toString();
+            }
+            if (b != '\r') {
+                sb.append((char) b);
+            }
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /** So o que os casos desta cartilha usam; o numero, nao a frase, e o que o cliente le. */
+    private static String motivoHttp(int status) {
+        if (status == 200) {
+            return "OK";
+        }
+        if (status == 404) {
+            return "Not Found";
+        }
+        return "Resposta";
+    }
+
+    private void derrubaAEscuta() throws IOException {
+        escutaViva = false;
+        ServerSocket velha = escuta;
+        escuta = null;
+        if (velha != null) {
+            velha.close();
+        }
     }
 
     // ------------------------------------------------------------------ 1. os cinco campos pedidos
@@ -244,7 +350,7 @@ public class ClienteDeCanalTest {
 
     @Test
     public void portaFechadaSemCacheDevolveSemRedeSemInventarUmNumero() throws Exception {
-        servidor.stop(0);
+        derrubaAEscuta();
 
         ResultadoDaConferencia r = clienteDe(parDeChaves()).conferir(1);
 
@@ -266,7 +372,7 @@ public class ClienteDeCanalTest {
         sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
         assertEquals(ResultadoDaConferencia.Estado.NOVIDADE, clienteDe(casa).conferir(1).estado());
 
-        servidor.stop(0);
+        derrubaAEscuta();
         ResultadoDaConferencia r = clienteDe(casa).conferir(1);
 
         assertEquals("a tela ainda precisa dizer a versao oficial que a casa anunciou",
@@ -312,7 +418,7 @@ public class ClienteDeCanalTest {
         assertTrue(cache.haResposta());
 
         escreveNoCache(envelope(intrusa, payloadEco(99, "9.9.9", urlLoja("9.9.9"), SHA_A, 1L, 1), ""));
-        servidor.stop(0);
+        derrubaAEscuta();
         ResultadoDaConferencia r = clienteDe(casa).conferir(1);
 
         assertEquals(ResultadoDaConferencia.Estado.SEM_REDE, r.estado());
@@ -503,11 +609,11 @@ public class ClienteDeCanalTest {
         assertNull("consulta no endereco seria o veiculo de um identificador viajando sem ninguem querer",
                 ultimaConsulta);
         assertNotNull(ultimosCabecalhos);
-        assertEquals(ClienteDeCanal.PEDIDO_USER_AGENT, ultimosCabecalhos.getFirst("User-Agent"));
-        assertEquals("application/json", ultimosCabecalhos.getFirst("Accept"));
+        assertEquals(ClienteDeCanal.PEDIDO_USER_AGENT, primeiroValor("User-Agent"));
+        assertEquals("application/json", primeiroValor("Accept"));
         assertNull("o canal nao precisa saber quem liga: nada de Cookie",
-                ultimosCabecalhos.getFirst("Cookie"));
-        assertNull(ultimosCabecalhos.getFirst("Authorization"));
+                primeiroValor("Cookie"));
+        assertNull(primeiroValor("Authorization"));
         String nomeDeQuemUsa = System.getProperty("user.name", "").toLowerCase(Locale.ROOT);
         for (Map.Entry<String, List<String>> campo : ultimosCabecalhos.entrySet()) {
             for (String valor : campo.getValue()) {
@@ -575,6 +681,25 @@ public class ClienteDeCanalTest {
     }
 
     // ------------------------------------------------------------------ ferramentas da cartilha
+
+    /**
+     * Primeiro valor de um cabecalho do pedido que chegou, sem depender de maiuscula
+     * ou minuscula: quem escreve o nome do cabecalho e o {@code HttpURLConnection},
+     * e o que esta cartilha confere e o conteudo, nao a grafia.
+     */
+    private String primeiroValor(String nome) {
+        Map<String, List<String>> cabecalhos = ultimosCabecalhos;
+        if (cabecalhos == null) {
+            return null;
+        }
+        for (Map.Entry<String, List<String>> campo : cabecalhos.entrySet()) {
+            if (campo.getKey().equalsIgnoreCase(nome)) {
+                List<String> valores = campo.getValue();
+                return valores == null || valores.isEmpty() ? null : valores.get(0);
+            }
+        }
+        return null;
+    }
 
     private void sirvo(int status, byte[] corpo) {
         statusServido = status;
