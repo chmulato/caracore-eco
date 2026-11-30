@@ -293,12 +293,17 @@ fora da loja que já está na lista da casa (ativo de release) não passa por el
 a âncora é da loja, não de todo host permitido. Prova: sessão 10 do
 `validar-canal-atualizacao.bat`.
 
-**A vitrine enquanto não há pacote.** `docs/index.html` declara
-`data-estado="sem-pacote"` e a sessão 10 lê a página da árvore para conferir que
-ela não tem nenhum link terminando em `.apk`, que os seis campos da ficha estão
-presentes e que nada é carregado de outro servidor. Preencher a ficha antes de
-existir o pacote, ou publicar o botão de download antecipado, deixa de ser
-detalhe visual e passa a ser portão vermelho.
+**A vitrine com o pacote publicado.** `docs/index.html` declara
+`data-estado="pacote-publicado"` desde 30/11/2026, e a sessão 10 lê a página da
+árvore para conferir que ela não tem nenhum link terminando em `.apk`, que os
+seis campos da ficha estão presentes e que nada é carregado de outro servidor. O
+que autoriza a ficha cheia é a outra perna da disjunção, `pacotesEmDist > 0`, que
+conta os `.apk` de `dist/`. Como o binário é gitignored, o portão fica verde na
+bancada — onde o pacote de release está hoje — e **vermelho num clone limpo**.
+Publicar a página sem o arquivo na pasta é portão vermelho por desenho; quem
+reexecutar o portão fora da bancada precisa trazer o pacote da release primeiro.
+Enquanto a ficha dizia **"— não publicado"**, era a etiqueta
+`data-estado="sem-pacote"` que segurava a mesma verificação.
 
 ## 8. O site `eco.caracore.com.br`
 

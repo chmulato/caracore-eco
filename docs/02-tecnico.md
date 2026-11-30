@@ -726,8 +726,10 @@ versao minima para parecer fechado.
 | Gateway (aviso assinado) | `https://api.caracore.com.br/releases/eco/latest.json` | [`PlanejadorDeCanal.java:66`](../android/src/main/java/br/com/caracore/eco/atualizacao/PlanejadorDeCanal.java), montado a partir de `ManifestoEco.APP_ID` |
 
 Os dois enderecos acima estao em **codigo**, nao em documento de arquitetura. A
-vitrine (`index.html`) e o contrato (`dist/README.md`) descrevem o mesmo par e
-carregam a etiqueta de estado `data-estado="sem-pacote"` enquanto nao ha pacote.
+vitrine (`index.html`) descreve o mesmo par e traz a etiqueta de estado
+`data-estado="pacote-publicado"` desde 30/11/2026; o contrato (`dist/README.md`)
+nao carrega etiqueta nenhuma — ele lista os arquivos da pasta e de onde sai cada
+numero da ficha.
 
 **A ancora** **[codigo]**
 [`FichaDaLoja.java:100-110`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java)
