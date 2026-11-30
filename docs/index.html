@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="CaraCore Eco: veja quanto tempo cada mesa, sala ou espaço fica ocupado. Painel simples, no seu ambiente. Pacote para Android 1.0.0 publicado em 29/11/2026.">
+<meta name="description" content="Conheça Eco, o anfitrião do CaraCore Eco: ele ajuda você a entender o movimento dos seus espaços. Pacote 1.0.1 para Android publicado em 30/11/2026, com download na Central da casa.">
 <meta name="theme-color" content="#FBFAF7">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="author" content="Cara Core Informática">
@@ -11,21 +11,22 @@
 <meta property="og:site_name" content="Cara Core Informática">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://eco.caracore.com.br/">
-<meta property="og:title" content="CaraCore Eco — veja quanto tempo cada mesa fica ocupada">
-<meta property="og:description" content="Entenda como os espaços são usados. Pacote 1.0.0 publicado, com download na Central da casa.">
+<meta property="og:title" content="CaraCore Eco — conheça o Eco">
+<meta property="og:description" content="Eco ajuda você a entender o movimento dos seus espaços. Pacote 1.0.1 publicado, com download na Central da casa.">
 <meta property="og:image" content="https://eco.caracore.com.br/assets/og-cara-core-1200x630.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Cartão institucional da Cara Core. Não é a arte definitiva do Eco.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="CaraCore Eco — veja quanto tempo cada mesa fica ocupada">
-<meta name="twitter:description" content="Entenda como os espaços são usados. Pacote 1.0.0 publicado, com download na Central da casa.">
+<meta name="twitter:title" content="CaraCore Eco — conheça o Eco">
+<meta name="twitter:description" content="Eco ajuda você a entender o movimento dos seus espaços. Pacote 1.0.1 publicado, com download na Central da casa.">
 <meta name="twitter:image" content="https://eco.caracore.com.br/assets/og-cara-core-1200x630.png">
 <meta name="twitter:image:alt" content="Cartão institucional da Cara Core Informática, não a arte definitiva do Eco.">
 <link rel="canonical" href="https://eco.caracore.com.br/">
 <link rel="icon" href="assets/favicon.ico" sizes="32x32">
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<title>CaraCore Eco — veja quanto tempo cada mesa fica ocupada</title>
+<link rel="preload" href="assets/img/mascote-eco-explicando.png" as="image" fetchpriority="high">
+<title>CaraCore Eco — conheça o Eco</title>
 <style>
 /* O ritmo da página segue o padrão da casa; as cores abaixo são as do Eco. */
 @font-face{
@@ -99,6 +100,20 @@ p{margin:0 0 1em}
   .mascote{animation:flutuar 6s ease-in-out infinite}
   @keyframes flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 }
+/* Eco no topo da página: imagem grande à esquerda, texto e botões à direita. */
+.hero-eco{display:grid;gap:clamp(12px,2.6vw,28px);align-items:center}
+@media(min-width:880px){.hero-eco{grid-template-columns:minmax(0,44%) minmax(0,56%)}}
+.mascote-eco-heroi{width:min(330px,74%);display:block;margin:0 auto}
+.hero-txt h1,.hero-txt .sub,.hero-txt .aviso,.hero-txt .pixel{text-align:left;margin-left:0;margin-right:0}
+.hero-txt .acoes,.hero-txt .chips{justify-content:flex-start}
+.hero-txt .aviso{margin:16px 0 0}
+.hero-txt .sub{max-width:34ch}
+/* cabeça de seção com o Eco ao lado do título */
+.cabeco-eco{display:flex;gap:16px;align-items:center;margin:0 0 10px}
+.cabeco-eco img{height:clamp(74px,7.6vw,120px);width:auto;flex:none}
+.cabeco-eco>div{min-width:0}
+.cabeco-eco h2{margin:0 0 .15em}
+.cabeco-eco .lead{margin:0}
 nav.indice{border-top:1px solid var(--linha);border-bottom:1px solid var(--linha);margin-top:34px}
 nav.indice ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:12px 0}
 nav.indice a{text-decoration:none;font-size:15px;color:var(--tinta-suave)}
@@ -106,7 +121,14 @@ nav.indice a:hover{text-decoration:underline}
 section{padding:46px 0 24px;border-bottom:1px solid var(--linha)}
 section:last-of-type{border-bottom:0}
 .lead{margin:0;color:var(--tinta-suave);font-size:18px;max-width:44ch}
-/* passos */
+/* fluxo em coluna, dentro de figura escura */
+.fluxo{display:grid;gap:20px;align-items:center;margin:22px 0 0}
+@media(min-width:820px){.fluxo{grid-template-columns:minmax(0,1fr) minmax(0,236px)}}
+.fluxo .figura{margin:0}
+.fluxo-eco{text-align:center}
+.fluxo-eco img{width:min(190px,54%);display:block;margin:0 auto 10px}
+.fluxo-eco p{margin:0;font-size:19px;color:var(--tinta-suave)}
+/* como Eco ajuda */
 .passos{display:grid;gap:16px;margin:24px 0 6px;padding:0;list-style:none}
 @media(min-width:760px){.passos{grid-template-columns:repeat(3,1fr)}}
 .passo{border:1px solid var(--linha);border-radius:var(--raio);padding:24px 20px;background:#fff;text-align:center}
@@ -122,18 +144,22 @@ section:last-of-type{border-bottom:0}
 .figura-claro{background:var(--linho);border-color:var(--linha)}
 .figura-claro figcaption{color:var(--tinta-suave)}
 .mascote-figura{max-width:380px;margin:26px auto 0;padding:22px 16px 14px}
-/* listas de checagem */
-.vistos{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:12px}
-@media(min-width:640px){.vistos{grid-template-columns:1fr 1fr}}
-.vistos li{display:flex;gap:12px;align-items:baseline;font-size:20px;font-weight:600;
-  border:1px solid var(--linha);border-radius:12px;padding:14px 16px;background:#fff}
-.vistos .ok{color:var(--verde);font-weight:800;flex:none}
-/* para quem serve */
-.publicos{display:grid;gap:14px;margin:24px 0 6px;padding:0;list-style:none;grid-template-columns:repeat(2,1fr)}
+/* onde Eco pode ajudar — cartões grandes, ícone primeiro */
+.publicos{display:grid;gap:14px;margin:24px 0 6px;padding:0;list-style:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:400px){.publicos{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:700px){.publicos{grid-template-columns:repeat(3,1fr)}}
 .publico{border:1px solid var(--linha);border-radius:var(--raio);background:#fff;padding:26px 14px;text-align:center}
 .publico .emo{font-size:44px;line-height:1;display:block}
 .publico b{display:block;margin-top:12px;font-size:19px}
+.publicos-grandes .publico{padding:clamp(24px,3.4vw,40px) 14px}
+.publicos-grandes .emo{font-size:clamp(52px,7.4vw,78px)}
+.publicos-grandes b{font-size:clamp(19px,2.4vw,22px);margin-top:14px}
+/* personalidade do Eco */
+.tracos{display:grid;gap:14px;margin:22px 0 6px;padding:0;list-style:none;grid-template-columns:repeat(2,1fr)}
+@media(min-width:820px){.tracos{grid-template-columns:repeat(4,1fr)}}
+.traco{border:1px solid var(--linha);border-radius:var(--raio);background:#fff;padding:22px 16px;text-align:center}
+.traco b{display:block;font-size:21px;margin-bottom:6px}
+.traco span{display:block;color:var(--tinta-suave);font-size:16.5px;line-height:1.45}
 /* privacidade */
 .abrigo{background:#fff;border:1px solid var(--linha);border-left:6px solid var(--verde);
   border-radius:12px;padding:22px 24px;margin:20px 0 0}
@@ -156,7 +182,26 @@ section:last-of-type{border-bottom:0}
 .ficha thead th{background:var(--linho);font-size:14.5px}
 .ficha tbody th{font-weight:600}
 .ficha .vazio{color:var(--tinta-suave)}
-@media(max-width:560px){.ficha{font-size:15px}.ficha th,.ficha td{padding:8px 9px}}
+@media(max-width:620px){
+  .ficha{font-size:16px;caption-side:bottom}
+  .ficha thead{position:absolute;left:-9999px}
+  .ficha tr{display:block;border:1px solid var(--linha);border-radius:10px;padding:12px 14px;margin:0 0 10px}
+  .ficha tbody th{display:block;border:0;padding:0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--tinta-suave)}
+  .ficha td{display:block;border:0;padding:0;margin:3px 0 0;overflow-wrap:anywhere}
+  .ficha td+td{margin-top:8px;font-size:14.5px;color:var(--tinta-suave)}
+  .ficha td+td::before{content:"Onde conferir — "}
+}
+/* chamada final: Eco de um lado, botão do outro, última seção da página */
+.cta-final{border-radius:var(--raio);box-shadow:var(--sombra);padding:clamp(20px,3.6vw,38px);
+  background:radial-gradient(620px 360px at 82% 10%,rgba(255,255,255,.10),transparent 62%),
+             linear-gradient(135deg,#1b222a 0%,var(--chapa) 46%,#2f3d47 100%);
+  color:var(--linho);display:grid;gap:clamp(12px,2.6vw,26px);align-items:center}
+@media(min-width:880px){.cta-final{grid-template-columns:minmax(0,34%) minmax(0,66%)}}
+.cta-final h2{color:#fff;margin:0 0 .35em;font-size:clamp(23px,4.2vw,33px);line-height:1.16}
+.cta-final .acoes{margin:18px 0 0;justify-content:flex-start}
+.cta-final .mascote{width:min(250px,62%)}
+.cta-nota{margin:16px 0 0;font-size:15px;color:var(--arco)}
+.cta-nota a{color:var(--linho)}
 /* Rodape no padrao comercial da casa: faixa escura, tres colunas, bloco de base. */
 .rodape{background:var(--chapa);color:var(--arco);padding:48px 0 28px;font-size:15px}
 .rodape-grid{display:grid;gap:28px;grid-template-columns:1fr}
@@ -180,7 +225,9 @@ section:last-of-type{border-bottom:0}
   .chip{border-color:#000;background:#fff;color:#000}
   .faixa{background:#fff;border-color:#000}
   .figura,.abrigo{background:#fff;color:#000;border-color:#000}
-  .cartao,.passo,.publico{border-color:#000;background:#fff}
+  .cartao,.passo,.publico,.traco{border-color:#000;background:#fff}
+  .cta-final{background:none;box-shadow:none;padding:0;color:#000;border-bottom:1px solid #000}
+  .cta-final h2,.cta-nota{color:#000}
   a{color:#000;text-decoration:underline}
   .rodape{background:#fff;color:#000;padding:22px 0 0}
   .rodape h3,.rodape-marca,.rodape p,.rodape a,.rodape-base{color:#000}
@@ -194,67 +241,27 @@ section:last-of-type{border-bottom:0}
 
 <header class="topo">
   <div class="colar-hero">
-  <div class="hero">
-    <p class="pixel">CaraCore Eco</p>
-    <h1>Veja quanto tempo cada mesa fica ocupada.</h1>
-    <p class="sub">Mesa, sala ou espaço: <b>entenda como tudo é usado.</b></p>
-    <p class="acoes">
-      <a class="botao" href="https://download.caracore.com.br/eco/">Baixar para Android</a>
-      <a class="botao-sec" href="mailto:suporte@caracore.com.br?subject=CaraCore%20Eco%20-%20quero%20testar">Quero testar</a>
-    </p>
-    <p class="aviso">Pacote 1.0.0 publicado em 29/11/2026 · Android 7,0 ou mais novo.</p>
-
-    <div class="faixa">
-      <svg viewBox="0 0 900 250" role="img" aria-label="Pessoa, mesa ocupada, tempo contado, painel.">
-        <!-- pessoa -->
-        <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
-          <circle cx="105" cy="70" r="26"/>
-          <path d="M62 148 a43 43 0 0 1 86 0"/>
-        </g>
-        <!-- mesa ocupada -->
-        <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
-          <circle cx="300" cy="60" r="16"/>
-          <path d="M278 100 a22 22 0 0 1 44 0"/>
-          <rect x="262" y="112" width="130" height="14" rx="7"/>
-          <path d="M276 126 v42 M378 126 v42"/>
-          <rect x="342" y="92" width="20" height="16" rx="4"/>
-        </g>
-        <!-- tempo contado -->
-        <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
-          <circle cx="560" cy="96" r="46"/>
-          <path d="M560 64 v32 l22 13"/>
-          <path d="M544 36 h32"/>
-        </g>
-        <!-- painel -->
-        <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
-          <rect x="702" y="52" width="176" height="112" rx="12"/>
-          <path d="M790 164 v22 M762 186 h56"/>
-        </g>
-        <g stroke-width="13" stroke-linecap="round" fill="none">
-          <path d="M740 140 v-34" stroke="#2E7D32"/>
-          <path d="M790 140 v-62" stroke="#B26A00"/>
-          <path d="M840 140 v-46" stroke="#C62828"/>
-        </g>
-        <!-- setas -->
-        <g fill="none" stroke="#F2EFE8" stroke-width="5" stroke-linecap="round" opacity=".75">
-          <path d="M168 96 h66 M224 84 l14 12 l-14 12"/>
-          <path d="M414 96 h66 M470 84 l14 12 l-14 12"/>
-          <path d="M628 96 h50 M668 84 l14 12 l-14 12"/>
-        </g>
-        <g fill="#F2EFE8" font-size="19" font-family="Inter,system-ui,sans-serif" text-anchor="middle">
-          <text x="105" y="222">Pessoa</text>
-          <text x="327" y="222">Mesa ocupada</text>
-          <text x="560" y="222">Tempo contado</text>
-          <text x="790" y="222">Painel</text>
-        </g>
-      </svg>
+  <div class="hero hero-eco">
+    <div>
+      <img class="mascote mascote-eco-heroi" src="assets/img/mascote-eco-explicando.png"
+           alt="Eco, o mascote do CaraCore Eco, apontando para o lado."
+           width="448" height="454" fetchpriority="high" decoding="async">
     </div>
-
-    <p class="chips">
-      <span class="chip">sem cadastro</span>
-      <span class="chip">tempo real</span>
-      <span class="chip">painel simples</span>
-    </p>
+    <div class="hero-txt">
+      <p class="pixel">CaraCore Eco</p>
+      <h1>Conheça Eco.</h1>
+      <p class="sub">Eco ajuda você a entender o movimento dos seus espaços.</p>
+      <p class="acoes">
+        <a class="botao" href="#o-que-eco-observa">Quero conhecer</a>
+        <a class="botao-sec" href="#como-eco-ajuda">Ver como funciona</a>
+      </p>
+      <p class="aviso">Pacote 1.0.1 publicado em 30/11/2026 · Android 7,0 ou mais novo.</p>
+      <p class="chips">
+        <span class="chip">sem cadastro</span>
+        <span class="chip">tempo real</span>
+        <span class="chip">painel simples</span>
+      </p>
+    </div>
   </div>
   </div>
 </header>
@@ -262,13 +269,11 @@ section:last-of-type{border-bottom:0}
 <nav class="indice" aria-label="Seções desta página">
   <div class="colar">
     <ul>
-      <li><a href="#passos">Como funciona</a></li>
-      <li><a href="#o-que-voce-ve">O que você vê</a></li>
-      <li><a href="#para-quem">Para quem serve</a></li>
-      <li><a href="#privacidade">Seus dados</a></li>
-      <li><a href="#mascote">O mascote</a></li>
+      <li><a href="#o-que-eco-observa">O que Eco observa</a></li>
+      <li><a href="#como-eco-ajuda">Como Eco ajuda</a></li>
+      <li><a href="#onde-eco-pode-ajudar">Onde Eco ajuda</a></li>
+      <li><a href="#conheca-o-eco">Quem é o Eco</a></li>
       <li><a href="#disponibilidade">Disponibilidade</a></li>
-      <li><a href="#cso">Outras frentes</a></li>
       <li><a href="#suporte">Suporte</a></li>
     </ul>
   </div>
@@ -276,12 +281,60 @@ section:last-of-type{border-bottom:0}
 
 <main id="conteudo" class="colar">
 
-<section id="passos">
-  <h2>Funciona em 3 passos</h2>
-  <p class="lead">Coloque o dispositivo, acompanhe o dia e veja o resultado.</p>
-  <ol class="passos">
+<section id="o-que-eco-observa">
+  <h2>O que Eco observa</h2>
+  <p class="lead">Quatro passos, sempre na mesma ordem.</p>
+  <div class="fluxo">
+    <figure class="figura">
+      <svg viewBox="0 0 360 560" role="img" aria-label="Pessoa, depois mesa, depois tempo, depois painel.">
+        <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
+          <circle cx="60" cy="44" r="22"/>
+          <path d="M26 96 a34 34 0 0 1 68 0"/>
+          <circle cx="60" cy="180" r="14"/>
+          <path d="M44 202 a16 16 0 0 1 32 0"/>
+          <rect x="26" y="212" width="102" height="13" rx="6"/>
+          <path d="M38 225 v30 M116 225 v30"/>
+          <circle cx="60" cy="340" r="40"/>
+          <path d="M60 312 v28 l19 11"/>
+          <rect x="20" y="440" width="140" height="88" rx="12"/>
+          <path d="M90 528 v16 M64 544 h52"/>
+        </g>
+        <g stroke-width="11" stroke-linecap="round" fill="none">
+          <path d="M50 508 v-22" stroke="#2E7D32"/>
+          <path d="M90 508 v-40" stroke="#B26A00"/>
+          <path d="M130 508 v-28" stroke="#C62828"/>
+        </g>
+        <g fill="none" stroke="#F2EFE8" stroke-width="5" stroke-linecap="round" opacity=".75">
+          <path d="M60 116 v34 M46 140 l14 14 l14 -14"/>
+          <path d="M60 268 v30 M46 288 l14 14 l14 -14"/>
+          <path d="M60 396 v30 M46 416 l14 14 l14 -14"/>
+        </g>
+        <g fill="#F2EFE8" font-size="21" font-family="Inter,system-ui,sans-serif">
+          <text x="182" y="60">Pessoa</text>
+          <text x="182" y="204">Mesa ocupada</text>
+          <text x="182" y="348">Tempo contado</text>
+          <text x="182" y="484">Painel</text>
+        </g>
+      </svg>
+    </figure>
+    <div class="fluxo-eco">
+      <img src="assets/img/mascote-eco-curioso.png" alt="Eco olhando com curiosidade." width="366" height="458" loading="lazy" decoding="async">
+      <p><b>Eco transforma movimento em informação fácil de entender.</b></p>
+    </div>
+  </div>
+</section>
+
+<section id="como-eco-ajuda">
+  <div class="cabeco-eco">
+    <img src="assets/img/mascote-eco-alerta.png" alt="Eco atento." width="385" height="429" loading="lazy" decoding="async">
+    <div>
+      <h2>Como Eco ajuda</h2>
+      <p class="lead">Três coisas, feitas o dia inteiro.</p>
+    </div>
+  </div>
+  <ul class="passos">
     <li class="passo">
-      <svg viewBox="0 0 64 64" role="img" aria-label="Dispositivo sendo colocado sobre a mesa.">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Eco acompanhando o uso dos espaços.">
         <g fill="none" stroke="#0B5C3B" stroke-width="3.5" stroke-linecap="round">
           <rect x="8" y="40" width="48" height="8" rx="4"/>
           <path d="M16 48 v10 M48 48 v10"/>
@@ -289,46 +342,40 @@ section:last-of-type{border-bottom:0}
           <path d="M32 17 v-9"/>
         </g>
       </svg>
-      <span class="ordem">Passo 1</span>
-      <h3>Coloque</h3>
-      <p>Posicione o dispositivo no salão.</p>
+      <span class="ordem">Com Eco</span>
+      <h3>Observa</h3>
+      <p>Acompanha o uso dos espaços.</p>
     </li>
     <li class="passo">
-      <svg viewBox="0 0 64 64" role="img" aria-label="O tempo sendo registrado sozinho.">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Eco contando o tempo de permanência.">
         <g fill="none" stroke="#0B5C3B" stroke-width="3.5" stroke-linecap="round">
           <circle cx="32" cy="34" r="20"/>
           <path d="M32 22 v12 l9 6"/>
           <path d="M24 8 h16"/>
         </g>
       </svg>
-      <span class="ordem">Passo 2</span>
-      <h3>Acompanhe</h3>
-      <p>O tempo é registrado sozinho.</p>
+      <span class="ordem">Com Eco</span>
+      <h3>Conta</h3>
+      <p>Registra o tempo de permanência.</p>
     </li>
     <li class="passo">
-      <svg viewBox="0 0 64 64" role="img" aria-label="Barras comparando o uso dos espaços.">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Eco destacando o que é importante.">
         <g fill="none" stroke="#0B5C3B" stroke-width="3.5" stroke-linecap="round">
           <path d="M10 54 h44"/>
           <path d="M18 54 V34 M32 54 V20 M46 54 V42"/>
         </g>
       </svg>
-      <span class="ordem">Passo 3</span>
-      <h3>Veja</h3>
-      <p>Descubra os horários de maior movimento.</p>
+      <span class="ordem">Com Eco</span>
+      <h3>Mostra</h3>
+      <p>Destaca o que é importante.</p>
     </li>
-  </ol>
-</section>
-
-<section id="o-que-voce-ve">
-  <h2>Informação fácil de entender</h2>
-  <p class="lead">Uma tela responde três perguntas. Quem está ocupado, há quanto tempo, o que passou do limite.</p>
+  </ul>
 
   <figure class="figura figura-claro">
     <svg viewBox="0 0 760 340" role="img" aria-label="Exemplo do painel: seis mesas, cor de situação e tempo de ocupação.">
       <rect x="0" y="0" width="760" height="340" rx="18" fill="#FBFAF7"/>
       <text x="28" y="44" fill="#1F2933" font-size="21" font-weight="700" font-family="Inter,system-ui,sans-serif">Salão · hoje</text>
       <g font-family="Inter,system-ui,sans-serif">
-        <!-- linha 1 -->
         <rect x="28" y="64" width="224" height="100" rx="12" fill="#fff" stroke="#DCD7CB"/>
         <text x="48" y="96" fill="#4A5763" font-size="17">Mesa 1</text>
         <circle cx="56" cy="132" r="8" fill="#2E7D32"/>
@@ -344,7 +391,6 @@ section:last-of-type{border-bottom:0}
         <circle cx="536" cy="132" r="8" fill="#2E7D32"/>
         <text x="556" y="140" fill="#1F2933" font-size="26" font-weight="800">14 min</text>
 
-        <!-- linha 2 -->
         <rect x="28" y="180" width="224" height="100" rx="12" fill="#fff" stroke="#DCD7CB"/>
         <text x="48" y="212" fill="#4A5763" font-size="17">Mesa 4</text>
         <circle cx="56" cy="248" r="8" fill="#B26A00"/>
@@ -360,7 +406,6 @@ section:last-of-type{border-bottom:0}
         <circle cx="536" cy="248" r="8" fill="#5F6B74"/>
         <text x="556" y="256" fill="#4A5763" font-size="26" font-weight="800">livre</text>
       </g>
-      <!-- legenda -->
       <g font-family="Inter,system-ui,sans-serif" font-size="16" fill="#1F2933">
         <circle cx="36" cy="312" r="7" fill="#2E7D32"/>
         <text x="52" y="317">no tempo</text>
@@ -370,21 +415,19 @@ section:last-of-type{border-bottom:0}
         <text x="436" y="317">passou do tempo</text>
       </g>
     </svg>
-    <figcaption>Exemplo ilustrado do painel — não é captura do app 1.0.0.</figcaption>
+    <figcaption>Exemplo ilustrado do painel — não é captura do app 1.0.1.</figcaption>
   </figure>
-
-  <ul class="vistos">
-    <li><span class="ok" aria-hidden="true">✔</span> Mesas ocupadas</li>
-    <li><span class="ok" aria-hidden="true">✔</span> Tempo em cada mesa</li>
-    <li><span class="ok" aria-hidden="true">✔</span> Horários de movimento</li>
-    <li><span class="ok" aria-hidden="true">✔</span> Aviso por cor</li>
-  </ul>
 </section>
 
-<section id="para-quem">
-  <h2>Para quem serve</h2>
-  <p class="lead">Entenda como os espaços são usados.</p>
-  <ul class="publicos">
+<section id="onde-eco-pode-ajudar">
+  <div class="cabeco-eco">
+    <img src="assets/img/mascote-eco-feliz.png" alt="Eco contente." width="361" height="440" loading="lazy" decoding="async">
+    <div>
+      <h2>Onde Eco pode ajudar</h2>
+      <p class="lead">Onde há mesas, salas e espaços com hora.</p>
+    </div>
+  </div>
+  <ul class="publicos publicos-grandes">
     <li class="publico"><span class="emo" aria-hidden="true">☕</span><b>Cafés</b></li>
     <li class="publico"><span class="emo" aria-hidden="true">🍔</span><b>Restaurantes</b></li>
     <li class="publico"><span class="emo" aria-hidden="true">🛋️</span><b>Coworkings</b></li>
@@ -394,25 +437,38 @@ section:last-of-type{border-bottom:0}
   </ul>
 </section>
 
-<section id="privacidade">
-  <h2>Os dados ficam com você</h2>
-  <div class="abrigo">
-    <p>Nada precisa de cadastro.</p>
-    <p>O registro do dia fica no seu ambiente.</p>
-  </div>
+<section id="conheca-o-eco">
+  <h2>Conheça melhor o Eco</h2>
+  <p class="lead">Eco é o anfitrião da casa. Ele fica olhando o movimento e avisa quando algo muda.</p>
+  <figure class="figura figura-claro mascote-figura">
+    <img class="mascote" src="assets/img/mascote-eco-frente.png" alt="Eco, o mascote do CaraCore Eco." width="362" height="437" loading="lazy" decoding="async">
+    <figcaption>Quem chega primeiro é o Eco. O produto vem depois.</figcaption>
+  </figure>
+  <ul class="tracos">
+    <li class="traco"><b>Atento</b><span>Repara quando o espaço muda de uso.</span></li>
+    <li class="traco"><b>Tranquilo</b><span>Não fica chamando a toda hora.</span></li>
+    <li class="traco"><b>Prestativo</b><span>Mostra primeiro o que importa.</span></li>
+    <li class="traco"><b>Simples</b><span>Uma cor e um tempo. Só.</span></li>
+  </ul>
 </section>
 
-<section id="mascote">
-  <h2>O mascote</h2>
-  <figure class="figura figura-claro mascote-figura">
-    <img class="mascote" src="assets/img/mascote-eco-frente.png" alt="O mascote do CaraCore Eco, um guardião silencioso com relógio no peito." width="362" height="437" loading="lazy" decoding="async">
-    <figcaption>O mascote ajuda a destacar as informações mais importantes.</figcaption>
-  </figure>
+<section id="privacidade">
+  <div class="cabeco-eco">
+    <img src="assets/img/mascote-eco-frente.png" alt="Eco." width="362" height="437" loading="lazy" decoding="async">
+    <div>
+      <h2>Os dados ficam com você</h2>
+      <p class="lead">Eco trabalha no seu ambiente, não no de outra pessoa.</p>
+    </div>
+  </div>
+  <div class="abrigo">
+    <p>Eco não pede cadastro.</p>
+    <p>Eco guarda o registro do dia no seu ambiente.</p>
+  </div>
 </section>
 
 <section id="disponibilidade" data-estado="pacote-publicado">
   <h2>Disponibilidade</h2>
-  <p class="lead"><b>Pacote publicado em 29/11/2026</b> — versão 1.0.0. Para Android, gratuito e de código aberto.</p>
+  <p class="lead"><b>Pacote publicado em 30/11/2026</b> — versão 1.0.1. Para Android, gratuito e de código aberto.</p>
   <p style="margin-top:1em">O arquivo fica na Central de downloads da casa, em
      <a href="https://download.caracore.com.br/eco/">download.caracore.com.br/eco/</a>.
      Esta vitrine não hospeda pacote nenhum. O botão, a soma e a certidão estão naquela página.</p>
@@ -425,28 +481,28 @@ section:last-of-type{border-bottom:0}
     <tbody>
       <tr data-campo="versao">
         <th scope="row">Versão</th>
-        <td>1.0.0 · código 1 · pacote <code>br.com.caracore.eco</code></td>
+        <td>1.0.1 · código 2 · pacote <code>br.com.caracore.eco</code></td>
         <td>o mesmo número, repetido na release</td>
       </tr>
       <tr data-campo="tamanho">
         <th scope="row">Tamanho</th>
-        <td>225.956 bytes</td>
+        <td>226.192 bytes</td>
         <td>o mesmo número no card da Central</td>
       </tr>
       <tr data-campo="sha256">
         <th scope="row">Soma SHA-256</th>
-        <td><code>a81589fe…1183e650</code></td>
+        <td><code>9aded617…e930ddfa</code></td>
         <td>a linha inteira, no <a href="https://download.caracore.com.br/eco/SHA256SUMS.txt">SHA256SUMS.txt</a></td>
       </tr>
       <tr data-campo="certificado">
         <th scope="row">Certificado</th>
         <td>chave da casa · assinatura v2</td>
-        <td>a impressão completa, no <a href="https://download.caracore.com.br/eco/CERT-FINGERPRINT.txt">CERT-FINGERPRINT.txt</a></td>
+        <td>a impressão completa, no <a href="https://download.caracore.com.br/eco/CERT-FINGERPRINT-1.0.1.txt">CERT-FINGERPRINT da 1.0.1</a></td>
       </tr>
       <tr data-campo="publicado">
         <th scope="row">Publicado em</th>
-        <td>29/11/2026</td>
-        <td>o dia da <a href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.0">release</a>, no GitHub</td>
+        <td>30/11/2026</td>
+        <td>o dia da <a href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.1">release</a>, no GitHub</td>
       </tr>
       <tr data-campo="instalar">
         <th scope="row">Como instalar</th>
@@ -457,16 +513,16 @@ section:last-of-type{border-bottom:0}
   </table>
 
   <div class="abrigo">
-    <p>O Eco funciona sozinho: não exige conta, chave de serviço nem contratação da linha CSO para operar.</p>
-    <p>O app não baixa versão nova sozinho. Nesta 1.0.0 o aviso de novidade dentro do app está desarmado. A versão nova sai na Central.</p>
+    <p>O Eco funciona sozinho. Não exige conta, chave de serviço nem assinatura da CSO para operar.</p>
+    <p>O app não baixa versão nova sozinho. Nesta 1.0.1 o aviso de novidade dentro do app está desarmado. A versão nova sai na Central.</p>
     <p>Não há loja de terceiros no meio. Instalar pelo arquivo pede autorizar fontes desconhecidas no aparelho. Não é para desativar SmartScreen, Defender nem antivírus.</p>
-    <p>A 1.0.0 traz a tela que confere os registros no aparelho. As telas de operação vêm na onda seguinte. Aparece sem o desenho e as cores do painel definitivo.</p>
+    <p>A 1.0.1 substitui a 1.0.0 na Central. Instalar por cima preserva os registros já guardados no aparelho.</p>
   </div>
 </section>
 
 <section id="cso">
   <h2>Outras frentes da casa</h2>
-  <p class="lead">O Eco cuida das mesas. O CSO cuida de veículos e carga.</p>
+  <p class="lead">Eco cuida das mesas. O CSO cuida de veículos e carga.</p>
   <div class="duas" style="margin-top:22px">
     <div class="cartao">
       <p class="selo-status st-live"><span class="sig" aria-hidden="true">●</span>Disponível · em produção</p>
@@ -483,10 +539,21 @@ section:last-of-type{border-bottom:0}
   </div>
 </section>
 
-<section id="suporte">
-  <h2>Suporte</h2>
-  <p class="lead">Dúvidas e instalação: comece pela <a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a>.</p>
-  <p>Ou escreva para <a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a>.</p>
+<section id="comecar">
+  <div class="cta-final">
+    <div>
+      <img class="mascote" src="assets/img/mascote-eco-explicando.png"
+           alt="Eco apontando para o botão." width="448" height="454" loading="lazy" decoding="async">
+    </div>
+    <div>
+      <h2>Pronto para acompanhar seus espaços com Eco?</h2>
+      <p class="acoes">
+        <a class="botao" href="https://download.caracore.com.br/eco/">Quero testar</a>
+        <a class="botao-sec" href="#disponibilidade">Ver a ficha</a>
+      </p>
+      <p class="cta-nota" id="suporte">Dúvidas: comece pela <a href="https://wiki.caracore.com.br/">Wiki da Cara Core</a> ou escreva para <a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a>.</p>
+    </div>
+  </div>
 </section>
 
 </main>
@@ -496,17 +563,17 @@ section:last-of-type{border-bottom:0}
     <div class="rodape-grid">
       <div>
         <p class="rodape-marca">Cara Core Informática</p>
-        <p>O Eco cuida do tempo das mesas do seu salão.</p>
+        <p>Eco cuida do tempo das mesas do seu salão.</p>
         <p>O tempo das mesas, contado na sua própria casa.</p>
       </div>
       <div>
         <h3>O CaraCore Eco</h3>
         <ul class="rodape-lista">
-          <li><a href="#passos">Funciona em 3 passos</a></li>
-          <li><a href="#o-que-voce-ve">O que você vê na tela</a></li>
-          <li><a href="#para-quem">Para quem serve</a></li>
+          <li><a href="#o-que-eco-observa">O que Eco observa</a></li>
+          <li><a href="#como-eco-ajuda">Como Eco ajuda</a></li>
+          <li><a href="#onde-eco-pode-ajudar">Onde Eco pode ajudar</a></li>
+          <li><a href="#conheca-o-eco">Conheça melhor o Eco</a></li>
           <li><a href="#privacidade">Os dados ficam com você</a></li>
-          <li><a href="#mascote">O mascote</a></li>
           <li><a href="#disponibilidade">Disponibilidade</a></li>
         </ul>
       </div>
