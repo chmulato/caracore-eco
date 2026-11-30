@@ -1,0 +1,121 @@
+CaraCore Eco - impressao digital do certificado de release (1.0.1)
+================================================================
+
+Pacote: caracore-eco-1.0.1.apk (226.192 bytes)
+  versionCode 2 / versionName 1.0.1
+  applicationId br.com.caracore.eco (igual ao 1.0.0, de proposito)
+  activity de abertura: br.com.caracore.eco.aparelho.TelaOperacaoLocal
+
+Medido em: 30/11/2026, na pasta de entrega eco/1.0.1/ e no pacote identico
+gravado em caracore-eco/dist/. A soma deste pacote esta na linha de
+SHA256SUMS.txt das duas pastas.
+
+Como este pacote foi assinado
+
+  Rota da casa, BUILD.md secao 6:
+
+    cmd /c "set JAVA_HOME=C:\Program Files\Java\jdk21.0.11_10&& set ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk&& android\gradlew.bat -p android --no-daemon assembleRelease -PecoAssinarRelease=true"
+
+  RESULTADO: BUILD SUCCESSFUL em 36s, saida 0, log em
+  build-gradle-1.0.1-assinado.log nesta pasta.
+
+  A senha do cofre foi lida pelo proprio processo do Gradle a partir de um
+  arquivo local de custodia, que nao entra no git (a guarda dos nomes de chave,
+  keystore e senha esta nas linhas 18-24 do .gitignore desta casa).
+  Nenhuma senha foi digitada nesta rota, gravada em arquivo novo, passada por
+  linha de comando, colocada em variavel de ambiente ou impressa em log.
+  Conferencia feita com controle positivo: a mesma consulta que encontra a
+  senha 2 vezes dentro do proprio arquivo local de custodia encontra 0 vezes no
+  log do build e 0 vezes nos logs de assinatura desta rodada.
+
+  A chave fica em custodia do dono, fora deste repositorio. O cofre em si nao
+  foi tocado nesta rota: mtime e tamanho seguem 29/11/2026 19:39, 2.852 bytes.
+  Nenhuma chave privada, keystore ou senha existe neste arquivo ou em qualquer
+  pasta do repo -- aqui so ha a impressao publica do certificado.
+
+Comando que gerou os numeros (build-tools 35.0.0, a ferramenta nao esta no PATH):
+
+  "%LOCALAPPDATA%\Android\Sdk\build-tools\35.0.0\apksigner.bat" verify --verbose --print-certs caracore-eco-1.0.1.apk
+
+Saida, integral:
+
+  Verifies
+  Verified using v1 scheme (JAR signing): false
+  Verified using v2 scheme (APK Signature Scheme v2): true
+  Verified using v3 scheme (APK Signature Scheme v3): false
+  Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+  Verified using v4 scheme (APK Signature Scheme v4): false
+  Verified for SourceStamp: false
+  Number of signers: 1
+  Signer #1 certificate DN: CN=Christian Vladimir Uhdre Mulato, OU=Cara Core Informatica, O=Cara Core Informatica, L=Campo Largo, ST=PR, C=BR
+  Signer #1 certificate SHA-256 digest: 5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+  Signer #1 certificate SHA-1 digest: 8b79e187e4a0a48af45374b152e47a3251f35c57
+  Signer #1 certificate MD5 digest: 3144df35dafe22d038b495c3823b9f3c
+  Signer #1 key algorithm: RSA
+  Signer #1 key size (bits): 2048
+  Signer #1 public key SHA-256 digest: d3dec1c1c7051cbdf5819b6354af27db8eac188613e45f034bfe143ef21ebf99
+  Signer #1 public key SHA-1 digest: 612b2f149868001639836c1a4de54131393bf4fc
+  Signer #1 public key MD5 digest: a61b6b2c88fa123f6946350cb85cc075
+
+Esquema de assinatura: v2 apenas, 1 signers - o mesmo perfil do 1.0.0 publicado
+(medido no proprio 1.0.0). Alinhamento: zipalign -c 4 = 0.
+
+O par de numeros que a equipe de eventos confere:
+
+  SHA-256 do pacote  9aded61768708183dc1b8c087036e0a7370617fccebd00da8b183248e930ddfa
+                     (mesmos 64 caracteres da linha de SHA256SUMS.txt)
+  SHA-256 da chave   5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+
+Certificado (lido no certificado PUBLICO correspondente, openssl x509; o par
+privado fica na custodia do dono, fora deste repositorio):
+
+  subject/issuer: C=BR, ST=PR, L=Campo Largo, O=Cara Core Informatica,
+                  OU=Cara Core Informatica, CN=Christian Vladimir Uhdre Mulato  (autoassinado)
+  serial:         81AD25974C38FB0B
+  validade:       29/11/2026 -> 16/04/2054
+  algoritmo:      SHA386withRSA, RSA 2048
+  alias:          caracore-eco
+  sha256 Fingerprint=5D:9D:9D:24:A9:6D:FE:AE:CA:3A:93:08:B1:DD:33:74:51:8F:5A:BE:63:4C:D4:A6:1B:1C:72:7D:F4:11:F5:1C
+
+A impressao do certificado dentro do APK (apksigner), a impressao do 1.0.0
+publicado (apksigner) e o SHA-256 do certificado publico da custodia (openssl)
+sao os tres o mesmo numero: 5d9d9d24...f411f51c.
+
+Continuidade com o 1.0.0 (a razao de ser desta chave)
+
+  O Android recusa instalar por cima um pacote assinado com chave diferente.
+  Medido no aparelho de teste (AVD eco-rel-33 / emulator-5556, API 33):
+
+    1. 1.0.0 publicado instalado limpo  -> cai ao abrir, 6 entradas de queda,
+       pid vivo = NENHUM (controle negativo: o defeito que o 1.0.1 corrige).
+    2. caracore-eco-1.0.1.apk por CIMA, sem desinstalar (adb install -r)
+       -> "Success". Se a chave fosse outra, seria INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+    3. 1.0.1 aberto -> pid vivo 8227, 0 entradas de queda, dumpsys do aparelho
+       lendo versionCode=2 / versionName=1.0.1.
+
+  Registro completo em prova-aparelho-20261130.log nesta pasta.
+
+O 1.0.0 nao foi alterado nem removido
+
+  dist/caracore-eco-1.0.0.apk segue 225.956 bytes, mtime 29/11/2026 19:49 e
+  SHA-256 a81589fe94c51f16f8c681bd84fb09cf0943d30a731ae3af65f402471183e650 - a
+  mesma linha que ja estava no SHA256SUMS.txt. A certidao da 1.0.0 fica em
+  dist/CERT-FINGERPRINT.txt.
+
+Como conferir antes de instalar
+
+  Windows, na pasta do arquivo baixado:
+    certutil -hashfile caracore-eco-1.0.1.apk SHA256
+  Linux / Git Bash:
+    sha256sum -c SHA256SUMS.txt
+  Se o SHA-256 do pacote ou a impressao da chave diferirem do publicado aqui:
+  nao instalar, apagar o arquivo e avisar o suporte (suporte@caracore.com.br).
+
+Onde baixar
+
+  Loja da casa (endereco canonico, quando publicado):
+    https://download.caracore.com.br/eco/caracore-eco-1.0.1.apk
+  A vitrine e o gateway ainda apontam para o 1.0.0: subir o pacote para o remoto,
+  criar a release e mover o endereco de download sao pedidos proprios do dono.
+  Para o teste de hoje, o arquivo sai desta pasta (dist/) ou da pasta de
+  entrega eco/1.0.1/ direto para o aparelho.

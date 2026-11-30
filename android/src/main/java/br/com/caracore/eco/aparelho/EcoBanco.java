@@ -10,6 +10,7 @@ import br.com.caracore.eco.dados.Executor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * O SQLite do aparelho, visto pelo resto do app como um Executor.
@@ -37,8 +38,11 @@ import java.util.List;
  * O que a bancada nao pode provar sobre este arquivo: ele importa Android, e o
  * portao de mesa compila dominio + dados sem android.jar. A prova dele e, por
  * isso, de compilacao, e e o que ferramentas/validar-camada-dados.bat faz quando
- * o SDK esta na maquina. Comportamento so e conferido de verdade no aparelho, na
- * Fase de Validacao Real em Bancada.
+ * o SDK esta na maquina. Comportamento so se confere no aparelho, e a cartilha
+ * que faz isso e src/androidTest/java/br/com/caracore/eco/aparelho/
+ * EcoBancoInstrumentadoTest.java: ela abre este banco num AVD e cobra o esquema
+ * inteiro. Foi a falta dela que deixou o 1.0.0 publicado morrer na abertura; o
+ * motivo esta no cabecalho de onConfigure.
  */
 public final class EcoBanco extends SQLiteOpenHelper implements Executor {
 
@@ -49,7 +53,13 @@ public final class EcoBanco extends SQLiteOpenHelper implements Executor {
     public static final int VERSAO = 1;
 
     /** Cinco segundos esperando o lock em vez de estourar: radio e operador escrevem juntos. */
-    private static final String PRAGMA_BUSY_TIMEOUT = "PRAGMA busy_timeout = 5000;";
+    static final int BUSY_TIMEOUT_MS = 5000;
+
+    /**
+     * A ordem de abertura, na porta que ela aceita. Sem ponto e virgula: um statement
+     * por chamada. Ver o cabecalho de {@link #onConfigure} para o por que do rawQuery.
+     */
+    private static final String PRAGMA_BUSY_TIMEOUT = "PRAGMA busy_timeout = " + BUSY_TIMEOUT_MS;
 
     private final SQLiteDatabase escreve;
 
@@ -60,11 +70,43 @@ public final class EcoBanco extends SQLiteOpenHelper implements Executor {
 
     // ------------------------------------------------------------------ abertura
 
+    /**
+     * Ordem de abertura de cada conexao.
+     *
+     * O `busy_timeout` nao vai por `execSQL` porque esse pragma devolve uma linha,
+     * e o Android recusa statement com linha de saida na porta de escrita: medido no
+     * aparelho (API 33, 30/11/2026) contra o pacote 1.0.0 publicado, o `execSQL`
+     * derrubava `SQLiteOpenHelper.getWritableDatabase`, que derrubava
+     * {@code EcoAplicacao.onCreate}, e o app morria antes de desenhar a primeira
+     * tela com
+     * "SQLiteException: unknown error (code 0 SQLITE_OK): Queries can be performed
+     * using SQLiteDatabase query or rawQuery methods only.". A porta de quem devolve
+     * linha e `rawQuery`, e o numero que volta dela e a prova de que os 5 s entraram
+     * na conexao -- nao se confia em pragma escrito.
+     *
+     * O alcance desse numero, medido no mesmo aparelho: `busy_timeout` e por conexao,
+     * nao por arquivo. A conexao que escreve fica nos 5 s; cada conexao nova da piscina
+     * de leitura do WAL nasce com o default da plataforma (2500 lido em 30/11/2026),
+     * e o pragma escrito numa nao alcanca as outras. Nada ai esta fora do que se quer:
+     * no WAL o leitor nao espera lock, quem espera e a que escreve -- radio e operador
+     * escrevendo juntos -- e e ela que este pragma condi. Cobrar o numero pela porta de
+     * leitura e a cartilha que explica, caso os_cinco_segundos_de_lock_entraram_na_conexao_de_escrita.
+     */
     @Override
     public void onConfigure(SQLiteDatabase db) {
         db.setForeignKeyConstraintsEnabled(true);
         db.enableWriteAheadLogging();
-        db.execSQL(PRAGMA_BUSY_TIMEOUT);
+        try (Cursor cursor = db.rawQuery(PRAGMA_BUSY_TIMEOUT, null)) {
+            if (!cursor.moveToFirst()) {
+                throw new IllegalStateException("o pragma de abertura nao devolveu linha: "
+                        + PRAGMA_BUSY_TIMEOUT);
+            }
+            int efetivo = cursor.getInt(0);
+            if (efetivo != BUSY_TIMEOUT_MS) {
+                throw new IllegalStateException("busy_timeout efetivo de " + efetivo
+                        + " ms, esperado " + BUSY_TIMEOUT_MS + " ms");
+            }
+        }
     }
 
     @Override
@@ -87,9 +129,37 @@ public final class EcoBanco extends SQLiteOpenHelper implements Executor {
 
     // ------------------------------------------------------------------ Executor
 
+    /**
+     * Ordem sem resultado, pela porta que o Android manda.
+     *
+     * A tabela de rotas foi medida no aparelho (API 33, SQLite 3.32.2, sonda de
+     * 30/11/2026): `execSQL` recusa statement que devolve linha, e `rawQuery`
+     * aceita ate o que escreve (CREATE e INSERT passam por ela com zero linhas).
+     * Entao o que tem cara de linha sai pelo `rawQuery`, com o Cursor consumido e
+     * fechado aqui dentro, e o resto fica no `execSQL`, que e a porta que reclama
+     * alto quando a ordem nao vale.
+     *
+     * O `RETURNING` entra na lista por medida, nao por medo: no motor do API 33 ele
+     * nem compila (syntax error nas duas portas), e nos motores 3.35+ ele devolve
+     * linha, que e o caso que derruba o `execSQL`. Quem precisa do numero devolvido
+     * usa `consultar`, que devolve linhas de proposito.
+     */
     @Override
     public void executar(String sql) {
+        if (devolveLinha(sql)) {
+            try (Cursor cursor = escreve.rawQuery(sql, null)) {
+                // getCount() e o que da a passada: sem ler, o pragma nao vale nada.
+                cursor.getCount();
+            }
+            return;
+        }
         escreve.execSQL(sql);
+    }
+
+    /** A forma do statement, nao o conteudo do dado: pragma e RETURNING sao os dois casos medidos. */
+    private static boolean devolveLinha(String sql) {
+        String forma = sql.trim().toUpperCase(Locale.ROOT);
+        return forma.startsWith("PRAGMA") || forma.contains("RETURNING");
     }
 
     /**
