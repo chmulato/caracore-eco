@@ -15,6 +15,8 @@
 //   `javac --release 8`, entao o app compila no mesmo nivel para que a
 //   mesma fonte passe nos dois lugares.
 // - O aplicativo nao depende de AndroidX; JUnit e dependencia apenas de teste.
+//   A cartilha de aparelho (`src/androidTest`) puxa runner e stdlib de teste, e
+//   nada disso entra no pacote publicado: ver as linhas do bloco `dependencies`.
 // - A assinatura de release so e configurada com -PecoAssinarRelease=true.
 
 plugins {
@@ -45,8 +47,12 @@ android {
         minSdk 24
         targetSdk 35
         // Primeira versao; aumentar o codigo inteiro a cada pacote posterior.
-        versionCode 1
-        versionName '1.0.0'
+        // 1.0.1 (30/11/2026): o versionCode sobe para o pacote novo substituir o
+        // 1.0.0 no aparelho, e o applicationId nao muda de proposito -- e ele, com
+        // a mesma keystore, que faz a instalacao ser atualizacao por cima.
+        versionCode 2
+        versionName '1.0.1'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
     compileOptions {
@@ -84,4 +90,13 @@ android {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // A cartilha de aparelho: roda no AVD/aparelho, contra o SQLite e o
+    // SQLiteOpenHelper de verdade. Nada disso entra no pacote publicado.
+    // O kotlin-stdlib e do runner, nao do codigo: sem ele, o
+    // AndroidJUnitRunner 1.5.2 morre em registerTestStorage com
+    // "NoClassDefFoundError: kotlin/jvm/internal/Lambda" (medido no
+    // eco-qa-33, API 33, em 30/11/2026).
+    androidTestImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.5.2'
+    androidTestImplementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.20'
 }
