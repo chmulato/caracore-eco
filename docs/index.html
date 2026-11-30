@@ -91,6 +91,7 @@ p{margin:0 0 1em}
 }
 .botao{background:var(--linho);color:var(--tinta)}
 .botao-sec{background:transparent;color:var(--linho);border-color:rgba(255,255,255,.58)}
+button.botao,button.botao-sec{font-family:inherit;line-height:inherit;cursor:pointer;text-align:center}
 .hero .aviso{margin:16px auto 0;font-size:15px;color:var(--arco);max-width:48ch;text-align:center}
 .mascote{display:block;margin:0 auto;width:min(240px,72%);height:auto}
 .faixa{margin:clamp(22px,3.4vw,36px) 0 0;background:rgba(255,255,255,.05);
@@ -470,9 +471,12 @@ section:last-of-type{border-bottom:0}
 <section id="disponibilidade" data-estado="pacote-publicado">
   <h2>Disponibilidade</h2>
   <p class="lead"><b>Pacote publicado em 30/11/2026</b> — versão 1.0.1. Para Android, gratuito e de código aberto.</p>
-  <p style="margin-top:1em">O arquivo fica na Central de downloads da casa, em
-     <a href="https://download.caracore.com.br/eco/">download.caracore.com.br/eco/</a>.
-     Esta vitrine não hospeda pacote nenhum. O botão, a soma e a certidão estão naquela página.</p>
+  <p style="margin-top:1em">O arquivo fica na Central de downloads da casa, no card do CaraCore Eco.
+     Esta vitrine não hospeda pacote nenhum. O botão, a soma e a certidão estão nesse card.</p>
+  <p class="acoes" style="justify-content:flex-start">
+    <button type="button" class="botao" onclick="window.location.href='https://download.caracore.com.br/download.html#eco'">Baixar na Central de downloads</button>
+    <noscript><a class="botao" href="https://download.caracore.com.br/download.html#eco">Baixar na Central de downloads</a></noscript>
+  </p>
 
   <table class="ficha">
     <caption>Ficha do CaraCore Eco · pacote publicado (visto em 30/11/2026)</caption>
@@ -508,7 +512,7 @@ section:last-of-type{border-bottom:0}
       <tr data-campo="instalar">
         <th scope="row">Como instalar</th>
         <td>instalação manual, fora da loja do celular</td>
-        <td>os passos na <a href="https://download.caracore.com.br/eco/">página da Central</a> e na <a href="https://wiki.caracore.com.br/projeto-eco.html">ficha do Eco na Wiki</a></td>
+        <td>os passos no <a href="https://download.caracore.com.br/download.html#eco">card do Eco na Central</a> e na <a href="https://wiki.caracore.com.br/projeto-eco.html">ficha do Eco na Wiki</a></td>
       </tr>
     </tbody>
   </table>
@@ -549,7 +553,8 @@ section:last-of-type{border-bottom:0}
     <div>
       <h2>Pronto para acompanhar seus espaços com Eco?</h2>
       <p class="acoes">
-        <a class="botao" href="https://download.caracore.com.br/eco/">Quero testar</a>
+        <button type="button" class="botao" onclick="window.location.href='https://download.caracore.com.br/download.html#eco'">Quero testar</button>
+        <noscript><a class="botao" href="https://download.caracore.com.br/download.html#eco">Quero testar</a></noscript>
         <a class="botao-sec" href="#disponibilidade">Ver a ficha</a>
       </p>
       <p class="cta-nota" id="suporte">Dúvidas: comece pela <a href="https://wiki.caracore.com.br/projeto-eco.html">ficha do Eco na Wiki da Cara Core</a> ou escreva para <a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a>.</p>
