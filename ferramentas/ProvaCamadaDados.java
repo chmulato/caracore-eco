@@ -164,6 +164,11 @@ public final class ProvaCamadaDados {
                 integridade();
             }
         });
+        secao("13 emenda composta: duas areas, ponto solto e replay", new Runnable() {
+            public void run() {
+                emendaComposta();
+            }
+        });
 
         System.out.println();
         System.out.println("-- o que a bancada viu, em linguagem de loja --");
@@ -429,13 +434,32 @@ public final class ProvaCamadaDados {
                 reafirmacao - saidaRetractada == buraco && buraco > 0L, "saidas e reafirmacoes="
                         + (saidaRetractada - T0) / S + "s -> " + (reafirmacao - T0) / S + "s, buraco="
                         + buraco / S + "s");
+        long emendaNaMemoria = 0L;
+        long emendaNoArquivo = 0L;
+        long cegoDasEmendasNoArquivo = um("SELECT IFNULL(SUM(tempo_cego_ms),0) FROM sessao");
+        List<Executor.Fila> todasAsVisitas = exec.consultar("SELECT id_local FROM sessao ORDER BY id");
+        for (int i = 0; i < todasAsVisitas.size(); i++) {
+            Sessao visita = recomposer.sessaoPorIdLocal(todasAsVisitas.get(i).texto(0), fimDoTurno);
+            if (visita == null) {
+                continue;
+            }
+            emendaNaMemoria += visita.tempoEmendaCegoMs();
+            emendaNoArquivo += buracoDeEmendaSql(umTexto("SELECT id FROM sessao WHERE id_local="
+                    + EsquemaBanco.texto(visita.idLocal())));
+        }
+        verificar("regra D6: o buraco de emenda que a memoria carrega e o que as transicoes declaram",
+                emendaNaMemoria == emendaNoArquivo, "memoria=" + emendaNaMemoria / S + "s, arquivo="
+                        + emendaNoArquivo / S + "s");
+        verificar("regra D6: o buraco de emenda mora dentro do tempo cego, nao fora dele",
+                emendaNoArquivo <= cegoDasEmendasNoArquivo, "emenda=" + emendaNoArquivo / S + "s de "
+                        + cegoDasEmendasNoArquivo / S + "s cegos");
         nota("d", "cada visita pode ser relida do arquivo: o que a tela mostrou e o que o banco guarda,"
                 + " inclusive o quanto do tempo foi observado e o quanto foi buraco de sinal");
         nota("m", "a emenda de " + idEmendada + " deixou " + buraco / S + " s entre a saida que a maquina"
                 + " retractou (" + (saidaRetractada - T0) / S + "s) e a reafirmacao"
-                + " (" + (reafirmacao - T0) / S + "s). Esses segundos nao sao termo de zona nem buraco de"
-                + " sinal: a conta fecha com essa sobra declarada, mas quem deve ficar com eles e"
-                + " decisao do dono (Decisao 6 do documento de alinhamento)");
+                + " (" + (reafirmacao - T0) / S + "s). Esses segundos nao viram termo de zona nem sumiram:"
+                + " a regra D6 (docs/00, secao 13.21, 29/11/2026) os cobra como tempo cego da visita, no"
+                + " caminho ao vivo e no replay, e a tela de sintonia os mostra separados do buraco de sinal");
     }
 
     // ------------------------------------------------------------------ 5
@@ -768,7 +792,7 @@ public final class ProvaCamadaDados {
             verificar("e por isso a data gravada pode trocar de dia se a chave for ignorada",
                     deslocamentoDaMaquina == 0 || !"2026-11-28".equals(diaSemChave),
                     "com a chave=2026-11-28, sem a chave=" + diaSemChave
-                            + " (limitacao declarada em Decisao 4)");
+                            + " (limitacao declarada na decisao 4 do EsquemaBanco)");
         } finally {
             TimeZone.setDefault(maquina);
             exec.executar("DELETE FROM sessao WHERE id_local='SFUSO'");
@@ -816,6 +840,156 @@ public final class ProvaCamadaDados {
                 + " prova de radio continua onde estava");
     }
 
+    // ------------------------------------------------------------------ 13
+
+    /**
+     * Cenarios compostos de emenda, do jeito que a mesa realmente faz: duas
+     * emendas na mesma visita, a segunda vinda de OUTRA area, um ponto visto
+     * enquanto a visita estava fechada, e uma reafirmacao sem saida nenhuma no
+     * meio. Os numeros vem da regra do dominio (Sessao.contarBuracoDeEmenda,
+     * docs/00 secao 13.21) e sao cobrados por tres caminhos: a memoria do motor,
+     * a recomposicao do arquivo e o SQL que so le as decisoes gravadas.
+     */
+    private static void emendaComposta() {
+        long a = 20 * MIN;
+        long b = 40 * MIN;
+        long fim = T0 + 55 * MIN;
+
+        ZonaConfig varanda = ZonaConfig.padraoSalao("VARANDA", "Varanda");
+        projetor.criarZona(varanda, T0);
+        CatalogoTags novas = new CatalogoTags();
+        novas.registrar("MESA09", UnidadeSessao.MESA, "09", "Mesa 09");
+        novas.registrar("MESA10", UnidadeSessao.MESA, "10", "Mesa 10");
+        projetor.criarCatalogo(novas, T0);
+        verificar("uma segunda area e duas etiquetas novas entram no arquivo sem tocar no esquema",
+                um("SELECT COUNT(*) FROM zona WHERE codigo='VARANDA' AND tipo='AREA'") == 1L
+                        && um("SELECT COUNT(*) FROM tag WHERE codigo IN ('MESA09','MESA10')") == 2L,
+                "zonas=" + um("SELECT COUNT(*) FROM zona") + " tags=" + um("SELECT COUNT(*) FROM tag"));
+
+        MotorResidencia composto = recomposer.motorRecomposto(fimDoTurno, projetor);
+        composto.adicionarZona(varanda);
+
+        // MESA09: entra, sai, e reafirmada 36 s depois na mesma area. No meio da
+        // janela de emenda o buffet aparece e desaparece com a visita fechada.
+        fortesEm(composto, "MESA09", "SALAO", a, a + 30_000L);
+        fracasEm(composto, "MESA09", "SALAO", a + 32_000L, a + 46_000L);
+        fortesEm(composto, "MESA09", "BUFFET", a + 48_000L, a + 52_000L);
+        fracasEm(composto, "MESA09", "BUFFET", a + 54_000L, a + 66_000L);
+        fortesEm(composto, "MESA09", "SALAO", a + 66_000L, a + 76_000L);
+        Sessao nove = composto.sessaoDaTag("MESA09");
+        String idNove = nove.idLocal();
+        fracasEm(composto, "MESA09", "SALAO", a + 78_000L, a + 92_000L);
+        // Sai do salao e volta pela varanda: area diferente, mesma visita.
+        fortesEm(composto, "MESA09", "VARANDA", a + 96_000L, a + 106_000L);
+        fracasEm(composto, "MESA09", "VARANDA", a + 108_000L, a + 122_000L);
+
+        verificar("as duas emendas de MESA09 ficaram na mesma linha de visita",
+                um("SELECT COUNT(*) FROM sessao WHERE codigo_tag='MESA09'") == 1L
+                        && um("SELECT contador_emendas FROM sessao WHERE codigo_tag='MESA09'") == 2L,
+                "emendas=" + nove.contadorEmendas());
+        verificar("regra D6: o buraco de MESA09 e a soma dos dois trechos retractados (36 s + 20 s)",
+                56_000L == nove.tempoEmendaCegoMs() && 56_000L == nove.tempoCegoMs(),
+                "emenda=" + nove.tempoEmendaCegoMs() / S + "s cego=" + nove.tempoCegoMs() / S + "s");
+        verificar("equacao 4.5 de MESA09: T_res = termos (50 s) + buraco de emenda (56 s)",
+                106_000L == nove.duracaoMs(fim) && 50_000L == nove.somaSegmentosMs(fim)
+                        && nove.duracaoMs(fim) - nove.somaSegmentosMs(fim) == nove.tempoEmendaCegoMs(),
+                "T_res=" + nove.duracaoMs(fim) / S + "s termos=" + nove.somaSegmentosMs(fim) / S + "s");
+        verificar("o ponto visto com a visita fechada virou prova solta, nao conta de visita",
+                um("SELECT COUNT(*) FROM transicao WHERE codigo_tag='MESA09' AND codigo_zona='BUFFET'") >= 2L
+                        && um("SELECT COUNT(*) FROM transicao WHERE codigo_tag='MESA09'"
+                                + " AND codigo_zona='BUFFET' AND sessao_id IS NOT NULL") == 0L,
+                "solta=" + um("SELECT COUNT(*) FROM transicao WHERE codigo_tag='MESA09'"
+                        + " AND codigo_zona='BUFFET' AND sessao_id IS NULL"));
+
+        Executor.Fila linhaNove = exec.consultar("SELECT id_local, codigo_tag, codigo_zona, unidade,"
+                + " codigo_objeto, entrada_em, estado, saida_em, confianca_saida, motivo_saida,"
+                + " tempo_cego_ms, contador_emendas, ultimo_avistamento_em, observacao, dia_local,"
+                + " minuto_entrada FROM sessao WHERE codigo_tag='MESA09'").get(0);
+        Sessao voltaNove = recomposer.sessaoPorIdLocal(idNove, fim);
+        String desvioNove = igual("estado de MESA09", voltaNove.estado().name(), linhaNove.texto(6))
+                + igual("saida de MESA09", String.valueOf(voltaNove.saidaEm()), linhaNove.texto(7))
+                + igual("tempo cego de MESA09", String.valueOf(voltaNove.tempoCegoMs()),
+                        linhaNove.texto(10))
+                + igual("emendas de MESA09", String.valueOf(voltaNove.contadorEmendas()),
+                        linhaNove.texto(11))
+                + igual("buraco de emenda recomposto", String.valueOf(voltaNove.tempoEmendaCegoMs()),
+                        String.valueOf(nove.tempoEmendaCegoMs()))
+                + igual("duracao recomposta", String.valueOf(voltaNove.duracaoMs(fim)),
+                        String.valueOf(nove.duracaoMs(fim)))
+                + igual("termos recompostos", String.valueOf(voltaNove.somaSegmentosMs(fim)),
+                        String.valueOf(nove.somaSegmentosMs(fim)));
+        verificar("MESA09 volta do arquivo com a mesma conta da memoria, inclusive o buraco",
+                desvioNove.length() == 0, desvioNove);
+        verificar("o replay abre tres termos para MESA09: salao, salao reafirmado, varanda",
+                voltaNove.segmentos().size() == 3
+                        && "SALAO".equals(voltaNove.segmentos().get(1).codigoZona())
+                        && "VARANDA".equals(voltaNove.segmentos().get(2).codigoZona()),
+                "termos=" + voltaNove.segmentos());
+        long sqlNove = buracoDeEmendaSql(umTexto("SELECT id FROM sessao WHERE codigo_tag='MESA09'"));
+        verificar("regra D6 no SQL: o buraco que as decisoes gravadas de MESA09 declaram e o da memoria",
+                56_000L == sqlNove, "sql=" + sqlNove / S + "s");
+        verificar("equacao 4.5 de MESA09 confere pelo caminho do arquivo",
+                residuoDaConta(voltaNove, linhaNove).length() == 0, residuoDaConta(voltaNove, linhaNove));
+        verificar("a consulta pronta conta MESA09 com o buraco fora do tempo observado",
+                um("SELECT duracao_observada_ms FROM v_arquivo_sessoes WHERE codigo_tag='MESA09'") == 50_000L
+                        && um("SELECT IFNULL(SUM(duracao_ms),0) FROM v_segmentos WHERE id_local="
+                                + EsquemaBanco.texto(idNove)) == 50_000L,
+                "observada=" + um("SELECT duracao_observada_ms FROM v_arquivo_sessoes"
+                        + " WHERE codigo_tag='MESA09'") / S + "s");
+
+        // MESA10: a varanda afirma a mesa com a visita ja aberta (emenda sem saida
+        // nenhuma antes) e depois o radio emudece de verdade.
+        fortesEm(composto, "MESA10", "SALAO", b, b + 30_000L);
+        fortesEm(composto, "MESA10", "VARANDA", b + 32_000L, b + 42_000L);
+        Sessao dez = composto.sessaoDaTag("MESA10");
+        silencioEm(composto, b + 44_000L, b + 120_000L);
+        fortesEm(composto, "MESA10", "VARANDA", b + 124_000L, b + 134_000L);
+        fracasEm(composto, "MESA10", "VARANDA", b + 136_000L, b + 150_000L);
+        verificar("MESA10 tem uma emenda contada e nenhum buraco cobrado",
+                dez != null && dez.contadorEmendas() == 1 && dez.tempoEmendaCegoMs() == 0L,
+                "emendas=" + (dez == null ? "-" : String.valueOf(dez.contadorEmendas()))
+                        + " buraco=" + (dez == null ? "-"
+                                : String.valueOf(dez.tempoEmendaCegoMs() / S)) + "s");
+        verificar("o silencio de MESA10 e cobrado como buraco de sinal, nao de emenda",
+                dez != null && dez.tempoCegoMs() == 94_000L
+                        && dez.tempoEmendaCegoMs() < dez.tempoCegoMs(),
+                "cego=" + (dez == null ? "-" : String.valueOf(dez.tempoCegoMs() / S)) + "s");
+        Executor.Fila linhaDez = exec.consultar("SELECT id_local, codigo_tag, codigo_zona, unidade,"
+                + " codigo_objeto, entrada_em, estado, saida_em, confianca_saida, motivo_saida,"
+                + " tempo_cego_ms, contador_emendas, ultimo_avistamento_em, observacao, dia_local,"
+                + " minuto_entrada FROM sessao WHERE codigo_tag='MESA10'").get(0);
+        Sessao voltaDez = recomposer.sessaoPorIdLocal(linhaDez.texto(0), fim);
+        verificar("o replay de MESA10 cobra o buraco de sinal e nenhuma emenda",
+                voltaDez.tempoCegoMs() == 94_000L && voltaDez.tempoEmendaCegoMs() == 0L
+                        && voltaDez.contadorEmendas() == 1
+                        && residuoDaConta(voltaDez, linhaDez).length() == 0,
+                "cego=" + voltaDez.tempoCegoMs() / S + "s emenda=" + voltaDez.tempoEmendaCegoMs() / S
+                        + "s emendas=" + voltaDez.contadorEmendas() + " "
+                        + residuoDaConta(voltaDez, linhaDez));
+        long sqlDez = buracoDeEmendaSql(umTexto("SELECT id FROM sessao WHERE codigo_tag='MESA10'"));
+        verificar("buraco de emenda e buraco de sinal sao contas separadas na mesma visita",
+                um("SELECT duracao_ms - duracao_observada_ms FROM v_arquivo_sessoes"
+                        + " WHERE codigo_tag='MESA10'") == 94_000L && sqlDez == 0L,
+                "coluna=" + linhaDez.texto(10) + " sql=" + sqlDez / S + "s");
+
+        verificar("as visitas novas nao sujam o arquivo: nenhum trecho ou decisao sem dono",
+                um("SELECT COUNT(*) FROM segmento g LEFT JOIN sessao s ON s.id = g.sessao_id"
+                        + " WHERE s.id IS NULL") == 0L
+                        && um("SELECT COUNT(*) FROM transicao t LEFT JOIN sessao s"
+                                + " ON s.id = t.sessao_id WHERE t.sessao_id IS NOT NULL"
+                                + " AND s.id IS NULL") == 0L
+                        && um("SELECT COUNT(*) FROM sessao WHERE saida_em IS NOT NULL"
+                                + " AND saida_em < entrada_em") == 0L
+                        && um("SELECT COUNT(*) FROM v_arquivo_sessoes WHERE duracao_observada_ms < 0")
+                                == 0L,
+                "segmentos orfaos=" + um("SELECT COUNT(*) FROM segmento g LEFT JOIN sessao s"
+                        + " ON s.id = g.sessao_id WHERE s.id IS NULL"));
+
+        nota("n", "a visita com duas emendas (MESA09) e a visita com reafirmacao sem saida e perda real"
+                + " (MESA10) voltam do arquivo com a mesma conta da memoria: 56 s de buraco de emenda na"
+                + " primeira, 94 s de buraco de sinal e 0 s de emenda na segunda");
+    }
+
     // ------------------------------------------------------------------ cenario, em amostras
 
     private static void fortes(String tag, String zona, long desde, long ate) {
@@ -836,6 +1010,21 @@ public final class ProvaCamadaDados {
     private static void fortesEm(MotorResidencia m, String tag, String zona, long desde, long ate) {
         for (long d = desde; d <= ate; d += PASSO) {
             m.registrar(Leitura.ble(tag, zona, FORTE, T0 + d, "balcao"));
+            m.inspecionarTempo(T0 + d);
+        }
+    }
+
+    /** Mesma coisa com sinal fraco: a mesa esta la, mas o radio mal a enxerga. */
+    private static void fracasEm(MotorResidencia m, String tag, String zona, long desde, long ate) {
+        for (long d = desde; d <= ate; d += PASSO) {
+            m.registrar(Leitura.ble(tag, zona, FRACO, T0 + d, "balcao"));
+            m.inspecionarTempo(T0 + d);
+        }
+    }
+
+    /** Sobe o relogio desse instante ate aquele sem emitir amostra nenhuma. */
+    private static void silencioEm(MotorResidencia m, long desde, long ate) {
+        for (long d = desde; d <= ate; d += PASSO) {
             m.inspecionarTempo(T0 + d);
         }
     }
@@ -939,9 +1128,12 @@ public final class ProvaCamadaDados {
      * A equacao 4.5 em duas metades, ambas lidas do arquivo:
      * - sem emenda, a soma dos termos tem de ser exatamente o T_res;
      * - com emenda, o unico segundo que pode faltar nos termos e o buraco que a
-     *   propria maquina declarou entre a saida retractada e a reafirmacao. Esse
-     *   buraco e uma decisao aberta (Decisao 6 do documento de alinhamento), mas
-     *   o resto nao: presenca observada sem termo de zona e conta aberta.
+     *   propria maquina declarou entre a saida retractada e a reafirmacao.
+     *
+     * Regra D6 (docs/00, secao 13.21, fechada em 29/11/2026): esse buraco e tempo cego,
+     * nao tempo observado. Ninguem viu a mesa ali. Entao a sobra tem de bater com o
+     * buraco que as transicoes gravadas declaram, o dominio tem de carregar o mesmo
+     * numero em `tempoEmendaCegoMs`, e ele nao pode passar do tempo cego guardado.
      */
     private static String residuoDaConta(Sessao s, Executor.Fila l) {
         if (s.saidaEm() < 0L || "INVALIDA".equals(l.texto(6))) {
@@ -956,43 +1148,62 @@ public final class ProvaCamadaDados {
             return "os termos recompostos da memoria nao sao os do arquivo: " + somaNaMemoria + " vs "
                     + somaNoArquivo + "; ";
         }
-        long buracoDaEmenda = buracoDeEmendaSql(l.texto(0));
+        long buracoDaEmenda = buracoDeEmendaSql(String.valueOf(s.idPersistida().longValue()));
         long residuo = residencia - somaNoArquivo;
-        if (residuo == buracoDaEmenda) {
-            if (buracoDaEmenda == 0L) {
-                return "";
-            }
-            System.out.println("    [decisao aberta] " + s.idLocal() + ": faltam " + buracoDaEmenda / S
-                    + " s de termos, exatamente o buraco entre a saida retractada e a emenda"
-                    + " (T_res=" + residencia / S + "s, termos=" + somaNoArquivo / S + "s)");
-            return "";
+        if (residuo != buracoDaEmenda) {
+            return "equacao 4.5 aberta em " + s.idLocal() + ": T_res=" + residencia / S + "s, termos="
+                    + somaNoArquivo / S + "s, sobra sem termo=" + residuo / S + "s, buraco declarado de emenda="
+                    + buracoDaEmenda / S + "s; ";
         }
-        return "equacao 4.5 aberta em " + s.idLocal() + ": T_res=" + residencia / S + "s, termos="
-                + somaNoArquivo / S + "s, sobra sem termo=" + residuo / S + "s, buraco declarado de emenda="
-                + buracoDaEmenda / S + "s; ";
+        if (s.tempoEmendaCegoMs() != buracoDaEmenda) {
+            return "regra D6 aberta em " + s.idLocal() + ": a memoria conta " + s.tempoEmendaCegoMs() / S
+                    + " s de buraco de emenda e as transicoes gravadas declaram " + buracoDaEmenda / S + " s; ";
+        }
+        long cegoDoArquivo = l.longo(10);
+        if (s.tempoEmendaCegoMs() > cegoDoArquivo) {
+            return "regra D6 aberta em " + s.idLocal() + ": o buraco de emenda de "
+                    + s.tempoEmendaCegoMs() / S + " s e maior que o tempo cego guardado, "
+                    + cegoDoArquivo / S + " s; ";
+        }
+        if (buracoDaEmenda > 0L) {
+            System.out.println("    [regra D6] " + s.idLocal() + ": faltam " + buracoDaEmenda / S
+                    + " s de termos, cobrados como tempo cego da visita (T_res=" + residencia / S
+                    + "s, termos=" + somaNoArquivo / S + "s, cego=" + s.tempoCegoMs() / S + "s)");
+        }
+        return "";
     }
 
     /**
      * Quantos segundos a maquina mesma declarou de ausencia dentro de uma visita
-     * que foi emendada: para cada afirmacao de entrada na area que teve uma saida
-     * da area antes dela, a distancia entre as duas. Contado em SQL, a partir das
-     * decisoes gravadas, sem nenhuma ajuda da memoria do motor.
+     * que foi emendada: para cada afirmacao de entrada numa AREA cujo antecedente
+     * imediato entre as decisoes de area da visita for uma saida, a distancia entre
+     * as duas. Contado em SQL, a partir das decisoes gravadas, sem nenhuma ajuda da
+     * memoria do motor. So area: ponto reavistado nao retracta saida nenhuma, entao
+     * nao abre buraco de emenda. O par e por antecedente, nao por zona: ao vivo a
+     * chave da emenda e a etiqueta, entao quem sai do salao e e visto na varanda
+     * emenda a mesma visita, e duas entradas seguidas so emendam uma vez.
      */
     private static long buracoDeEmendaSql(String rowid) {
-        return um("SELECT IFNULL(SUM(t.instante_fato - (SELECT MAX(x.instante_fato)"
-                + " FROM transicao x WHERE x.sessao_id = t.sessao_id AND x.tipo='SAIDA'"
-                + " AND x.codigo_zona = t.codigo_zona AND x.instante_fato < t.instante_fato)), 0)"
+        String antecedente = "SELECT p.tipo FROM transicao p WHERE p.sessao_id = t.sessao_id"
+                + " AND p.tipo IN ('SAIDA','ENTRADA') AND (p.instante_fato < t.instante_fato"
+                + " OR (p.instante_fato = t.instante_fato AND p.id < t.id))"
+                + " ORDER BY p.instante_fato DESC, p.id DESC LIMIT 1";
+        return um("SELECT IFNULL(SUM(t.instante_fato - (SELECT p.instante_fato FROM transicao p"
+                + " WHERE p.sessao_id = t.sessao_id AND p.tipo='SAIDA'"
+                + " AND (p.instante_fato < t.instante_fato OR (p.instante_fato = t.instante_fato"
+                + " AND p.id < t.id)) ORDER BY p.instante_fato DESC, p.id DESC LIMIT 1)), 0)"
                 + " FROM transicao t WHERE t.sessao_id = " + rowid + " AND t.tipo='ENTRADA'"
-                + " AND (SELECT COUNT(*) FROM transicao p WHERE p.sessao_id = t.sessao_id"
-                + " AND p.tipo='SAIDA' AND p.codigo_zona = t.codigo_zona"
-                + " AND p.instante_fato < t.instante_fato) > 0");
+                + " AND (SELECT z.tipo FROM zona z WHERE z.codigo = t.codigo_zona)='AREA'"
+                + " AND (" + antecedente + ")='SAIDA'");
     }
 
     /** Trecho a trecho: o que a memoria reconstitui contra a linha que o arquivo guarda. */
     private static String trechosConferem(Sessao s, Executor.Fila l) {
         List<SegmentoResidencia> naMemoria = s.segmentos();
+        // A coluna 0 da fila e `id_local`, que e texto ('S1'); segmento.sessao_id guarda o
+        // numero da linha. Pedir uma coisa pela outra da "no such column: S1".
         List<Executor.Fila> noArquivo = exec.consultar("SELECT codigo_zona, inicio_em, fim_em FROM segmento"
-                + " WHERE sessao_id = " + l.texto(0) + " ORDER BY inicio_em, id");
+                + " WHERE sessao_id = " + s.idPersistida().longValue() + " ORDER BY inicio_em, id");
         if (naMemoria.size() != noArquivo.size()) {
             return "trechos: memoria=" + naMemoria.size() + " arquivo=" + noArquivo.size() + "; ";
         }

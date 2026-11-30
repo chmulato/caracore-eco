@@ -133,7 +133,7 @@ android/src/test/java/.../atualizacao/  ← ClienteDeCanalTest (23): o cliente d
                 soquete nenhum.
 android/src/test/java/.../comum/  ← ConviteDaCasaTest (44): o cartao do convite,
                 sem soquete e sem `View`.
-                Total medido da corrida: 13+22+8+19+17+18+38+23+32+44 = 234
+                Total medido da corrida: 18+22+8+19+17+18+38+23+32+44 = 239
 ferramentas/  ← ReplayBancada, DerramarEsquema, ExecutorSqlite3, ProvaCamadaDados,
                 ProvaCanalAtualizacao, prova-esquema.sql, os cinco .bat e gera-checksums.ps1
 docs/         ← este documento, 01-canal-de-atualizacao-gateway.md, 02-tecnico.md (a leitura
@@ -157,9 +157,9 @@ como registro nas secoes 13.10, 13.11, 13.12 e 13.14):
 | Instrumento | Resultado |
 |---|---|
 | `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE`, exit 0 (compilado com `--release 8`) — **identico a onda G, a onda F e a onda I** (reexecutado na onda da vitrine, log `ferramentas\out\gate-i\bancada.log`): as tres classes novas nao tocam o motor de histerese nem a conta de residencia, e o replay nao chama nenhuma delas |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (234 tests)` em **7,535 s** → `PORTAO VERDE`, exit 0 (reexecutado na onda da vitrine, arvore congelada antes do disparo em **49** arquivos sujos pelo proprio `sha256sum` dos caminhos do `git status --porcelain -uall` — 45 de codigo e instrumento mais `docs/index.html`, `docs/00`, `docs/02` e `BUILD.md` — e conferido **49/49 `OK`** depois das cinco corridas; log `ferramentas\out\gate-i\unitarios.log`. Na onda H a mesma corrida deu 7,785 s com 45 arquivos pinados, e na onda F 7,36 s) — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (13) + `ResilienciaVarreduraTest` (22) + `SintoniaRssiTest` (8) + `LinhaDeOperacaoTest` (19) + `AlavancaDeAvaliacaoTest` (17) + `RaioDeAcaoTest` (18) + `LinhaDeCoberturaTest` (38) + `ClienteDeCanalTest` (23) + `AvisoDeNovidadeTest` (32) + `ConviteDaCasaTest` (44) = 234. A descoberta e no disco, nao em lista: os tres arquivos `*Test.java` novos entraram sem mexer em nenhum `.bat`. Reexecutado em 28/11/2026 seis vezes na mesma data: 43 (guardas de campo), 66 (cliente de canal), 98 (faixa), 142 (convite), 161 (linha de operacao) e **234** (alavancas, raio e linha de cobertura — somaram exatamente os 73 casos das tres cartilhas novas); a onda da vitrine **nao** escreveu cartilha e por isso voltou 234, o que e a prova de que mexer so em superficie nao move o placar do dominio. O preco de medir o transporte de verdade e um caso so: o do prazo de leitura, que espera os 6 s acontecerem; as tres cartilhas desta onda nao abrem soquete nem dormem, e a corrida inteira continuou abaixo de 8 s |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (239 tests)` em **8,948 s** → `PORTAO VERDE`, exit 0 (medido 29/11 a tarde, secao 13.22: os cinco casos novos de emenda composta levaram `MotorResidenciaBancadaTest` de 13 para 18 e a corrida de 234 para **239**; outra passagem no mesmo dia marcou 7,968 s e a passada da arvore congelada marcou 7,704 s (`ferramentas\out\gate-k\t11-unitarios.log`) — o relogio varia, a contagem nao. A onda da vitrine tinha reexecutado a corrida em 234, arvore congelada antes do disparo em **49** arquivos sujos pelo proprio `sha256sum` dos caminhos do `git status --porcelain -uall` — 45 de codigo e instrumento mais `docs/index.html`, `docs/00`, `docs/02` e `BUILD.md` — e conferido **49/49 `OK`** depois das cinco corridas; log `ferramentas\out\gate-i\unitarios.log`. Na onda H a mesma corrida deu 7,785 s com 45 arquivos pinados, e na onda F 7,36 s) — JUnit 4.13.2 do cache local, sem Gradle; `MotorResidenciaBancadaTest` (18) + `ResilienciaVarreduraTest` (22) + `SintoniaRssiTest` (8) + `LinhaDeOperacaoTest` (19) + `AlavancaDeAvaliacaoTest` (17) + `RaioDeAcaoTest` (18) + `LinhaDeCoberturaTest` (38) + `ClienteDeCanalTest` (23) + `AvisoDeNovidadeTest` (32) + `ConviteDaCasaTest` (44) = 239 (cada numero conferido por `grep -c @Test` no arquivo). A descoberta e no disco, nao em lista: os tres arquivos `*Test.java` novos entraram sem mexer em nenhum `.bat`. Reexecutado em 28/11/2026 seis vezes na mesma data: 43 (guardas de campo), 66 (cliente de canal), 98 (faixa), 142 (convite), 161 (linha de operacao) e **234** (alavancas, raio e linha de cobertura — somaram exatamente os 73 casos das tres cartilhas novas); a onda da vitrine **nao** escreveu cartilha e por isso voltou 234, o que e a prova de que mexer so em superficie nao move o placar do dominio. O preco de medir o transporte de verdade e um caso so: o do prazo de leitura, que espera os 6 s acontecerem; as tres cartilhas desta onda nao abrem soquete nem dormem, e a corrida inteira continuou abaixo de 8 s |
 | `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas`, exit 0 — e as duas linhas que interessam para a onda continuam `11 tabelas criadas` e `5 visoes de leitura criadas`, com o cabecalho do log byte a byte igual ao da onda anterior (`esquema v1 criado: 12 tabelas, 5 visoes, 14 indices`). **Nenhuma tabela e nenhuma view mudou**, e o raio declarado nao virou coluna: ver secao 13.15 e o item de esquema em `docs/02` secao 9.2 |
-| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`**, exit 1 — onda 3 aberta, com **seis causas distintas** medidas hoje (duas remessas barradas por `FOREIGN KEY`, um `Parse error: no such column: S1` por `id` interpolado sem aspa, estado recomposto diferente do gravado, alerta reconhecido ainda listado como aberto, media de `INVALIDA` nula e um `NullPointerException` no teste de fuso). A onda do convite tocou so a **lista de fontes** deste portao (entrou `comum\`, porque ele compila `ferramentas\*.java` inteiro e o instrumento do canal agora le as palavras do cartao): a contagem voltou identica, 58/7, e quem prova o cartao e o portao do canal, nao este. A Onda H **nao** mexeu neste portao e ele voltou 58/7, e a Onda I (a da vitrine, que nao escreveu uma linha de `android/src`) tambem nao o mexeu — `verificacoes: 58 | falhas: 7` com exit 1, log `ferramentas\out\gate-i\camada.log`. Fora de escopo, como combinado, e ele e o portao do que vem depois. Nada e empacotado com isto aberto |
+| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`**, exit 1 — onda 3 aberta, com **seis causas distintas** medidas hoje (duas remessas barradas por `FOREIGN KEY`, um `Parse error: no such column: S1` por `id` interpolado sem aspa, estado recomposto diferente do gravado, alerta reconhecido ainda listado como aberto, media de `INVALIDA` nula e um `NullPointerException` no teste de fuso). A onda do convite tocou so a **lista de fontes** deste portao (entrou `comum\`, porque ele compila `ferramentas\*.java` inteiro e o instrumento do canal agora le as palavras do cartao): a contagem voltou identica, 58/7, e quem prova o cartao e o portao do canal, nao este. A Onda H **nao** mexeu neste portao e ele voltou 58/7, e a Onda I (a da vitrine, que nao escreveu uma linha de `android/src`) tambem nao o mexeu — `verificacoes: 58 | falhas: 7` com exit 1, log `ferramentas\out\gate-i\camada.log`. **Fechado em 29/11/2026:** as seis causas acima corrigidas, mais o buraco de emenda cobrado pela regra D6 (secao 13.21), e o portao devolveu `verificacoes: 81 | falhas: 0` → `PORTAO VERDE` com exit 0 (log `ferramentas\out\gate-k\t3-camada.log`). O resto desta celula e registro das rodadas de 28/11, nao estado de hoje. **Recontado 29/11 a tarde** (secao 13.22): a secao 13 da prova somou **15** verificacoes de cenarios compostos e o portao devolveu `verificacoes: 96 | falhas: 0` → `PORTAO VERDE` com exit 0 (log `ferramentas\out\gate-k\t10-camada-depois.log`); no caminho apareceram tres defeitos do caminho do arquivo -- o replay pareava a emenda so dentro da mesma zona, a `RECUPERACAO` era gravada sem amarrar a visita e o oraculo SQL nao exigia que a saida fosse o antecedente imediato -- todos corrigidos e com o vermelho medido antes (`t10-camada-antes.log`). Reconfirmado `96 | 0` na arvore pinada em 11 caminhos, `11/11 OK` depois das cinco corridas (`t11-camada.log`). A regua continua: nada e empacotado com isto aberto — e ele nao esta aberto |
 | `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, exit 0, com `[ok] todo arquivo de aparelho\ compila contra o SDK` — sessao 10 (loja e gateway) somou 26 ao total que era 94 e a sessao 11 (cartao e vitrine) somou os 12 que vao de 120 a **132**. O `[2/3]` hoje compila os **cinco** arquivos de `aparelho\` contra `android-36\android.jar`, e ai esta a unica prova que este repo tem de `CartaoDeCobertura`: ele **compila**, nao executa — o pixel continua onda 5. A contagem do portao nao mudou com a onda: nenhuma verificacao nova foi escrita aqui, e o cartao de cobertura e do painel, nao do canal. **Reexecutado na onda da vitrine (secao 13.16), mesma contagem 132/0 com a pagina nova** — as sessoes `j` e `k` passaram a imprimir `docs/index.html tem 35.502 caracteres` (liam 28.984 na onda H), e nenhuma das assercoes literais da pagina precisou mudar de texto: o pino e de conteudo obrigatorio, nao de tamanho |
 | `ferramentas\gera-checksums.ps1` | `[ok] 1 arquivo(s)` contra arquivos reais + manifesto relido por `sha256sum -c` (`OK`) e por `certutil` (mesmos 64 caracteres); contra `dist/` de hoje: `[NADA]` com exit 1 (secao 13) |
 
@@ -1169,7 +1169,9 @@ Pediram a ligacao do verificador de versao **a interface do APK**. Medido antes 
 pedido esbarrava em duas premissas que nao existem neste repo: nao ha `res/layout`, nao ha Activity,
 nao ha `strings.xml`, nao ha `AndroidManifest.xml`, nao ha projeto Gradle — os pacotes `ui/` e
 `comum/` tem **zero arquivos**, e `android/src/main/res/values`, `res/layout`, `res/xml` e
-`res/mipmap-anydpi-v26` tambem (contados, nao lembrados). E nao ha build de APK: o mais perto de uma
+`res/mipmap-anydpi-v26` tambem (contados, nao lembrados). *(Estado daquele momento: a casca Android de
+29/11, secao 13.24, escreveu o manifesto, o Gradle e o `strings.xml`, e a `Activity` lancavel nasceu em
+`aparelho/`, nao em `ui/`.)* E nao ha build de APK: o mais perto de uma
 verificacao do lado Android que roda aqui e o passo `[2/3]` do portao do canal, que compila `aparelho\`
 contra o `android.jar` do SDK (android-27/33/35/36 na maquina) com as classes do framework como
 esqueleto. Entao a onda fez a metade provavel e nomeou a outra:
@@ -1223,7 +1225,15 @@ enviado, nenhuma etiqueta foi criada.
 (`OK (98 tests)`, `120 verificacoes`) e o da rodada das 14:53; a corrida reexecutada na onda do
 convite marcou `OK (142 tests)` e `132 verificacoes`. O que continua valido, reconfirmando na
 arvore nova: `ui/` e os quatro diretorios de `res/` seguem em **0** arquivos, nao ha `AndroidManifest.xml`,
-nao ha Gradle, e nenhum pixel de widget e medido nesta bancada.
+nao ha Gradle, e nenhum pixel de widget e medido nesta bancada. (**Superado na mesma tarde de 29/11 pela
+casca Android da secao 13.24:** ha `AndroidManifest.xml`, ha Gradle, ha `strings.xml` com 2 rotulos e ha
+uma `Activity` lancavel em `aparelho/`. `ui/` continua em **0**, `res/layout`/`res/xml`/`res/mipmap-*`
+continua em **0**, e o pixel continua sem medicao nenhuma.) (**Vencida em 29/11 as 17:32 pela onda do
+icone do lancador, `BUILD.md` secao 10.8:** `res/mipmap-*` nao esta mais em **0** -- sao **10** PNG em
+cinco densidades, do mascote da casa, e o `<application>` passou a ter `android:icon` e
+`android:roundIcon`; `res/` inteiro passou de 1 para **11** arquivos. `ui/`, `res/layout`, `res/xml` e
+`res/mipmap-anydpi-v26` continuam em **0**, e o pixel de widget continua sem medicao nenhuma: a onda
+provou o recurso empacotado dentro do APK, nao o desenho na tela do celular.)
 
 ### 13.12 A onda do convite: o que a tela pode escrever sobre o Eco e sobre a linha CSO
 
@@ -1250,9 +1260,11 @@ que ele nao pode aceitar como veio:
   sessao 11 do portao do canal. Se o dono preferir o termo interno, a troca e de
   duas linhas mais as assercoes, nao de uma decisao desta onda;
 - **o cartao nao pode prometer o que o instrumento recusa**: enquanto
-  `validar-camada-dados.bat` estiver em 58/7, nenhuma linha do cartao fala de
-  historico persistido. As tres linhas de capacidades sao as do painel operacional
-  ja medido na bancada (fluxo e presenca sem internet, residencia contra o limite do
+  `validar-camada-dados.bat` estivesse em 58/7, nenhuma linha do cartao falaria de
+  historico persistido — a condicao deixou de existir em 29/11/2026 (`81 / 0` de manha, `96 / 0` na
+  tarde do mesmo dia, secao 13.22), e ainda
+  assim nenhuma linha nova foi escrita: o cartao segue prometendo so o painel
+  operacional ja medido na bancada (fluxo e presenca sem internet, residencia contra o limite do
   turno, painel de quatro cores) mais a limitacao do aparelho bloqueado/standby.
 
 O que entrou em codigo, com tamanho medido:
@@ -1793,13 +1805,25 @@ construcao (`2026-11-28T11:44:59Z`, commit `898546d7`) e `GET /repos/…/pages` 
 com `source.branch: master`, `path: /docs`, `build_type: workflow` e o certificado aprovado ate
 2027-02-26. Quatro pushes depois daquele horario, nenhuma construcao nova.
 
-**O que fica local, declarado.** Saem deste envio os **45** arquivos que continuam sujos no
+**O que fica local, declarado.** *(medido naquele momento; o lote saiu na rodada seguinte, ver
+paragrafo abaixo)* Saem deste envio os **45** arquivos que continuam sujos no
 `git status --porcelain -uall` (39 em `android/`, 6 em `ferramentas/`): as alavancas, o raio, a linha
 do console, o canal, o convite, a camada e os instrumentos. A vitrine publicada descreve o
 comportamento que essa metade entrega, mas o codigo dela ainda nao esta no remoto — entao o `docs/00`
 agora enviado cita cartilhas e placares que um `git grep` no remoto nao encontra. O envio desse lote
 vem em pedido proprio, e a ordem recomendada e mandar o codigo antes de pedir a reconstrucao do
 Pages, para o site e o repo contarem a mesma versao da historia.
+
+**A ordem recomendada acima foi cumprida no mesmo dia, no pedido proprio do dono.** O lote dos 45
+entrou no commit `7501f355ca0e2b51604ad06345ed4237b305fd54` sobre `73bacc3`, com exatamente os 45
+arquivos (39 novos + 6 modificados; `git diff --numstat 73bacc3 7501f35` = +11.625 / −1, repartidos
+em `android/src/main` 32 arquivos +6.009, `android/src/test` 7 arquivos +2.713 e `ferramentas/` 6
+arquivos +2.903 / −1) e **zero** textos do lote da vitrine dentro dele. O push `73bacc3..7501f35`
+deixou `HEAD` e `git ls-remote origin refs/heads/master` no mesmo hash. Como este paragrafo e
+posterior aquele push, ele afirma ancestralidade (`git merge-base --is-ancestor 7501f355 HEAD` devolve
+0) e nao ponta. O efeito pratica pedido acima se cumpriu: o `git grep` do remoto agora acha as
+cartilhas e os placares que o `docs/00` cita, e a unica recomendacao que continua de pe e a ordem — o
+codigo ja esta no repo, falta so o ato do dono de pedir a reconstrucao do Pages (sessao 13.19).
 
 ### 13.17 A vitrine publicada tinha dois buracos, e eles foram fechados no disco
 
@@ -1945,9 +1969,13 @@ envios) e o ato que falta e **um so**, do dono — `gh api -X POST
 repos/chmulato/caracore-eco/pages/builds`, com a prova sendo o sumario servido bater em
 `67905f3665ab`. Os **45** arquivos de codigo e instrumento continuaram fora dos dois commits: o
 congelado `ferramentas/out/gate-k/retidos-45.csv` conferiu `45/45 OK` antes do stage, com o stage
-feito e depois do push.
+feito e depois do push. **Essa leitura ja envelheceu**: o mesmo congelado e o lote que saiu no
+pedido seguinte do dono, no mesmo dia — o paragrafo "A ordem recomendada acima foi cumprida"
+(sessao 13.16) e a sessao 13.19 contam o envio. A tabela abaixo passa a ler como registro da
+decisao, nao como estado de hoje.
 
-**Destino dos 45 arquivos que continuam fora do HEAD (6 modificados + 39 novos).**
+**Destino dos 45 arquivos (6 modificados + 39 novos) — decidido em 29/11 de manha e cumprido em
+29/11, 08:12 local, no commit `7501f355`.**
 
 | Grupo | Arquivos | Destino decidido hoje |
 |---|---|---|
@@ -1958,13 +1986,32 @@ feito e depois do push.
 | Artefatos de medicao | tudo em `ferramentas/out/`, incluido `gate-j/congelado-j.csv` e o `gate-k/` desta onda | **Nao entra** — a guarda `.gitignore:46` (`out/`) barra; sao hashes e logs de uma rodada, nao historia do produto |
 
 O que ancora esses 45 como "retido" e medido, nao e escolha de quem escreve: `validar-camada-dados.bat`
-continua **58 / 7, PORTAO VERMELHO** (a camada de dados esta aberta desde a onda G); a chave do Eco
+continua **58 / 7, PORTAO VERMELHO** no tronco (a camada de dados esta aberta desde a onda G; na
+**arvore de trabalho** ela fechou `81 / 0` de manha e `96 / 0` a tarde de 29/11/2026 (secoes 13.21 e
+13.22), e so passa a valer no repo
+depois de o dono autorizar o envio); a chave do Eco
 ainda nao existe, e sem ela o codigo se recusa a funcionar (`docs/02`, sessao `i` do portao do canal);
 `ANDROID_HOME` esta vazio e o projeto Gradle do app ainda nao existe no repo, entao nao ha `.apk` para
 gerar daqui; e **7 linhas** dos arquivos retidos tem acento contra a convencao ASCII da casa
 (`EsquemaBanco.java` 4, `MotorResidencia.java` 1, `PlanejadorDeCanal.java` 1,
 `rodar-testes-unitarios.bat` 1) — as 21 linhas ja declaradas em `docs/02` continuam valendo para o
 resto do `android/src/main/java`.
+
+**Re-medido depois do envio, no blob do tronco, e nao no disco.** Os quatro ancora permanecem
+verdadeiros, com uma diferenca de estado: eles agora moram dentro do repo. A camada de dados segue
+**58 / 7** no commit `7501f35` (mesmos sete nomes de falha da rodada anterior, entao nao e regressao
+deste lote); a chave do Eco segue inexistente; `ANDROID_HOME` segue vazio e o projeto Gradle segue
+ausente. E as **7** linhas acentuadas foram provadas arquivo por arquivo no conteudo commitado
+(`EsquemaBanco.java` linhas 16, 22, 139, 456; `MotorResidencia.java` 89; `PlanejadorDeCanal.java` 47;
+`rodar-testes-unitarios.bat` 116) — ou seja, o tronco publico agora carrega essas sete linhas contra a
+convencao ASCII, e isso foi deixado de proposito para nao mexer no que ja estava validado. Ficam como
+polimento proprio, nao como correcao de passagem.
+
+**Erro de instrumento declarado.** A primeira tentativa de contar essas linhas foi
+`LC_ALL=C grep -cP '[\x{00C0}-\x{024F}]'` no blob de cada arquivo, e ela devolveu **zero** para os 45
+— falso negativo: em locale `C` o padrao PCRE nao decodifica UTF-8, entao nada casa. O numero honesto
+sai de decodificar linha por linha em ASCII e contar as que estouram (Python, 7 em 45 arquivos). Quem
+repetir a contagem em Windows deve usar o segundo instrumento, nao o primeiro.
 
 
 Pessoa/instrumento de fora do desenvolvimento, **somente leitura**: audita e prova, nao homologa
@@ -2055,14 +2102,16 @@ sexto instrumento. O Pages segue sem construcao nova, entao a loja no ar ainda e
 | V-46 | O que o painel de 463 px nao alcancou: layout largo (≥ 640 px, duas colunas no semaforo e nos cartoes CSO — a `.dupla` saiu da pagina na onda da loja sem Gaspar, entao sobram dois grids, nao tres), impressao real em PDF (inclusive o contorno dos selos, hoje fora da regra `print`), `prefers-reduced-motion` ligado no sistema e TalkBack no celular; **e, desde 28/11, o pixel da marca agora que ela e so Eco** (a chapa escura com tres arcos centralizados por transformacao geometrica) | navegador desta maquina nao tem operacao para alargar nem para imprimir (medido: `resize_page`, `set_device_metrics_override`, `emulate_media`, `print_to_pdf` = `Unsupported`; `Control+-` nao mexe no viewport). Precisa de janela larga do painel, ou do navegador do dono com F12 em 1.280 px + Ctrl+P; o TalkBack e do aparelho fisio da onda de bancada. Nesta rodada o navegador da conversa nem abriu (`tabs.new()`/`goto` penduraram, depois canceladas), entao a marca nova segue nao renderizada |
 | V-48 | Fim de linha deterministico no repo publicado (`.gitattributes` da casa) | **Decisao do dono, nao executada nesta etapa** (o recorte aprovado era os 50 arquivos que ja existiam). Medido no primeiro commit, byte a byte: os tres `.bat` estao no disco com CRLF (56 CR em `compilar-e-rodar-bancada.bat`) e o **blob saiu com 0 CR** porque `core.autocrlf=true` normaliza e nao ha `.gitattributes` neste repo; `gera-checksums.ps1` ja e LF dos dois lados, entao ele nao muda. `BUILD.md` secao 9 diz que o `.bat` precisa de CRLF porque "Windows exige" — quem clona no Windows com o padrao do instalador recebe CRLF de volta e funciona, mas quem clona com `autocrlf=input` ou em Linux recebe LF. `caracore-site` e `caracore-pdv` possuem `.gitattributes` (`* text=auto eol=lf` + `.bat/.cmd/.ps1` em CRLF + binarios); `caracore-mascote` e este repo nao possuem. Fechar isto e acrescentar o arquivo e reexecutar o `dry-run` da guarda |
 | V-37 | O Pages serve o dominio: `curl -sI https://eco.caracore.com.br/` devolve 200 e o `CNAME` | **FECHADO na noite de 28/11/2026, medido nesta onda:** `eco.caracore.com.br` = 200, `Server: GitHub.com`, 26.166 bytes, sha256 `c7a75fe2498a` igual ao blob de `docs/index.html` em `origin/master`; `/CNAME` = 200; `/.nojekyll` = 200; caminho inventado = 404 (descarta parking de registro); API `repos/chmulato/caracore-eco/pages` = `status: built` com `cname: eco.caracore.com.br`, nao mais 404. **Ressalva que nao e deste item:** o que o dominio serve e o `master` enviado, nao a arvore deste disco — a pagina publicada ainda tem a dupla e ainda diz que o endereco "nao resolve". Ver secoes 12.7 e 13.13. **Re-medido na onda da vitrine (secao 13.16), no mesmo dia:** a igualdade com `origin/master` deixou de valer — o remoto ja e `8336371` (blob da pagina: 29.598 bytes / `17213d48b42e`) e o dominio continua devolvendo `c7a75fe2498a`, que e o blob de `898546d`. A unica execucao de `pages-build-deployment` do repositorio e a de `2026-11-28T11:44:59Z`, head `898546d7`, e a API segue em `status: built` com `build_type: workflow`. A ressalva antiga ("o envio do que esta no disco") virou outra coisa: o push aconteceu e o Pages e que nao reconstroi desde entao. Pedir a reconstricao e decisao do dono. **Re-medido depois do push do lote da vitrine (ainda 28/11):** o remoto agora e `d3c3050` e o blob de `docs/index.html` la e o do disco (36.297 bytes / `a8703325995a`, 584 linhas, `id="cobertura"` presente, zero "gaspar"); o dominio segue servindo `c7a75fe2498a` (26.166 bytes, com a dupla e com a frase "ele nao resolve"), e `GET /repos/chmulato/caracore-eco/pages/builds` continua com **uma** construcao (`2026-11-28T11:44:59Z`, `898546d7`). A parte "esta no remoto" desta caixa esta fechada; falta so a construcao |
-| V-38 | Primeira release traz `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` com o `CN` da chave da casa (e nao `Android Debug`), e a pagina passa a apontar para o arquivo medido | Gradle (secao 15, item 6) + chave de liberacao do Eco (pedido do dono). Medido em 28/11 como tecnica: `apksigner.bat verify --print-certs` num `.apk` real le o certificado sem instalar nada |
-| V-44 | O Eco entra na Central de downloads com versao, SHA-256 e ressalva de homologacao — e so depois disso a vitrine ganha link de download | Gradle + chave + publicacao pelo dono. A vitrine ja aponta para a central como caminho, sem fingir que la existe arquivo |
+| V-38 | Primeira release traz `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` com o `CN` da chave da casa (e nao `Android Debug`), e a pagina passa a apontar para o arquivo medido | Gradle (secao 15, item 6) + chave de liberacao do Eco (custodia do dono; criar, assinar e publicar sao do Release Builder, secao 13.20). Medido em 28/11 como tecnica: `apksigner.bat verify --print-certs` num `.apk` real le o certificado sem instalar nada |
+| V-44 | O Eco entra na Central de downloads com versao, SHA-256 e ressalva de homologacao — e so depois disso a vitrine ganha link de download | Gradle + chave + publicacao pelo Release Builder, com autorizacao do dono (secao 13.20). A vitrine ja aponta para a central como caminho, sem fingir que la existe arquivo |
 | V-45 | Quando a linha CSO promover o Transportes, os selos da vitrine do Eco sao reescritos no mesmo ciclo | Envelhecimento deliberado: a caixa so fecha com uma leitura nova de `disponibilidade.html`. Recheca a cada toque na pagina do Eco |
-| V-57 | O canal serve o manifesto de verdade, e o aparelho o aceita pela rede | **Nao medido e nao medivel hoje** (28/11/2026, reescrito na onda do cliente): o transporte ja tem dono no codigo (`ClienteDeCanal`) e a cartilha JUnit dele roda com soquete real contra 127.0.0.1, mas **nenhuma prova deste repo chama `api.caracore.com.br`** — nem o instrumento das 132 verificacoes (recontado 28/11 na onda do convite; era 120), que continua montando e assinando o corpo na maquina. O que falta para esta linha fechar: a chave real do Eco (docs/01 secao 5), publicar no gateway (docs/01, D-2) e um `.apk` assinado pela casa; o item 11 da fila de docs/01 secao 13 e justamente a primeira chamada real medida. Continua fora de prova um gateway mal configurado (TLS, `Content-Type`, CDN segurando `latest.json` velho) e o stack de rede do Android, que a bancada nao reproduz |
+| V-57 | O canal serve o manifesto de verdade, e o aparelho o aceita pela rede | **Nao medido e nao medivel hoje** (28/11/2026, reescrito na onda do cliente): o transporte ja tem dono no codigo (`ClienteDeCanal`) e a cartilha JUnit dele roda com soquete real contra 127.0.0.1, mas **nenhuma prova deste repo chama `api.caracore.com.br`** — nem o instrumento das 132 verificacoes (recontado 28/11 na onda do convite; era 120), que continua montando e assinando o corpo na maquina. O que falta para esta linha fechar: a chave real do Eco (docs/01 secao 5), publicar no gateway (docs/01, D-2; chave privada e gateway sao do Release Builder, secao 13.20) e um `.apk` assinado pela casa; o item 11 da fila de docs/01 secao 13 e justamente a primeira chamada real medida. Continua fora de prova um gateway mal configurado (TLS, `Content-Type`, CDN segurando `latest.json` velho) e o stack de rede do Android, que a bancada nao reproduz |
 | V-58 | Instalar por cima do app ja instalado mantem o banco SQLite | aparelho fisico + certificado da casa. A regra esta escrita (docs/01 secao 10: `CERT-FINGERPRINT.txt` junto do primeiro `.apk`, nenhum `force-install`, nenhum metodo que chame `deleteDatabase`/`pm clear`), mas quem prova e o Android, nao a bancada |
 | V-59 | `Ed25519` existe na caixa de seguranca do aparelho alvo | decisao aberta D-1 (docs/01 secao 8): `minSdk` 33 **ou** Conscrypt **ou** Tink. Hoje, abaixo de API 33, o comportamento correto medido e a recusa com nome (`NoSuchAlgorithmException` embrulhada em `RecusaCanal`) — o app fica na versao que tem, e isso nao e defeito |
 | V-67 | O adiamento real da varredura pelo sistema, e o resultado velho que a chamada devolve | **Nao medido e nao medivel sem aparelho** (28/11/2026): `ScanThrottleGuard` reproduz o numero publicado pela plataforma e recusa a cadencia que nao cabe nele, mas quem adia a varredura e o fabricante. Precisa da onda de bancada com aparelho fisico: pedir varreduras acima do teto em primeiro plano, ler no `logcat` a recusa (`throttled because of too many scans in a short time`) e conferir se o `getScanResults()` devolveu leitura de uma varredura anterior. A cartilha prova a conta, nao o radio |
 | V-68 | O servico em primeiro plano do Eco abre com tipo valido e com a notificacao visivel | depende do `AndroidManifest.xml` e do servico, que ainda nao existem na arvore (onda 5). Regras, permissas (`FOREGROUND_SERVICE_CONNECTED_DEVICE` + condicao de capacidade) e a armadilha do `MissingForegroundServiceTypeException` ao mirar API 34 estao transcritos com URL e data em docs/02 secao 4.7 — a pagina da casa nao prova que o app cumpre |
+| V-77 | O `.apk` empacotado carrega a regra D6, e os cinco portoes sao verdes **no SHA do pacote** | **Nao medido e nao medivel hoje** (29/11, etapa de prontidao -- secao 13.23 e `BUILD.md` secoes 10.2 e 10.3): o `HEAD` (`60ebc3a`) tem **0** ocorrencias de `contarBuracoDeEmenda` e **0** de `emendaComposta`, entao empacotar hoje daria um artefato sem a regra e sem a camada verde. Depende de envio autorizado do lote (paragrafo final da secao 13.21) e do projeto Gradle. A caixa **P-7** do checklist do Eco Validator fecha isto, com `git rev-parse HEAD` e o `sha256sum` de cada log no relatorio |
+| V-78 | Existe o que abrir no celular, e o produto liga o motor ao banco do telefone | **Nao medido e nao medivel hoje** (29/11, medido em `BUILD.md` 10.1): **0** ocorrencias de `extends Activity`/`Service`/`Application`/`BroadcastReceiver` em `android/src/main`, `sensor/` e `ui/` com **0** arquivos, `res` com **0** arquivos, e `new ProjetorBanco(`/`new RecomposerBanco(`/`new EcoBanco(` sem nenhum chamado de produto. Depende das ondas 4 e 5 e do item 4 da lista `BUILD.md` 10.2. As caixas **P-3** (identidade lida no manifesto do pacote) e **P-4** (instalacao por cima sem `pm clear`) so fazem sentido depois disso |
 
 O que **mudou de caixa nestas seis rodadas**: V-29..V-35 entraram como ja mediaveis porque o
 objeto deles existe no disco (pagina, manifesto, guarda do `.gitignore`); V-36..V-38 entraram como
@@ -2096,6 +2145,574 @@ fabricante, o resultado velho devolvido pelo `getScanResults()` e o servico em p
 tipo valido e notificacao visivel — os tres dependem de aparelho fisico e de `AndroidManifest.xml`,
 e nenhum deles pode ser homologado pela conta feita na bancada).
 
+### 13.19 Fronteira de custodia: a vitrine passa ao Site Builder e o Eco Builder fica no nucleo (29/11/2026)
+
+**A regra, datada.** A partir de 29/11/2026 a superficie publica desta loja tem outro dono. Toda
+gestao visual, texto comercial, chamada para a acao (CTA), apresentacao do mascote e paginas
+publicas de `eco.caracore.com.br` — `docs/index.html` e qualquer outro arquivo da vitrine — passam
+a ser custodia **exclusiva do Site Builder**. O Eco Builder nao edita, nao refatora, nao
+sobrescreve e nao propoe mudanca nesses arquivos, **mesmo quando enxerga um ajuste de texto ou de
+layout**. Se notar uma dependencia tecnica que bata na pagina publica, ele reporta a observacao e
+para ai; a execucao e de quem custodia a superficie.
+
+**O que continua sendo do Eco Builder.** A engenharia do produto: o dominio Java 8 sem importa
+do Android, a camada de dados, o canal de atualizacao, os instrumentos de bancada, a arquitetura
+local-first, a Regra de Longevidade (2026-2036) e a Retrocompatibilidade de Dados, e os textos
+internos (`BUILD.md`, este `docs/00`, `docs/02`) **apenas nas suas secoes tecnicas** — a copy da
+vitrine nao se discute aqui dentro por cima, ela se discute com quem a custodia.
+
+**O que a pagina publica tem a ver com o portao (observacao tecnica, nenhuma edicao).**
+`ferramentas/ProvaCanalAtualizacao.java` le a vitrine como prova: `docs/index.html` em `:645` e
+`dist/README.md` em `:646`, e `docs/index.html` outra vez em `:707`. As duas sessoes que nascem
+dessas leituras sao as anotadas `j` (`:681`, loja e gateway apontando para o mesmo arquivo) e `k`
+(`:755`, o que o cartao do app escreve sobre a linha CSO). Consequencia pratica, medida nesta
+rodada: uma reescrita comercial da pagina pode deixar o portao dos **132** vermelhos sem que
+exista defeito nenhum de produto — o vermelho ai e um aviso de que a superficie mudou de mao, nao
+de que o codigo quebrou. Quem reescreve a pagina **nao** deve mexer no instrumento, e o Eco
+Builder, ao receber um vermelho desses, nomeia a sessao e devolve a decisao ao dono: ajustar a
+pagina ou ajustar o literal pinado. O caminho inverso tambem vale: nenhuma mudanca de codigo desta
+casa altera `docs/index.html` sem pedido.
+
+**Estado medido no dia da fronteira.** O blob de `docs/index.html` no tronco e no disco e
+`67905f3665ab` / 35.884 bytes (conferido `git show HEAD:docs/index.html` contra o arquivo do disco,
+somando os dois lados); os 45 arquivos tecnicos estao no tronco desde `7501f35`, enviado no mesmo
+dia; o `git status --porcelain -uall` desta rodada so contem os textos internos que escrevem esta
+secao. Etiquetas: **0** no disco e **0** no remoto. Pages continua com **uma** construcao
+(`2026-11-28T11:44:59Z`) e o dominio servindo `c7a75fe2498a` / 26.166 bytes — pedir a
+reconstrucao segue ato do dono, e a vitrine que ele sobe e a que o Site Builder custodia.
+
+**O que esta secao nao decide.** Se a pagina precisa ou nao de algum ajuste: isso e leitura de quem
+a custodia. E ela nao reabre nada ja fechado: os numeradores do portao, os literais pinados e as
+sessoes `j` / `k` continuam como foram medidos.
+
+### 13.20 Fronteira de release: publicar pacote e assinar manifesto passam ao Release Builder (29/11/2026)
+
+**A regra, datada.** Desde 29/11/2026 o controle de releases, o manifesto de atualizacao e a
+publicacao de release e de gateway sao delegados ao **Release Builder**. O Eco Builder nao gerencia
+release, nao publica pacote, nao assina manifesto, nao toca catalogo de download e **nao acessa
+chave privada Ed25519** — nem a do Eco, nem a de outro produto da casa. O que continua sendo do Eco
+Builder e o nucleo tecnico: o dominio Java 8, a camada de dados, o **cliente** do canal (leitura,
+cache, conferencia e recusa do que chegar), os instrumentos de bancada, os 45 arquivos do lote
+tecnico (ja no tronco desde `7501f35`) e a documentacao tecnica interna, sempre sob a Regra de
+Longevidade (2026-2036) e a Retrocompatibilidade de Dados.
+
+**Por que a fronteira nova nao solta o contrato.** O que o Release Builder publicar do outro lado
+da rede e lido por codigo desta casa: `ManifestoEco` decide quais campos existem,
+`VerificadorDeCanal` confere a assinatura sobre os bytes recebidos e `RecusaCanal` devolve o nome
+do campo quando falta. Entao a delegacao muda **quem executa**, nao **o que o aparelho aceita** — e
+e isso que mantem a Regra de Longevidade dentro do meu escopo mesmo depois de tirar a publicacao
+dele. Se um manifesto publicado la fora nao couber no leitura daqui, o aparelho recusa com nome: a
+recusa e minha para consertar, o anuncio la fora e do Release Builder.
+
+**Estado medido no dia da delegacao (nenhum dos dois lados violado).**
+
+| O que foi conferido | Como foi medido | Resultado |
+|---|---|---|
+| Material privado dentro do codigo | `grep` de `PKCS8`, `getPrivate`, `BEGIN .*PRIVATE`, `KeyPairGenerator` em `android/src/main/java` | **0** ocorrencias |
+| O que a classe da chave expoe | `atualizacao/ChaveDoCanal.java`: comentario `:11`, campo `CHAVE_PUBLICA_BASE64` vazio em `:38`, `ALGORITMO = "Ed25519"` em `:41`, `chavePublicaDoApp()` recusando com nome em `:56`-`:59` | so chave **publica**; sem chave embutida, o canal se recusa a abrir |
+| Arquivo de chave ou artefato versionado | `git ls-files` casando `.jks`, `.keystore`, `.pem`, `.p12`, `.apk`, `secret`, `latest.json` | **0** arquivos |
+| Chave do Eco nos depositos da casa | listagem de nome em `E:\CC_KEYS` e `Documents\caracore-chaves`, **sem ler conteudo de arquivo nenhum** | pastas existem (5 e 1 itens); **nenhum** nome com `eco`; a que existe e a do Gaspar, de outro produto |
+| Vitrine e superficies alheias nesta rodada | `git status` por caminho + sumario de cada arquivo | `docs/CNAME`, `docs/.nojekyll` e `dist/README.md` com disco == tronco; `docs/index.html` esta sujo na arvore **por edicao do Site Builder**, e nenhum bloco do meu diff toca esse arquivo |
+
+**O que isto muda nas caixas antigas.** V-38 (primeira release com `.apk`, `SHA256SUMS.txt` e
+`CERT-FINGERPRINT.txt`), V-44 (Central de downloads) e V-57 (o manifesto servido de verdade) deixam
+de ler como "o dono executa" e passam a ler como **"o dono autoriza, o Release Builder executa"**.
+A autorizacao continua sendo do dono — o que mudou foi a mao, nao o portao. Os passos 12 a 15 da
+secao 15 vao receber a mesma anotacao.
+
+**O que esta secao nao muda, e continua valido.** Nenhuma etiqueta no disco ou no remoto, nenhuma
+release criada, nenhum `.apk` em `dist/`, nenhuma reconstrucao do Pages pedida: medido hoje, **0**
+etiquetas dos dois lados, `dist/` so com `README.md`, Pages com **uma** unica construcao
+(`2026-11-28T11:44:59Z`) e o dominio servindo `c7a75fe2498a`. Nada do que a delegacao traz foi
+executado, porque o despacho desta rodada nao autoriza execucao de release nenhuma.
+
+**Limitacao declarada.** Esta fronteira e de processo, nao tecnica: nenhum guardiao neste repo
+impede o Eco Builder de publicar uma release. O que impede e o despacho do dono, e por isso a regra
+fica escrita aqui dentro — quem chegar depois de mim precisa ler que a publicacao tem outro dono,
+e que a chave privada nao entra nesta arvore por mao nenhuma.
+
+### 13.21 Regra D6: o buraco de emenda vira tempo cego, e a equacao 4.5 fecha (29/11/2026)
+
+**A premissa do despacho estava vencida, e foi medida antes de executar.** O pedido mandava localizar
+"o registro da Decisao 6" neste documento. Medido com `grep -rniE 'decis[ãa]o 6'` em `docs/*.md`,
+`BUILD.md` e `README.md`: **0** ocorrencias. Em `*.java` eram **3**, todas comentario do proprio
+instrumento, e nenhuma delas apontava para texto que existisse. A etiqueta era apenas o apelido do que o
+portao imprimia como `[decisao aberta]`. O registro nasce aqui, datado, e as citacoes passam a
+apontar para esta secao. A "Decisao 4" citada no mesmo bloco e outra coisa, e ela existe: e o item 4
+da lista numerada do cabecalho de `dados/EsquemaBanco.java`. As duas citacoes que diziam apenas "Decisao
+4" agora nomeiam o arquivo, para nao virarem fantasma como a de cima virou.
+
+**A regra.** Os segundos entre a saida que a maquina retractou e a reafirmacao que reabriu a visita
+sao **tempo cego da visita** — nem termo de zona, nem tempo observado. O motivo e um so: naquele
+trecho nenhum sinal afirmou presenca na area; a mesa estava marcada como fora e voltou.
+
+1. A conta vive em `dominio/Sessao.contarBuracoDeEmenda(saidaRetractada, reafirmacao)`: soma em
+   `tempoCegoMs` e espelha em `tempoEmendaCegoMs`, para a tela de sintonia poder dizer quanto do
+   cego foi buraco de radio e quanto foi a maquina mudando de ideia.
+2. Ao vivo quem chama e `reabrirParaEmenda`; no arquivo quem chama e
+   `dados/RecomposerBanco.replaySilencios`. E o **mesmo metodo** nos dois caminhos, entao memoria e
+   replay chegam ao mesmo numero sem que um leia o do outro.
+3. So zona de tipo `AREA`, e o tipo vem da tabela `zona` — nao da zona em que a visita foi
+   encontrada: ponto reavistado nao retracta saida nenhuma, e uma visita que terminasse num ponto
+   nao deixaria de cobrar o buraco da area onde ele se abriu.
+4. Consequencia na equacao 4.5, agora asserida e nao anotada: `T_res = soma_dos_termos +
+   buraco_de_emenda`, com `buraco_de_emenda <= tempo_cego_ms`.
+
+**Por que nao ha migracao nenhuma.** Nenhuma coluna nova, nenhum `VERSAO` movido, nenhuma tabela:
+`tempoEmendaCegoMs` e contabilidade de memoria derivada de linhas de `transicao` que ja existiam, e a
+coluna gravada continua sendo `tempo_cego_ms` (que agora passa a incluir o buraco). `contador_emendas`
+continua sendo a procedencia, nao a conta. Prova de ausencias: `dados/EsquemaBanco.java` nao esta na
+lista de arquivos sujos desta rodada (`git status --short`), e o portao do esquema segue `11 tabelas
+criadas` / `5 visoes de leitura criadas` com `26 provas / zero falhas`.
+
+**O que foi medido na arvore (29/11/2026, logs em `ferramentas\out\gate-k\`):**
+
+| Conferido | Como | Resultado |
+|---|---|---|
+| A sobra da conta e o buraco que as transicoes declaram | `buracoDeEmendaSql` (SQL puro) x `residuoDaConta`, visita por visita | `S1`: `T_res=138s`, termos `110s`, buraco `28s` — a linha impressa passou de `[decisao aberta]` para `[regra D6]` |
+| Memoria e arquivo carregam o mesmo numero | `Sessao.tempoEmendaCegoMs()` x SQL | `[ok] regra D6: o buraco de emenda que a memoria carrega e o que as transicoes declaram (memoria=28s, arquivo=28s)` |
+| O buraco mora dentro do cego | soma dos buracos x `SUM(tempo_cego_ms)` | `[ok] regra D6: o buraco de emenda mora dentro do tempo cego, nao fora dele (emenda=28s de 122s cegos)` |
+| A coluna gravada e a recomposta, campo por campo | sessao 4 do portao (`idaEVoltaVisitas`) | `recomposto=122000 coluna=122000` e `0 de 5 visita(s) divergente(s)` |
+| O portao inteiro | contagem impressa no fim do log | `verificacoes: 81 \| falhas: 0` → `PORTAO VERDE`, exit 0 (eram `79 \| 0` na rodada das 6 causas no mesmo dia e `58 \| 7` na de 28/11) |
+| A assercao nova tem mordida | mutacao temporaria: os dois `+=` de `contarBuracoDeEmenda` viraram `+= 0L`, log `t6-mutacao-unitarios.log` | `MotorResidenciaBancadaTest.reentradaRapidaEmendaEUnaUmaUnicaVisita` ficou **vermelho** com `a emenda cobra o trecho entre a saida retractada e a reafirmacao` (`:136`); `Tests run: 234, Failures: 1`. Revertida a mutacao, o portao voltou a verde |
+| A cartilha do dominio nao mudou de tamanho | `rodar-testes-unitarios.bat` | `OK (234 tests)` — os 4 assert entraram dentro de um caso que ja existia, nenhum `.bat` foi tocado |
+
+**Nota de superacao (29/11 a tarde, secao 13.22).** As duas ultimas linhas sao o placar da rodada da
+manha, nao o de hoje: a cartilha do dominio ganhou cinco casos compostos e passou a `OK (239 tests)`, e
+o portao da camada ganhou quinze verificacoes e passou a `verificacoes: 96 | falhas: 0`. O `S1` das
+linhas acima continua sendo a emenda de uma zona so, que e o caso que aquela rodada mediu.
+
+**Onde isso aparece na tela.** `duracaoObservadaMs` continua `duracaoMs - tempoCegoMs`, entao o numero
+que o gestor compara com a media do salao ja nao conta o buraco como presenca. No `S1` da prova, 122 s
+de cego em 138 s de residencia sao 88% do tempo — acima dos 30% que `Sessao.estaSuspeita` usa —, entao
+a visita cai na tela de sintonia, que e o lugar onde a maquina diz em voz alta que mudou de ideia.
+Declarado como o que e: os 88% sao aritmetica dos dois numeros medidos acima, e `estaSuspeita` nao e
+asserido por nome para o `S1` em nenhum instrumento.
+
+**O que esta secao venceu, e onde foi reescrito.** `BUILD.md` secao 2 (a linha do instrumento e o
+bullet "quando um deles fica vermelho") e o paragrafo do gate do lote tecnico; `docs/01` (a linha da
+camada na tabela da onda do cliente e a nota do diagnostico errado); `docs/02` secao 7 (a tabela dos
+instrumentos), as duas linhas "hoje 58/7", a justificativa de deixar o constante `CHAVE_ULTRA_BAHIA`
+sem renomear e o item 4 da frente; `docs/00` (a linha do portao na tabela da secao 4, a regra do
+cartao na secao 13.12, a ancora da secao 13.19 e os itens 1 e 7 da secao 15). Medido antes de editar,
+o numero de mencoes ao `58 / 7` era **29 linhas em quatro arquivos**, nao as 6 do despacho — as
+tabelas **datadas** das ondas de 28/11 (secoes 13.10 a 13.18, o paragrafo da Onda G, o `58 / 7` do
+blob de `7501f35`) ficaram como estao porque descrevem a rodada em que foram escritas: o que mudou
+foi o estado de hoje, nao a historia.
+
+**Limitacao declarada.** Um arquivo escrito por build anterior guarda `tempo_cego_ms` **sem** o buraco
+de emenda — na prova de 28/11 a soma da casa era 94 s; com a regra, 122 s. Reler essa base com o
+codigo de hoje faz a recomposicao discordar da coluna, e o portao "toda visita recomposta bate com a
+linha do arquivo, campo por campo" acusa — que e exatamente o comportamento pedido: a coluna e um
+resumo, e quem decide e o replay das linhas de `transicao`. Nada disso atingiu base de ninguem:
+medido hoje, **0** etiquetas, **0** releases e **0** `.apk` publicados, entao nao existe arquivo nesse
+formato fora da maquina de quem desenvolve.
+
+**Onde eu errei nesta rodada, e como foi corrigido.** Escrevi duas frases afirmando que o `EcoBanco`
+do celular nao existia (aqui e no item 1 da secao 15). Ele existe: `aparelho/EcoBanco.java`, 4 arquivos
+em `dados/` e nenhum `SQLiteOpenHelper` fora dele — a frase errada ia no lugar da verdadeira, que e "o
+helper existe mas so e exercitado num telefone de verdade". E o inventario de acentos: a casa pede
+prosa sem acento nas secoes novas de `docs/00`, e eu escrevi `so` como `só` em duas linhas desta secao.
+Corrigido nesta mesma passada, medido por `grep -cP` antes e depois.
+
+**O que esta secao nao fecha.** O tronco continua com `58 / 7` ate o dono autorizar o envio (nada foi
+commitado nesta rodada); remedido em 29/11 a tarde (secao 13.22): o `HEAD` de agora e `60ebc3a`, **cinco**
+commits depois de `7501f35`, e os cinco mexem so em vitrine (`docs/index.html`, `docs/assets/`),
+`README.md` e `.github/workflows/` — o blob de `ferramentas/ProvaCamadaDados.java` e identico nos dois
+refs (`e608777`), entao o numero do tronco nao mudou de verdade. o `EcoBanco` do celular continua recusando migracao em voz alta
+(`aparelho/EcoBanco.java:83-86` lanca `UnsupportedOperationException`); `CHAVE_ULTRA_BAHIA` segue com
+nome diferente da string que guarda; e as 22 linhas de codigo com acento contra a convencao ASCII da
+casa continuam no inventario de `docs/02`.
+
+### 13.22 Bancada composta: duas areas, ponto no meio do caminho e o replay que cobrava de menos (29/11/2026)
+
+A rodada nao inventou regra nenhuma. Ela fez o que a loja faz num dia cheio -- cliente que e visto
+duas vezes na mesma visita, cliente que sai do salao e e reavistado na varanda, ponto que aparece
+quando a visita ja estava fechada, radio que emudece de verdade -- e cobrou a conta pelos tres
+caminhos que a casa tem: a memoria do motor, a recomposicao do arquivo (`RecomposerBanco`) e o SQL
+que so le as decisoes gravadas. **Tres defeitos apareceram, e os tres estavam no caminho do arquivo,
+nao na regra.** Nenhum deles mudaria o numero que a tela mostra enquanto o app esta aberto: so quando
+o celular reinicia.
+
+**O que foi escrito.** Cinco casos novos na cartilha do dominio
+(`android/src/test/.../MotorResidenciaBancadaTest.java`, de 13 para **18** `@Test`, corrida de
+**234** para **239** testes): duas emendas na mesma visita somam os dois buracos (40 s); emenda vinda
+de OUTRA area continua sendo a mesma visita e cobra o buraco (20 s); reafirmacao com a visita ja
+aberta conta emenda e nao cobra buraco (0 s); buraco de emenda misturado com perda real nao e cobrado
+duas vezes (o buraco de emenda fica dentro do tempo cego, 20 s dentro de 78 s); relogio virado para
+tras nao cobra buraco negativo. Na prova da camada entrou a secao 13 (`emendaComposta()`), com **15**
+verificacoes novas (de **81** para **96**), incluindo a equacao 4.5 conferida termo a termo pelo
+caminho do arquivo.
+
+**Os tres defeitos e a medida de cada um** (log vermelho `ferramentas\out\gate-k\t10-camada-antes.log`,
+verde `t10-camada-depois.log`):
+
+1. **`RecomposerBanco.replaySilencios` pareava saida e entrada so dentro da mesma zona.** Cobrava
+   `36 s` onde a memoria cobrava `56 s` -- sumia o trecho retractado do cliente que saiu do salao e
+   foi reavistado na varanda. Ao vivo a chave da emenda e a **etiqueta** (`fechadasRecentesPorTag`),
+   nunca a zona; o replay passou a consumir a saida retractada do mesmo jeito.
+2. **`ProjetorBanco.sessaoRetomada` gravava a `RECUPERACAO` sem amarrar a visita**, enquanto
+   `sessaoSuspensa` amarrava a `PERDA`. Resultado medido: o replay de MESA10 cobrava `104 s` de
+   buraco de sinal contra os `94 s` da memoria -- os `10 s` a mais eram o trecho reavistado que o
+   arquivo nao sabia que tinha voltado, empurrado ate a saida. A recobracao passa a ser vinculada, e
+   o buraco de sinal fecha na hora em que o radio voltou.
+3. **O oraculo SQL (`buracoDeEmendaSql`) pedia saida da mesma zona e nao exigia que ela fosse o
+   antecedente imediato.** Marcava `36 s` onde a memoria marcava `56 s`, e deixaria duas entradas
+   seguidas pagarem o mesmo buraco duas vezes. Passou a somar so a entrada de area cujo antecedente
+   imediato entre decisoes de area for uma saida -- que e o que o dominio faz.
+
+**Mordida provada.** Nao basta o verde: cada assertiva nova foi batida com mutacao temporaria,
+revertida e conferida por hash (`ferramentas\out\gate-k\mut\`). Mutacao A -- `contarBuracoDeEmenda`
+sem cobrar -- vermelha **5** testes da cartilha (os quatro novos dependentes da regra mais
+`reentradaRapidaEmendaEUnaUmaUnicaVisita`) e **4** verificacoes da secao 13. Mutacao B -- guardado so
+o relogio negativo, deixando `reafirmacao <= saidaRetractada` passar -- vermelha **exatamente 1**
+teste (`relogioViradoParaTrasNaoCobraBuracoNegativo`). Mutacao C -- tirado o `return` da reafirmacao
+com a visita aberta -- vermelha **exatamente 1** (`reafirmacaoComAVisitaAbertaContaEmendaMasNaoCobraBuraco`).
+Depois do revert, `sha256sum -c` devolveu `OK` nos tres arquivos mutados e o `git diff` de
+`MotorResidencia.java` voltou a ser so o lote das rodadas anteriores.
+
+**O que esta rodada nao tocou.** Zero alteracao de esquema: `EsquemaBanco.java` esta byte a byte igual
+ao do `HEAD` (blob `160b9bf6`, `git diff --numstat` vazio), `VERSAO` continua `1` na linha 42, e o
+portao do esquema segue com as mesmas 26 provas. Nenhum `.apk`, nenhuma chave, nenhum commit, nenhum
+push -- e nada de `docs/index.html`, `README.md` ou `docs/assets/`, que sao da frente da vitrine.
+`ASCII` medido nos arquivos tocados por `grep -cP '[^\x00-\x7F]'`: **0** linhas em
+`MotorResidenciaBancadaTest.java`, `ProvaCamadaDados.java`, `RecomposerBanco.java` e
+`ProjetorBanco.java`. As duas linhas com acento que continuam em `Sessao.java:11` e
+`MotorResidencia.java:89` sao as mesmas do `HEAD` (contagem conferida nos dois), entrada do
+inventario de `docs/02`, nao desta rodada.
+
+**Reexecucao na arvore congelada (14:07--14:10 local).** A lista de congelados e o lote: **11** caminhos
+-- 7 `.java` (os quatro de `android/src/main`, a cartilha do dominio, `ExecutorSqlite3.java` e
+`ProvaCamadaDados.java`) e 4 `.md` (`BUILD.md`, `docs/00`, `docs/01`, `docs/02`) -- pinados em
+`ferramentas\out\gate-k\t11-congelado.sha256` antes do disparo e conferidos depois: **11/11 `OK`**, com
+nenhum arquivo movido durante as cinco corridas. Placar, todos com saida 0 e log em
+`ferramentas\out\gate-k\`: camada `verificacoes: 96 | falhas: 0` (`t11-camada.log`), esquema
+`26 provas / zero falhas` (`t11-esquema.log`), canal `132 | 0` com `[ok] todo arquivo de aparelho\
+compila contra o SDK` (`t11-canal.log`), unitarios `OK (239 tests)` em `Time: 7,704`
+(`t11-unitarios.log`), bancada `66 | 0` (`t11-bancada.log`). Os unicos caminhos do lote que mudaram
+depois disso sao documentos: `docs/00` e `BUILD.md`, que registram a propria reexecucao, e `docs/01`,
+alinhado na etapa do empacotamento (secao 13.23) -- medido no `sha256sum -c` do congelado `t11` lido em
+29/11 as 14:37: **8 `OK` / 3 `FAILED`**. Markdown nao entra em nenhuma lista de fontes, entao o placar
+continua sendo do codigo pinado (os sete `.java` seguem `OK` no mesmo hash).
+
+**O que o verde continua nao cobrindo.** Nada de radio de verdade: as intensidades sao digitadas. O
+`EcoBanco` do celular nao e exercitado por nenhum destes portoes, entao a porta de escrita no telefone
+segue provada so em aparelho. E a janela de emenda de 45 s e o teto de 3 h dao resultados diferentes
+por politica da loja -- a bancada usa o padrao de fabrica, medido, nao um numero escolhido para
+passar.
+
+### 13.23 Prontidao para o empacotamento e a trilha do Eco Validator (29/11/2026)
+
+A pergunta desta rodada nao foi "escrever mais codigo", e sim: **sobrou pendencia de codigo no escopo
+do Eco antes de existir um `.apk`?** A resposta e medida, caixa por caixa, em `BUILD.md` secoes 10.1 a
+10.3. O resumo e um so: **o nucleo esta pronto, o involoe do app nao existe.**
+
+**O que ja aguenta o empacotamento** (medido em 29/11, na mesma arvore da secao 13.22):
+`dominio/` com 37 arquivos e **140** casos JUnit conferidos por `grep -c @Test`; `dados/` com 4 arquivos
+e `96 verificacoes / 0 falhas`; `EsquemaBanco.java` byte a byte igual ao do `HEAD` (blob `160b9bf6`,
+`VERSAO = 1` na linha 42) -- zero mudanca de esquema, zero migracao; `atualizacao/` com 14 arquivos e
+`132 verificacoes / 0 falhas`; `aparelho/` com 5 arquivos compilando contra `android-36\android.jar` e
+o `EcoBanco.onConfigure` (`:64-68`) ligando chave estrangeira, WAL e `busy_timeout = 5000`.
+
+**O que bloqueia, medido e nao opinado:**
+`android/gradle/` **vazio**, nenhum `build.gradle`, `settings.gradle`, wrapper ou `AndroidManifest.xml`;
+`android/src/main/res` com **0** arquivos (quatro pastas criadas e vazias); `sensor/` e `ui/` com **0**
+arquivos `.java` cada; **0** ocorrencias de `extends Activity`, `extends Service`, `extends Application`
+ou `extends BroadcastReceiver` em todo `android/src/main` -- nao ha o que abrir no celular;
+`new ProjetorBanco(` e `new RecomposerBanco(` aparecem **so** em `ferramentas/ProvaCamadaDados.java`
+(quatro sitios: `:206`, `:209`, `:603`, `:783`); em todo `android/` -- `main` e `test` -- as duas
+construcoes tem **0** chamados, e `new EcoBanco(` tem **0** ocorrencias em qualquer `.java` do repo. O
+unico `new MotorResidencia(` de `src/main` esta em `RecomposerBanco.java:124` -- ou seja, o motor
+verde nunca foi ligado ao banco do celular por codigo de produto, e sim pela bancada; `dist/` com **1**
+arquivo (`README.md`, 8.833 B) e **0** `.apk`, com o `gera-checksums.ps1` devolvendo `[NADA]` e saida 1.
+Na configuracao local, das **12** chaves declaradas em `EsquemaBanco.java:336-351`, **6** sao lidas de
+volta pelo produto (`RecomposerBanco.java:226` e `:243`) e **4** nao tem nenhum consumidor fora do
+instrumento (`fechamento_inferido_ligado`, `wifi_vizinhos_ligado`, `som_alertas_ligado`,
+`modo_ultra_economia`); o corte de retencao existe (`ProjetorBanco.purgarVencidas`, `:335`) mas e chamado
+so por `ProvaCamadaDados.java:727` -- falta quem o agende. `ChaveDoCanal.java:38` continua com
+`CHAVE_PUBLICA_BASE64 = ""`, entao o canal **recusa** por desenho, e isso esta certo ate a chave existir.
+
+**A maquina nao e o bloqueio.** SDK em `%LOCALAPPDATA%\Android\Sdk` com platforms `android-27`, `-33`,
+`-35`, `-36` e build-tools `36.1.0` (la estao `aapt2.exe`, `apksigner.bat`, `zipalign.exe`;
+`apkanalyzer.bat` em `cmdline-tools\latest\bin`); cache do Gradle com `gradle-7.5-bin`, `gradle-8.9-bin`
+e `gradle-9.7.1-bin`, AGP `8.7.3` e `7.4.2` e **19** grupos `androidx*`; JDK 21 no PATH (`21.0.9`). O que
+falta na maquina sao duas coisas e nenhuma delas e projeto: `adb devices` devolve lista **vazia** (medido
+29/11), e `ANDROID_HOME` esta **indefinida** (`cmd //c "echo [%ANDROID_HOME%]"` devolve o literal), com
+`gradle` fora do PATH.
+
+**O que venceria qualquer empacotamento hoje:** o `HEAD` (`60ebc3a`) **nao** contem a regra D6 --
+`git show HEAD:android/src/main/java/br/com/caracore/eco/dominio/Sessao.java` e o do
+`dados/RecomposerBanco.java` tem **0** ocorrencias de `contarBuracoDeEmenda` (no disco: 2), e o
+`ProvaCamadaDados.java` do tronco tem **0** `emendaComposta`. O verde `96 / 0` e da arvore de trabalho.
+Entao a ordem honesta e: envio autorizado do lote (o paragrafo final da secao 13.21 grava que o tronco
+continua `58 / 7` ate a palavra do dono), ondas 4 e 5 com o fio de ligacao, projeto Gradle com `minSdk`
+decidido (D-1 continua aberto, e decisao do dono), chave do canal, e so depois o pacote -- que ja e da
+frente de release, secao 13.20.
+
+**Checklist pos-empacotamento.** Ficou em `BUILD.md` secao 10.3, nove caixas (P-1 integridade e
+manifesto, P-2 assinatura da casa contra `CN=Android Debug`, P-3 identidade lida no `AndroidManifest.xml`
+do pacote, P-4 instalacao por cima sem `pm clear`, P-5 persistencia e recomposicao com o banco puxado do
+aparelho, P-6 D6 sem regressao no radio de verdade, P-7 os cinco portoes no SHA empacotado, P-8 canal com
+a chave real, P-9 o que se declara nao medido). Cada caixa aponta a V- que ela fecha, nenhuma delas foi
+executada nesta etapa, e nenhuma pode ser homologada pela leitura do codigo.
+
+**O que esta rodada nao tocou.** Nenhum `.apk`, nenhuma chave, nenhum `gera-checksums.ps1` de publicacao,
+nenhum commit, push ou etiqueta; nenhum toque em `docs/index.html`, `README.md` ou `docs/assets/`, que
+sao da frente da vitrine, e nenhum acesso a custodia de chaves.
+
+**Reexecucao final dos portoes (29/11, 14:37--14:39 local).** A arvore foi pinada de novo antes do
+disparo -- **11** caminhos em `ferramentas\out\gate-k\t12-congelado.sha256`, **11/11 `OK`** -- e os cinco
+instrumentos rodaram com saida 0: camada `96 | 0` (`t12-camada.log`), esquema `26 provas / zero falhas`
+(`t12-esquema.log`), unitarios `OK (239 tests)` em `Time: 7,907` (`t12-unitarios.log`), bancada `66 | 0`
+(`t12-bancada.log`) e canal `132 | 0` com o `[ok] todo arquivo de aparelho\ compila contra o SDK`
+(`t12-canal.log`). Depois das cinco corridas e destes paragrafos, o `sha256sum -c` do congelado `t12`, lido as 14:44,
+devolve **8 `OK` / 3 `FAILED`**: os tres que se moveram sao documentos que registram a propria
+reexecucao (`BUILD.md`, este `docs/00` e a tabela da secao 7 do `docs/02`), e os sete `.java` seguem
+`OK` no hash pinado.
+O `sha256sum -c` do congelado `t11`, lido na mesma passada, devolveu **8 `OK` /
+3 `FAILED`**: os sete `.java` seguem byte a byte iguais, e os tres que se moveram sao os documentos que
+registram esta propria reexecucao (`BUILD.md`, `docs/00`, `docs/01`). Por isso o placar `t12` e a
+confirmacao do mesmo codigo do `t11`, nao uma medicao nova: markdown nao entra em lista de fontes. A
+contagem nova desta etapa e de leitura, nao de escrita -- `dominio/` segue 37 arquivos, `dados/` 4,
+`atualizacao/` 14, `aparelho/` 5, `sensor/` e `ui/` em **0**. (Os numeros de `aparelho/` e de `res/`
+deste paragrafo foram vencidos na mesma tarde pela casca Android: `aparelho/` passou a **9** e `res/`
+a **1** arquivo. Ver secao 13.24.)
+
+### 13.24 A casca Android compila, e o motor passa a ter um fio ate o arquivo (29/11/2026)
+
+Registro historico da casca das 15:13--15:19. O APK foi sobrescrito pela rodada v1
+posterior; os resultados atuais e as pendencias estao na secao 13.25.
+
+**O que mudou de estado.** A frase "nao existe projeto do celular", que carregou ate as 15:13 de
+29/11/2026, nao e mais verdade. `android/` agora tem `settings.gradle`, `build.gradle`,
+`gradle.properties`, wrapper do Gradle **8.9**, `keystore.properties.example`,
+`src/main/AndroidManifest.xml`, `src/main/res/values/strings.xml` e quatro classes novas em
+`aparelho/`: `EcoAplicacao`, `OperacaoLocal`, `TelaOperacaoLocal`, `ServicoTurnoLocal`. Sao **14**
+arquivos novos; `EsquemaBanco.java` nao entrou no lote, e isso e provado no hash do congelado, nao na
+vontade.
+
+**A ligacao que o item 4 da secao 15 pedia.** `OperacaoLocal.abrir(contexto)` e o fio: `EcoBanco` ->
+`ProjetorBanco` -> `RecomposerBanco` -> `recomposer.motorRecomposto(agora, projetor)`. A semeadura
+(fuso, politica, `padraoSalao`, `padraoPonto`) so roda quando `recomposer.carregarZonas()` devolve
+lista vazia; o comportamento no aparelho ainda nao foi medido. A entrada marcada na
+tela passa por `MotorResidencia.marcarEntradaManual` e o que a linha mostra vem do proprio `Sessao`:
+`contadorEmendas()` e `tempoEmendaCegoMs()`. Isso importa para a **Decisao 6** (secao 13.21): o buraco
+de emenda do celular e o mesmo metodo do dominio (`Sessao.java:101`) e o mesmo do replay
+(`RecomposerBanco.java:445`) -- nao existe uma segunda conta desenhada para a interface. O servico de
+30 s chama `motor.inspecionarTempo(agora)`, o mesmo passo de relogio que a cartilha testa, e o painel
+pele o par arquivo x motor (`banco.contar("sessao"/"transicao"/"leitura")` ao lado dos contadores do
+motor), que e o par que `ProvaCamadaDados.java` ja confronta.
+
+**Duas armadilhas medida por mim nesta casca.** (1) `res/` nao pode carregar o que a tela usa: o passo
+`[2/3]` do `validar-canal-atualizacao.bat` compila `aparelho/` contra o `android.jar` **sem `R`
+gerado**, entao um `R.string` na `Activity` quebraria o instrumento -- os rotulos viraram constantes
+Java e `strings.xml` ficou so com os dois nomes que o manifesto le. (2) `settings.gradle` sem
+`dependencyResolutionManagement` morre em `processDebugResources` com "no repositories are defined",
+porque e o AGP quem pede o `aapt2` ao Gradle, nao o modulo.
+
+**Placar (log lido, nao notificacao).** `BUILD SUCCESSFUL in 41s`, **40** tarefas, **0** downloads
+(`ferramentas/out/gradle-assemblodebug.log`). APK debug **134.147 B**, sha256
+`25bbb2822baa942db44397bec4fc31221ed72b3d067919b131a11b54c9569b73`. `aapt2 dump badging`:
+`versionCode='1'`, `versionName='0.0.0-bancada'`, `minSdkVersion:'24'`, `targetSdkVersion:'35'`,
+**0** linhas `uses-permission`. `aapt2 dump xmltree`: `application` + `activity` + `service`
+(`exported=false`). `apksigner verify --print-certs`: saida **0**, `CN=Android Debug`,
+`27ffb6664017d07399ad6d3ae4f5d61ba1c69b26ac84c3dd43f2769150c97c90`. Cinco portoes reexecutados na
+arvore da casca, todos com saida 0: camada **96 / 0**, esquema **26 provas**, unitarios
+**`OK (239 tests)`** em `Time: 8,496`, bancada **66 / 0**, canal **132 / 0** com o
+`[ok] todo arquivo de aparelho\ compila contra o SDK`. Log de cada um em `ferramentas/out/` com o
+sufixo `-gradle-29-11`. O `sha256sum -c` do lote de **30** caminhos deu **30/30 `OK`** antes das
+corridas e **26 `OK` / 4 `FAILED`** na releitura do fechamento -- os quatro moveis sao os documentos que
+registram a propria onda (`BUILD.md`, `docs/00`, `docs/01`, `docs/02`); nenhum `.java`, `.gradle`,
+`.xml`, `.properties`, `.bat` ou PNG se mexeu depois do gate. Os **5** PNG de `docs/assets/img/` entraram
+na lista justamente para provar que ficaram quietos, porque a vitrine e do Site Builder (secao 13.19).
+
+**O que nao foi medido naquela casca.** Nada rodou em aparelho: nenhum pixel, nenhum QR, nenhuma
+varredura BLE (`BluetoothAdapter`/`ScanCallback` tem **0** ocorrencias nos quatro arquivos novos),
+nenhum canal (`ClienteDeCanal`/`CacheDoCanal` nem sao importados). Naquela corrida o `lint` nao rodou;
+a rodada posterior e a secao 13.25. `minSdk 24` x Ed25519 abaixo de API 33 e a **D-1** do dono;
+servir sem `foregroundServiceType` e a **V-68** do dono. Em API 26+ o sistema pode interromper o
+servico; persistencia e recomposicao apos interrupcao ainda nao foram provadas no aparelho. Falta ainda
+a instalacao: `IntentDeInstalacao` recebe o `content://` de fora e nao ha `res/xml/file_paths.xml` nem
+provedor no manifesto. O app nao usa AndroidX; a rodada v1 acrescentou JUnit apenas para teste.
+O script oficial `gradlew` traz 5 linhas nao-ASCII de fabrica; o jar do wrapper e binario e nao entra
+em contagem de arquivos ASCII.
+
+### 13.25 Material local da v1 (29/11/2026)
+
+O APK de debug local foi compilado com `versionName 1.0.0` e `versionCode 1`. Tem 134.139 bytes e
+SHA-256 `72f7d9f3089bc238c61b493c0da0499595ab3486816aeab8bf440e8290844611`; a soma separada em
+`dist/SHA256SUMS-bancada.txt` foi conferida. E um pacote de teste, assinado com o certificado de
+`Android Debug`, nao um pacote de release.
+
+A rodada final teve `assembleDebug` com saida 0. `testDebugUnitTest` falhou na compilacao com 11 erros
+para `com.sun.net.httpserver`, sem executar teste algum; `lint` terminou com 4 erros de compatibilidade
+com `Base64` nas APIs 24/25 e 19 avisos. Os cinco instrumentos de bancada passaram: camada de dados
+**96 / 0**, unitarios **239 testes**, bancada de dominio **66 / 0**, esquema **26 provas / 0** e canal
+**132 / 0**. Esses unitarios nao sao os testes Gradle. Os 101 arquivos de codigo, build, instrumentos,
+vitrine e contrato de `dist/` congelados foram conferidos 101/101 apos as corridas; os documentos de
+registro nao integram essa lista. Resultados e logs: `BUILD.md` secao 10.6.
+
+Continuam pendentes a decisao D-1 sobre Ed25519 e a V-68 sobre o servico, a validacao em aparelho, a
+assinatura de release e o checklist P-1 a P-9. A chave real nao foi consultada. A wiki so sera acoplada
+depois de um pacote de release compilado e validado; nenhum pacote de release foi gerado ou publicado
+nesta etapa.
+
+**Corrigido no mesmo dia 29/11/2026:** as duas verificacoes Gradle vermelhas acima deixaram de estar
+pendentes. Os 11 erros vinham do servidor `com.sun.net.httpserver` usado pela cartilha — modulo do JDK
+que nao existe no `android.jar` com que o Gradle compila testes — e foram trocados por um servidor
+minimo sobre `java.net.ServerSocket`. Os 4 erros de `lint` vinham de duas chamadas de
+`java.util.Base64` (API 26) e passaram a usar `DescodificadorBase64`, da casa. Nenhuma checagem foi
+desativada nem suprimida, e o `minSdk` seguiu 24. Na rodada congelada em 102 entradas: `testDebugUnitTest`
+**251 testes / 0 falhas / 0 erros / 0 pulos**, `lint` **0 erros / 19 avisos**, `assembleDebug` com saida 0,
+camada de dados **96 / 0**, bancada de dominio **66 / 0**, esquema **26 / 0** e unitarios da bancada
+**OK (251)**. O APK de bancada mudou com o codigo: **161.655 bytes**, SHA-256
+`2d01f6815887aa968ced13cc13f38c97d5561538fd9292525ab5629ac8a4e92b`, e `dist/SHA256SUMS-bancada.txt` foi
+regravada e conferida `OK`. Diagnostico, opcoes rejeitadas, mordidas e logs: `BUILD.md` secao 10.7.
+
+**Ressalva medida, e de fora deste lote:** o portao de canal fechou a rodada com **132 verificacoes /
+10 falhas**, e as dez sao promessas lidas na vitrine (`docs/index.html`), nao do canal. A pagina foi
+reescrita por outra frente no meio da rodada e publicada: o arquivo em disco e o blob de `8f7a75b`
+("docs(vitrine): reorganiza a loja do Eco para leitura em 5 segundos", 16:22:10) — `+155/-244` linhas
+contra o HEAD local, 23.906 bytes, `df2f36f6…` no disco contra `a5e30a9b…` do congelamento, sem o host da
+loja, sem o caminho `/eco/`, sem os seis `data-campo` padronizados, sem o endereco de disponibilidade do
+Transportes e sem o paragrafo de que o Eco dispensa contratacao. As duas promessas de honestidade que a
+pagina nova manteve seguem `ok`: declaracao `sem-pacote` e nenhum link `.apk`. Copia da mesma arvore fora
+do repo, com a vitrine do congelamento: **132 / 0, PORTAO VERDE**
+(`ferramentas/out/v2-prova-vitrine-congelada.log`). A vitrine e superficie de outro agente e nao foi
+tocada aqui; o portao segue vermelho ate decidir se a pagina recupera os campos ou se o instrumento e
+realinhado a ela — decisao do dono.
+**Vencido as 19:04 do mesmo dia, por medicao e nao por edicao:** a vitrine do disco mudou de novo depois
+disso (o commit `c937ad4` das 18:39 reescreveu a pagina), e o
+`validar-canal-atualizacao.bat` reexecutado na arvore atual devolve **132 verificacoes / 0 falhas**,
+`PORTAO VERDE`, saida 0 (`ferramentas/out/v16-canal.log`) -- o bloco que conferia a pagina devolve
+`[ok]` item por item (host canonico `download.caracore.com.br`, caminho `/eco/`, os seis campos
+padronizados, ausencia de script/fonte/imagem externa e a declaracao `sem-pacote` com **0** `.apk` em
+`dist/`), com a vitrine lida da arvore em **26.852 caracteres**; a decisao acima deixa de estar pendente
+enquanto o disco for este. A vitrine continua sem
+ser tocada por esta frente (`git status --porcelain -- '*.html' '*.css'` = **0** linhas, medido as 19:07
+em `ferramentas/out/v17-fechamento.log`).
+
+### 13.26 O pacote e estavel, o roteiro de aparelho esta escrito e a assinatura tem dono (29/11/2026)
+
+Rodada das tarefas #95 (teste em aparelho) e #94 (ensaio de assinatura/release), sem tocar codigo nem
+vitrine. Registrada aqui porque venceu frases datadas das secoes 13.23 e 13.25.
+
+**O pacote de bancada nao se moveu.** `assembleDebug` respondeu `BUILD SUCCESSFUL in 34s` com as quatro
+tarefas de empacotamento `UP-TO-DATE`, e o APK seguiu **286.022 bytes**, SHA-256 `469528406dba...54193`
+e gravacao das 17:32:48: as mesmas 24 horas que separam os hashes sao a prova de que nenhuma tarefa
+reescreveu o arquivo. `dist/SHA256SUMS-bancada.txt` confere `OK` com saida 0, e as dez entradas do APK
+conferidas uma a uma deram **10 IGUAL / 0 DIFERE** (tabela 4.5 da secao 10.10). `resources.arsc` segue
+1.788 bytes e `EsquemaBanco.java:42` segue `public static final int VERSAO = 1`. Placar de tools no
+pacote: `aapt2 badging` 200/335, `aapt2 xmltree` com `icon(0x01010002)=@0x7f010000` e
+`roundIcon(0x0101052c)=@0x7f010001`, cinco `application-icon-*` de 48 a 192 px, `apkanalyzer` `OK`,
+`zipalign -c -v 4` saida 0, `apksigner` `CN=Android Debug` com `SHA256withRSA` (P-1, P-3, P-9 da secao
+10.3). `lint` fechou **0 erros / 18 avisos**, com `IconLauncherShape 0`, `IconDuplicates 0` e
+`MissingApplicationIcon 0` -- a casa de icones nao deve nada ao checker, que e o que estava em jogo aqui.
+
+**A maquina passou a ser o bloqueio, e isso corrige a secao 13.23.** Aquela rodada gravou que "a maquina
+nao e o bloqueio"; no teste em JVM ocupada ela e. As 18:33 a reserva de memoria livre do Windows era
+1.018.112 KB e as 18:37 estava em 281.896 KB, e o `testDebugUnitTest` morreu com `Could not reserve
+enough space for object heap` em seis forkes, sem executas nenhum teste (zero arquivos de resultado,
+zero falha de assercao). O maior consumidor medido e um `java` de frente vizinha (language server,
+`-Xmx64G` = 46.940.790.784 bytes, ligado desde 26/11 as 17:55); ele nao e meu para derrubar. No mesmo
+instante o instrumento da casa passou com `OK (251 tests)` em 7,15 s, o esquema com 26 provas / zero
+falhas, e o mesmo teste Gradle isolado passou (`OK (1 test)`) -- o vermelho e do fork, nao do codigo.
+Contorno medido para as ferramentas: `apksigner.bat` morre com o mesmo erro de reserva, e o mesmo jar com
+`java -Xmx96m -XX:+UseSerialGC -jar` roda e da veredito. Os quatro arquivos de crash que cairam na raiz
+foram movidos para `ferramentas/out/`; a raiz voltou a zero arquivos soltos.
+**Resolvido as 18:55 do mesmo dia, e ai a tese virou medida.** O dono fechou o language server do IDE e a
+reserva livre subiu de 281.896 KB para **4.376.384 KB (~4,17 GB)**. Com esse espaco, o **mesmo** comando
+`testDebugUnitTest --rerun-tasks` que tinha morrido passou: `BUILD SUCCESSFUL in 53s`, saida 0, e os 11
+arquivos XML somam **tests=251 failures=0 errors=0 skipped=0** (`ferramentas/out/v14-testDebugUnitTest.log`,
+driver `ferramentas/out/v14_gate.sh`). Os dois instrumentos da casa foram reexecutados na arvore ja reescrita
+em CRLF e passaram inteiros -- `OK (251 tests)` com `Time: 7,414` e `PORTAO VERDE - 26 provas no banco, zero
+falhas`, ambos saida 0, com a regua de 112 caminhos em `OK=112 MOVEU=0` antes e depois e zero crash log na
+raiz (`ferramentas/out/v13-pos-checkout-com-memoria.log`). Sobrou uma correcao de origem, nao de veredito:
+o `DOES NOT VERIFY` das 18:36 nao tinha log (o `apksigner` ali caiu com DOS 1455 e o wrapper gravou
+`EXITCODE_VERIFY=0` sobre a JVM morta); reexecutado as **19:02** com a JVM pequena, virou medida com saida
+**1** (`ferramentas/out/v15-verify.log`, `v15-verify-certs.log`), e o `zipalign -c -v 4` do mesmo pacote
+fechou `Verification successful` com saida **0** (`ferramentas/out/v15-zipalign-exe.log`). O vermelho das
+18:33 era reserva, nao codigo, e o placar deixou de depender do "medido antes do checkout": `BUILD.md`
+secoes 10.10, 10.11 e 10.12.
+**Os outros dois portoes, reexecutados as 19:04 na mesma arvore CRLF** (`ferramentas/out/v16_portoes.sh` →
+`v16-camada.log`, `v16-canal.log`): `validar-camada-dados.bat` devolveu **96 verificacoes / 0 falhas**,
+`PORTAO VERDE`, saida 0 (`remessas ao sqlite3: 465 | ordens escritas: 718`), e
+`validar-canal-atualizacao.bat` devolveu **132 verificacoes / 0 falhas**, `PORTAO VERDE`, saida 0
+(6 pacotes escritos na pasta de prova, 29 recusas com motivo nomeado). Isso nao muda o contraste desta
+secao: o verde `96 / 0` e da **arvore de trabalho**, e o **tronco** `c937ad4` continua com o `58 / 7`
+conhecido (secoes 13.21 e 13.25) -- a re-medicao so prova que a distincao sobreviveu ao `checkout` em
+CRLF. A regua de 112 caminhos ficou `OK=112 MOVEU=0` antes e depois das duas corridas, o APK seguiu
+`469528406dba...54193` de 17:32:48, zero crash log na raiz e `HEAD`/status inalterados.
+
+**#94 ensaiado por execucao, e o gate de recusa funciona.** `assembleRelease -PecoAssinarRelease=true`
+**sem** `android/keystore.properties` (que nao existe; so existe o `.example`) falhou com **saida 1** e
+`FAILURE: Build completed with 2 failures.`: a primeira e `A assinatura de release exige
+android/keystore.properties` em `* Where: Build file '...android\build.gradle' line: 29`, durante a
+`evaluating root project`, e a segunda e cascata (`compileSdkVersion is not specified`) porque a excecao
+interrompeu a avaliacao antes de registrar o SDK. **Medido as 18:58** (`ferramentas/out/v14-ensaio-B-flag-sem-keystore.log`,
+`BUILD FAILED in 22s`); a tentativa das 18:35 nao chegou a veredito -- o log
+`ferramentas/out/v10-ensaio-B-release-com-flag.log` para na inicializacao do daemon, sem linha de saida.
+A caixa P-6, que so podia fechar com uma prova, esta fechada (`VERDE`). `assembleRelease` sem a flag
+produziu `caracore-eco-release-unsigned.apk` de **221.860 bytes** (SHA-256 `af3fcdfb...13da1ab7`,
+gravado as 18:35:14): `unzip -t` integro, **sem** `application-debuggable` (e o debug tem, medido no
+xmltree), `zipalign` saida 0 e o veredito real `DOES NOT VERIFY / ERROR: Missing META-INF/MANIFEST.MF` com
+saida 1 -- o pacote e genuinamente nao assinado, e nao ha nenhum `.jks` ou `keystore.properties` no repo. Descoberta de instrumento que evita falso alarme futuro:
+no pacote de release o AGP **encurta os caminhos de recurso** (`res/mipmap-xxhdpi-v4/ic_launcher.png` vira
+`res/RJ.png`), entao `grep mipmap` devolve zero sem faltar icone; a ancora valida e o `xmltree` + as cinco
+linhas `application-icon-*` do `badging`. O que falta para assinar e do dono e esta nomeado na secao 10.10:
+chave do Eco (inexistente), as duas senhas, custodia e copia externa com a consequencia de perda, e a
+decisao de reaproveitar a chave do Gaspar -- que e outra decisao, nao um atalho.
+
+**#95 tem roteiro, nao tem aparelho.** `adb devices -l` segue vazio (saida 0, medido as 18:33), `adb` nao
+esta no PATH (`where adb` saida 1) e `sqlite3` tambem nao (saida 1). O produto nao escreve uma linha de
+log: **0** ocorrencias de `Log.` em `android/src/main` (varrido). Os dois fatos juntos definem o metodo da
+sessao de bancada -- leitura pelo painel do app, `dumpsys package`, captura de tela e `run-as` para o banco
+-- e e assim que o passo a passo de 10 etapas esta escrito, com os caminhos medidos nesta maquina e as
+strings reais das telas, na secao 10.9 do `BUILD.md`. A caixa P-4 da secao 10.3 aponta para la.
+
+**Frases vencidas.** "A maquina nao e o bloqueio" (secao 13.23) vale para o empacotamento, nao para o fork
+de testes sob JVM ocupada. "Nenhum pacote de release foi gerado" (secao 13.25) venceu em disco: existe um
+`caracore-eco-release-unsigned.apk` **na area de saida do Gradle**, nao assinado, nao copiado para
+`dist/`, nao publicado -- a frente de distribuicao segue o Release Builder (secao 13.20). O `HEAD` continua `58 / 7` na
+camada de dados e **sem** a regra D6: medido as 18:33 em `5d6bb8d` e re-medido as 18:44 em `c937ad4`, os
+dois com **0** ocorrencias de `contarBuracoDeEmenda` em `Sessao.java` (no disco: 2), entao o APK de
+bancada carrega uma regra que o tronco nao tem.
+
+**Erros de instrumento desta rodada, declarados.** (a) `cmd //c "..."` sem `MSYS_NO_PATHCONV=1` virou
+comando mastigado pelo MSYS e devolveu saida 0 sem executar o `.bat` -- o `bat` estava bem, o verde era do
+meu invoke, e o bloco foi reexecutado com a variavel e deu `PORTAO VERDE`; (b) saida de comando atras de
+`| head` e a saida do `head`, nao a do programa -- `apksigner` e `where sqlite3` foram re-medidos sem
+pipe e os vereditos mudaram; (c) `sha256sum -c dist/SHA256SUMS-bancada.txt` do centro do repo deu `FAILED
+open or read` porque o arquivo gravado guarda caminhos relativos a `dist/` -- conferido de dentro de
+`dist/`, deu `OK`; (d) o veredito `DOES NOT VERIFY` do pacote sem assinatura foi escrito apontando para
+`v10d-release.log`, e esse arquivo so tem a **queda** do `apksigner` (DOS 1455) com `EXITCODE_VERIFY=0`
+gravado por cima -- saida 0 de processo que nao nasceu nao e veredito. O texto estava certo e a origem
+estava errada; reexecutado as 19:02 com o contorno de JVM pequena, virou medida com saida **1**
+(`ferramentas/out/v15-verify.log`). Regra que fica: citar o log que **contem a linha**, nao o log do mesmo
+minuto.
+
+**A arvore mudou de `mtime` sob os pes desta onda, e a diferenca e de EOL, nao de substancia.** Na passada
+de fechamento (18:43), a lista congelada de **112** caminhos (secao 13.25 e `BUILD.md` 10.8) deixou de
+bater: **99 `OK` / 13 `FAILED`**, saida 1, contra os 112/112 medidos as 18:32 no mesmo disco. Os treze tem
+`mtime` **18:37:27**, todos no mesmo segundo, e o `git reflog` da hora mostra `rebase (start): checkout
+origin/master` (18:37:26) e um commit de vitrine (18:39:02) -- obra de outra frente, nao desta. A causa e
+de configuracao: `core.autocrlf=true` sem nenhum `.gitattributes` no repo (a decisao **V-48**, do dono),
+entao o `checkout` regrava a arvore suja em CRLF. A prova de que nada se perdeu: para os treze caminhos, o
+SHA-256 do conteudo **com o CR removido** e exatamente o hash congelado na v8 -- **13 `SO-EOL` / 0
+`CONTEUDO-MUDOU`** (`ferramentas/out/v11-congelado.log`). Exemplo medido: `docs/index.html` em disco tem
+27.021 bytes e sumario `aad375c0...`; com o CR fora devolve **`6a1e065b...`**, o pino desta onda, e o blob
+do `HEAD` tem 26.488 bytes -- a diferenca de 533 e o numero de linhas. A mesma lista, regravada as 18:45
+em `ferramentas/out/v11-congelado.sha256`, confere **112 `OK` / 0 `FAILED`** (saida 0). Detalhe em
+[`BUILD.md` secao 10.11](../BUILD.md).
+
+**Nao medido:** V-58 (instalar por cima mantendo o banco), P-4, P-5 (recomposicao com o banco puxado do
+aparelho) e os dois avisos de `MissingBackup`/`ScopedStorage`, que sao de onda 5 -- nada disso se resolve
+sem o celular do dono plugado. **Nao tocado por esta onda:** `docs/index.html`, `docs/assets/*.png`, `README.md` e a custodia de chaves
+(`E:\CC_KEYS`); nenhum commit, push, etiqueta, merge ou deploy executado aqui. O `HEAD`, porem, saiu de
+`5d6bb8d` para **`c937ad4`** as 18:39 por outra frente, com o envio ao remoto junto (`origin/master` no
+mesmo commit, `0 / 0` de diferenca) -- as frases de ponta desta secao foram re-medidas contra a ponta nova
+na tabela acima e no paragrafo de EOL.
+
 ## 15. Proximos passos antes de expandir o codigo do app
 
 Nada aqui autoriza etiqueta ou release. **O primeiro commit e o primeiro push foram pedido
@@ -2109,6 +2726,14 @@ publicacao abaixo continuam atos do dono.
    `ManutencaoBanco` (retencao + exportacao CSV).
    *Prova:* compilacao contra `platforms/android-35/android.jar` + teste local de `ProjetorBanco`
    na arvore `dominio`/`dados` (sem Android).
+   **Estado medido em 29/11/2026:** o portao deste item fechou na arvore de trabalho — `validar-
+   camada-dados.bat` deu `96 verificacoes / 0 falhas`, `PORTAO VERDE` (log
+   `ferramentas\out\gate-k\t10-camada-depois.log`; eram `81 / 0` de manha, mesmo exit 0, log
+   `t3-camada.log`) — e o que faltava nele era a regra D6 do buraco de emenda (secao 13.21), depois
+   os cenarios compostos de zona, emenda e recobracao (secao 13.22). O que o verde nao cobre e o aparelho: medido, `dados/` tem 4 arquivos
+   (`EsquemaBanco`, `Executor`, `ProjetorBanco`, `RecomposerBanco`) e nenhuma `SQLiteOpenHelper` —
+   o helper do celular mora em `aparelho/EcoBanco.java` e so e exercitado num telefone de verdade.
+   Verde de bancada nao e verde de aparelho.
 2. **Traducao de cores como funcao pura ANTES de qualquer desenho**: `CorEco` + `CorEcoTest`
    cobrindo V-18/V-19. *Prova:* JUnit local na esteira do `ReplayBancada`.
 3. **Tokens visuais** `res/values/eco_semantica.xml` e silhuetas vetor (Gaspar/Eco), com o
@@ -2126,6 +2751,13 @@ publicacao abaixo continuam atos do dono.
    `abortOnError`. *Prova:* APK debug gerado na maquina + `aapt2 dump` do manifesto +
    `apksigner.bat verify --print-certs` (o `apkanalyzer` instalado nao tem o verbo
    `signature`; medido em 28/11 — secao 13.4).
+   **Parcialmente executado em 29/11/2026:** o APK debug v1 foi compilado e conferido com `aapt2`
+   e `apksigner`; `versionName 1.0.0`, `versionCode 1` e a soma do wrapper estao definidos.
+   O lint da rodada v1 apontou incompatibilidade de Base64 em API 24/25 e os testes Gradle tambem
+   falharam antes de executar; **ambos foram corrigidos na raiz no mesmo dia** (secao 10.7 do
+   `BUILD.md`), sem supressao e sem alterar o `minSdk`. Assinatura de release e os testes no aparelho
+   continuam pendentes.
+   Resultados e logs: secao 13.25 e `BUILD.md` secao 10.6.
 7. **Os seis instrumentos de bancada** devem continuar verdes antes de qualquer expansao, e a
    contagem de hoje (28/11/2026, nesta maquina, reexecutada na arvore da Onda I — a da vitrine — e
    congelada em 49 arquivos sujos pelo `sha256sum` dos caminhos do `git status --porcelain -uall`,
@@ -2133,15 +2765,22 @@ publicacao abaixo continuam atos do dono.
    da corrida — recontado no fechamento da onda em 46 `OK` / 3 `FAILED`, os tres apenas documento e
    `docs/index.html` entre os `OK` (bloco "O que se mexeu depois das cinco corridas", secao 13.16);
    o resto desta linha esta nas secoes 13.15 e 13.16)
-   e **quatro verdes, um vermelho e um que recusa por
+   e **cinco verdes e um que recusa por
    desenho**: `compilar-e-rodar-bancada.bat` (66 verificacoes / 0 falhas),
-   `rodar-testes-unitarios.bat` (234 testes desde a onda das alavancas e do raio — eram 161 na da
-   linha de operacao, 142 na do convite, 98 na da faixa e 66 na do cliente), `validar-esquema.bat` (26 provas),
+   `rodar-testes-unitarios.bat` (251 testes desde a rodada v2 de 29/11, quando entrou o
+   `DescodificadorBase64Test` com 12 casos — remedido 29/11 as 17:32 em
+   `ferramentas/out/v8b-unitarios.log` e na corrida Gradle da mesma arvore, 11 classes; a serie
+   anterior era 239 desde a bancada composta de 29/11 a tarde, 234 na
+   onda das alavancas e do raio, 161 na da linha de operacao, 142 na do convite, 98 na da faixa e 66 na do cliente), `validar-esquema.bat` (26 provas),
    `validar-canal-atualizacao.bat` (132 verificacoes / 0 falhas, com a sessao 11 do cartao),
    `validar-camada-dados.bat`
-   (**58 / 7 — `PORTAO VERMELHO`, item 1 desta secao**) e `gera-checksums.ps1` (`[ok]` com
-   baixavel; `[NADA]` + saida 1 sem ele, que e o caso de hoje). O vermelho da camada **nao** contamina
-   o verde do canal: os dois portoes compilam juntos, e nada no `atualizacao/` depende do `dados/`.
+   (**96 / 0 — `PORTAO VERDE` desde 29/11/2026**, com a regra D6 da secao 13.21 e os cenarios
+   compostos da secao 13.22; o item 1 desta
+   secao esta fechado na **arvore de trabalho**, e o tronco ainda carrega o `58 / 7` de `7501f35`
+   ate o dono autorizar o envio) e `gera-checksums.ps1` (`[ok]` com
+   baixavel; `[NADA]` + saida 1 sem ele, que e o caso de hoje). Se a camada voltar a ficar vermelha,
+   isso nao contamina o verde do canal: os dois portoes compilam juntos, e nada no `atualizacao/`
+   depende do `dados/`.
    Registrado porque doeu: na abertura desta onda a camada parou no `[1/3]` (37 erros
    `cannot find symbol`) porque o globo `ferramentas\*.java` herdou o import novo do instrumento do
    canal; com `comum\` na lista ela voltou a medir os mesmos 58/7.
@@ -2167,15 +2806,22 @@ Passos da rodada de site e loja, que nao dependem de codigo de app:
     > permanece como pendencia real, e nao estava escrito aqui: **enviar o que este disco ja tem
     > modificado**, porque a pagina no ar e a de antes das ondas de distribuicao, cliente, aviso,
     > convite e corte do Gaspar.
+    > **Recontado em 29/11/2026:** aquela pendencia de envio foi fechada pelos despachos do proprio
+    > dono (`cd4131c` levou os textos, `7501f35` levou os 45 arquivos tecnicos). O que resta e **um
+    > ato so**, do dono: pedir a reconstrucao do Pages (secao 13.19, com a prova sendo o sumario
+    > servido). Publicar release, manifesto ou catalogo de gateway **nao** e mais desta frente —
+    > desde 29/11/2026 e do Release Builder (secao 13.20).
 13. **Escolher o canal de distribuicao do `.apk`** (secao 16, item 9) antes de escrever
     catalogos ou pagina de download: a escolha muda superficie ja escrita, e o contrato atual
     de proposito nao fecha nenhum canal.
-14. **Primeiro pacote**: Gradle (item 6) + chave de liberacao do Eco (ato e custodia do dono) +
+14. **Primeiro pacote**: Gradle (item 6) + chave de liberacao do Eco (custodia do dono, execucao e
+    assinatura pelo Release Builder — secao 13.20; o Eco Builder nao acessa chave privada) +
     `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` nascendo **junto** do `.apk` (V-38). A casa ja
     teve certificado publicado que nao batia com a chave em uso; a regra do Eco e nao deixar
     o pacote sair na frente da impressao digital.
 15. **Entrar na Central de downloads da casa** (V-44) com versao, SHA-256 e estado de homologacao,
-    na forma que o catalogo ja usa para os outros produtos. O link de download na vitrine do Eco so
+    na forma que o catalogo ja usa para os outros produtos — execucao do Release Builder
+    (secao 13.20), autorizacao do dono. O link de download na vitrine do Eco so
     existe depois deste item, e nunca antes.
 16. **Varredura de vizinhanca a cada toque na pagina** (V-45): os selos da secao `#cso` sao copia de
     `cso-transp.caracore.com.br/disponibilidade.html` e do catalogo da central. Se o CSO promover o
@@ -2434,7 +3080,10 @@ Da rodada do canal de atualizacao (28/11/2026):
   era leitura mal enderecada. Corrigi a definicao e os dois chamados de `PRAGMA integrity_check`, e
   **o resultado da camada nao mudou**: continua `58 / 7` (relido hoje, 10:37 local, com as 7 falhas
   nomeadas em BUILD.md secao 2). Nada do canal depende dessas 7, e nada delas foi consertado de
-  passagem nesta onda.
+  passagem nesta onda. **Vencido no mesmo dia (secoes 13.21 e 13.22):** as sete causas foram corrigidas
+  e o portao fechou `81 / 0` de manha e `96 / 0` a tarde na **arvore de trabalho**; o `58 / 7` continua
+  sendo o numero do **tronco** (`7501f35` la, `60ebc3a` hoje), porque nada foi enviado sem a palavra do
+  dono.
 - **Nada foi enviado, etiquetado, publicado ou empacotado nesta onda**, e nada foi commitado: o
   lote inteiro esta no disco de `D:\onedrive\dev\caracore-eco` esperando a palavra do dono. `dist/`
   segue com 1 arquivo, nenhum `.apk` foi gerado, nenhuma chave foi criada, e o `git status` da

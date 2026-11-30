@@ -11,8 +11,8 @@ comando e intencao, e esta marcado como tal.
 | Repositorio | `D:\onedrive\dev\caracore-eco` — o **unico** repo tocado nesta onda |
 | Data desta versao | 28/11/2026 |
 | O que este doc fecha | formato do manifesto, envelope assinado, verificacao local (Ed25519 + SHA-256), cadencia offline-first, abertura do instalador |
-| O que este doc **nao** fecha | a chave privada da casa (ainda nao existe), o `.apk`, etiquetas, releases, qualquer configuracao no servidor `api.caracore.com.br` |
-| Restricoes vigentes | sem `git push`, sem tags, sem releases, sem gerar `.apk`; sem telemetria obrigatoria; nenhum identificador pessoal do dispositivo sai do aparelho |
+| O que este doc **nao** fecha | custodia da chave privada, APK de release, etiquetas, releases ou configuracao no servidor `api.caracore.com.br`; existe apenas APK debug local |
+| Restricoes da rodada v1 | sem commit, push, etiquetas, release nem acesso a chave real; sem telemetria obrigatoria; nenhum identificador pessoal do dispositivo sai do aparelho |
 | Irmao de casa | mesmo desenho de envelope da linha Gaspar (`caracore-mascote`, `tools/gaspar_channel.py` + `gaspar/updates.py`): payload em base64, assinatura Ed25519, `key_id` informativo, espelho aberto. Muda o `appId` e o caminho |
 | Codigo deste doc | `android/src/main/java/br/com/caracore/eco/atualizacao/` (9 arquivos) e `.../aparelho/IntentDeInstalacao.java` |
 
@@ -320,16 +320,20 @@ Onde a ancora **nao** vale: host de fora da loja que ja esta na lista da casa (a
 repositorio, por exemplo). Aquele caminho tem nome de arquivo proprio, e a regra da ancora e da loja,
 nao de todo host permitido — medido na sessao 10 do instrumento.
 
-Uma porta so tambem e o motivo de haver **uma** chave de liberacao por linha, sempre a mesma: e ela
-que faz o app instalar por cima sem perder a base SQLite (secao 10). Trocar a chave no meio da
-estrada obriga desinstalar, e desinstalar apaga as mesas do lojista.
+Uma porta so tambem e o motivo de haver **uma** chave de liberacao por linha, sempre a mesma: a
+assinatura compativel e necessaria para atualizar o app por cima. Ela nao prova sozinha a preservacao
+da base SQLite; isso exige ensaio em aparelho. Trocar a chave pode impedir a atualizacao e exigir
+um procedimento de migracao, ainda nao validado.
 
 ## 8. Decisoes abertas do canal (nomeadas, com o peso de cada uma)
 
-**D-1. Ed25519 no Android: qual caminho, e a partir de quando.** O suporte a `Ed25519` na caixa de
-seguranca do Android chega com o API 33. Abaixo disso, `Signature.getInstance("Ed25519")` lanca
-`NoSuchAlgorithmException` — e este codigo ja trata isso como recusa com nome, nao como crash,
-porque foi isso que a bancada mediu. Tres saidas, todas com custo declarado:
+**D-1. Ed25519 no Android: qual caminho, e a partir de quando.** O suporte nativo a `Ed25519` da
+plataforma e esperado a partir da API 33. O codigo trata `NoSuchAlgorithmException` como recusa, mas
+isso nao foi exercitado em aparelho antigo. As chamadas de `Base64` (disponiveis a partir da API 26)
+que o lint apontou na rodada v1 **nao estao mais abertas**: foram resolvidas na raiz em 29/11/2026 com
+o descodificador da casa, sem `tools:ignore`, sem `lintOptions` relaxado e sem mexer no `minSdk` — veja
+[`BUILD.md` secao 10.7](../BUILD.md). Isso nao e prova em aparelho: o pacote continua sem rodar num
+API 24/25. Tres saidas para Ed25519, todas com custo declarado:
 
 | Saida | O que faz | Peso |
 |---|---|---|
@@ -337,10 +341,9 @@ porque foi isso que a bancada mediu. Tres saidas, todas com custo declarado:
 | (b) Conscrypt no pacote | provider que fala Ed25519 em API mais baixo | uma dependencia a mais no APK e a decisao de confiar num provedor criptografico de terceiros |
 | (c) Tink (`com.google.crypto.tink:tink`) | verify Ed25519 sem provider do sistema | outra dependencia e mais codigo criptografico no caminho critico |
 
-Nao escolho aqui por tres motivos: a escolha depende do `minSdk` do produto, que e decisao de
-vitrine e de cliente; (b) e (c) mudam a superficie de confianca do app; e nenhuma das tres pode
-ser medida antes de existir o projeto Gradle. **Enquanto nao houver decisao, a recusa e o
-comportamento correto** — o app fica na versao que tem.
+Nao escolho aqui: a escolha depende do `minSdk` do produto e (b) e (c) mudam a superficie de
+confianca do app. O projeto Gradle ja existe, mas as alternativas ainda exigem ensaio nos aparelhos
+atendidos. Enquanto nao houver decisao e prova, a compatibilidade do canal permanece pendente.
 
 **D-2. Onde o `latest.json` do Eco e servido.** O codigo pede `api.caracore.com.br` (o gateway) —
 que e, na linha Gaspar, o **espelho**; la o principal e `gaspar.caracore.com.br/latest.json`. Para
@@ -516,7 +519,7 @@ As 132 verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizac
 | 6 a mesma conta do `SHA256SUMS.txt` | linha no formato `sha256sum -c`, modo binario `*`, duas linhas, e o cruzamento com a promessa assinada |
 | 7 ordem de instalacao | aceita o `content://` correto; recusa `file://`, autoridade estranha, nome que nao e o do pacote conferido, `PacoteValidado` nulo; e prova por reflexao que `PacoteValidado` e `ManifestoEco` **nao tem construtor publico** |
 | 8 cadencia local-first | piso de 60 s, inicio em 15 min, dobrando ate o teto de 24 h, teto de 1 h na falha, pedido manual furando o atraso, relogio atras, e a URL sem `?`/`#`/`imei`/`token` |
-| 9 a chave do Eco ainda nao existe | campo vazio recusa, `doApp()` recusa, ida e volta da publica descartavel em base64 e PEM, chave truncada e chave lixo recusadas |
+| 9 a chave publica do canal esta vazia no codigo | campo vazio recusa, `doApp()` recusa, ida e volta da publica descartavel em base64 e PEM, chave truncada e chave lixo recusadas |
 | 10 loja e gateway: o mesmo arquivo pelas duas portas | **26 assercoes**. As duas metades do mesmo endereco escritas por caminhos diferentes (a string que o codigo monta e a que o instrumento escreve a mao, comparadas e nao copiadas); `nomeDoPacote` recusando os cinco nomes hostis (barra, `..`, espaco, vazio, 41 caracteres) com o campo `versionName` na frase; tres anuncios recusados com o campo `apkUrl` porque o arquivo apontado nao e o canonico da versao que o proprio manifesto anuncia (outro nome no mesmo host, host certo fora do caminho `/eco/`, versao 2.0.0 apontando para o arquivo da 1.1.0); o ativo de release no repositorio **continua aceito**, porque a ancora e da loja e nao de todo host; e a vitrine lida da arvore nesta roda: os seis campos padronizados, zero carga de outro servidor, zero link que termine em `.apk` enquanto `dist/` tem zero pacote |
 | 11 cartao do aplicativo e vitrine: as mesmas palavras sobre a linha CSO | **12 assercoes**, escritas na onda do convite (28/11). A vitrine e lida da arvore (`docs/index.html`, 31.181 caracteres na roda em que a sessao foi escrita; **28.984 caracteres / 29.598 bytes** na noite do corte da loja; **35.502 caracteres / 36.297 bytes** na onda da vitrine (secao 13.16 do `docs/00`) — como se le da arvore, este numero envelhece a cada onda e nao e cota) e comparada, nao copiada, com o que `comum/ConviteDaCasa` devolve: os dois enderecos de href, os dois nomes longos de gestao letra por letra, os dois rotulos de status, a data-alvo `08/11/2028` presente nas duas superficies, a ausencia de `Release Candidate` e de `lancamento final` (com ou sem acento) nos dois lados, a frase de independencia, o cartao aberto sem `.apk` nem verbo "baixe" com a vitrine tambem sem link de download, e o host que imita o da casa recusado pela ancora do convite **antes** de qualquer clique. Mordida medida: com a data do cartao mutada para `08/11/2029`, esta sessao fechou com `[FALHA]` e o portao ficou `PORTAO VERMELHO` |
 
@@ -543,7 +546,7 @@ Fechos da mesma rodada, nos outros instrumentos da casa (todos relidos depois de
 | `ferramentas\rodar-testes-unitarios.bat` | `OK (98 tests)` em 7,916 s → `PORTAO VERDE`, saida 0 — **reexecutado na arvore congelada da onda da faixa, 28/11/2026 as 14:53 e as 14:54** (logs `out\gate-2026-11-28-c\unitarios.log` e `out\gate-2026-11-28-c\unitarios-2.log`; a primeira dessas duas corridas levou 18,114 s: o tempo varia com a maquina e com a JVM que acabou de ligar, o que nao varia e o total de casos). Composicao medida: 43 casos da cartilha de `dominio/` + **23 de `atualizacao/ClienteDeCanalTest`** + **32 de `atualizacao/AvisoDeNovidadeTest`** (13+22+8+23+32, conferido caso a caso por `grep -c @Test`). A cartilha nova nao abre soquete nenhum: ela monta um `ResultadoDaConferencia` com manifesto assinado de verdade e confere apenas o que a tela pode escrever — os 32 casos somam 0,193 s sozinhos. O preco do transporte continua sendo um caso apenas: o de prazo de leitura, que espera os 6 s do `PRAZO_LEITURA_MS` acontecerem de verdade — a classe do cliente, sozinha, levou 8,2 s. A corrida anterior desta mesma conta, fechada na onda do cliente, marcou `OK (66 tests)` em 8,238 s (log `out\gate-2026-11-28-b\unitarios.log`): superada, nao apagada. A linha viva desta conta tambem esta em `docs/00` secao 4 e `docs/02` secao 7 |
 | `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas` |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | `[NADA]`, saida 1 — esperado: nao ha `.apk` em `dist/`, e o instrumento se recusa a escrever manifesto sem baixavel |
-| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** — a onda da camada de dados segue aberta (transacao por remessa em `ExecutorSqlite3`); nao e falha desta onda, e nada do canal depende dela |
+| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 81 \| falhas: 0` → `PORTAO VERDE`** (29/11/2026) — a camada fechou as 6 causas de 28/11 e a regra D6 do buraco de emenda (`docs/00` secao 13.21); nada do canal dependia dela, e continua nao dependendo |
 
 > **Superado na noite de 28/11/2026 (onda do convite):** os 98 casos viraram **142** com os 44 de
 > `comum/ConviteDaCasaTest`, o total deste portao virou **132** com a sessao 11 e o `[2/3]` passou a
@@ -565,37 +568,49 @@ produzido por ele.
   configurado (TLS, cache, `Content-Type`, CDN servindo `latest.json` velho), e o comportamento do
   aparelho em rede cativa de verdade — a cartilha simula o portal cativo entregando HTML pelo
   servidor local, o que prova a classificacao, nao a antena.
-- **Nada de chave real.** O par desta prova e gerado e jogado fora. A chave do Eco ainda nao existe
-  (secao 5), e a sessao 9 prova justamente que, sem ela, o app recusa.
+- **Nada de chave real.** O par desta prova e gerado e jogado fora. A chave publica embutida no
+  codigo esta vazia, e a sessao 9 prova a recusa nessa condicao. A custodia da chave real nao foi
+  consultada na rodada v1.
 - **Nada de instalacao de verdade.** A tela do instalador e do Android, e a troca por cima de um
   app ja instalado — o caso do banco continuar la — so pode ser conferida num aparelho fisico com o
   certificado da casa embutido.
 - **Nada de aparencia de tela.** As telas de "ha versao nova" e "recusado porque X" ainda nao
-  existem. Desde a onda da faixa (28/11) existe a decisao pronta e testada (`AvisoDeNovidade`, 32
-  casos) e uma traducao para `TextView`/`View`/`Intent` que **compila** contra o SDK (`FaixaDeAviso`,
-  no passo `[2/3]`), mas nao ha `res/layout`, nem Activity, nem `strings.xml`, nem aparelho mostrando
-  a faixa. O `[2/3]` garante a escrita do codigo, nao o pixel: as classes do `android.jar` da bancada
-  sao esqueleto, e nenhum widget executa aqui.
+  existem. Desde a onda da faixa (28/11) existe a decisao testada (`AvisoDeNovidade`, 32 casos) e a
+  traducao para `TextView`/`View`/`Intent` compila contra o SDK (`FaixaDeAviso`, no passo `[2/3]`).
+  A casca de 29/11 tem Activity e `strings.xml`, mas nao tem `res/layout` nem liga a faixa de
+  atualizacao. Nenhum aparelho mostrou essa faixa: compilacao nao mede pixels.
 - **Nada de `minSdk` decidido** (D-1), **nada de servidor configurado** (D-2), **nada de
   ferramenta de assinatura criada** (D-5).
 
 ## 13. Fila para o canal abrir
 
-Ordem em que as coisas precisam acontecer, com quem decide cada uma. Nada aqui foi executado.
+Ordem em que as coisas precisam acontecer, com quem decide cada uma. **Ate a rodada das 14:37--14:39 de
+29/11 nada aqui tinha sido executado**; a rodada das 18:32--19:05 do mesmo dia andou **no disco** os itens
+7 e 8 parciais (o `caracore-eco-release-unsigned.apk` medido byte a byte, a recusa da flag de assinatura
+executada e o veredito do `apksigner` reexecutado com memoria livre; roteiro de aparelho escrito e nao
+executado), cada um com log nomeado. Nenhum item de publicacao (4, 6, 7 na ponta, 9) foi executado.
 
 | # | Item | Dono |
 |---|---|---|
-| 1 | Fechar a onda da camada de dados (o `PORTAO VERMELHO` 58/7 acima) | quem escreve o `dados/` |
+| 1 | **Fechado na arvore de trabalho em 29/11/2026.** O item pedia fechar a camada, entao em `PORTAO VERMELHO` `58/7`; o portao hoje devolve `96 verificacoes / 0 falhas`, com a regra D6 e os cenarios compostos (`docs/00` secoes 13.21 e 13.22; logs `ferramentas\out\gate-k\t10-camada-depois.log` e `t11-camada.log`). O `58 / 7` continua sendo o numero do **tronco**, porque nada sobe sem a palavra do dono (`docs/00` secao 13.21, paragrafo final) | quem escreve o `dados/` |
 | 2 | Decidir D-1 (`minSdk` x Ed25519) — depende de quem o Eco atende | dono |
-| 3 | Escrever o projeto Gradle de verdade (`AndroidManifest`, `FileProvider` no XML, permissao de instalar apps desconhecidos) | onda do Gradle |
+| 3 | **Parcial em 29/11/2026.** O Gradle gerou o APK debug v1 (`BUILD.md` secao 10.6), mas os testes Gradle e o lint ficaram vermelhos naquela rodada; a secao 10.7 registra a correcao na raiz dos dois, com **251 testes Gradle / 0 falhas** e **0 erros de lint** na rodada. O manifesto declara activity + servico com **0** `uses-permission` e **sem** `FileProvider`: faltam o provedor, o `res/xml/file_paths.xml` e a permissao de instalar apps desconhecidos. `IntentDeInstalacao` recebe o `content://` de fora; o app nao usa AndroidX, e JUnit e dependencia apenas de teste. Nada no app produz esse endereco ainda | onda do Gradle (proxima passada) |
 | 4 | Gerar o par do canal **offline**, guardar a privada em `E:\CC_KEYS`, embutir a publica em `ChaveDoCanal` | dono (chave) + quem programa (linha) |
 | 5 | Criar a ferramenta de assinatura do Eco (escreve liberacao) | dono autoriza; entao quem programa |
 | 6 | Configurar o caminho no gateway (`api.caracore.com.br/releases/eco/latest.json`) e decidir D-2/D-3 | dono |
-| 7 | Primeira release com `.apk` assinado pela casa, `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` **juntos** | dono |
-| 8 | Ensaio com aparelho fisico: baixar, conferir, trocar 1 byte no espelho, ver o pacote sumir | dono + bancada |
+| 7 | Primeira release com `.apk` assinado pela casa, `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` **juntos**. **Ensaio medido em 29/11 (pacote as 18:35--18:37, recusa as 18:58, veredito de assinatura as 19:02):** o caminho ate o pacote pronto para assinar foi andado e medido — `assembleRelease` sem a flag produz `caracore-eco-release-unsigned.apk` de 221.860 bytes (SHA-256 `af3fcdfb...13da1ab7`), `unzip -t` integro, `zipalign -c -v 4` com `Verification successful` (saida 0) e o veredito `DOES NOT VERIFY / ERROR: Missing META-INF/MANIFEST.MF` com **saida 1** (as duas chamadas, com e sem `--print-certs`); e a flag `ecoAssinarRelease` **sem** `android/keystore.properties` recusa com `BUILD FAILED in 22s`, saida 1, em `android\build.gradle` **line 29** durante a avaliacao do projeto — **antes** de qualquer tarefa de compilacao, entao o gate funciona e nenhum pacote assinado nasce. Nada foi desativado para chegar ai. Falta o par da casa: nenhuma chave do Eco existe, as duas senhas sao do dono, e `dist/`/release/etiqueta sao da frente de publicacao (`docs/00` secao 13.20). Logs `ferramentas\out\v10d-release.log` (unzip/aapt2), `v15-alvo.log`, `v15-verify.log`, `v15-verify-certs.log`, `v15-zipalign-exe.log` e `v14-ensaio-B-flag-sem-keystore.log`; tabela em `BUILD.md` secoes 10.10 e 10.12 | dono |
+| 8 | Ensaio com aparelho fisico: baixar, conferir, trocar 1 byte no espelho, ver o pacote sumir. **Instrumento escrito em 29/11, nao executado:** o passo a passo de dez etapas, com os caminhos medidos nesta maquina e as strings reais das telas, esta em `BUILD.md` secao 10.9, e a caixa P-4 da secao 10.3 aponta para la. `adb devices -l` segue vazio (saida 0), `adb` e `sqlite3` nao estao no PATH e o produto tem **0** chamadas de `Log.` em `android/src/main` — por isso a coleta e por painel, `dumpsys package`, captura de tela e `run-as`. Nada de aparelho foi medido: V-58, P-4 e P-5 continuam abertos ate o celular do dono | dono + bancada |
 | 9 | Preencher a ficha da vitrine (`docs/index.html`, sessao `#distribuicao`) com os valores reais do primeiro pacote e so depois tirar `data-estado="sem-pacote"` | quem publica |
 | 10 | Ligar o `ClienteDeCanal` ao que existe de verdade. **Parcial desde 28/11/2026 (onda da faixa):** a decisao do aviso ja tem dono e cartilha (`AvisoDeNovidade`, 32 casos sem soquete) e a traducao mecanica para `TextView`/`View`/`Intent` tambem (`FaixaDeAviso`, compilado no `[2/3]`). O que falta e o chamado: o servico em segundo plano invocar `conferir()` na hora que o `PlanejadorDeCanal` marcar, e um `res/layout` com os tres IDs da faixa mais o rodape da marca | ondas 4 e 5 (sensores e telas) |
 | 11 | Uma chamada real ao endereco publicado, medida e registrada na secao 3.1 com data — para trocar "o gateway devolve 404 hoje" por "o gateway devolve o anuncio assinado, e o app o leu" | dono (depois do item 6) + bancada |
+
+Na rodada v1, o lint registrou quatro erros em duas chamadas de `java.util.Base64`, disponivel a
+partir do API 26 enquanto o minimo declarado e 24. **Essa parte foi corrigida na raiz no mesmo dia**,
+com `DescodificadorBase64` no lugar das duas chamadas ([`BUILD.md` secao 10.7](../BUILD.md)); o mesmo
+vale para os erros de compilacao dos testes Gradle. O que segue separado da D-1 sobre Ed25519 e
+continua aberto: nao houve prova em aparelho antigo, nem escolha de elevar o minimo ou de acrescentar
+uma biblioteca.
+A wiki do Eco so deve ser acoplada depois que o pacote de release estiver compilado e validado.
 
 O item 9 nao e enfeite: enquanto `dist/` nao tem `.apk`, a vitrine **tem** de se declarar sem
 pacote e nao pode ter link terminando em `.apk`. A sessao 10 do instrumento confere as duas coisas
@@ -634,7 +649,9 @@ Registrado na data, com o que foi feito, porque a regra da casa e declarar e nao
 - **A renomeacao `texto` → `umTexto` no `ProvaCamadaDados` foi um diagnostico errado meu na onda
   anterior.** O que parecia leitura mal enderecada era uma compilacao quebrada por renomeacao
   meio aplicada; corrigi a definicao e os dois chamados de `PRAGMA integrity_check`, e **o
-  resultado da camada nao mudou** (continua 58/7). Declaro porque a onda anterior tinha dito que
+  resultado da camada nao mudou** (continua 58/7 — **vencido em 29/11/2026**: o portao fechou `81 / 0`
+  com as 6 causas nomeadas e a regra D6, `docs/00` secao 13.21, e `96 / 0` na tarde com os cenarios
+  compostos, `docs/00` secao 13.22). Declaro porque a onda anterior tinha dito que
   haveria mudanca.
 - **A URL de exemplo deste documento nao aponta para nada publicado.** O
   `apkUrl` da secao 2 (`https://download.caracore.com.br/eco/caracore-eco-1.1.0.apk`)

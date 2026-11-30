@@ -1,20 +1,19 @@
 # Contrato do pacote distribuído
 
-Atualizado em 28/11/2026. Este é o lugar do **contrato**, não do arquivo.
-O binário `.apk` não entra no repositório: ele nasce numa release (pedido
-explícito do dono). Aqui ficam as provas que permitem a qualquer pessoa conferir
-se o arquivo que ela baixou é o arquivo que a casa distribuiu.
+Atualizado em 29/11/2026. Este é o lugar do **contrato**, não do arquivo.
+O binário `.apk` não entra no repositório: a release exige pedido explícito do
+dono. O pacote de teste fica em `android/build/`, fora desta pasta.
 
-| Arquivo | O que é | Existe hoje? |
+| Arquivo | O que é | Medido nesta rodada |
 | --- | --- | --- |
-| `caracore-eco-<versao>.apk` | nome do pacote quando ele for publicado (ex.: `caracore-eco-1.0.0.apk`) | **não** |
-| `SHA256SUMS.txt` | uma linha por arquivo baixável: 64 caracteres + dois espaços + nome | **não** |
-| `CERT-FINGERPRINT.txt` | impressão digital SHA-256 do certificado que assina o pacote | **não** |
+| `caracore-eco-<versao>.apk` | pacote de release a publicar | **não existe em dist/** |
+| `SHA256SUMS.txt` | soma dos arquivos de release baixáveis | **não existe** |
+| `CERT-FINGERPRINT.txt` | impressão do certificado de release | **não existe** |
+| `SHA256SUMS-bancada.txt` | soma do APK de teste fora de dist/; não é manifesto de release | sim |
 | `README.md` | este contrato | sim |
 
 A guarda desta pasta está no `.gitignore` da raiz: `dist/*` barra tudo, com
-exceção nominal dos três arquivos de texto. Ao acrescentar um quarto arquivo
-aqui, some uma linha de exceção lá — e some o binário continua fora.
+exceção nominal dos quatro arquivos de texto; o binário continua fora.
 
 ## Duas portas, um arquivo
 
@@ -36,9 +35,10 @@ de `ferramentas\validar-canal-atualizacao.bat`, medida em 28/11/2026 com
 instrumento media 94.
 
 Por isso a mesma assinatura vale nas duas pontas: **uma** chave de liberação por
-linha, sempre a mesma, porque é ela que faz o app instalar por cima sem perder o
-banco SQLite do aparelho. A impressão digital dela sai em `CERT-FINGERPRINT.txt`
-junto do primeiro `.apk` — nunca depois.
+linha, sempre a mesma, é necessária para o Android aceitar a atualização do app.
+A preservação do banco precisa ser ensaiada em aparelho; a assinatura sozinha
+não a comprova. A impressão digital sai em `CERT-FINGERPRINT.txt` junto do primeiro
+`.apk` de release.
 
 ## A ficha padronizada da loja
 
@@ -63,7 +63,7 @@ não existe" deixa de ser um cuidado e vira verificação.
 
 ## Como o artefato chega aqui
 
-1. O build gera o pacote em `android/app/build/outputs/apk/release/`.
+1. Após autorização e validação, o build de release gera o pacote em `android/build/outputs/apk/release/`.
 2. Quem publica copia o `.apk` para cá e roda, na raiz do repositório:
 
    ```
@@ -162,16 +162,15 @@ apksigner verify --print-certs                        ->  Signer #1 certificate 
 É este o par de números que `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` vão
 publicar para o Eco, e é esta a conferência que a página do produto promete.
 
-## O que ainda não existe (para ninguém procurar)
+## Estado local em 29/11/2026
 
-- Nenhum `.apk` do Eco foi gerado: o build com Gradle ainda não está escrito.
-- Nenhuma chave de release do Eco foi criada. Nas pastas de chave da casa já
-  existe a chave de outro produto da linha (arquivo e data nomeados na seção 6 do
-  [`BUILD.md`](../BUILD.md)), e **nenhum arquivo com nome do Eco**. Criar e
-  guardar essa chave é decisão do dono, com custódia própria, e ela não entra
-  neste repositório.
-- O repositório público `github.com/chmulato/caracore-eco` **existe desde 28/11/2026** (medido:
-  `200`, branch `master`). O que isso muda e o que não muda: o código, a licença MIT e os scripts de
-  bancada podem ser lidos e conferidos hoje; **continua não havendo release, nem `.apk`, nem link de
-  download, nem botão na página do produto** — nada disso depende de abrir o repositório, e sim do
-  build com Gradle, da chave de liberação do Eco e da validação de bancada em aparelho físico.
+- Existe um APK **de teste**, `android/build/outputs/apk/debug/caracore-eco-debug.apk`,
+  versão `1.0.0`, código `1`, assinado com certificado Android Debug. Não é release.
+- `SHA256SUMS-bancada.txt` aponta para esse arquivo fora de `dist/`. Para conferi-lo,
+  execute `sha256sum -c SHA256SUMS-bancada.txt` dentro de `dist/`. O arquivo pode
+  ser sobrescrito por outro build; a soma só vale para os bytes conferidos nesta rodada.
+- Em `dist/` não há APK de release, `SHA256SUMS.txt` nem `CERT-FINGERPRINT.txt`.
+  A chave real não foi consultada nesta rodada; assinatura e publicação dependem
+  de autorização própria e de validação em aparelho físico.
+- O repositório público foi medido em 28/11/2026 (`200`, branch `master`).
+  A existência de código público não transforma o APK de teste em pacote liberado.

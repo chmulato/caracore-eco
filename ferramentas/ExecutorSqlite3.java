@@ -25,9 +25,12 @@ import java.util.List;
  * de shell aqui.
  *
  * O que esta porta NAO simula, declarado para ninguem vender o que ela nao e:
- * - transacao atomica: cada remessa abre e fecha uma conexao, entao
- *   emTransacao() garante ordem, nao unidade. No aparelho quem da a unidade e o
- *   EcoBanco, com SQLiteOpenHelper de verdade;
+ * - unidade de bloco: cada remessa e uma conexao, e uma transacao nao sobrevive
+ *   ao fim do processo. Toda remessa sai embrulhada em BEGIN/COMMIT (com -bail,
+ *   ordem que falha desfaz o que a mesma remessa ja tinha escrito), mas um
+ *   bloco de emTransacao() que pede o id de um INSERT no meio e dividido em
+ *   varias remessas, porque o id so existe depois que o processo responde. No
+ *   aparelho quem da a unidade inteira e o EcoBanco, com SQLiteOpenHelper;
  * - WAL e ocupacao de disco do celular;
  * - os limites de arquivo que o Android impoe ao app.
  *
@@ -61,6 +64,9 @@ public final class ExecutorSqlite3 implements Executor {
     private long remessas;
     private long ordens;
 
+    /** Blocos emTransacao() abertos e ainda nao fechados; so o de fora fecha a remessa. */
+    private int profundidade;
+
     public ExecutorSqlite3(String caminhoDoSqlite3, String caminhoDoBanco) throws IOException {
         this.exe = caminhoDoSqlite3;
         this.banco = caminhoDoBanco;
@@ -91,15 +97,27 @@ public final class ExecutorSqlite3 implements Executor {
     }
 
     /**
-     * Na bancada isto e ordenacao, nao atomicidade: ver o cabecalho deste
-     * arquivo. O bloco sai numa unica conexao, entao uma falha no meio corta o
-     * resto, mas nao ha ROLLBACK se o processo cair entre duas remessas.
+     * Fecha o bloco numa unica remessa, e a remessa e uma transacao: ver o
+     * cabecalho deste arquivo. O bloco que pede id de INSERT no meio e dividido,
+     * porque a resposta so chega quando o processo termina. Se o trabalho estourar
+     * antes do fim, o que ele ja tinha acumulado e jogado fora de proposito: uma
+     * metade de bloco solta no buffer envenenaria a remessa seguinte, que e
+     * justamente o jeito de o erro aparecer longe da causa.
      */
     @Override
     public void emTransacao(Runnable trabalho) {
-        buffer.add("BEGIN;");
-        trabalho.run();
-        buffer.add("COMMIT;");
+        profundidade++;
+        try {
+            trabalho.run();
+        } catch (RuntimeException e) {
+            buffer.clear();
+            throw e;
+        } finally {
+            profundidade--;
+        }
+        if (profundidade == 0) {
+            flush();
+        }
     }
 
     /** Quantas vezes o processo sqlite3 foi chamado, para o rodape dizer quanto custou a prova. */
@@ -111,16 +129,26 @@ public final class ExecutorSqlite3 implements Executor {
         return ordens;
     }
 
-    /** Manda o buffer ao SQLite e devolve as linhas que ele imprimiu. */
+    /**
+     * Manda o buffer ao SQLite como uma unica transacao e devolve as linhas que
+     * ele imprimiu. O BEGIN e o COMMIT vao no mesmo arquivo de ordens porque o
+     * processo morre no fim da remessa: com -bail, a ordem que falha encerra o
+     * processo antes do COMMIT, e o que aquela remessa ja tinha escrito e desfeito
+     * pelo proprio SQLite ao fechar a conexao. Sem o embrulho, uma remessa com tres
+     * ordens deixava duas valendo no arquivo, e a prova acusava um numero errado
+     * longe da ordem culpada.
+     */
     public List<Fila> flush() {
         if (buffer.isEmpty()) {
             return new ArrayList<Fila>();
         }
         StringBuilder script = new StringBuilder(CONFIG);
         script.append(ABERTURA);
+        script.append("\nBEGIN;");
         for (int i = 0; i < buffer.size(); i++) {
             script.append('\n').append(buffer.get(i));
         }
+        script.append("\nCOMMIT;");
         ordens += buffer.size();
         buffer.clear();
         escrever(script.toString());

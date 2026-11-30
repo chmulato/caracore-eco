@@ -1,0 +1,4 @@
+# APK local de teste de 29/11/2026 (rodada v8); nao e pacote de release.
+# medido com stat abaixo; icone do mascote nas 5 densidades + round em disco de papel
+# 286022 bytes, mtime 2026-11-29 17:32:48.361673600 -0300
+469528406dba4cc12e3ecb0ce5ae6f06ac0113066c7e12372bd89823b6c54193 *../android/build/outputs/apk/debug/caracore-eco-debug.apk

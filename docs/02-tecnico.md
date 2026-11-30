@@ -91,33 +91,46 @@ que o repositorio carrega, nao o que a bancada deixa no disco.
 |---|---|---|
 | `android/src/main/java/br/com/caracore/eco/dominio/` | 37 | a conta: histerese, residencia, alertas, estatistica, as duas guardas de campo (`ScanThrottleGuard`, `FiltroDeVarredura`), a linha de operacao (`LinhaDeOperacao`, Onda G) e as tres classes da Onda H, todas de 28/11: `AlavancaDeAvaliacao` (o par Wi-Fi do local / Bluetooth da zona e a escada de autoridade), `RaioDeAcao` (o metro declarado, com a conversao de sinal recusada por nome) e `LinhaDeCobertura` (a frase do console por item). **Sem Android, sem thread, sem tela** |
 | `.../eco/dados/` | 4 | `EsquemaBanco` (DDL como texto), `Executor` (interface), `ProjetorBanco`, `RecomposerBanco` |
-| `.../eco/atualizacao/` | 14 | manifesto, Ed25519, SHA-256, cadencia, ordem de instalacao, ficha da loja, e desde 28/11 o cliente de consulta (`ClienteDeCanal`), a memoria do canal (`CacheDoCanal`), o modelo de resposta (`ResultadoDaConferencia`) e a decisao da tela (`AvisoDeNovidade`). **Nenhum dos 14 esta versionado no tronco**: a onda do canal inteira segue no disco da bancada, a espera do "versiona" |
-| `.../eco/aparelho/` | 5 | `EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso`, `CartaoDeConvite` e, desde a Onda H de 28/11, `CartaoDeCobertura` — os unicos que importam `android.*`. Os cinco sao conferidos **somente compilando** contra `android.jar` no passo `[2/3]` dos portoes; nenhum deles roda na bancada |
-| `.../eco/sensor/` | **0** | esqueleto vazio: onda 4 ([nao existe] leitor BLE/Wi-Fi) |
-| `.../eco/ui/` | **0** | segue vazio de proposito: sem `AndroidManifest.xml` nem Gradle, nao ha `Activity` nem layout para montar. A decisao do aviso mora em `atualizacao/AvisoDeNovidade` (testavel sem aparelho) e a traducao para widgets em `aparelho/FaixaDeAviso` (somente compilada) — ver secao 3.5 |
-| `.../eco/comum/` | 3 | `MarcaCaraCore` (as palavras da marca num unico lugar), `RecusaConvite` e `ConviteDaCasa` (o que o cartao pode escrever sobre o Eco e sobre a linha CSO). Java puro: importa somente `java.util` — e **nao** importa `atualizacao`, `dados` nem `dominio`. Fora do tronco, como o pacote que ele acompanha; ver secao 3.6 |
-| `android/src/main/res/{values,layout,xml,mipmap-anydpi-v26}/` | **0** | esqueletos vazios |
-| `android/src/test/java/.../dominio/` | 7 | cartilha JUnit 4 da conta (135 dos 234 testes da corrida): o motor por replay, as guardas de campo, a sintonia de RSSI, `LinhaDeOperacaoTest` (Onda G) e as tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` (17), `RaioDeAcaoTest` (18) e `LinhaDeCoberturaTest` (38) |
-| `android/src/test/java/.../atualizacao/` | 2 | `ClienteDeCanalTest` (23 casos, servidor em 127.0.0.1) e `AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) — **fora do tronco**, como o pacote que elas testam |
-| `android/src/test/java/.../comum/` | 1 | `ConviteDaCasaTest`, 44 casos do cartao, sem soquete e sem `View` — **fora do tronco** |
+| `.../eco/atualizacao/` | 15 | manifesto, Ed25519, SHA-256, cadencia, ordem de instalacao, ficha da loja, e desde 28/11 o cliente de consulta (`ClienteDeCanal`), a memoria do canal (`CacheDoCanal`), o modelo de resposta (`ResultadoDaConferencia`) e a decisao da tela (`AvisoDeNovidade`). **Os 14 estao no tronco desde `7501f35` (29/11 08:12)**; a frase anterior, que os declarava só no disco, foi vencida por esse commit. O 15o e `DescodificadorBase64.java`, que entrou na rodada v2 de 29/11 no lugar do `java.util.Base64` (`BUILD.md` secao 10.7) e esta **no disco sem commit** |
+| `.../eco/aparelho/` | 9 | `EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso`, `CartaoDeConvite`, `CartaoDeCobertura` e, desde a casca Android de 29/11, `EcoAplicacao`, `OperacaoLocal`, `TelaOperacaoLocal`, `ServicoTurnoLocal` — os unicos que importam `android.*`. Os nove sao conferidos **somente compilando** contra `android.jar` no passo `[2/3]` dos portoes; nenhum deles roda na bancada. Dos nove, **cinco estao no tronco** e **quatro estao no disco sem commit** |
+| `.../eco/sensor/` | **0** | esqueleto vazio: onda 4 ([nao existe] leitor BLE/Wi-Fi). A casca de 29/11 nao ligou antena nenhuma: `BluetoothAdapter` e `ScanCallback` tem **0** ocorrencias nos quatro arquivos novos |
+| `.../eco/ui/` | **0** | segue vazio, mas o motivo mudou em 29/11: **ha** `AndroidManifest.xml` e Gradle, e a unica `Activity` do app e `aparelho/TelaOperacaoLocal`, montada em codigo e sem layout XML. A decisao do aviso mora em `atualizacao/AvisoDeNovidade` (testavel sem aparelho) e a traducao para widgets em `aparelho/FaixaDeAviso` (somente compilada) — ver secao 3.5 e `BUILD.md` secao 10.5 |
+| `.../eco/comum/` | 3 | `MarcaCaraCore` (as palavras da marca num unico lugar), `RecusaConvite` e `ConviteDaCasa` (o que o cartao pode escrever sobre o Eco e sobre a linha CSO). Java puro: importa somente `java.util` — e **nao** importa `atualizacao`, `dados` nem `dominio`; ver secao 3.6 |
+| `android/src/main/res/` (values + as cinco pastas `mipmap-*`) | **11** | `values/strings.xml`, escrito na casca de 29/11 so com os dois rotulos que o manifesto le, mais os **10 PNG** do icone do lancador (`ic_launcher.png` e `ic_launcher_round.png` em `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}`), gerados do mascote da casa na onda de 29/11 17:32 -- `BUILD.md` secao 10.8. `layout/`, `xml/` e `mipmap-anydpi-v26/` seguem **vazios** (medido com `find android/src/main/res -type f` = `11` as 17:31 de 29/11; era `1` as 15:26 do mesmo dia) |
+| `android/src/test/java/.../dominio/` | 7 | cartilha JUnit 4 da conta (140 dos 251 testes da corrida, recontados as 17:24 de 29/11 no `ferramentas/out/v7b-unitarios.log`; a linha anterior dizia 135 de 234 e foi vencida pela entrada do `DescodificadorBase64Test`): o motor por replay, as guardas de campo, a sintonia de RSSI, `LinhaDeOperacaoTest` (Onda G) e as tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` (17), `RaioDeAcaoTest` (18) e `LinhaDeCoberturaTest` (38) |
+| `android/src/test/java/.../atualizacao/` | 3 | `ClienteDeCanalTest` (23 casos, servidor em 127.0.0.1), `AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) — os dois **no tronco desde `7501f35`** — e `DescodificadorBase64Test` (12 casos do descodificador da casa, **no disco sem commit** desde a rodada v2 de 29/11, `BUILD.md` secao 10.7) |
+| `android/src/test/java/.../comum/` | 1 | `ConviteDaCasaTest`, 44 casos do cartao, sem soquete e sem `View` — **no tronco desde `7501f35`** |
 | `ferramentas/` | 12 | os seis instrumentos e as provas de bancada |
 | `docs/` | 6 | os dois documentos de projeto, este arquivo, a vitrine, `CNAME`, `.nojekyll` |
-| `dist/` | 1 | o contrato do pacote (nenhum `.apk`) |
+| `dist/` | 2 | `README.md`, o contrato do pacote (nenhum `.apk` ali), e `SHA256SUMS-bancada.txt`, a soma do APK local de teste, que **nao** e artefato de loja nem esta no tronco |
 
 **Detalhe que so aparece ao clonar**: os diretorios de esqueleto acima existem no
 disco de quem escreve, mas Git nao rastreia diretorio vazio. Uma clonagem limpa
-recebe os `.java` e **nao** recebe `sensor/`, `ui/` nem `res/`, porque estao vazios;
-e **nao** recebe `comum/`, que ja tem 3 arquivos no disco da bancada mas ainda esta
-fora do tronco — o mesmo vale, medido em `git status --porcelain -uall` (**39** arquivos
-sem rastreamento nesta data), para os 14 de `atualizacao/`, os 5 de `aparelho/` inteiros
-(`CartaoDeConvite` e o novo `CartaoDeCobertura` inclusive), os 3 novos de `dominio/` da
-Onda H, os 3 de `dados/` e as 6 cartilhas de teste que ainda nao chegaram la.
-Quem for avaliar o projeto pelo que chega no clone deve esperar isso, e a secao 9
+recebe os `.java` e **nao** recebe `sensor/` nem `ui/`, porque estao vazios, e
+**nao** recebe `res/values/strings.xml`, nem os 10 PNG do icone, nem o `layout/`, `xml/` e
+`mipmap-anydpi-v26/`, porque a casca de 29/11 e a onda do icone do mesmo dia ainda estao
+fora do tronco. Recontado em `git status --porcelain -uall` as 17:31 de 29/11: **32**
+arquivos sem rastreamento e **17** modificados (as 15:26 eram 19 e 11; os 13 novos sao os
+**10** PNG de `android/src/main/res/mipmap-*/`, `dist/SHA256SUMS-bancada.txt`,
+`atualizacao/DescodificadorBase64.java` e `atualizacao/DescodificadorBase64Test.java`, os
+tres ultimos da rodada v2 de `BUILD.md` secao 10.7). Os 32 sao os **14** da casca
+(`build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`,
+`gradle/wrapper/` com 2 arquivos, `keystore.properties.example`, `AndroidManifest.xml`, os
+4 `.java` novos de `aparelho/` e `res/values/strings.xml`) mais os **5** PNG de
+`docs/assets/img/`, que sao da frente da vitrine e continuam sem destino decidido. O que
+este paragrafo listava antes — os 14
+de `atualizacao/`, os 5 de `aparelho/`, os 3 de `comum/` e as 6 cartilhas de teste —
+**ja esta no tronco** desde `7501f35` (29/11 08:12, "as ondas locais do app e da bancada
+vao ao tronco"). Quem for avaliar o projeto pelo que chega no clone deve esperar isso, e a secao 9
 confirma que nao ha codigo perdido ali.
 
-Tambem [nao existe]: `AndroidManifest.xml`, `build.gradle`, `settings.gradle`,
-wrapper do Gradle, qualquer `.kt`. E por isso que os instrumentos chamam `javac`
-direto com `--release 8` em vez de `gradlew` ([`BUILD.md`](../BUILD.md), secoes 2 e 4).
+Tambem [nao existe]: qualquer `.kt` (medido: `find android -name "*.kt"` = **0**).
+Ja **existe**, desde 29/11: `AndroidManifest.xml`, `build.gradle`, `settings.gradle`,
+`gradle.properties` e o wrapper do Gradle 8.9 — todos no disco, nenhum no tronco.
+O `javac` direto com `--release 8` continua sendo o caminho dos instrumentos
+([`BUILD.md`](../BUILD.md), secoes 2 e 4): ele roda sem Android Studio e sem baixar
+dependencia, e o `gradlew` entrou como prova de que o projeto empacota, nao como
+substituto da bancada.
 
 ## 3. Arquitetura local-first / offline-first
 
@@ -125,8 +138,8 @@ direto com `--release 8` em vez de `gradlew` ([`BUILD.md`](../BUILD.md), secoes 
 
 Nenhuma decisao de uso do produto depende da rede. **[codigo]**
 [`PlanejadorDeCanal.java:7-12`](../android/src/main/java/br/com/caracore/eco/atualizacao/PlanejadorDeCanal.java)
-documenta essa intencao, e a secao 8 prova que ela e verificavel: o codigo do app
-nao tem cliente HTTP nenhum.
+documenta essa intencao. Existe um cliente HTTP para o canal, mas ele nao esta
+ligado a casca atual, cujo manifesto nao pede a permissao de internet.
 
 A divisao de trabalho e rigida:
 
@@ -245,9 +258,11 @@ As tres guardas que a cartilha nao deixa afrouxar (`AvisoDeNovidadeTest`, 32 cas
   com a soma **deste** anuncio — um pacote conferido contra uma resposta anterior
   nao passa, e isso esta asserido com dois manifestos diferentes no mesmo teste.
 
-O que a secao **nao** pode afirmar hoje: nao ha `Activity`, nem layout, nem
-`strings.xml`, nem `AndroidManifest.xml` — `ui/` tem 0 arquivos e nao ha projeto
-Gradle (secao 2). `FaixaDeAviso` e conferido **somente compilando** contra
+O que a secao **nao** pode afirmar hoje: o pixel. Desde 29/11 **ha** `AndroidManifest.xml`,
+`strings.xml` (so os dois rotulos do manifesto) e uma `Activity` —
+`aparelho/TelaOperacaoLocal`, montada em codigo, sem layout XML e sem `R.string`
+(`BUILD.md` secao 10.5). `ui/` segue com 0 arquivos, e nada do que esta acima foi
+executado em celular. `FaixaDeAviso` e conferido **somente compilando** contra
 `android.jar`, no passo `[2/3]` de `ferramentas\validar-canal-atualizacao.bat`;
 as classes do `android.jar` de plataforma sao stubs, entao nenhuma bancada de mesa
 executa widget. Ligar a faixa a uma tela de verdade e a onda 5 (e o `latest.json`
@@ -383,7 +398,7 @@ montar a mesa no salao.
 | Tag por **objeto** (mesa, comanda, pulseira credenciada, cartao), servico UUID proprio, sem MAC de pessoa no caminho | **especificacao** o scanner ([`docs/00` secao 6](00-alinhamento-produto-e-arquitetura.md) — nao ha `sensor/` na arvore); **o criterio ja e [codigo]**, duas linhas abaixo |
 | `FiltroDeVarredura.porServicoProprio(uuid, catalogo)` — o unico criterio construivel e o servico proprio de 128 bits; endereco de aparelho, UUID nulo, numero curto de 16 bits e escuta sem catalogo sao recusados com motivo nomeado, e o tipo nao tem como representar filtro por endereco | [codigo] [`FiltroDeVarredura.java`](../android/src/main/java/br/com/caracore/eco/dominio/FiltroDeVarredura.java); quem chama hoje e a cartilha, e a cadencia efetiva de quem chama continua onda 4 |
 | `ScanThrottleGuard.planejar(radio, api, atividade, intervalo)` e `conflitoDeJanela(zona, plano)` — o orcamento de varredura da plataforma contra a cadencia pedida, e a conta de quantos milissegundos de atraso ainda deixam a zona confirmar entrada | [codigo] [`ScanThrottleGuard.java`](../android/src/main/java/br/com/caracore/eco/dominio/ScanThrottleGuard.java); numeros e fontes na secao 4.7 |
-| Varredura em `foreground service` com tipo de servico e permissoes por API | **especificacao** — nao ha `AndroidManifest.xml`; o que a plataforma exige esta escrito na secao 4.7 |
+| Varredura em `foreground service` com tipo de servico e permissoes por API | **especificacao** — ha `AndroidManifest.xml` desde 29/11, mas ele **nao** pede permissao nenhuma e o servico escrito (`.aparelho.ServicoTurnoLocal`) e um `Service` comum, **sem** `foregroundServiceType`: a escolha e do dono (V-68). O que a plataforma exige esta escrito na secao 4.7 |
 | Leitor BLE (`android/.../sensor/`) | **nao existe** — diretorio com zero arquivos |
 
 O motor aceita a leitura por interface; quem enche a fila de leitura ainda nao foi
@@ -576,8 +591,11 @@ ao byte depois e o portao reconfirmado em verde:
   receberia uma conta bonita para uma situacao que nao existe, que e o pior resultado
   possivel para a tela de limites.
 
-**[especificacao]** — o que a onda do Gradle/manifesto tem de entregar para o radio
-continuar de pe com a tela apagada. Cada linha tem a fonte e o que a plataforma faz se
+**[especificacao]** — o que o manifesto e o servico tem de entregar para o radio
+continuar de pe com a tela apagada. Desde 29/11 existe `AndroidManifest.xml` e existe um
+`Service` (`.aparelho.ServicoTurnoLocal`, `exported=false`), mas nenhum dos dois declara
+`foregroundServiceType`, permissao ou provedor: a escolha e do dono (V-68) e a varredura nem
+nasceu. Cada linha tem a fonte e o que a plataforma faz se
 faltar; as tres primeiras vem de
 [`developer.android.com/about/versions/14/changes/fgs-types-required`](https://developer.android.com/about/versions/14/changes/fgs-types-required),
 a ultima de
@@ -600,8 +618,9 @@ com o motivo na tela, e nunca depender da bandeja para dizer que o app esta escu
 estado visivel tem de estar na propria tela do Eco.
 
 **O que esta secao nao prova.** Os numeros acima sao transcricao de pagina oficial, nao
-medicao em aparelho: nesta arvore nao ha `sensor/`, nao ha `AndroidManifest.xml` e nao ha
-celular na bancada. Quando o leitor BLE nascer, a primeira tarefa dele e chamar
+medicao em aparelho: nesta arvore nao ha `sensor/` e nao ha celular na bancada. Ha
+`AndroidManifest.xml` desde 29/11, mas ele ainda nao declara varredura nenhuma
+(0 linhas `uses-permission`). Quando o leitor BLE nascer, a primeira tarefa dele e chamar
 `planejar()` com a API real do aparelho em que roda e gravar o `motivo` que a guarda
 devolver; se a plataforma mudar o orcamento, muda-se o numero em um arquivo e a cartilha
 aponta a divergencia — ela nao se descobre em campo, com o salao cheio.
@@ -654,10 +673,10 @@ quando uma delas for contestada:
    for non-bonded rotating MAC addresses" e "you must bond with the device" para RPA)
    esta transcrita com URL na secao 4.7, e ela virou tipo: `FiltroDeVarredura` nao
    representa criterio por endereco.
-3. **Nao ha para onde mandar.** O app nao tem cliente HTTP, nao tem analytics, nao
-   tem Firebase **[codigo]** (secao 3.4), e a unica URL de saida planejada e a do
-   manifesto — fixa, sem consulta, sem fragmento, sem dado do aparelho, assercao
-   feita pelo instrumento de bancada **[codigo]**
+3. **O canal nao esta ligado a casca.** Existe cliente HTTP para o manifesto,
+   mas a casca nao o chama nem pede permissao de internet; nao ha analytics nem
+   Firebase **[codigo]** (secao 3.4). A URL do manifesto e fixa, sem consulta,
+   sem fragmento e sem dado do aparelho, assercao feita na bancada **[codigo]**
    [`ProvaCanalAtualizacao.java:527-533`](../ferramentas/ProvaCanalAtualizacao.java).
 
 Rastreamento passivo de estranhos, perfil de deslocamento e "contagem de quem nao
@@ -666,9 +685,10 @@ modelo de dados nao tem onde guarda-los.
 
 ### 5.3 Limites e permissoes do Android
 
-**[especificacao] — nenhum `AndroidManifest.xml` existe hoje na arvore**, entao
-nenhuma permissao esta pedida em lugar nenhum. A tabela abaixo e o que a casa
-planeja pedir, com o motivo de cada uma e o degrau de API:
+**[especificacao] — `AndroidManifest.xml` existe desde 29/11**
+(`android/src/main/AndroidManifest.xml`, lido no pacote por `aapt2 dump badging`: **0** linhas
+`uses-permission`), entao nenhuma permissao esta pedida em lugar nenhum ainda. A tabela abaixo e o que
+a casa planeja pedir, com o motivo de cada uma e o degrau de API:
 
 | Permissao | Desde | Para que | Nota da casa |
 |---|---|---|---|
@@ -842,31 +862,70 @@ A traducao para a plataforma esta em
 que compila contra `android.jar` mas **so** e provada de fato no aparelho.
 `PackageInstaller` em sessao (API 21+) e a alternativa que **nao foi adotada** nesta
 etapa **[especificacao]** [`docs/01` secao 10](01-canal-de-atualizacao-gateway.md).
-O XML do provedor (`res/xml/`) **[nao existe]**: ele entra na onda do Gradle.
+O XML do provedor (`res/xml/`) **[nao existe]**: a casca de 29/11 escreveu
+`res/values/strings.xml` e **nenhum** `res/xml/file_paths.xml`. O app nao usa AndroidX; JUnit e
+uma dependencia apenas de teste. O provedor que `IntentDeInstalacao` espera vem de
+`androidx.core:core`, entao essa entrada nao e consequencia automatica.
 
 ### 6.6 O que a cadeia ainda nao tem
 
-Nada nesta secao funciona de ponta a ponta hoje, e o motivo e externo ao codigo:
-nenhuma chave de liberacao do Eco existe, nenhum `.apk` foi gerado (o projeto
-Gradle ainda nao esta escrito) e a validacao em aparelho fisico nao foi feita. A
-fila com o portao de cada item esta em
+Nada nesta secao foi provado de ponta a ponta: a chave publica do canal esta vazia,
+a custodia da chave real nao foi consultada nesta rodada e a validacao em aparelho fisico nao foi feita.
+O projeto Gradle existe e gerou um `.apk` **de debug** v1; os testes Gradle e o lint ficaram vermelhos
+(`BUILD.md` secao 10.6). Esse pacote nao entra em loja nem em canal. A fila esta em
 [`docs/01` secao 13](01-canal-de-atualizacao-gateway.md).
+
+****Re-medido 29/11, das 18:32 as 19:05** (janela medida pelo `mtime` dos logs
+`ferramentas/out/v10-*.log`, `v10b-*.log`, `v10c-*.log`, `v10d-*.log` e das reexecucoes
+`v13-*.log`, `v14-*.log`, `v15-*.log`, `v16-*.log`; texto em `BUILD.md` secoes 10.9, 10.10, 10.11 e
+10.12). As tres frases acima, que sao da rodada das 14:37, foram vencidas:
+
+- o `lint` fecha **0 erros / 18 avisos** (eram 4 erros), e as tres familias de conferencia de icone
+  (`IconLauncherShape`, `IconDuplicates`, `MissingApplicationIcon`) estao em **zero**;
+- `testDebugUnitTest` passou **251 testes / 0 falhas** na rodada congelada; o que pode ficar vermelho
+  hoje e a **maquina** (o fork do Gradle sem reserva de memoria livre), nao o codigo, e a bancada da
+  casa cobre o mesmo conjunto com `OK (251 tests)`. A distincao e gravada porque sem ela um leitor
+  confunde JVM esgotada com produto quebrado. **Provada as 18:57, nao mais so afirmada:** com o language
+  server do IDE fechado pelo dono (reserva livre de 281.896 KB para **4.376.384 KB**), o mesmo comando
+  `--rerun-tasks` deu `BUILD SUCCESSFUL in 53s`, saida 0, `tests=251 failures=0 errors=0 skipped=0` em 11
+  XML (`ferramentas/out/v14-testDebugUnitTest.log`); e os instrumentos da casa foram reexecutados na
+  arvore ja reescrita em CRLF: `OK (251 tests)` com `Time: 7,414` e `PORTAO VERDE - 26 provas no banco,
+  zero falhas`, ambos saida 0 (`ferramentas/out/v13-pos-checkout-com-memoria.log`), mais
+  `validar-camada-dados.bat` em **96 verificacoes / 0 falhas** e `validar-canal-atualizacao.bat` em
+  **132 verificacoes / 0 falhas**, ambos `PORTAO VERDE` com saida 0
+  (`ferramentas/out/v16-camada.log`, `v16-canal.log`) -- os dois verdes sao da **arvore de trabalho**, e o
+  tronco segue com o `58 / 7` conhecido (`docs/00` secoes 13.21 e 13.26);
+- apareceu um `caracore-eco-release-unsigned.apk` de **221.860 bytes** (SHA-256 `af3fcdfb...13da1ab7`,
+  gravado as 18:35:14) na area de saida do Gradle, e o veredito dele e
+  `DOES NOT VERIFY / ERROR: Missing META-INF/MANIFEST.MF` com **saida 1** (medida as 19:02 com o contorno
+  `java -Xmx96m -XX:+UseSerialGC -jar .../apksigner.jar`, em `ferramentas/out/v15-verify.log` e
+  `v15-verify-certs.log`; `zipalign -c -v 4` pelo exe fechou `Verification successful`, saida 0, em
+  `v15-zipalign-exe.log`): e prova de que a assinatura **falta**, nao um pacote distribuivel. A recusa de
+  assinar sem `android/keystore.properties` (que nao existe) tambem foi **executada** as 18:58:
+  `BUILD FAILED in 22s`, saida 1, `A assinatura de release exige android/keystore.properties` em
+  `android\build.gradle` **line 29**, durante a avaliacao do projeto -- antes de qualquer compilacao --
+  com uma segunda falha encadeada (`compileSdkVersion is not specified`) que e consequencia da primeira
+  (`ferramentas/out/v14-ensaio-B-flag-sem-keystore.log`).
+
+Continua valido, e e o ponto da secao: nenhum `.apk` em `dist/`, nenhuma etiqueta, nenhuma release,
+nenhum acesso a custodia de chaves. Assinar e do dono; publicar e da frente de release.
 
 ## 7. Compilar, auditar e testar
 
 Comandos, pre-requisitos e o que fazer quando um portao fica vermelho estao em
 [`BUILD.md`](../BUILD.md) (secoes 1 e 2). Os resultados abaixo foram **reexecutados
-em 28/11/2026 nesta maquina, na arvore desta data** — nao copiados de execucao
-anterior:
+em 29/11/2026, das 14:37 as 14:39 local, nesta maquina, na arvore desta data** — nao copiados de execucao
+anterior; os log tem nome (`ferramentas\out\gate-k\t12-*.log`) e o `sha256sum -c` do lote de **11**
+caminhos foi conferido **11/11 `OK`** antes do disparo:
 
-| Comando (raiz do repo) | Veredito medido hoje | O que **nao** prova |
+| Comando (raiz do repo) | Veredito historico das 14:37--14:39 | O que **nao** prova |
 |---|---|---|
-| `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` | nada de Android: e conta pura, por replay de trilha de RSSI |
-| `ferramentas\rodar-testes-unitarios.bat` | `OK (234 tests)` em 7,535 s → `PORTAO VERDE` (reexecutado na arvore da Onda I, a da vitrine, congelada em **49** arquivos sujos pelo `sha256sum` dos proprios caminhos do `git status --porcelain -uall` — os 45 de codigo e instrumento da Onda H (39 em `android/src`, 6 em `ferramentas/`) mais `BUILD.md`, `docs/00`, `docs/02` e `docs/index.html` — e conferido 49/49 `OK` depois das cinco corridas; na Onda H a mesma corrida deu 7,785 s com 45 pinados. Os 73 casos novos somam exatamente as tres cartilhas da onda H, nenhum `.bat` foi editado para isso, e a Onda I **nao** escreveu cartilha: voltou 234 porque mexer so em superficie nao move o placar do dominio) | a cartilha JUnit cobre `dominio/` (135, dos quais 19 da `LinhaDeOperacaoTest` e 73 das tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` 17, `RaioDeAcaoTest` 18, `LinhaDeCoberturaTest` 38), `atualizacao/ClienteDeCanalTest` (23, servidor em 127.0.0.1 — nunca `api.caracore.com.br`), `atualizacao/AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) e `comum/ConviteDaCasaTest` (44 casos do cartao, sem soquete e sem `View`); nao cobre `aparelho/`, nem o aparelho em si — `FaixaDeAviso`, `CartaoDeConvite` e `CartaoDeCobertura` sao vistos apenas compilando, no passo `[2/3]` do portao do canal — as guardas de campo da secao 4.7 sao conta, nao radio medido em celular, `LinhaDeOperacao` e a conta da frase, nao o pixel de uma tela que ainda nao existe, e o canal real publicado so aparece na secao 3.1 do docs/01 |
-| `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas` | comportamento do `EcoBanco` no celular (e SQLite de escritorio) |
-| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 58 \| falhas: 7` → `PORTAO VERMELHO`** | — (a onda esta aberta: 6 causas distintas, listado em `BUILD.md` secao 2; **nada deve ser empacotado enquanto isto estiver vermelho**) |
-| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, com `[2/3]` compilando os cinco arquivos de `aparelho\` contra `android-36` (a contagem do portao nao mudou na Onda H: nenhuma verificacao nova foi escrita ali, e `CartaoDeCobertura` entra so como arquivo que compila) | o aparelho: assinatura de release, FileProvider real, `download.caracore.com.br` no ar, e qualquer pixel do cartao ou da faixa |
-| `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | `[NADA] nenhum baixavel (*.apk) para somar` + saida 1 | o artefato (inexistente por desenho, nao por esquecimento) |
+| `ferramentas\compilar-e-rodar-bancada.bat` | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` (`t12-bancada.log`) | nada de Android: e conta pura, por replay de trilha de RSSI |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (239 tests)` em 7,907 s → `PORTAO VERDE` (`t12-unitarios.log`; eram **234** na Onda I, e os 5 novos sao os cenarios compostos gravados na secao 13.22 do `docs/00`. A contagem se repete nas passadas, o relogio nao: 7,968 s, 7,704 s e 7,907 s) (historico da Onda I, reexecutada na arvore da vitrine congelada em **49** arquivos sujos pelo `sha256sum` dos proprios caminhos do `git status --porcelain -uall` — os 45 de codigo e instrumento da Onda H (39 em `android/src`, 6 em `ferramentas/`) mais `BUILD.md`, `docs/00`, `docs/02` e `docs/index.html` — e conferido 49/49 `OK` depois das cinco corridas; na Onda H a mesma corrida deu 7,785 s com 45 pinados. Os 73 casos novos somam exatamente as tres cartilhas da onda H, nenhum `.bat` foi editado para isso, e a Onda I **nao** escreveu cartilha: voltou 234 porque mexer so em superficie nao move o placar do dominio) arquivos sujos pelo `sha256sum` dos proprios caminhos do `git status --porcelain -uall` — os 45 de codigo e instrumento da Onda H (39 em `android/src`, 6 em `ferramentas/`) mais `BUILD.md`, `docs/00`, `docs/02` e `docs/index.html` — e conferido 49/49 `OK` depois das cinco corridas; na Onda H a mesma corrida deu 7,785 s com 45 pinados. Os 73 casos novos somam exatamente as tres cartilhas da onda H, nenhum `.bat` foi editado para isso, e a Onda I **nao** escreveu cartilha: voltou 234 porque mexer so em superficie nao move o placar do dominio) | a cartilha JUnit cobre `dominio/` (135, dos quais 19 da `LinhaDeOperacaoTest` e 73 das tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` 17, `RaioDeAcaoTest` 18, `LinhaDeCoberturaTest` 38), `atualizacao/ClienteDeCanalTest` (23, servidor em 127.0.0.1 — nunca `api.caracore.com.br`), `atualizacao/AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) e `comum/ConviteDaCasaTest` (44 casos do cartao, sem soquete e sem `View`); nao cobre `aparelho/`, nem o aparelho em si — `FaixaDeAviso`, `CartaoDeConvite` e `CartaoDeCobertura` sao vistos apenas compilando, no passo `[2/3]` do portao do canal — as guardas de campo da secao 4.7 sao conta, nao radio medido em celular, `LinhaDeOperacao` e a conta da frase, nao o pixel de uma tela que ainda nao existe, e o canal real publicado so aparece na secao 3.1 do docs/01 |
+| `ferramentas\validar-esquema.bat` | `PORTAO VERDE - 26 provas no banco, zero falhas` (`t12-esquema.log`) | comportamento do `EcoBanco` no celular (e SQLite de escritorio) |
+| `ferramentas\validar-camada-dados.bat` | **`verificacoes: 96 \| falhas: 0` → `PORTAO VERDE`** (reconfirmado 29/11 as 14:38 em `ferramentas\out\gate-k\t12-camada.log`; eram `81 \| 0` de manha no `t3-camada.log` e `58 \| 7` na rodada de 28/11) | — (as 6 causas de 28/11 estao fechadas, e o buraco de emenda passou a ser cobrado pela regra D6 de `docs/00` secao 13.21; a regua continua valendo: **nada deve ser empacotado enquanto isto estiver vermelho** — e o numero do **tronco** ainda e `58 / 7`, `docs/00` secao 13.21) |
+| `ferramentas\validar-canal-atualizacao.bat` | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, com `[2/3]` compilando os cinco arquivos de `aparelho\` contra `android-36` (`t12-canal.log`; a contagem do portao nao mudou na Onda H: nenhuma verificacao nova foi escrita ali, e `CartaoDeCobertura` entra so como arquivo que compila) | o aparelho: assinatura de release, FileProvider real, `download.caracore.com.br` no ar, e qualquer pixel do cartao ou da faixa |
+| `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | `[NADA] nenhum baixavel (*.apk) para somar` + saida 1 — **numero da rodada de 28/11**: este instrumento **nao** foi reexecutado na etapa de prontidao do empacotamento, porque o despacho dela proibe rodar a ferramenta de publicacao | o artefato (inexistente por desenho, nao por esquecimento) |
 
 O instrumento do canal e o que mais interessa a um auditor deste repo: 132
 verificacoes em onze sessoes, sem rede e sem chave real, gerando par de chaves
@@ -894,6 +953,81 @@ Licenca **[codigo]**: [MIT](../LICENSE), copyright 2026 Cara Core Informatica �
 escolhida em 28/11/2026 por ser o padrao de menor atrito para codigo aberto usavel
 em produto comercial ([`BUILD.md` secao 5](../BUILD.md)).
 
+**Rodada v1 posterior (29/11/2026).** `assembleDebug` passou; `testDebugUnitTest` nao compilou e
+nao executou testes, e `lint` apontou 4 erros e 19 avisos. Os cinco `.bat` passaram: dados 96 / 0,
+unitarios 239 testes, bancada 66 / 0, esquema 26 / 0 e canal 132 / 0. A soma do APK de debug foi
+conferida e as 101 entradas congeladas permaneceram identicas; isso nao prova instalacao em aparelho
+nem pacote de release. As duas verificacoes Gradle vermelhas foram corrigidas na raiz no mesmo dia
+(descodificador da casa no lugar do `java.util.Base64` e servidor de bancada sobre `ServerSocket`);
+o placar da rodada corrigida esta em [`BUILD.md` secao 10.7](../BUILD.md): testes Gradle **251 / 0
+falhas**, lint **0 erros / 19 avisos**, dados 96 / 0, bancada 66 / 0, esquema 26 / 0, unitarios
+**OK (251)**, e o APK de bancada regravado em **161.655 bytes** com SHA-256
+`2d01f6815887aa968ced13cc13f38c97d5561538fd9292525ab5629ac8a4e92b`. Na mesma
+rodada o portao de canal voltou **132 / 10**, e as dez falhas sao promessas lidas na vitrine, que foi
+reescrita por outra frente no meio da rodada e publicada: o arquivo em disco e o blob de `8f7a75b`
+("docs(vitrine): reorganiza a loja do Eco para leitura em 5 segundos", 16:22:10), `+155/-244` linhas
+contra o HEAD local e 23.906 bytes, sem o host da loja, sem o caminho `/eco/` e sem os seis `data-campo`
+que o instrumento cobra. As duas promessas de honestidade que a pagina nova manteve (declaracao
+`sem-pacote` e nenhum link `.apk`) seguem `ok`. Com a vitrine do congelamento, na mesma arvore da uma
+copia fora do repo, o portao fecha **132 / 0**
+(`ferramentas/out/v2-prova-vitrine-congelada.log`). A vitrine nao foi tocada aqui.
+Resultados e logs completos da rodada v1: [`BUILD.md` secao 10.6](../BUILD.md).
+
+**Rodada do pacote (29/11, 18:32--18:38).** A pergunta desta rodada nao era "compila?", e sim "o
+artefato de bancada e estavel, e o que falta para assinar?". `assembleDebug` respondeu `BUILD SUCCESSFUL
+in 34s` com `packageDebug`/`createDebugApkListingFileRedirect`/`assembleDebug` **`UP-TO-DATE`**, e o APK
+de bancada continuou **286.022 bytes** / SHA-256 `469528406dba...54193` / gravado as 17:32:48, com
+`dist/SHA256SUMS-bancada.txt` conferindo `OK` (de dentro de `dist/`, onde os caminhos gravados vivem) e as
+dez entradas do pacote **10 IGUAL / 0 DIFERE**. `lint` fechou **0 erros / 18 avisos**. `testDebugUnitTest`
+saiu **1** por reserva de memoria esgotada na maquina -- seis forkes sem heap, nenhum resultado escrito,
+nenhuma assercao vermelha -- e o mesmo conjunto passou na bancada da casa (`OK (251 tests)` em 7,15 s) e
+isolado no Gradle (`OK (1 test)`). No caminho da assinatura, duas medicoes valem registro -- com a origem
+corrigida abaixo: a primeira (a flag) so foi **executada** as 18:58 e a segunda (o veredito do
+`apksigner`) so ganhou log as 19:02; na janela das 18:32 as duas estavam **lidas no codigo**, nao medidas.
+A flag sem
+`android/keystore.properties` recusa **antes** de compilar (saida 1, frase
+`A assinatura de release exige android/keystore.properties`), e `assembleRelease` sem a flag produz um
+pacote que o `apksigner` chama de `DOES NOT VERIFY` -- entao o gate de recusa funciona e o pacote
+"pronto para assinar" nao esta assinado. Uma pegadinha de conferencia apareceu aqui e esta gravada: no
+pacote de release o AGP **encurta os caminhos de recurso**, entao procurar `mipmap` na lista do `.apk`
+devolve zero sem que falte icone; a ancora honesta e o `aapt2 dump xmltree` (`icon(0x01010002)`) com as
+cinco linhas `application-icon-*` do `badging`. Para o aparelho: `adb devices -l` vazio (saida 0), `adb`
+fora do PATH, `sqlite3` fora do PATH e **0** chamadas de `Log.` em `android/src/main` -- por isso o
+roteiro de dez passos e escrito em torno do painel do app, do `dumpsys package`, da captura de tela e do
+`run-as`, na [`BUILD.md` secao 10.9](../BUILD.md). Diagnostico e tabela do trio:
+[`BUILD.md` secao 10.10](../BUILD.md).
+
+**Aviso de instrumento para quem for conferir soma depois desta data.** As 18:37 do mesmo dia um
+`checkout` de outra frente regravou a arvore suja em CRLF (`core.autocrlf=true` e nenhum
+`.gitattributes` -- a decisao V-48, do dono), e os sumarios congelados as 17:32 passaram a dar diferenca
+**so de EOL** em **13** caminhos de 112: com o `CR` removido, cada um devolve exatamente o hash
+congelado, entao nada de conteudo se moveu (`docs/index.html` e o caso mais claro: disco `aad375c0...`
+contra pino `6a1e065b...`, iguais fora o CRLF). A regua viva passou a ser
+`ferramentas/out/v11-congelado.sha256` (112 `OK`, saida 0), e o episodio esta contado com numero em
+[`BUILD.md` secao 10.11](../BUILD.md).
+
+**Fecho da rodada (18:55--19:05), com a maquina liberada.** O dono fechou o language server do IDE e a
+reserva livre de commit subiu de 281.896 KB para **4.376.384 KB**. Na arvore reescrita em CRLF, os quatro
+portoes da casa foram reexecutados e passaram: `rodar-testes-unitarios.bat` → `OK (251 tests)` com
+`Time: 7,414` (saida 0), `validar-esquema.bat` → **26 provas / zero falhas** (saida 0)
+(`ferramentas/out/v13-pos-checkout-com-memoria.log`), `validar-camada-dados.bat` → **96 verificacoes /
+0 falhas** (saida 0) e `validar-canal-atualizacao.bat` → **132 verificacoes / 0 falhas** (saida 0)
+(`ferramentas/out/v16-camada.log`, `v16-canal.log`). O `testDebugUnitTest` do Gradle -- que as 18:33 tinha
+morrido por reserva -- rodou o **mesmo comando** e deu `BUILD SUCCESSFUL in 53s`, saida 0, com
+`tests=251 failures=0 errors=0 skipped=0` em 11 XML (`ferramentas/out/v14-testDebugUnitTest.log`), e o
+ensaio da flag sem `android/keystore.properties` foi **executado**: `BUILD FAILED in 22s`, saida 1, em
+`android\build.gradle` line 29 na fase de avaliacao, com a segunda falha (`compileSdkVersion is not
+specified`) sendo cascata da primeira (`ferramentas/out/v14-ensaio-B-flag-sem-keystore.log`). O veredito do
+pacote sem assinatura ganhou log proprio as 19:02 (`DOES NOT VERIFY / ERROR: Missing
+META-INF/MANIFEST.MF`, saida 1, e `zipalign -c -v 4` com `Verification successful`, saida 0 --
+`v15-verify.log`, `v15-verify-certs.log`, `v15-zipalign-exe.log`), porque o log das 18:36 so tinha a queda
+do `apksigner` com `EXITCODE_VERIFY=0` gravado por cima: **saida zero de processo que nao nasceu nao e
+veredito**. A regua de 112 caminhos ficou `OK=112 MOVEU=0` em todas as aberturas e fechamentos, o APK de
+bancada seguiu `469528406dba...54193` das 17:32:48, `dist/SHA256SUMS-bancada.txt` conferiu `OK` (saida 0)
+e zero crash log voltou para a raiz. Nada foi desativado, nenhum caso retirado, nenhum arquivo de codigo
+editado nesta passada. Texto com todas as medicoes:
+[`BUILD.md` secoes 10.10, 10.11 e 10.12](../BUILD.md).
+
 ## 8. Reproduzir a auditoria em seis comandos
 
 Todos rodados da raiz do repositorio, na Git Bash do Windows, com saida medida hoje.
@@ -917,12 +1051,15 @@ grep -c "CREATE TABLE" android/src/main/java/br/com/caracore/eco/dados/EsquemaBa
 grep -c "CREATE VIEW"  android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 grep -c "CREATE INDEX" android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 
-# 5. O esqueleto de radio e de tela e realmente vazio (medido 28/11: sensor=0, ui=0 e
-#    comum=3 — comum saiu do zero na onda do convite e continua fora do tronco; e 0
-#    arquivos de AndroidManifest.xml / gradle / .kt)
+# 5. O esqueleto de radio e de tela e realmente vazio (re-medido 29/11: sensor=0, ui=0 e
+#    comum=3 — comum esta no tronco desde 7501f35. A linha de baixo mudou de expected:
+#    era 0 arquivos de AndroidManifest.xml / gradle / .kt na arvore; com a casca de 29/11
+#    sao **4** sem o `build/` (`.gradle`, `build.gradle`, `settings.gradle`,
+#    `src/main/AndroidManifest.xml`) e **7** contando os intermediarios do Gradle,
+#    entao o filtro abaixo passou a fazer parte da prova)
 for d in sensor ui comum; do printf "%s=%s\n" "$d" \
   "$(find android/src/main/java/br/com/caracore/eco/$d -type f 2>/dev/null | wc -l)"; done
-find android -name "AndroidManifest.xml" -o -name "*.gradle*" -o -name "*.kt" | wc -l
+find android ! -path "*/build/*" \( -name "AndroidManifest.xml" -o -name "*.gradle*" -o -name "*.kt" \) | wc -l
 
 # 6. As guardas de campo da secao 4.7 sao conta pura e ainda nao tem chamador fora
 #    da cartilha (esperado: 0 em cada arquivo; e 3 nomes, sendo a cartilha um deles)
@@ -942,9 +1079,9 @@ planejado esta indicado.
 
 | Ausencia | Onde moraria | Planejado em |
 |---|---|---|
-| `AndroidManifest.xml` e qualquer permissao pedida de fato | `android/src/main/` | onda do Gradle |
-| `build.gradle`, `settings.gradle`, wrapper do Gradle, `gradlew` | raiz do modulo | onda do Gradle |
-| `res/values` (cores, strings), `res/layout`, `res/xml` (provedor de arquivos), `res/mipmap-*` | `android/src/main/res/` | onda das telas |
+| Permissao pedida de fato no `AndroidManifest.xml` | `android/src/main/AndroidManifest.xml` | onda 4 — o manifesto **existe** desde 29/11 e tem **0** linhas `uses-permission` (medido no `aapt2 dump badging` do pacote) |
+| `res/values` com cores semanticas, `res/layout`, `res/xml` (provedor de arquivos) | `android/src/main/res/` | onda das telas — `res/values/strings.xml` **existe** desde 29/11, com os 2 rotulos do manifesto; `layout/`, `xml/` e `mipmap-anydpi-v26/` seguem com 0 arquivos. **Saiu desta lista o `res/mipmap-*`**: as cinco densidades existem desde a onda do icone de 29/11 17:32, com 10 PNG gerados do mascote (`BUILD.md` secao 10.8); o que continua ausente e o **icone adaptativo** (`mipmap-anydpi-v26/` com camadas `foreground`/`background`), que depende da paleta formal da casa -- decisao V-17 a V-24 |
+| `androidTest/` (teste instrumentado contra o `EcoBanco` num aparelho) | `android/src/androidTest/` | portao de aparelho — `BUILD.md` secao 10.2 item 4 |
 | Leitor BLE / varredura em foreground service | `.../eco/sensor/` | onda 4 |
 | Quem chama as guardas de campo (o `ScanThrottleGuard` e o `FiltroDeVarredura` da secao 4.7) fora da cartilha de testes | `.../eco/sensor/` (onda 4) e tela de limites em `.../eco/ui/` (onda 5) | ondas 4 e 5 |
 | Contador de estacoes / telemetria de ponto de acesso | `.../eco/sensor/` | onda 4 |
@@ -963,7 +1100,7 @@ planejado esta indicado.
 | Loja publicada igual ao disco | `origin/master` | **falta enviar** o corte desta rodada: o dominio ja responde `200` e serve o blob antigo, ainda com a dupla Gaspar + Eco e ainda dizendo que o endereco "nao resolve" ([`BUILD.md` secao 8, passo 5](../BUILD.md)) |
 | Agenda de transacoes futuras (o que a Onda G pediu para ler) | `dados/EsquemaBanco.java`, como 12a tabela `agendamento` | **nao aprovado.** O Caminho 1, decidido pelo dono em 28/11/2026, recusa esse dado por nome em `dominio/LinhaDeOperacao.semAgendaDeTransacoes()`; o roteiro do que mudaria se um dia for aprovado esta na secao 9.2 |
 | O painel mostrando o raio declarado e o estado das duas alavancas (o cartao de cobertura colado numa `Activity`) | `.../eco/ui/` | onda 5 — `dominio/LinhaDeCobertura` ja decide a frase, e `aparelho/CartaoDeCobertura` so traduz estado para widget: a unica prova que este repo tem dele e que **compila** no `[2/3]` |
-| Quem entrega o valor de `wifi_vizinhos_ligado` lido da tabela `config` para a alavanca | `.../eco/dados/` (leitor de `config`) | onda 3 (a camada, hoje `58 / 7`) com a onda 4 por cima — o interprete do valor ja existe em `dominio/AlavancaDeAvaliacao.deChaveWifi`, o que falta e a entrega |
+| Quem entrega o valor de `wifi_vizinhos_ligado` lido da tabela `config` para a alavanca | `.../eco/dados/` (leitor de `config`) | onda 3 (a camada, `96 / 0` desde 29/11/2026) com a onda 4 por cima — o interprete do valor ja existe em `dominio/AlavancaDeAvaliacao.deChaveWifi`, o que falta e a entrega |
 | Coluna de distancia em `zona` (o metro do raio declarado virar dado gravado) | `dados/EsquemaBanco.java:46-69` | **nao aprovado, e nao executado.** O roteiro com o que ela move no esquema (`VERSAO`, `onUpgrade`, as contagens pinadas) esta em `docs/00` secao 13.15 |
 
 ### 9.1 Divergencias lidas nesta rodada, declaradas em vez de escondidas
@@ -987,7 +1124,7 @@ planejado esta indicado.
   frase do padrao da casa cita a propria chave (`semente do esquema:
   wifi_vizinhos_ligado = 0`). `dominio/` nao pode importar `dados/` (regra da secao 3.1),
   entao o que falta nao e interprete e **entrega**: alguem ler a linha da tabela `config`
-  e passar o valor — o que e onda 3 (a camada, 58/7) com a tela da onda 5 por cima.
+  e passar o valor — o que e onda 3 (a camada, verde em `96 / 0` desde 29/11/2026) com a tela da onda 5 por cima.
   `modo_ultra_economia` continua sem interprete nenhum, e e a primeira coisa que as
   guardas da secao 4.7 vao encontrar quando o leitor nascer.
 - **O raio de acao nao tem onde morar.** `zona` guarda a faixa calibrada em dBm
@@ -1032,8 +1169,9 @@ planejado esta indicado.
 - **O nome do constante `CHAVE_ULTRA_BAHIA`** ([`EsquemaBanco.java:343`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java))
   nao bate com a string que ele guarda, `modo_ultra_economia`: quem procurar "economia"
   no codigo acha a chave de configuracao e nao acha o constante. Ficou declarado em vez
-  de consertado de passagem porque a onda da camada de dados esta aberta e vermelha
-  (58/7, secao 7) e este arquivo nao e da presente rodada. A renomeacao e local — dois
+  de consertado de passagem porque a rodada que fechou a camada (29/11/2026, `81 / 0` no fechamento; a
+  secao 7 desta pagina aponta o reexecutado `96 / 0`)
+  era da regra D6, nao da renomeacao, e este arquivo nao e da presente rodada. A renomeacao e local — dois
   arquivos citam o nome — e nao muda comportamento nenhum.
 - **22 linhas de codigo com acento**, contra a convencao de ASCII declarada em
   [`BUILD.md` secao 9](../BUILD.md). Medido com
@@ -1120,15 +1258,22 @@ O caminho, se e quando o dono aprovar:
 4. **Escrita por `Executor.emTransacao`, dos dois lados.** A camada de dados tem uma interface
    (`dados/Executor.java`) com duas implementacoes (aparelho e bancada `ferramentas/
    ExecutorSqlite3.java`); tabela nova precisa das duas, senao o instrumento da bancada vira
-   simulacro. E a camada de dados continua **58 verificacoes / 7 falhas** (item 3 da frente) antes
-   de receber mais uma tabela — fechar o vermelho velho vem primeiro.
+   simulacro. A camada de dados, que era o vermelho velho deste item, fechou **81 verificacoes / 0
+   falhas** de manha e foi reexecutada as 14:38 com **96 verificacoes / 0 falhas** em 29/11/2026
+   (secao 7, `t12-camada.log`) — o que ainda segura uma tabela nova nao e mais o portao nem o
+   projeto: o Gradle **existe** desde as 15:15 de 29/11 e o `assembleDebug` passou, entao o que falta
+   e o **aparelho** (o `EcoBanco` nunca rodou fora da bancada, e `androidTest/` nao existe nesta
+   casa — `BUILD.md` secoes 10.2 e 10.5).
 5. **Leitura por um unico ponto, em `dominio/`.** O padrao da casa: a decisao em Java puro, provada
    em JUnit, e o widget em `aparelho/` apenas traduz. Aqui o leitor seria um irmao de
    `LinhaDeOperacao.proximaJanela(...)` sobre a fila de agendamentos, e o estado
    `TRANSACAO_NAO_MODELIZADA` se aposentaria nesse dia — junto com o caso de cartilha que hoje o
    trava, que vira o caso que prova o contrario.
-6. **Tela so na onda 5.** `android/src/main/.../ui/` e `.../sensor/` tem **0 arquivos `.java`**, nao
-   ha `AndroidManifest.xml` nem Gradle. Nada de um "widget de agenda" antes do projeto que o compile.
+6. **Tela de verdade so na onda 5.** `android/src/main/.../ui/` e `.../sensor/` tem **0 arquivos
+   `.java`**. Desde 29/11 **ha** `AndroidManifest.xml` e Gradle, e a `Activity` que o manifesto lanca
+   (`aparelho/TelaOperacaoLocal`) e montada em codigo para o operador ver o turno e o par
+   arquivo x motor — nao e a tela do produto. Nada de um "widget de agenda" antes de `ui/` ter dono
+   (`BUILD.md` secao 10.5).
 
 O que a **Onda G** entregou, e nada alem disso: `dominio/LinhaDeOperacao.java` com quatro
 estados (`PROXIMA_JANELA`, `NENHUMA_JANELA`, `DADOS_INDISPONIVEIS`, `TRANSACAO_NAO_MODELIZADA`), a

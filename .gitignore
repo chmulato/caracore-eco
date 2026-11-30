@@ -61,6 +61,7 @@ fontes.txt
 dist/*
 !dist/README.md
 !dist/SHA256SUMS.txt
+!dist/SHA256SUMS-bancada.txt
 !dist/CERT-FINGERPRINT.txt
 *.apk
 
