@@ -124,9 +124,10 @@ section:last-of-type{border-bottom:0}
 /* fluxo em coluna, dentro de figura escura */
 .fluxo{display:grid;gap:20px;align-items:center;margin:22px 0 0}
 @media(min-width:820px){.fluxo{grid-template-columns:minmax(0,1fr) minmax(0,236px)}}
-.fluxo .figura{margin:0}
+.fluxo .figura{margin:0;padding:22px 18px 28px}
+.fluxo .figura svg{max-width:430px;margin:0 auto}
 .fluxo-eco{text-align:center}
-.fluxo-eco img{width:min(190px,54%);display:block;margin:0 auto 10px}
+.fluxo-eco img{width:min(190px,84%);height:auto;display:block;margin:0 auto 12px}
 .fluxo-eco p{margin:0;font-size:19px;color:var(--tinta-suave)}
 /* como Eco ajuda */
 .passos{display:grid;gap:16px;margin:24px 0 6px;padding:0;list-style:none}
@@ -286,7 +287,7 @@ section:last-of-type{border-bottom:0}
   <p class="lead">Quatro passos, sempre na mesma ordem.</p>
   <div class="fluxo">
     <figure class="figura">
-      <svg viewBox="0 0 360 560" role="img" aria-label="Pessoa, depois mesa, depois tempo, depois painel.">
+      <svg viewBox="0 0 360 576" role="img" aria-label="Pessoa, depois mesa, depois tempo, depois painel.">
         <g fill="none" stroke="#C2CBD4" stroke-width="5" stroke-linecap="round">
           <circle cx="60" cy="44" r="22"/>
           <path d="M26 96 a34 34 0 0 1 68 0"/>
