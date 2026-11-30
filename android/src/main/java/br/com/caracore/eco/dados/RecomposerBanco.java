@@ -126,13 +126,19 @@ public final class RecomposerBanco {
             motor.adicionarZona(acervo.zonas.get(i));
         }
         for (int i = 0; i < acervo.abertas.size(); i++) {
-            motor.reAdotar(acervo.abertas.get(i), agora);
+            Sessao volta = acervo.abertas.get(i);
+            motor.reAdotar(volta, agora);
+            // A memoria adotou e o arquivo ja tinha: sem este aviso, quem escreve
+            // trata o trecho restaurado como se fosse novo e o duplica.
+            ouvidor.sessaoRestaurada(volta);
         }
         for (int i = 0; i < acervo.fechadasRecentes.size(); i++) {
             // Fechada dentro da janela de emenda volta para a memoria do lado
             // certo: quem reAdotar ve fechada nao coloca em abertas, guarda
             // como candidata a emenda, igual ao caminho do motor ao vivo.
-            motor.reAdotar(acervo.fechadasRecentes.get(i), agora);
+            Sessao volta = acervo.fechadasRecentes.get(i);
+            motor.reAdotar(volta, agora);
+            ouvidor.sessaoRestaurada(volta);
         }
         // Fechada fora da janela de emenda nao volta para a memoria, mas o numero
         // dela continua queimado no arquivo. Reemitir um numero ja usado estoura o
@@ -334,6 +340,22 @@ public final class RecomposerBanco {
             abertas.add(reconstruir(linhas.get(i), instante));
         }
         return abertas;
+    }
+
+    /** Inclui visitas iniciadas antes do intervalo que continuaram nele. */
+    public List<Sessao> visitasDoIntervalo(long inicioEm, long fimEm, String zonaFiltro, long horizonte) {
+        String onde = " WHERE entrada_em <= " + fimEm
+                + " AND (saida_em IS NULL OR saida_em > " + inicioEm + ")"
+                + " AND estado <> 'INVALIDA'";
+        if (zonaFiltro != null && zonaFiltro.trim().length() > 0) {
+            onde = onde + " AND codigo_zona = " + EsquemaBanco.texto(zonaFiltro.trim());
+        }
+        List<Executor.Fila> linhas = exec.consultar(selSessao() + onde + " ORDER BY entrada_em, id");
+        List<Sessao> visitas = new ArrayList<Sessao>();
+        for (int i = 0; i < linhas.size(); i++) {
+            visitas.add(reconstruir(linhas.get(i), horizonte));
+        }
+        return visitas;
     }
 
     /** Uma visita pelo rotulo da tela, para o operador abrir o historico e a conta vir igual. */

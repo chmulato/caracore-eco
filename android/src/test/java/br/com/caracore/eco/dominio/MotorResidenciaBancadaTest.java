@@ -296,6 +296,210 @@ public class MotorResidenciaBancadaTest {
         assertTrue(s.tempoCegoMs() > 0L);
     }
 
+    // ------------------------------------------------------------------ E4: saida depois da recomposicao
+
+    @Test
+    public void saidaManualFechaSessaoReAdotadaSemInventarEntradaOuAvistamento() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Sessao s = new Sessao("S42", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.ESTREITA, "entrada anterior");
+        s.marcarPersistidaEm(Long.valueOf(42L));
+        s.mudarParaZona("SALAO", "Salao", BASE);
+        s.avistadoEm(BASE + 10 * S);
+        b.motor.reAdotar(s, BASE + 20 * S);
+
+        assertNull(b.motor.rastreador("MESA01", "SALAO"));
+        assertEquals(0, b.ouvidor.transicoes().size());
+        assertEquals(BASE + 10 * S, s.ultimoAvistamentoEm());
+        Transicao saida = b.motor.marcarSaidaManual("MESA01", BASE + 30 * S);
+
+        assertEquals(TipoTransicao.SAIDA, saida.tipo());
+        assertEquals("MESA01@SALAO", saida.chaveSerie());
+        assertEquals(Confianca.MANUAL, saida.confianca());
+        assertEquals(Tecnologia.MANUAL, saida.tecnologia());
+        assertEquals(BASE + 30 * S, saida.instanteFato());
+        assertEquals(BASE + 30 * S, saida.instanteDecisao());
+        assertEquals(EstadoSessao.FECHADA, s.estado());
+        assertEquals(BASE + 30 * S, s.saidaEm());
+        assertEquals(Confianca.MANUAL, s.confiancaSaida());
+        assertEquals(BASE + 10 * S, s.ultimoAvistamentoEm());
+        assertEquals(Long.valueOf(42L), s.idPersistida());
+        assertEquals(30 * S, s.somaSegmentosMs(BASE + 40 * S));
+        assertNull(s.segmentoAberto());
+        assertEquals(0, b.motor.inventarioAtual(BASE + 30 * S, "SALAO").presentes());
+        assertSame(s, b.motor.historicoFechado().get(0));
+        assertSame(s, b.ouvidor.fechadas().get(0));
+        assertEquals(1, b.ouvidor.transicoes().size());
+        assertEquals(0, b.ouvidor.abertas().size());
+        assertEquals(EstadoPresenca.AUSENTE, b.rastreador("MESA01", "SALAO").estado());
+        assertEquals(1, b.rastreador("MESA01", "SALAO").contadorSaidas());
+        assertEquals(TipoTransicao.NENHUMA, b.motor.marcarSaidaManual("MESA01", BASE + 31 * S).tipo());
+        assertEquals(1, b.ouvidor.transicoes().size());
+        assertEquals(1, b.ouvidor.fechadas().size());
+        assertEquals(0, b.motor.contadorDivergencias());
+    }
+
+    @Test
+    public void saidaReAdotadaPendenteEncerraOTempoCegoSemApagarEstadoAnterior() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Sessao s = new Sessao("S43", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.ALTA, "entrada anterior");
+        s.mudarParaZona("SALAO", "Salao", BASE);
+        s.avistadoEm(BASE + 10 * S);
+        s.suspenderPorPerdaDeSinal(BASE + 10 * S);
+        s.setObservacao("aguarda revisao");
+        b.motor.reAdotar(s, BASE + 20 * S);
+
+        assertTrue(b.motor.inspecionarTempo(BASE + 25 * S).isEmpty());
+        assertEquals(EstadoSessao.AGUARDANDO_CONFIRMACAO, s.estado());
+        assertEquals(BASE + 10 * S, s.ultimoAvistamentoEm());
+        assertEquals(1, b.motor.inventarioAtual(BASE + 25 * S, "SALAO").pendentesDeConfirmacao());
+        assertEquals(TipoTransicao.SAIDA, b.motor.marcarSaidaManual("MESA01", BASE + 30 * S).tipo());
+
+        assertEquals(EstadoSessao.FECHADA, s.estado());
+        assertEquals(20 * S, s.tempoCegoMs());
+        assertEquals(10 * S, s.duracaoObservadaMs(BASE + 30 * S));
+        assertEquals(30 * S, s.somaSegmentosMs(BASE + 30 * S));
+        assertEquals("aguarda revisao", s.observacao());
+        assertEquals(Confianca.ALTA, s.confiancaEntrada());
+        assertEquals(Confianca.MANUAL, s.confiancaSaida());
+        assertEquals(1, b.ouvidor.transicoes().size());
+    }
+
+    @Test
+    public void saidaReAdotadaLimpaVotosParciaisEPermiteEmendaComNovasAmostras() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Sessao s = new Sessao("S44", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.ESTREITA, "entrada anterior");
+        s.mudarParaZona("SALAO", "Salao", BASE);
+        b.motor.reAdotar(s, BASE + 20 * S);
+        b.motor.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + 30 * S, "balcao"));
+        RastreadorPresenca r = b.rastreador("MESA01", "SALAO");
+        assertEquals(EstadoPresenca.CANDIDATO_ENTRADA, r.estado());
+        assertEquals(1, r.votosDentroNaJanela());
+
+        Transicao saida = b.motor.marcarSaidaManual("MESA01", BASE + 31 * S);
+        assertEquals(TipoTransicao.SAIDA, saida.tipo());
+        assertEquals(1, saida.amostrasDentro());
+        assertEquals(EstadoPresenca.AUSENTE, r.estado());
+        assertEquals(0, r.votosDentroNaJanela());
+        assertEquals(0, r.contadorEntradas());
+        assertTrue(b.motor.registrar(Leitura.ble("MESA01", "SALAO", FORTE,
+                BASE + 30 * S + 500L, "balcao")).isEmpty());
+        assertEquals(1, r.leiturasForaDeOrdem());
+
+        assertTrue(b.motor.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + 32 * S, "balcao")).isEmpty());
+        assertTrue(b.motor.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + 35 * S, "balcao")).isEmpty());
+        List<Transicao> entrada = b.motor.registrar(Leitura.ble("MESA01", "SALAO", FORTE,
+                BASE + 38 * S, "balcao"));
+        assertEquals(1, entrada.size());
+        assertEquals(TipoTransicao.ENTRADA, entrada.get(0).tipo());
+        assertSame(s, b.motor.sessaoDaTag("MESA01"));
+        assertEquals(1, s.contadorEmendas());
+        assertEquals(S, s.tempoEmendaCegoMs());
+        assertEquals(2, s.segmentos().size());
+        assertEquals(1, b.ouvidor.emendadas().size());
+        assertEquals(2, b.ouvidor.transicoes().size());
+    }
+
+    @Test
+    public void saidaManualContinuaValendoDepoisDeReconfigurarAZona() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
+        Sessao s = b.motor.sessaoDaTag("MESA01");
+        b.motor.reconfigurarZona(b.area.comLimiares(-67, -85));
+        assertNull(b.motor.rastreador("MESA01", "SALAO"));
+
+        assertEquals(TipoTransicao.SAIDA, b.motor.marcarSaidaManual("MESA01", BASE + 10 * S).tipo());
+        assertSame(s, b.ouvidor.fechadas().get(0));
+        assertEquals(BASE + 10 * S, s.saidaEm());
+        assertEquals(0, b.motor.abertas().size());
+        assertEquals(0, b.motor.contadorDivergencias());
+    }
+
+    @Test
+    public void saidaPorMesaFechaReAdotadasSemAfetarOutraMesa() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Sessao primeira = new Sessao("S50", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.MANUAL, "entrada");
+        Sessao segunda = new Sessao("S51", "MESA02", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.MANUAL, "entrada");
+        Sessao outra = new Sessao("S52", "PASSANTE", "SALAO", UnidadeSessao.MESA, "02", BASE,
+                Confianca.MANUAL, "entrada");
+        b.motor.reAdotar(primeira, BASE + S);
+        b.motor.reAdotar(segunda, BASE + S);
+        b.motor.reAdotar(outra, BASE + S);
+
+        List<Transicao> saidas = b.motor.marcarSaidaPorMesa("01", BASE + 10 * S);
+        assertEquals(2, saidas.size());
+        assertEquals(TipoTransicao.SAIDA, saidas.get(0).tipo());
+        assertEquals(TipoTransicao.SAIDA, saidas.get(1).tipo());
+        assertEquals(EstadoSessao.FECHADA, primeira.estado());
+        assertEquals(EstadoSessao.FECHADA, segunda.estado());
+        assertSame(outra, b.motor.sessaoDaTag("PASSANTE"));
+        assertEquals(1, b.motor.abertas().size());
+        assertEquals(2, b.ouvidor.transicoes().size());
+        assertEquals(0, b.motor.contadorDivergencias());
+        assertTrue(b.motor.marcarSaidaPorMesa("01", BASE + 11 * S).isEmpty());
+    }
+
+    @Test
+    public void saidaReAdotadaResolveSoOsAlertasDaVisitaEncerrada() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Sessao primeira = new Sessao("S70", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.MANUAL, "entrada");
+        Sessao segunda = new Sessao("S71", "MESA02", "SALAO", UnidadeSessao.MESA, "02", BASE,
+                Confianca.MANUAL, "entrada");
+        b.motor.reAdotar(primeira, BASE + S);
+        b.motor.reAdotar(segunda, BASE + S);
+        Map<String, Long> tetos = new LinkedHashMap<String, Long>();
+        tetos.put("SALAO", 3 * 60 * MIN);
+        long agora = BASE + 4 * 60 * MIN;
+        AvaliadorAlerta anterior = new AvaliadorAlerta(RegraAlerta.padrao(), new AgendaPeriodos(), 30 * MIN);
+        assertEquals(6, anterior.avaliar(b.motor.inventarioAtual(agora, null), agora, tetos).disparados.size());
+        AvaliadorAlerta restaurado = new AvaliadorAlerta(RegraAlerta.padrao(), new AgendaPeriodos(), 30 * MIN);
+        restaurado.restaurar(anterior.abertos());
+        assertEquals(0, restaurado.avaliar(b.motor.inventarioAtual(agora, null), agora, tetos).disparados.size());
+        assertEquals(6, restaurado.abertos().size());
+
+        assertEquals(TipoTransicao.SAIDA, b.motor.marcarSaidaManual("MESA01", agora + S).tipo());
+        AvaliadorAlerta.Resultado resultado = restaurado.avaliar(
+                b.motor.inventarioAtual(agora + S, null), agora + S, tetos);
+        assertEquals(0, resultado.disparados.size());
+        assertEquals(3, resultado.resolvidos.size());
+        for (Alerta alerta : resultado.resolvidos) {
+            assertEquals("sessao:S70", alerta.identificadorAlvo());
+            assertEquals(agora + S, alerta.resolvidoEm());
+        }
+        assertEquals(3, restaurado.abertos().size());
+        for (Alerta alerta : restaurado.abertos()) {
+            assertEquals("sessao:S71", alerta.identificadorAlvo());
+            assertTrue(alerta.estaAberto());
+        }
+    }
+
+    @Test
+    public void rastreadorSemSessaoEVisitaFechadaReAdotadaNaoInventamSaida() {
+        ZonaConfig zona = ZonaConfig.padraoSalao("SALAO", "Salao");
+        RastreadorPresenca r = new RastreadorPresenca("MESA01", zona);
+        assertEquals(TipoTransicao.NENHUMA, r.marcarSaidaManual(BASE).tipo());
+        r.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + S, "balcao"));
+        assertEquals(EstadoPresenca.CANDIDATO_ENTRADA, r.estado());
+        assertEquals(TipoTransicao.NENHUMA, r.marcarSaidaManual(BASE + 2 * S).tipo());
+        assertEquals(EstadoPresenca.CANDIDATO_ENTRADA, r.estado());
+        assertEquals(0, r.contadorSaidas());
+
+        Bancada b = new Bancada(zona);
+        Sessao fechada = new Sessao("S60", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
+                Confianca.MANUAL, "entrada");
+        fechada.fechar(BASE + S, Confianca.MANUAL, "saida anterior");
+        b.motor.reAdotar(fechada, BASE + 2 * S);
+        assertEquals(TipoTransicao.NENHUMA, b.motor.marcarSaidaManual("MESA01", BASE + 3 * S).tipo());
+        assertNull(b.motor.rastreador("MESA01", "SALAO"));
+        assertEquals(0, b.ouvidor.transicoes().size());
+        assertEquals(0, b.ouvidor.fechadas().size());
+    }
+
     // ------------------------------------------------------------------ L
 
     @Test
@@ -315,12 +519,22 @@ public class MotorResidenciaBancadaTest {
         Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
         b.forte("MESA01", 0, 60_000L);
         Sessao s = b.motor.sessaoDaTag("MESA01");
+        long ultimoAvistamento = s.ultimoAvistamentoEm();
+        int transicoesAntes = b.ouvidor.transicoes().size();
         assertTrue(b.motor.anularSessao(s.idLocal(), "mesa reservada errada"));
 
         assertEquals(EstadoSessao.INVALIDA, s.estado());
         assertNotNull(s.observacao());
+        assertTrue(s.estaFechada());
+        assertEquals(ultimoAvistamento, s.saidaEm());
+        assertEquals(Confianca.INFERIDA, s.confiancaSaida());
+        assertEquals(s.duracaoMs(BASE + 30 * MIN), s.somaSegmentosMs(BASE + 30 * MIN));
+        assertNull(s.segmentoAberto());
         assertFalse(s.estado().contaParaEstatistica());
         assertEquals(0, b.motor.abertas().size());
+        assertEquals("anulacao nao inventa transicao de saida", transicoesAntes,
+                b.ouvidor.transicoes().size());
+        assertEquals("anulacao nao anuncia uma visita fechada", 0, b.ouvidor.fechadas().size());
         ResumoTurno r = EstatisticaResidencia.resumo(java.util.Collections.singletonList(s), BASE,
                 BASE + 30 * MIN, 60);
         assertEquals(0, r.visitas());

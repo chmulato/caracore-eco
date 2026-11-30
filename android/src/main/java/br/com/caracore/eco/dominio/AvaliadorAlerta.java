@@ -63,6 +63,39 @@ public final class AvaliadorAlerta {
     }
 
     /**
+     * Devolve para a memoria do avaliador o alerta que ja estava aberto no
+     * arquivo. Duas coisas dependem desta chamada, e nenhuma das duas aparece
+     * se ela nao for feita:
+     *
+     * - a loja nao ve o mesmo aviso duas vezes. Sem a lista, a primeira passada
+     *   depois do reinicio trataria como novo um alerta que ja esta gravado; no
+     *   banco isso nao duplica (ProjetorBanco procura a linha aberta antes de
+     *   inserir), mas na tela e na conta de `abertos()` duplica;
+     * - o aviso de uma visita que morreu com o processo morre junto. Uma passada
+     *   com o inventario reconstituido nao ve o alvo daquele alerta, e
+     *   `fecharAlertasOrfaos` encerra a linha em vez de deixa-la aberta para
+     *   sempre num app que so liga de manha.
+     *
+     * Nao mexe em `historia()`: historia e o que este processo disparou, e o que
+     * voltou do arquivo nao foi disparado por ele.
+     */
+    public void restaurar(List<Alerta> jaAbertos) {
+        if (jaAbertos == null) {
+            return;
+        }
+        for (int i = 0; i < jaAbertos.size(); i++) {
+            Alerta a = jaAbertos.get(i);
+            if (a == null || !a.estaAberto()) {
+                continue;
+            }
+            abertos.put(alertaChave(a), a);
+            maiorNivelPorAlvo.put(a.identificadorAlvo(), a.nivel());
+            ultimoDisparoPorRegra.put(a.codigoRegra() + '|' + a.identificadorAlvo(),
+                    Long.valueOf(a.disparadoEm()));
+        }
+    }
+
+    /**
      * Percorre o inventario e devolve o que mudou. `tetoZonaMs` e o limite de
      * reserva quando o relogio esta fora de qualquer turno cadastrado.
      */

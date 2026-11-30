@@ -172,7 +172,16 @@ public final class RastreadorPresenca {
 
     /** O operador viu a pessoa sair. Fecha o relogio de residencia naquele toque. */
     public Transicao marcarSaidaManual(long agora) {
-        if (!estado.contaComoPresente()) {
+        return marcarSaidaManual(agora, false);
+    }
+
+    /** O motor ja confirmou uma sessao aberta, mesmo sem presenca reafirmada pelo radio. */
+    Transicao marcarSaidaManualComSessaoAberta(long agora) {
+        return marcarSaidaManual(agora, true);
+    }
+
+    private Transicao marcarSaidaManual(long agora, boolean sessaoAberta) {
+        if (!sessaoAberta && !estado.contaComoPresente()) {
             return new Transicao(chaveSerie, TipoTransicao.NENHUMA, agora, agora, Confianca.MANUAL,
                     "ja estava registrado como ausente", 0, 0, rssiUltimo, Tecnologia.MANUAL);
         }

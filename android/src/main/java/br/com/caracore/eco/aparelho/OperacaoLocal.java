@@ -2,14 +2,25 @@ package br.com.caracore.eco.aparelho;
 
 import android.content.Context;
 
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+import br.com.caracore.eco.dados.EsquemaBanco;
+import br.com.caracore.eco.dados.Executor;
 import br.com.caracore.eco.dados.ProjetorBanco;
 import br.com.caracore.eco.dados.RecomposerBanco;
+import br.com.caracore.eco.dominio.AgendaPeriodos;
+import br.com.caracore.eco.dominio.AvaliadorAlerta;
 import br.com.caracore.eco.dominio.MotorResidencia;
-import br.com.caracore.eco.dominio.PoliticaSessao;
+import br.com.caracore.eco.dominio.PainelDeGestao;
+import br.com.caracore.eco.dominio.PeriodoOperacao;
 import br.com.caracore.eco.dominio.Sessao;
 import br.com.caracore.eco.dominio.Transicao;
+import br.com.caracore.eco.dominio.UnidadeSessao;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
 /**
@@ -31,18 +42,28 @@ import br.com.caracore.eco.dominio.ZonaConfig;
  * <li>{@link EcoBanco} abre (e cria) {@code caracore_eco.db} na pasta privada
  * do app -- {@code allowBackup=false} no manifesto, entao nada disso sai do
  * aparelho por backup;</li>
- * <li>se o arquivo ainda nao tem zona nenhuma, a casa e semeada com o padrao de
- * fabrica: fuso de instalacao, politica padrao (emenda de 45 s, catalogo
- * obrigatorio no radio, amostra de inventario a cada 30 s) e as duas zonas que
- * a tela sabe nomear. Semear so quando esta vazio e o que faz o app religar
- * dezenas de vezes sem reescrever a opinicao da loja;</li>
  * <li>{@link RecomposerBanco#motorRecomposto(long, br.com.caracore.eco.dominio.OuvidorDoMotor)}
  * traz o turno de volta do arquivo -- com a regra D6 incluida, porque quem
  * conta o buraco de emenda e o {@link Sessao}, e o replay passa pelo mesmo
  * codigo que a onda 2 provou;</li>
  * <li>o {@link ProjetorBanco} e entregue ao motor como ouvinte, entao cada
  * transicao que a tela provoca escreve na hora: nao existe "memoria do app que
- * o arquivo nao sabe".</li>
+ * o arquivo nao sabe";</li>
+ * <li>o {@link EcoBanco} ja criou o arquivo com as tres zonas, os dois turnos, as
+ * cinco regras e as onze chaves de {@code popularPadroes()}, entao o que esta
+ * casca acrescenta na abertura e o que so se sabe no aparelho: o fuso de
+ * instalacao (decisao 4 do {@link EsquemaBanco}, que nenhum outro lugar pode
+ * opinar) e, se o arquivo nao tem zona nenhuma, a politica que ele mesmo traz
+ * (de fabrica: emenda de 45 s, catalogo obrigatorio no radio, amostra de
+ * inventario a cada 30 s) e as duas zonas que a tela sabe nomear. Checar se o
+ * arquivo esta sem zona, e nao se a lista de zonas ativas esta vazia, e o que faz
+ * o app religar dezenas de vezes sem reescrever a opiniao da loja e sem estourar
+ * o UNIQUE de {@code zona.codigo};</li>
+ * <li>as regras de alerta voltam do arquivo para um {@link AvaliadorAlerta}, e uma
+ * passada dele corre na abertura, no tique do relogio e depois de cada tecla do
+ * operador. O {@link ProjetorBanco} ja sabia gravar alerta; o que faltava era
+ * alguem chamar o avaliador: sem chamada a tabela {@code alerta} fica vazia, e o
+ * teto que a loja cadastrou so vale na memoria do processo.</li>
  * </ol>
  *
  * O que esta casca NAO faz, declarado em vez de escondido no comentario:
@@ -65,31 +86,54 @@ public final class OperacaoLocal {
     public static final String ZONA_SALAO = "SALAO";
     public static final String ZONA_CAIXA = "CAIXA";
 
+    /**
+     * O teto usado fora de qualquer turno cadastrado. Mesmo numero do
+     * {@code AvaliadorAlerta.padrao()}, e ele mora aqui porque quem decide quando
+     * chamar o avaliador e esta casca, nao o dominio.
+     */
+    private static final long LIMITE_FORA_DE_TURNO_MS = 30 * 60_000L;
+
+    /**
+     * As duas consultas do painel que nao sao um COUNT de tabela inteira.
+     * "transicao sem visita" e o numero que a banca de E1 procura no arquivo: o
+     * fato de radio que nao virou conta de ninguem.
+     */
+    private static final String SELECAO_TRANSICOES_AVULSAS =
+            "SELECT COUNT(*) FROM transicao WHERE sessao_id IS NULL";
+
+    private static final String SELECAO_ALERTAS_ABERTOS =
+            "SELECT COUNT(*) FROM alerta WHERE resolvido_em IS NULL";
+
     private final EcoBanco banco;
     private final ProjetorBanco projetor;
     private final RecomposerBanco recomposer;
 
     private final String linhaDaAbertura;
     private final long[] corteDeRetencao;
-    private final boolean semeadora;
+    private final boolean arquivoSemVisita;
+    private final boolean fusoAnotadoNestaAbertura;
 
     private MotorResidencia motor;
+    private AvaliadorAlerta avaliador;
+    private Map<String, Long> tetosPorZona;
     private long ticks;
     private long ultimoTickEmMs;
 
     private OperacaoLocal(EcoBanco banco, ProjetorBanco projetor, RecomposerBanco recomposer,
-            String linhaDaAbertura, long[] corteDeRetencao, boolean semeadora) {
+            String linhaDaAbertura, long[] corteDeRetencao, boolean arquivoSemVisita,
+            boolean fusoAnotadoNestaAbertura) {
         this.banco = banco;
         this.projetor = projetor;
         this.recomposer = recomposer;
         this.linhaDaAbertura = linhaDaAbertura;
         this.corteDeRetencao = corteDeRetencao;
-        this.semeadora = semeadora;
+        this.arquivoSemVisita = arquivoSemVisita;
+        this.fusoAnotadoNestaAbertura = fusoAnotadoNestaAbertura;
     }
 
     /**
-     * Abre o arquivo, semea se ele esta vazio e devolve o motor ja recomposto.
-     * Chamado uma vez, no {@code onCreate} do {@link EcoAplicacao}.
+     * Abre o arquivo, semea o que so o aparelho sabe e devolve o motor ja
+     * recomposto. Chamado uma vez, no {@code onCreate} do {@link EcoAplicacao}.
      */
     public static OperacaoLocal abrir(Context contexto) {
         long agora = System.currentTimeMillis();
@@ -97,22 +141,38 @@ public final class OperacaoLocal {
         ProjetorBanco projetor = new ProjetorBanco(banco);
         RecomposerBanco recomposer = new RecomposerBanco(banco);
 
-        List<ZonaConfig> zonasDoArquivo = recomposer.carregarZonas();
-        boolean semeadora = zonasDoArquivo.isEmpty();
-        if (semeadora) {
+        Map<String, String> configDaAbertura = recomposer.carregarConfig();
+        String fusoGravado = configDaAbertura.get(EsquemaBanco.CHAVE_FUSO_INSTALACAO);
+        boolean fusoAnotadoNestaAbertura = fusoGravado == null;
+        if (fusoAnotadoNestaAbertura) {
+            // O fuso de instalacao e a unica coluna do arquivo que depende do
+            // aparelho onde o app rodou a primeira vez, e o popularPadroes() do
+            // EsquemaBanco nao a escreve: sem esta linha, dia_local e minuto_entrada
+            // saem pelo fuso do celular que estiver aberto naquele momento.
             projetor.registrarFusoDeInstalacao(agora);
-            projetor.registrarPolitica(PoliticaSessao.padrao(), agora);
+        } else {
+            projetor.fusoDeInstalacao(recomposer.fusoDeInstalacao(configDaAbertura));
+        }
+        if (banco.contar("zona") == 0L) {
+            projetor.registrarPolitica(recomposer.politicaDeConfig(configDaAbertura), agora);
             projetor.criarZona(ZonaConfig.padraoSalao(ZONA_SALAO, "Salao"), agora);
             projetor.criarZona(ZonaConfig.padraoPonto(ZONA_CAIXA, "Caixa"), agora);
         }
 
         MotorResidencia motor = recomposer.motorRecomposto(agora, projetor);
-        String linhaDaAbertura = recomposer.recompor(agora).resumo();
+        RecomposerBanco.Acervo acervo = recomposer.recompor(agora);
+        String linhaDaAbertura = acervo.resumo();
         long[] corte = projetor.purgarVencidas(agora);
+        boolean arquivoSemVisita = banco.contar("sessao") == 0L && banco.contar("transicao") == 0L;
 
         OperacaoLocal operacao = new OperacaoLocal(banco, projetor, recomposer, linhaDaAbertura,
-                corte, semeadora);
+                corte, arquivoSemVisita, fusoAnotadoNestaAbertura);
         operacao.motor = motor;
+        operacao.avaliador = new AvaliadorAlerta(acervo.regras, agendaDe(acervo.periodos),
+                LIMITE_FORA_DE_TURNO_MS);
+        operacao.avaliador.restaurar(acervo.alertasAbertos);
+        operacao.tetosPorZona = tetosDe(motor.zonas());
+        operacao.avaliarAlertas(agora);
         return operacao;
     }
 
@@ -147,6 +207,27 @@ public final class OperacaoLocal {
      * Entrada marcada pelo caixa. Zona errada e recusa com nome, nao excecao:
      * {@code MotorResidencia.exigeZona} lanca, e a tela nao pode fechar porque
      * alguem digitou "SAO".
+     *
+     * Etiqueta que a casa nao cadastrou e recusada ANTES de mexer no motor, e
+     * isso e o que faz o fluxo do caixa fechar. Medido na tela, com a correcao
+     * antiga: apertar ENTRADA numa etiqueta sem cadastro devolvia a recusa certa,
+     * mas o {@code marcarEntradaManual} de dominio ja tinha virado o rastreador da
+     * tag para "presente" e escrito uma transicao sem visita; o operador entao
+     * apertava CADASTRAR (que e o remedio indicado na frase) e ENTRADA de novo, e
+     * a segunda tecla devolvia "NENHUMA (ja estava registrado como presente)" com
+     * {@code sessao} zerada -- a visita nunca abria. O dominio continua como a
+     * bancada prova (cenario L): e o radio que ouve uma tag fora do catalogo, a
+     * decisao fica como leitura avulsa. O que a tela nao pode e transformar um
+     * dedo errado em fato de radio.
+     *
+     * Quando mesmo assim nenhuma visita abre, a linha diz o motivo em vez de so o
+     * tipo da transicao, e o caminho de volta e CADASTRAR.
+     *
+     * Zona vazia tambem e recusa aqui, e nao no {@code exigeZona} do motor, por uma
+     * questao de leitura: a tela tem um seletor que vale "todas as zonas" para o
+     * retrato, e essa escolha de visualizacao chega vazia. Devolver
+     * "zona nao cadastrada: " com o nome em branco jogaria no caixa uma frase de
+     * programador; a frase abaixo diz o que apertar.
      */
     public String marcarEntrada(String codigoTag, String codigoZona, long agora) {
         String tag = normalizar(codigoTag);
@@ -154,14 +235,57 @@ public final class OperacaoLocal {
             return "recusa: digite o codigo da etiqueta antes de marcar entrada";
         }
         String zona = normalizar(codigoZona);
+        if (zona.length() == 0) {
+            return "recusa: escolha a zona da mesa antes de marcar entrada";
+        }
+        if (motor.catalogo().buscarAtiva(tag) == null) {
+            return "ENTRADA " + tag + " em " + zona + " -> nada gravado | " + porqueSemVisita(tag, zona);
+        }
         try {
             Transicao t = motor.marcarEntradaManual(tag, zona, agora);
+            avaliarAlertas(agora);
             Sessao s = motor.sessaoDaTag(tag);
-            return "ENTRADA " + tag + " em " + zona + " -> " + t.tipo() + " (" + t.motivo() + ")"
-                    + linhaDaSessao(s, agora);
+            String linha = "ENTRADA " + tag + " em " + zona + " -> " + t.tipo() + " (" + t.motivo() + ")";
+            return s != null ? linha + linhaDaSessao(s, agora) : linha + " | " + porqueSemVisita(tag, zona);
         } catch (IllegalArgumentException e) {
             return "recusa: " + e.getMessage();
         }
+    }
+
+    /**
+     * Cadastro de etiqueta: o codigo que o caixa ve na mesa vira linha na tabela
+     * {@code tag} e registro no catalogo do motor, nesta ordem -- o arquivo
+     * primeiro, porque um catalogo que o disco nao conhece e memoria de app que
+     * o arquivo nao sabe.
+     *
+     * Este e o degrau que faltava entre apertar ENTRADA e ter uma visita. Com o
+     * catalogo obrigatorio (o padrao da casa), uma etiqueta desconhecida escreve
+     * a transicao e para na leitura avulsa, com {@code sessao_id} nulo e nenhuma
+     * linha em {@code sessao}. Aqui a etiqueta passa a ser conhecida antes da
+     * proxima tecla, e a entrada seguinte vira visita de verdade.
+     *
+     * A casca cadastra como {@code MESA} com o proprio codigo de etiqueta como
+     * objeto quando a loja nao digita outro: o seletor de unidade (mesa, comanda,
+     * cartao) e da onda 5, junto com a tela de cadastro.
+     */
+    public String cadastrarEtiqueta(String codigoTag, String codigoObjeto, String rotulo, long agora) {
+        String tag = normalizar(codigoTag);
+        if (tag.length() == 0) {
+            return "recusa: digite o codigo da etiqueta antes de cadastrar";
+        }
+        String objeto = normalizar(codigoObjeto);
+        if (objeto.length() == 0) {
+            objeto = tag;
+        }
+        String nome = rotulo == null ? tag : rotulo.trim();
+        if (nome.length() == 0) {
+            nome = tag;
+        }
+        boolean jaEstava = projetor.registrarTag(tag, UnidadeSessao.MESA, objeto, nome, agora);
+        motor.catalogo().registrar(tag, UnidadeSessao.MESA, objeto, nome);
+        return "CADASTRO " + tag + " como " + UnidadeSessao.MESA.rotulo() + " " + nome
+                + " (objeto " + objeto + ")" + (jaEstava ? " - linha ja existia, atualizada" : " - linha nova")
+                + " | catalogo do motor: " + motor.catalogo().tamanho() + " etiqueta(s)";
     }
 
     /** Saida marcada pelo caixa. Tag sem sessao aberta devolve linha, nao erro. */
@@ -171,18 +295,44 @@ public final class OperacaoLocal {
             return "recusa: digite o codigo da etiqueta antes de marcar saida";
         }
         Transicao t = motor.marcarSaidaManual(tag, agora);
+        // A saida apertada encerra o aviso da visita na hora, nao trinta segundos
+        // depois: quem resolve o alerta e a passada, e a passada so roda no relogio.
+        avaliarAlertas(agora);
         return "SAIDA " + tag + " -> " + t.tipo() + " (" + t.motivo() + ")";
     }
 
     /**
-     * Relogio do turno: fecha sessoes acima do teto, amostra o inventario e
-     * avisa o projetor. Devolve quantas transicoes o tempo produziu.
+     * Relogio do turno: fecha sessoes acima do teto, amostra o inventario,
+     * avisa o projetor e passa as regras de alerta. Devolve quantas transicoes o
+     * tempo produziu.
      */
     public int inspecionarTempo(long agora) {
         List<Transicao> feitas = motor.inspecionarTempo(agora);
+        avaliarAlertas(agora);
         ticks++;
         ultimoTickEmMs = agora;
         return feitas.size();
+    }
+
+    /**
+     * Uma passada do avaliador sobre a casa inteira e o que o projetor anota.
+     *
+     * Casa inteira, e nao zona por zona, e uma exigencia do dominio:
+     * {@code AvaliadorAlerta.fecharAlertasOrfaos} encerra, em cada chamada, todo
+     * alerta cujo alvo nao apareceu na lista daquela chamada -- avaliar uma zona
+     * de cada vez faria o inventario do caixa fechar o aviso do salao. Uma
+     * passada por chamada tambem e o que impede o loop: o avaliador so le o
+     * motor, e o projetor so escreve linha nova se ainda nao ha alerta aberto
+     * para a mesma regra e o mesmo alvo.
+     *
+     * Devolve quantos avisos esta passada abriu; os que ela encerrou vao para o
+     * arquivo com {@code resolvido_em} preenchido e ficam fora da contagem.
+     */
+    public int avaliarAlertas(long agora) {
+        AvaliadorAlerta.Resultado resultado = avaliador.avaliar(motor.inventarioAtual(agora, null), agora,
+                tetosPorZona);
+        projetor.registrarAlertas(resultado, agora);
+        return resultado.disparados.size();
     }
 
     /**
@@ -197,6 +347,37 @@ public final class OperacaoLocal {
 
     // ------------------------------------------------------------------ o que a tela mostra
 
+    public PainelDeGestao painelDeGestao(String zonaFiltro, long agora) {
+        String zona = normalizar(zonaFiltro);
+        String filtro = zona.length() == 0 ? PainelDeGestao.TODAS_AS_ZONAS : zona;
+        Calendar inicio = Calendar.getInstance(projetor.fusoAtual());
+        inicio.setTimeInMillis(agora);
+        inicio.set(Calendar.HOUR_OF_DAY, 0);
+        inicio.set(Calendar.MINUTE, 0);
+        inicio.set(Calendar.SECOND, 0);
+        inicio.set(Calendar.MILLISECOND, 0);
+        List<Sessao> visitas = recomposer.visitasDoIntervalo(inicio.getTimeInMillis(), agora, filtro, agora);
+        Set<String> alvosComAlerta = new HashSet<String>();
+        List<Executor.Fila> alvos = banco.consultar("SELECT DISTINCT identificador_alvo FROM alerta");
+        for (Executor.Fila alvo : alvos) {
+            alvosComAlerta.add(alvo.texto(0));
+        }
+        return PainelDeGestao.montar(visitas, motor.catalogo(), motor.zonas(),
+                recomposer.carregarAlertasAbertos(), alvosComAlerta, filtro, projetor.fusoAtual(), agora,
+                banco.primeiroLongo(SELECAO_TRANSICOES_AVULSAS, 0L), motor.contadorDivergencias());
+    }
+
+    /** As zonas do arquivo, para o seletor da tela montar "Todas" + cada uma delas. */
+    public List<ZonaConfig> zonasParaSelecao() {
+        return motor.zonas();
+    }
+
+    /** A etiqueta do registro sem visita mais recente, mesmo se anterior a hoje. */
+    public String etiquetaAvulsaSugerida() {
+        return banco.primeiroTexto("SELECT codigo_tag FROM transicao WHERE sessao_id IS NULL"
+                + " ORDER BY instante_decisao DESC LIMIT 1");
+    }
+
     /**
      * O painel em texto: o que o arquivo disse na abertura, o que o motor tem
      * aberto agora e os contadores que a banca precisa ver sem ligar adb.
@@ -205,8 +386,11 @@ public final class OperacaoLocal {
         StringBuilder sb = new StringBuilder();
         sb.append("arquivo ").append(EcoBanco.ARQUIVO).append(" (esquema v")
                 .append(EcoBanco.VERSAO).append(")")
-                .append(semeadora ? " - casinha semeada agora" : " - ja existia").append('\n');
+                .append(arquivoSemVisita ? " - casinha semeada agora" : " - ja existia").append('\n');
         sb.append("na abertura: ").append(linhaDaAbertura).append('\n');
+        sb.append("fuso de instalacao: ").append(projetor.fusoAtual().getID())
+                .append(fusoAnotadoNestaAbertura ? " (anotado nesta abertura)"
+                        : " (ja estava no arquivo)").append('\n');
         sb.append("retencao: leituras cortadas=").append(corteDeRetencao[0])
                 .append(" amostras cortadas=").append(corteDeRetencao[1]).append('\n');
 
@@ -222,18 +406,61 @@ public final class OperacaoLocal {
                 .append(" rejeitadas=").append(motor.contadorRejeitadas())
                 .append(" avulsas=").append(motor.contadorAvulsas())
                 .append(" divergencias=").append(motor.contadorDivergencias()).append('\n');
+        sb.append("catalogo do motor: ").append(motor.catalogo().tamanho())
+                .append(" etiqueta(s) | avisos abertos do avaliador: ")
+                .append(avaliador.abertos().size()).append('\n');
         sb.append("relogio: ticks=").append(ticks)
                 .append(ultimoTickEmMs == 0L ? " (parado)" : " (ha " + segundosDesde(ultimoTickEmMs, agora) + "s)")
                 .append(" | escritas=").append(projetor.totalDeEscritas())
                 .append(" saltos=").append(projetor.totalDeSaltos()).append('\n');
         sb.append("no arquivo: sessoes=").append(banco.contar("sessao"))
                 .append(" transicoes=").append(banco.contar("transicao"))
-                .append(" leituras=").append(banco.contar("leitura")).append('\n');
+                .append(" sem visita=").append(banco.primeiroLongo(SELECAO_TRANSICOES_AVULSAS, -1L))
+                .append(" leituras=").append(banco.contar("leitura"))
+                .append(" tags=").append(banco.contar("tag"))
+                .append(" alertas=").append(banco.contar("alerta"))
+                .append(" abertos=").append(banco.primeiroLongo(SELECAO_ALERTAS_ABERTOS, -1L)).append('\n');
         sb.append("inventario do motor: ").append(motor.inventarioAtual(agora, null).toString());
         return sb.toString();
     }
 
     // ------------------------------------------------------------------ miudo
+
+    /**
+     * O nome do motivo pelo qual a tecla nao abriu visita, em vez de uma linha que
+     * so diz "ENTRADA". Os tres casos sao os unicos que o motor devolve sem sessao
+     * (MotorResidencia.abrirOuEmendar e tratarPonto), e cada um tem um remedio
+     * diferente no balcao.
+     */
+    private String porqueSemVisita(String tag, String zona) {
+        if (motor.catalogo().buscarAtiva(tag) == null) {
+            return "visita nao abriu: etiqueta " + tag
+                    + " sem cadastro ativo no catalogo (aperte CADASTRAR e depois ENTRADA)";
+        }
+        ZonaConfig z = motor.zona(zona);
+        if (z != null && !z.ehArea()) {
+            return "a zona " + zona + " e ponto: ela divide uma visita ja aberta, nao abre uma nova";
+        }
+        return "o motor nao tem visita aberta para " + tag;
+    }
+
+    private static AgendaPeriodos agendaDe(List<PeriodoOperacao> periodos) {
+        AgendaPeriodos agenda = new AgendaPeriodos();
+        for (int i = 0; i < periodos.size(); i++) {
+            agenda.adicionar(periodos.get(i));
+        }
+        return agenda;
+    }
+
+    /** O teto de cada zona cadastrada, para o alerta fora de turno usar em vez de opinar. */
+    private static Map<String, Long> tetosDe(List<ZonaConfig> zonas) {
+        Map<String, Long> tetos = new HashMap<String, Long>();
+        for (int i = 0; i < zonas.size(); i++) {
+            ZonaConfig z = zonas.get(i);
+            tetos.put(z.codigo(), Long.valueOf(z.tetoSessaoMs()));
+        }
+        return tetos;
+    }
 
     private String linhaDaSessao(Sessao s, long agora) {
         if (s == null) {

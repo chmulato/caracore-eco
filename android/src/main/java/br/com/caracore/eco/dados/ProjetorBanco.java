@@ -13,6 +13,7 @@ import br.com.caracore.eco.dominio.RegraAlerta;
 import br.com.caracore.eco.dominio.SegmentoResidencia;
 import br.com.caracore.eco.dominio.Sessao;
 import br.com.caracore.eco.dominio.Transicao;
+import br.com.caracore.eco.dominio.UnidadeSessao;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
 import java.util.HashMap;
@@ -145,6 +146,28 @@ public final class ProjetorBanco implements OuvidorDoMotor {
         }
     }
 
+    /**
+     * Cadastro de uma etiqueta so, sem reescrever o catalogo inteiro. Devolve o
+     * que o arquivo ja tinha antes, para quem chama dizer "linha nova" de "linha
+     * atualizada" em vez de adivinhar.
+     *
+     * Por que o teste de existencia e necessario: `tag.codigo` e UNIQUE, e a
+     * loja digita a mesma etiqueta mais de uma vez (retoque de rotulo, mesa que
+     * voltou do conserto). Deixar o INSERT estourar jogaria no operador um erro
+     * de banco por um gesto comum de balcao.
+     */
+    public boolean registrarTag(String codigo, UnidadeSessao unidade, String codigoObjeto, String rotulo,
+            long agoraMs) {
+        String procura = "SELECT COUNT(*) FROM tag WHERE codigo = " + EsquemaBanco.texto(codigo);
+        boolean jaEstava = exec.primeiroLongo(procura, 0L) > 0L;
+        if (jaEstava) {
+            escrever(EsquemaBanco.atualizarTag(codigo, unidade.name(), codigoObjeto, rotulo));
+        } else {
+            escrever(EsquemaBanco.insertTag(codigo, unidade.name(), codigoObjeto, rotulo, agoraMs));
+        }
+        return jaEstava;
+    }
+
     // ------------------------------------------------------------------ OuvidorDoMotor
 
     @Override
@@ -189,6 +212,22 @@ public final class ProjetorBanco implements OuvidorDoMotor {
         rowidPorIdLocal.put(s.idLocal(), Long.valueOf(rowid));
         vincular(causa, rowid);
         gravarSegmentos(s, rowid);
+    }
+
+    /**
+     * A visita veio do arquivo, e os trechos dela ja estao na tabela `segmento`
+     * sem que este projector os tenha escrito. Contar quantos ha e o que segura
+     * {@link #gravarSegmentos} de re-inseri-los: sem esta linha, o reinicio com
+     * uma visita aberta deixava um trecho duplicado e o original parado em
+     * `fim_em IS NULL` para sempre, com a residencia contada em dobro no
+     * relatorio. Achado E4, medido no aparelho.
+     */
+    @Override
+    public void sessaoRestaurada(Sessao s) {
+        if (s.idPersistida() != null) {
+            rowidPorIdLocal.put(s.idLocal(), s.idPersistida());
+            segmentosEscritos.put(s.idPersistida(), Integer.valueOf(s.segmentos().size()));
+        }
     }
 
     @Override

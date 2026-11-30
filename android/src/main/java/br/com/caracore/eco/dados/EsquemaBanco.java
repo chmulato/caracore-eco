@@ -437,6 +437,19 @@ public final class EsquemaBanco {
                 + texto(rotulo) + ", 1, " + agoraMs + ")";
     }
 
+    /**
+     * Re-cadastro da mesma etiqueta. `cadastrada_em` fica onde estava -- inicio de
+     * cadastro e fato, e reescreve-lo a cada retoque seria apagar a data em que a
+     * mesa entrou na loja. `ativa = 1` e deliberado: quem aperta a tecla de
+     * cadastro numa mesa que estava desligada esta mandando ativa-la de novo, e a
+     * linha devolvida pelo projector diz que a linha ja existia.
+     */
+    public static String atualizarTag(String codigo, String unidade, String codigoObjeto, String rotulo) {
+        return "UPDATE tag SET unidade = " + texto(unidade) + ", codigo_objeto = "
+                + textoOpcional(codigoObjeto) + ", rotulo = " + texto(rotulo) + ", ativa = 1 WHERE codigo = "
+                + texto(codigo);
+    }
+
     public static String insertConfig(String chave, String valor, long agoraMs) {
         return "INSERT OR REPLACE INTO config (chave, valor, atualizado_em) VALUES ("
                 + texto(chave) + ", " + texto(valor) + ", " + agoraMs + ")";

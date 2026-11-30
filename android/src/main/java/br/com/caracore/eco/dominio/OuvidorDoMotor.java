@@ -33,6 +33,17 @@ public interface OuvidorDoMotor {
     default void sessaoRetomada(Sessao sessao, Transicao causa) {
     }
 
+    /**
+     * Visita que voltou do arquivo na abertura do app, e nao uma visita nova: o
+     * que ela traz em memoria ja esta no arquivo, linha por linha. Quem escreve
+     * precisa saber disso, senao re-insere o trecho de residencia que nao viu
+     * nascer. Medido no aparelho no caso E4 da cartilha de bancada: o trecho
+     * restaurado entrava uma segunda vez, ja fechado, e o original ficava aberto
+     * para sempre no arquivo.
+     */
+    default void sessaoRestaurada(Sessao sessao) {
+    }
+
     /** Passou do teto fisico de permanencia da zona: revisao humana, nao saida automatica. */
     default void sessaoAcimaDoTeto(Sessao sessao, long agora) {
     }

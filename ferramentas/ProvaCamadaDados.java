@@ -169,6 +169,11 @@ public final class ProvaCamadaDados {
                 emendaComposta();
             }
         });
+        secao("14 saida de visita que voltou do arquivo", new Runnable() {
+            public void run() {
+                saidaDeRestaurada();
+            }
+        });
 
         System.out.println();
         System.out.println("-- o que a bancada viu, em linguagem de loja --");
@@ -514,10 +519,19 @@ public final class ProvaCamadaDados {
             porIdAntes.put(antes.get(i).idLocal(), antes.get(i));
         }
 
+        long trechosAntes = um("SELECT COUNT(*) FROM segmento");
         MotorResidencia reaberto = recomposer.motorRecomposto(fimDoTurno, projetor);
         List<Sessao> depois = reaberto.abertas();
         verificar("o app reaberto carrega as mesmas visitas abertas", depois.size() == antes.size(),
                 "antes=" + antes.size() + " depois=" + depois.size());
+
+        // O reinicio nao pode contar o mesmo trecho duas vezes: quem adota uma
+        // visita do arquivo tem de saber que os segmentos dela ja estao la.
+        // Achado E4, medido no aparelho; provado aqui porque a mesa usa o mesmo
+        // projector e o mesmo recomposer.
+        verificar("reabrir o app nao re-insere trecho de residencia ja gravado",
+                um("SELECT COUNT(*) FROM segmento") == trechosAntes,
+                "trechos antes=" + trechosAntes + " depois=" + um("SELECT COUNT(*) FROM segmento"));
 
         String desvio = "";
         for (int i = 0; i < depois.size(); i++) {
@@ -568,6 +582,22 @@ public final class ProvaCamadaDados {
                 && um("SELECT COUNT(*) FROM sessao WHERE id_local=" + EsquemaBanco.texto(m4.idLocal())) == 1L
                 && m4.idLocal().compareTo(maiorNumeroAntes) > 0, "novo="
                         + (m4 == null ? "-" : m4.idLocal()) + " maior antigo=" + maiorNumeroAntes);
+        verificar("nenhum trecho de residencia ficou escrito duas vezes depois do reinicio",
+                um("SELECT COUNT(*) FROM (SELECT sessao_id, inicio_em FROM segmento"
+                        + " GROUP BY sessao_id, inicio_em HAVING COUNT(*) > 1)") == 0L,
+                "repetidos=" + um("SELECT COUNT(*) FROM (SELECT sessao_id, inicio_em FROM segmento"
+                        + " GROUP BY sessao_id, inicio_em HAVING COUNT(*) > 1)"));
+        // A excecao e a visita anulada: Sessao.invalidar() marca o estado e nao
+        // fecha o termo atual, entao o arquivo dela fica com fim_em vazio de
+        // proposito enquanto a banca nao decidir se anulada conta como tempo.
+        // Achado declarado, nao corrigido aqui (muda regra de negocio).
+        verificar("nenhum trecho segue aberto numa visita fechada que nao foi anulada",
+                um("SELECT COUNT(*) FROM segmento g JOIN sessao s ON s.id = g.sessao_id"
+                        + " WHERE s.saida_em IS NOT NULL AND g.fim_em IS NULL"
+                        + " AND s.estado <> 'INVALIDA'") == 0L,
+                "soltos=" + um("SELECT COUNT(*) FROM segmento g JOIN sessao s ON s.id = g.sessao_id"
+                        + " WHERE s.saida_em IS NOT NULL AND g.fim_em IS NULL"
+                        + " AND s.estado <> 'INVALIDA'"));
         motor = reaberto;
         fimDoTurno = T0 + 15 * MIN;
         inspecionar(fimDoTurno);
@@ -991,6 +1021,64 @@ public final class ProvaCamadaDados {
     }
 
     // ------------------------------------------------------------------ cenario, em amostras
+
+    // ------------------------------------------------------------------ 14
+
+    /**
+     * O achado E4 da bancada de aparelho, provado sem aparelho.
+     *
+     * Reabrir o app e fechar uma visita que voltou do arquivo tem de fechar a
+     * linha que ja estava la. O que acontecia: o projector da reabertura, que e
+     * outro objeto com a memoria de trechos vazia, nao sabia quantos trechos
+     * aquela visita ja tinha escrito e, na saida, reinseria o restaurado agora
+     * fechado, deixando o original em `fim_em IS NULL` para sempre. Na loja e a
+     * mesma pessoa contada duas vezes no relatorio de trechos, com uma mesa que
+     * nunca parece sair do salao.
+     *
+     * A secao 6 nao cobre isto: la o projector ainda e o mesmo objeto da abertura
+     * anterior. Aqui nasce um novo, que e o que um reinicio de verdade cria.
+     */
+    private static void saidaDeRestaurada() {
+        ProjetorBanco reabertura = new ProjetorBanco(exec);
+        reabertura.fusoDeInstalacao(recomposer.fusoDeInstalacao(recomposer.carregarConfig()));
+        long visitasAntes = um("SELECT COUNT(*) FROM sessao");
+        long trechosAntes = um("SELECT COUNT(*) FROM segmento");
+        MotorResidencia reaberto = recomposer.motorRecomposto(T0 + 6 * HORA, reabertura);
+        List<Sessao> abertas = reaberto.abertas();
+        verificar("reabrir com projector novo nao escreve visita nem trecho so por abrir",
+                um("SELECT COUNT(*) FROM sessao") == visitasAntes
+                        && um("SELECT COUNT(*) FROM segmento") == trechosAntes,
+                "visitas=" + um("SELECT COUNT(*) FROM sessao") + "/" + visitasAntes + " trechos="
+                        + um("SELECT COUNT(*) FROM segmento") + "/" + trechosAntes);
+
+        String desvio = "";
+        for (int i = 0; i < abertas.size(); i++) {
+            Sessao volta = abertas.get(i);
+            String qual = EsquemaBanco.texto(volta.idLocal());
+            String deOnde = " FROM segmento g JOIN sessao s ON s.id = g.sessao_id WHERE s.id_local = " + qual;
+            long trechosDela = um("SELECT COUNT(*)" + deOnde);
+            reaberto.marcarSaidaManual(volta.codigoTag(), T0 + 6 * HORA);
+            if (um("SELECT COUNT(*)" + deOnde) != trechosDela) {
+                desvio += volta.codigoTag() + " ganhou trecho so por fechar ("
+                        + um("SELECT COUNT(*)" + deOnde) + " contra " + trechosDela + "); ";
+            }
+            if (um("SELECT COUNT(*)" + deOnde + " AND g.fim_em IS NULL") != 0L) {
+                desvio += volta.codigoTag() + " deixou trecho aberto no arquivo; ";
+            }
+            if (um("SELECT COUNT(*) FROM sessao WHERE id_local = " + qual
+                    + " AND saida_em IS NOT NULL") != 1L) {
+                desvio += volta.codigoTag() + " nao fechou a linha original; ";
+            }
+        }
+        verificar("a saida de uma visita vinda do arquivo fecha a linha que ja estava la, sem duplicar trecho",
+                desvio.length() == 0, desvio);
+        nota("o", "apertar SAIDA numa visita que voltou do arquivo fecha aquela visita: " + abertas.size()
+                + " estava(m) aberta(s) na reabertura, "
+                + um("SELECT COUNT(*) FROM sessao WHERE saida_em IS NULL")
+                + " continuam abertas e nenhum trecho de residencia foi escrito duas vezes");
+    }
+
+    // ------------------------------------------------------------------ pecas
 
     private static void fortes(String tag, String zona, long desde, long ate) {
         amostras(tag, zona, FORTE, desde, ate);

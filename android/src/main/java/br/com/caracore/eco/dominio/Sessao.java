@@ -147,7 +147,11 @@ public final class Sessao {
         }
     }
 
-    /** O operador mandou esquecer: fica no banco, fora da media. */
+    /**
+     * O operador declarou que nao houve visita. O fim e ancorado no ultimo
+     * avistamento para fechar a contabilidade, mas nao representa uma transicao
+     * de saida e nao deve ser anunciada ao ouvidor.
+     */
     public void invalidar(String motivo) {
         estado = EstadoSessao.INVALIDA;
         observacao = motivo;
@@ -156,6 +160,7 @@ public final class Sessao {
             confiancaSaida = Confianca.INFERIDA;
             motivoSaida = "invalidada: " + motivo;
         }
+        fecharSegmentoAtualEm(saidaEm);
         encerrarCegoEm(ultimoAvistamentoEm);
     }
 

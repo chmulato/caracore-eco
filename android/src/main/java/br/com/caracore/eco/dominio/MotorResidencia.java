@@ -112,7 +112,8 @@ public final class MotorResidencia {
      * o custo de afirmar. Tampouco se escreve aqui um avistamento novo: o
      * ultimo avistamento continua o que o arquivo guarda, porque dizer que a
      * tag foi vista agora seria apagar justamente o buraco de sinal que a tela
-     * de revisao precisa mostrar.
+     * de revisao precisa mostrar. Uma saida manual, porem, pode fechar a visita
+     * aberta mesmo antes de o radio reafirmar a presenca.
      */
     public void reAdotar(Sessao s, long agora) {
         registrarIdVisto(s.idLocal());
@@ -216,7 +217,7 @@ public final class MotorResidencia {
         }
         ZonaConfig zona = exigeZona(aberta.codigoZona());
         RastreadorPresenca r = rastreadorDe(codigoTag, zona);
-        Transicao t = r.marcarSaidaManual(agora);
+        Transicao t = r.marcarSaidaManualComSessaoAberta(agora);
         aplicar(t, r);
         return t;
     }
@@ -232,7 +233,11 @@ public final class MotorResidencia {
         return feitas;
     }
 
-    /** O operador disse que aquilo nao foi uma visita. Fica provado, fora da media. */
+    /**
+     * O operador disse que aquilo nao foi uma visita. A sessao sai do inventario
+     * e seus segmentos fecham no ultimo avistamento, sem fabricar uma transicao
+     * de saida nem notificar o ouvidor como visita fechada.
+     */
     public boolean anularSessao(String idLocal, String motivo) {
         Sessao aberta = abertasPorTag.remove(idLocalToTag(idLocal));
         if (aberta != null) {
