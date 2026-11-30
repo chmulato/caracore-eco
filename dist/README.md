@@ -7,13 +7,15 @@ dono. O pacote de teste fica em `android/build/`, fora desta pasta.
 | Arquivo | O que é | Medido nesta rodada |
 | --- | --- | --- |
 | `caracore-eco-1.0.0.apk` | pacote de release publicado em 29/11/2026 | existe em `dist/` (gitignored) e na release `v1.0.0` |
+| `caracore-eco-1.0.1.apk` | pacote de release assinado em 30/11/2026 (`versionCode 2`), **mesma chave** do 1.0.0 | existe em `dist/` (gitignored) **e** na release pública `v1.0.1` (etiqueta anotada `c789316` → commit `775af8d`, publicado às 15:06Z) |
 | `SHA256SUMS.txt` | soma dos arquivos de release baixáveis | existe e está versionado desde `28712ec` |
 | `CERT-FINGERPRINT.txt` | impressão do certificado de release | existe e está versionado desde `28712ec` |
+| `CERT-FINGERPRINT-1.0.1.txt` | certidão da 1.0.1 (chave inalterada, prova no aparelho) | medida em 30/11/2026; versionada desde `6c4f190` e anexada à release `v1.0.1`; a linha de exceção no `.gitignore` ainda só no disco |
 | `SHA256SUMS-bancada.txt` | soma do APK de teste fora de dist/; não é manifesto de release | sim |
 | `README.md` | este contrato | sim |
 
 A guarda desta pasta está no `.gitignore` da raiz: `dist/*` barra tudo, com
-exceção nominal dos quatro arquivos de texto; o binário continua fora.
+exceção nominal dos cinco arquivos de texto; o binário continua fora.
 
 ## Duas portas, um arquivo
 
@@ -149,6 +151,9 @@ Rodado contra `dist/` de hoje, o mesmo script diz a verdade e sai com 1:
 
 Ferramenta provada; o que falta é o artefato — e o portão dele é a validação de
 bancada, não o instrumento.
+> **Vencido no dia seguinte:** em 30/11/2026 a pasta tem dois baixáveis (`1.0.0` e
+> `1.0.1`), o script soma os dois, `SHA256SUMS.txt` está preenchido e versionado, e a
+> validação de bancada fechou com o pacote assinado aberto limpo no aparelho.
 
 A cadeia inteira (soma por dois caminhos diferentes, num pacote Android **real e
 assinado** de outra linha da casa, lido sem ser movido nem modificado) também
@@ -165,13 +170,32 @@ apksigner verify --print-certs                        ->  Signer #1 certificate 
 para o Eco, e é esta a conferência que a página do produto promete. O par do Eco,
 medido no pacote de release: SHA-256 `a81589fe…1183e650` e impressão do
 certificado `5d9d9d24…f411f51c`, com esquema v2 verdadeiro e v3/v4 falsos.
+O par do pacote seguinte, `caracore-eco-1.0.1.apk` (226.192 bytes, `versionCode 2`),
+medido em 30/11/2026: SHA-256 `9aded617…e930ddfa` e **a mesma** impressão de
+certificado `5d9d9d24…f411f51c` — por isso ele instala por cima do 1.0.0 sem
+desinstalar (provado no AVD `eco-rel-33`: `adb install -r` = `Success`).
 
 ## Estado local em 30/11/2026
 
-- `dist/` traz os três arquivos do contrato: o pacote `caracore-eco-1.0.0.apk`
-  (225.956 bytes, conferido byte a byte contra a linha de `SHA256SUMS.txt`), o
-  `SHA256SUMS.txt` e o `CERT-FINGERPRINT.txt`. Os dois textos estão versionados
-  desde `28712ec`; o binário continua fora do repositório pelo `.gitignore`.
+- `dist/` traz os quatro arquivos do contrato: os pacotes `caracore-eco-1.0.0.apk`
+  (225.956 bytes) e `caracore-eco-1.0.1.apk` (226.192 bytes), ambos conferidos byte
+  a byte contra as linhas de `SHA256SUMS.txt`, o `SHA256SUMS.txt` e o
+  `CERT-FINGERPRINT.txt`, mais a `CERT-FINGERPRINT-1.0.1.txt` da rodada de 30/11.
+  Os textos estão versionados desde `28712ec` (a certidão da 1.0.1 entrou no
+  tronco em `6c4f190`); os binários continuam fora do repositório.
+- A 1.0.1 está **publicada**, medido em 30/11/2026 às 12:06 (local): etiqueta
+  anotada `v1.0.1` sobre o commit `775af8d`, release pública em
+  <https://github.com/chmulato/caracore-eco/releases/tag/v1.0.1> com os três ativos
+  (`caracore-eco-1.0.1.apk`, `SHA256SUMS.txt`, `CERT-FINGERPRINT-1.0.1.txt`) e o
+  selo *Latest* trocando de lado — a 1.0.0 deixa de ser a mais nova. O `.apk`
+  baixado da release é byte a byte o desta pasta (`cmp` = idêntico, 226.192 B,
+  `9aded617…e930ddfa`). O par local continua em
+  `entrega-release-20261129/eco/1.0.1/` com a mesma soma.
+- O que a publicação **não** moveu: o endereço da loja
+  (`download.caracore.com.br/eco/caracore-eco-1.0.1.apk`) e o gateway seguem
+  descendo o 1.0.0, e a vitrine continua anunciando a 1.0.0. Mover ponteiro de
+  download e reescrever vitrine são pedidos próprios do dono — e são frente do
+  Site Builder e do Release Builder, não desta.
 - A release `v1.0.0` está pública no GitHub e a Central serve o mesmo arquivo em
   `download.caracore.com.br/eco/`. A vitrine registra isso na ficha de
   disponibilidade.

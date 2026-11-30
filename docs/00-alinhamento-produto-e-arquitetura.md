@@ -11,7 +11,7 @@ conversa entra aqui, datado, com o que ja foi medido separado do que ainda e int
 | Data desta versao | 28/11/2026 |
 | Base teorica (somente leitura) | `D:\onedrive\dev\caracore-site\publications\livros\tcc.html` / `publications/livros/tcc.html` / https://caracore.com.br/publications/livros/tcc.html |
 | Regra de ouro | **Nao alterar `caracore-site` nem nenhum outro repositorio da Cara Core Informatica sem autorizacao explicita.** Este documento le a base teorica; nao escreve nela. |
-| Restricoes vigentes | sem `git push`, sem tags, sem releases; sem dependencia obrigatoria de nuvem externa |
+| Restricoes vigentes | sem `git push`, sem tags, sem releases; sem dependencia obrigatoria de nuvem externa. **Vale para rodada sem pedido do dono:** em 30/11/2026 houve push, etiqueta `v1.0.1` e release publica por autorizacao explicita (secao 13.28) |
 
 ---
 
@@ -109,6 +109,14 @@ android/src/main/java/br/com/caracore/eco/
                  e das duas alavancas para quatro `TextView` e dois `View`, Onda H de
                  28/11). Unicos arquivos do repo que precisam do SDK, e os cinco so
                  **compilam** aqui: nada de widget executa na bancada.
+                 **Re-contado em 30/11/2026 (onda do crash, secao 13.27):** sao **9** os
+                 arquivos de `aparelho/` -- entram `EcoAplicacao`, `OperacaoLocal`,
+                 `TelaOperacaoLocal` e `ServicoTurnoLocal`, a casca e o fio da onda do
+                 Gradle. E a frase "so compilam" caiu para um deles: o `EcoBanco` agora
+                 abre num AVD API 33, com a unica cartilha instrumentada da casa em
+                 `src/androidTest` (nove casos, 0 falhas, 1 pulo). Os outros oito seguem
+                 sem execucao provada em widget -- faixa, cartoes, tela e servico continuam
+                 dependendo do roteiro em aparelho fisico.
   sensor/      ← esqueleto vazio (onda 4)
   ui/          ← esqueleto vazio (onda 5, incluida aqui a superficie do Eco)
   comum/       ← 3 arquivos desde 28/11 (onda do convite): MarcaCaraCore (as palavras da
@@ -911,6 +919,10 @@ Trocar e reversivel **enquanto nao houver release** e toca cinco superficies:
 secao 5 do `BUILD.md` e o catalogo de suporte da casa (este ultimo ainda nao
 existe, entao a contagem hoje e 4 de 5). Depois do primeiro pacote publicado,
 mudar a licenca e decisao nova — quem baixou sob MIT continua sob MIT.
+> **A condicao se encerrou em 29--30/11/2026:** ha duas releases no ar (`v1.0.0`, `v1.0.1`), entao a
+> reversibilidade simples nao existe mais. A troca continua sendo escolha legitima do dono, so que
+> agora e decisao nova com data, nao revisao de rascunho — e ela toca as cinco superficies acima,
+> incluida a pagina publicada.
 
 ### 13.3 Contrato do artefato, e por que o binario nao entra no repo
 
@@ -1044,6 +1056,10 @@ mesma soma que o app passa a conferir sozinho antes de oferecer instalar. O que 
 - **nenhuma superficie diz que o canal esta aberto**, porque ele nao esta: nao ha chave do Eco, nao
   ha `latest.json` publicado, nao ha `.apk`. O codigo de hoje recusa o canal por construcao
   (`CHAVE_PUBLICA_BASE64 = ""`), e a V-54 prova essa recusa;
+  > **So a terceira clausula dessa frase era da onda:** em 30/11/2026 ha `.apk` assinado em `dist/` e
+  > nas releases `v1.0.0` e `v1.0.1` (secao 13.28). As duas primeiras continuam verdadeiras e a recusa
+  > por construcao segue de pe — pacote publicado no GitHub **nao** abre o canal, que depende da chave
+  > publica no app e do manifesto assinado no gateway.
 - a vitrine nao promete atualizacao automatica: o que existe e o anuncio conferido e a oferta de
   instalar, com a decisao na mao de quem esta na frente do aparelho.
 
@@ -1453,7 +1469,7 @@ importa nada de `android.*` e nao nomeia nenhum vizinho.
 
 | o que a onda pediu | o que o repositorio mede |
 |---|---|
-| "leia as proximas transacoes agendadas da base local" | `grep -r -i transacao android/src/main` casa **6 linhas em 3 arquivos** que ja existiam (`aparelho/EcoBanco.java:24`, `:130`, `:135`; `dados/Executor.java:100`, `:102`; `dados/ProjetorBanco.java:110`). As seis sao o sentido de **transacao de banco** — o tudo-ou-nada de uma escrita — e nao um evento marcado em calendario. Nao ha entidade de agendamento. |
+| "leia as proximas transacoes agendadas da base local" | `grep -r -i transacao android/src/main` casa **6 linhas em 3 arquivos** que ja existiam (`aparelho/EcoBanco.java:24`, `:130`, `:135`; `dados/Executor.java:100`, `:102`; `dados/ProjetorBanco.java:110`). As seis sao o sentido de **transacao de banco** — o tudo-ou-nada de uma escrita — e nao um evento marcado em calendario. Nao ha entidade de agendamento. **Pinos re-medidos em 30/11/2026:** o `EcoBanco` mudou de linha com a onda do crash (secao 13.27) e aqueles tres sitios hoje sao `:25`, `:200` e `:205`; a mesma busca na arvore de hoje casa **11 linhas em 5 arquivos**, porque `dominio/LinhaDeOperacao.java` entrou depois desta leitura com cinco mencoes proprias. |
 | "a base local tem as transacoes" | `dados/EsquemaBanco.java`: **11 `CREATE TABLE`** (`zona tag sessao segmento transicao leitura alerta regra_alerta periodo inventario_amostra config`), **5 `CREATE VIEW`**, **14 `CREATE INDEX`**. Nenhuma tabela guarda promessa futura; `transicao` grava o **passado** que o detector afirmou, que e outra coisa. |
 | "exiba na area 'Operacao em tempo real' do painel local" | no `src/main` esse nome aparece **uma vez**, em comentario de `comum/ConviteDaCasa.java:28`, e para dizer que o cartao **nao obstrui** a operacao. Nao existe regiao, metodo ou chave com esse nome. E `sensor/` e `ui/` tem **0 arquivos `.java`**: a tela que receberia a linha ainda nao foi escrita (ondas 4 e 5). |
 | "emende a linha no projetor que ja monta o painel" | **nao existe** `ProjetorBanco.linhaDeOperacao()`. O projetor escreve agregados de contagem; nao havia linha para emendar, havia linha para nascer. |
@@ -1534,10 +1550,16 @@ puro, prova em JUnit, widget so na onda 5. Consequencias ja medidas do que quebr
   indices. A tabela nova nao "passa" no instrumento: ela o **vermelha de proposito**, e ai os tres
   numeros tem de ser recontados, nao ritocados. E o comportamento desejado — contagem de esquema e
   prova, nao comentario.
-- `aparelho/EcoBanco.java:83-87` — `onUpgrade` **lanca** `UnsupportedOperationException` de
+- `aparelho/EcoBanco.java:125-128` — `onUpgrade` **lanca** `UnsupportedOperationException` de
   proposito ("ainda nao existe versao publicada deste app"). Enquanto isso for verdade, tabela nova
   nao exige migracao: o banco nasce do zero no aparelho. Se alguma versao for publicada antes, a
   migracao deixa de ser opcional e passa a ser decisao do dono, com backup da base real antes.
+  **A condicao "se alguma versao for publicada" venceu-se em 30/11/2026** (secao 13.28): existem duas
+  releases no ar, `v1.0.0` e `v1.0.1`. O comportamento, no entanto, nao mudou: `EsquemaBanco.VERSAO` e
+  `EcoBanco.VERSAO` seguem em `1` (`dados/EsquemaBanco.java:42`, `aparelho/EcoBanco.java:53`), o
+  `user_version` gravado no aparelho e 1, entao `onUpgrade` **nunca e chamado** e a frase que ele lanca
+  esta desatualizada sem estar errada no efeito. Deixar o texto coerente com o fato e decisao do dono
+  (mexer em `.java` nao estava no recorte desta rodada).
 - `dados/Executor.java` e a bancada (`ferramentas/ExecutorSqlite3.java`) tem de aceitar a escrita, e
   a camada de dados continua com os 7 vermelhos proprios (item 3) antes de qualquer tabela nova.
 - a frase `TRANSACAO_NAO_MODELIZADA` so entao se aposenta, e ai o caso que a trava vira o caso que
@@ -1636,8 +1658,8 @@ resposta.
   persistida.
 - **O roteiro do raio no esquema, escrito para nao ser inventado depois.** Se o metro um dia for
   gravado, entra como coluna nova em `zona` (`raio_inicial_metros`, `NULL` = nao declarado, com
-  `CHECK (raio_inicial_metros > 0)`), sobe `VERSAO` de `1` (`EsquemaBanco.java:42`, `EcoBanco.java:49`)
-  e `onUpgrade` deixa de lancar `UnsupportedOperationException` (`EcoBanco.java:83-87`). O que nao muda
+  `CHECK (raio_inicial_metros > 0)`), sobe `VERSAO` de `1` (`EsquemaBanco.java:42`, `EcoBanco.java:50`)
+  e `onUpgrade` deixa de lancar `UnsupportedOperationException` (`EcoBanco.java:125-128`). O que nao muda
   com isso: as tres contagens pinadas em `ferramentas/prova-esquema.sql:16` / `:22` / `:26`
   continuariam `11` / `5` / `>= 14` — e e justamente por isso que a coluna nova nao pode entrar
   "porque o portao deixa".
@@ -2111,7 +2133,8 @@ sexto instrumento. O Pages segue sem construcao nova, entao a loja no ar ainda e
 | V-67 | O adiamento real da varredura pelo sistema, e o resultado velho que a chamada devolve | **Nao medido e nao medivel sem aparelho** (28/11/2026): `ScanThrottleGuard` reproduz o numero publicado pela plataforma e recusa a cadencia que nao cabe nele, mas quem adia a varredura e o fabricante. Precisa da onda de bancada com aparelho fisico: pedir varreduras acima do teto em primeiro plano, ler no `logcat` a recusa (`throttled because of too many scans in a short time`) e conferir se o `getScanResults()` devolveu leitura de uma varredura anterior. A cartilha prova a conta, nao o radio |
 | V-68 | O servico em primeiro plano do Eco abre com tipo valido e com a notificacao visivel | depende do `AndroidManifest.xml` e do servico, que ainda nao existem na arvore (onda 5). Regras, permissas (`FOREGROUND_SERVICE_CONNECTED_DEVICE` + condicao de capacidade) e a armadilha do `MissingForegroundServiceTypeException` ao mirar API 34 estao transcritos com URL e data em docs/02 secao 4.7 — a pagina da casa nao prova que o app cumpre |
 | V-77 | O `.apk` empacotado carrega a regra D6, e os cinco portoes sao verdes **no SHA do pacote** | **Nao medido e nao medivel hoje** (29/11, etapa de prontidao -- secao 13.23 e `BUILD.md` secoes 10.2 e 10.3): o `HEAD` (`60ebc3a`) tem **0** ocorrencias de `contarBuracoDeEmenda` e **0** de `emendaComposta`, entao empacotar hoje daria um artefato sem a regra e sem a camada verde. Depende de envio autorizado do lote (paragrafo final da secao 13.21) e do projeto Gradle. A caixa **P-7** do checklist do Eco Validator fecha isto, com `git rev-parse HEAD` e o `sha256sum` de cada log no relatorio |
-| V-78 | Existe o que abrir no celular, e o produto liga o motor ao banco do telefone | **Nao medido e nao medivel hoje** (29/11, medido em `BUILD.md` 10.1): **0** ocorrencias de `extends Activity`/`Service`/`Application`/`BroadcastReceiver` em `android/src/main`, `sensor/` e `ui/` com **0** arquivos, `res` com **0** arquivos, e `new ProjetorBanco(`/`new RecomposerBanco(`/`new EcoBanco(` sem nenhum chamado de produto. Depende das ondas 4 e 5 e do item 4 da lista `BUILD.md` 10.2. As caixas **P-3** (identidade lida no manifesto do pacote) e **P-4** (instalacao por cima sem `pm clear`) so fazem sentido depois disso |
+| V-78 | Existe o que abrir no celular, e o produto liga o motor ao banco do telefone | **Nao medido e nao medivel hoje** (29/11, medido em `BUILD.md` 10.1): **0** ocorrencias de `extends Activity`/`Service`/`Application`/`BroadcastReceiver` em `android/src/main`, `sensor/` e `ui/` com **0** arquivos, `res` com **0** arquivos, e `new ProjetorBanco(`/`new RecomposerBanco(`/`new EcoBanco(` sem nenhum chamado de produto. Depende das ondas 4 e 5 e do item 4 da lista `BUILD.md` 10.2. As caixas **P-3** (identidade lida no manifesto do pacote) e **P-4** (instalacao por cima sem `pm clear`) so fazem sentido depois disso. **Re-medido em 30/11/2026, na onda do crash (secao 13.27):** ja ha o que abrir e o fio ja roda no aparelho — AVD `eco-qa-33` (API 33), APK debug `caracore-eco-debug.apk` de 319.284 bytes (`sha256 a6291d38…72a5ad6`) instalado do zero, `am start` da `TelaOperacaoLocal` com `Status: ok` / `LaunchState: COLD` / 2.953 ms, `topResumedActivity` na propria tela, **0** `FATAL EXCEPTION` no logcat desde o start, **nenhuma** entrada nova no dropbox e o `caracore_eco.db` do app com 12 tabelas, 5 visoes, 1 gatilho, `user_version = 1` e os padroes semeados. O que segue aberto nesta caixa: **aparelho fisico** (o AVD nao mede disco real nem lock sob radio) e as duas caixas do dono, P-3 e P-4 |
+| V-79 | A abertura do banco no Android nao estoura, e a rota `execSQL` x `rawQuery` tem cartilha reexecutavel | **Medido em 30/11/2026** (secao 13.27): `./gradlew connectedDebugAndroidTest` no AVD `eco-qa-33` → `tests="9" failures="0" errors="0" skipped="1"` em 1,956 s; o pulo e o `RETURNING`, que o SQLite 3.32.2 do API 33 nem compila. A prova roda com `androidx.test:runner` + `kotlin-stdlib` no escopo `androidTest` (0 ocorrencias de `kotlin` nos `classes*.dex` do APK do app). Continua fora: motor SQLite >= 3.35 (o caso volta de pulado para executado) e aparelho fisico |
 
 O que **mudou de caixa nestas seis rodadas**: V-29..V-35 entraram como ja mediaveis porque o
 objeto deles existe no disco (pagina, manifesto, guarda do `.gitignore`); V-36..V-38 entraram como
@@ -2320,7 +2343,7 @@ commitado nesta rodada); remedido em 29/11 a tarde (secao 13.22): o `HEAD` de ag
 commits depois de `7501f35`, e os cinco mexem so em vitrine (`docs/index.html`, `docs/assets/`),
 `README.md` e `.github/workflows/` — o blob de `ferramentas/ProvaCamadaDados.java` e identico nos dois
 refs (`e608777`), entao o numero do tronco nao mudou de verdade. o `EcoBanco` do celular continua recusando migracao em voz alta
-(`aparelho/EcoBanco.java:83-86` lanca `UnsupportedOperationException`); `CHAVE_ULTRA_BAHIA` segue com
+(`aparelho/EcoBanco.java:125-128` lanca `UnsupportedOperationException`; pinos lidos do arquivo em 30/11/2026); `CHAVE_ULTRA_BAHIA` segue com
 nome diferente da string que guarda; e as 22 linhas de codigo com acento contra a convencao ASCII da
 casa continuam no inventario de `docs/02`.
 
@@ -2401,6 +2424,14 @@ segue provada so em aparelho. E a janela de emenda de 45 s e o teto de 3 h dao r
 por politica da loja -- a bancada usa o padrao de fabrica, medido, nao um numero escolhido para
 passar.
 
+**Re-escrito em 30/11/2026 pela onda do crash (secao 13.27), no trecho do meio:** a porta de escrita
+do telefone nao "segue provada so em aparelho" como promessa — ela ja foi provada em aparelho
+(emulado): `src/androidTest/.../EcoBancoInstrumentadoTest.java`, nove casos no AVD `eco-qa-33` com
+o `SQLiteOpenHelper` e o `SQLiteDatabase` verdadeiros, e o APK debug aberto do zero na
+`TelaOperacaoLocal` sem `FATAL EXCEPTION`. O que continua descoberto e o **aparelho fisico**: disco
+real, lock sob radio pesado e checkpoint de WAL com dias de historia. O resto do paragrafo vale
+como estava.
+
 ### 13.23 Prontidao para o empacotamento e a trilha do Eco Validator (29/11/2026)
 
 A pergunta desta rodada nao foi "escrever mais codigo", e sim: **sobrou pendencia de codigo no escopo
@@ -2413,6 +2444,12 @@ e `96 verificacoes / 0 falhas`; `EsquemaBanco.java` byte a byte igual ao do `HEA
 `VERSAO = 1` na linha 42) -- zero mudanca de esquema, zero migracao; `atualizacao/` com 14 arquivos e
 `132 verificacoes / 0 falhas`; `aparelho/` com 5 arquivos compilando contra `android-36\android.jar` e
 o `EcoBanco.onConfigure` (`:64-68`) ligando chave estrangeira, WAL e `busy_timeout = 5000`.
+
+**Esta lista e fotografia de 29/11 e foi vencida duas vezes:** pela onda da casca Android (secao
+13.24, mesmo dia, que trouxe `build.gradle`, `AndroidManifest.xml` e os quatro arquivos de casca) e
+pela onda do crash (secao 13.27, 30/11), que reescreveu o `onConfigure` -- hoje ele ocupa as linhas
+`:96-110` do arquivo, nao `:64-68` -- e provou a abertura no AVD. Os numeros acima ficam como foram
+medidos no dia; o estado vivo esta na secao 13.27 e em `docs/02` secao 3.2.
 
 **O que bloqueia, medido e nao opinado:**
 `android/gradle/` **vazio**, nenhum `build.gradle`, `settings.gradle`, wrapper ou `AndroidManifest.xml`;
@@ -2713,6 +2750,171 @@ sem o celular do dono plugado. **Nao tocado por esta onda:** `docs/index.html`, 
 mesmo commit, `0 / 0` de diferenca) -- as frases de ponta desta secao foram re-medidas contra a ponta nova
 na tabela acima e no paragrafo de EOL.
 
+### 13.27 O crash da abertura: o pragma que devolve linha e a cartilha de aparelho (30/11/2026)
+
+**O que chegou a esta onda.** O `caracore-eco-1.0.0.apk` publicado em
+`entrega-release-20261129` morria ao abrir. Reproduzido em AVD limpo (`eco-qa-33`, API 33),
+o `logcat` deu duas quedas do pacote (10:11:52Z, pilha em `ferramentas/out/eco-qa-18-logcat-bruto.log`,
+e a entrada `data_app_crash` do dropbox as 10:33:25Z, pid 4285):
+
+```
+java.lang.RuntimeException: Unable to create application br.com.caracore.eco.aparelho.EcoAplicacao:
+android.database.sqlite.SQLiteException: unknown error (code 0 SQLITE_OK): Queries can be performed
+using SQLiteDatabase query or rawQuery methods only.
+    at br.com.caracore.eco.aparelho.EcoBanco.onConfigure(EcoBanco.java:67)
+    at br.com.caracore.eco.aparelho.EcoBanco.<init>(EcoBanco.java:58)
+    at br.com.caracore.eco.aparelho.EcoAplicacao.onCreate(EcoAplicacao.java:43)
+```
+
+Nenhum portao de mesa viu isso: o `PRAGMA busy_timeout = 5000` que derrubava a abertura e
+valido no SQLite de bancada, e o `EcoBanco` importa `android.*`, entao a casa nao o executava
+em lugar nenhum.
+
+**Causa raiz, medida antes de escrever a correcao.** `SQLiteDatabase.execSQL` recusa qualquer
+ordem que devolva linha, e `PRAGMA busy_timeout = N` devolve uma linha com o numero efetivo.
+A tabela de rotas foi medida com uma sonda temporaria sobre o `SQLiteDatabase` real do AVD
+(`SondaPortasSqlTeste`, apagada depois de transcrita em `ferramentas/out/eco-qa-22-sonda-portas.log`):
+
+| ordem | `execSQL` | `rawQuery` |
+|---|---|---|
+| `PRAGMA busy_timeout = 5000` | **estoura** | passa e devolve a linha com o numero |
+| `PRAGMA foreign_keys = ON` | passa | passa |
+| `CREATE TABLE` / `INSERT` sem `RETURNING` | passa | passa, com zero linhas |
+| `INSERT ... RETURNING id` | **nao compila** no SQLite 3.32.2 do API 33 (syntax error nas duas portas) | idem |
+
+Ou seja: no Android `rawQuery` nao e porta somente-leitura, e `RETURNING` so e caso a partir do
+SQLite 3.35 -- por isso o caso da cartilha que o cobra nasce pulando no API 33.
+
+**Correcao (Opcao A, escolhida pelo dono).** `onConfigure` escreve o pragma por `rawQuery`, com
+o `Cursor` em `try-with-resources`, e **confere o numero que volta dele** (`EcoBanco.java:96-110`):
+sem linha devolvida, ou com numero diferente de `BUSY_TIMEOUT_MS`, a abertura lanca
+`IllegalStateException` com as duas cifras na mensagem -- nao se confia em pragma escrito. Em
+`executar`, o que tem cara de linha (`PRAGMA` no inicio ou `RETURNING` no corpo, comparado em
+`Locale.ROOT` sobre a forma do statement, nao sobre o dado) sai pelo `rawQuery` com o cursor lido
+e fechado ali mesmo; o resto continua no `execSQL`, que e a porta que reclama alto quando a ordem
+nao vale (`EcoBanco.java:148-163`).
+
+**Achado novo, que a instrucao desta onda nao previa.** `busy_timeout` e **por conexao, nao por
+arquivo**. Lido pela porta de leitura depois da abertura, ele responde **2500** no API 33, porque
+cada conexao nova da piscina de leitura do WAL nasce com o default da plataforma e o pragma escrito
+numa conexao nao alcanca as outras. Lido **dentro de transacao** -- unica porta que o Android cola
+na conexao que escreve -- responde **5000** (`ferramentas/out/eco-qa-27-sonda-mestre2.log`; a sonda
+`SondaConexoesTeste` viveu uma rodada e foi apagada). Como no WAL o leitor nao espera lock, o numero
+pedido vale onde faz falta: na conexao que escreve, que e a do radio e do operador juntos. O que
+estava errado era a assercao da cartilha, que cobrava pela porta errada.
+
+**Cartilha de aparelho, prova reexecutavel.**
+`android/src/androidTest/java/br/com/caracore/eco/aparelho/EcoBancoInstrumentadoTest.java`: nove
+casos que apagam o arquivo do banco antes de cada um (para que `onCreate` seja `onCreate` de verdade)
+e cobram as 11 tabelas pelo nome, as 5 visoes, o gatilho `trg_sessao_updated_at`, `user_version = 1`,
+`foreign_keys = 1`, `journal_mode = wal`, os padroes da loja (3 zonas, 2 periodos, 11 chaves de config
+e `RegraAlerta.padrao().size()` regras), a escrita sem linha, o pragma que devolve linha, o rowid do
+`inserir` e o `RETURNING` (pulado onde o motor nao o conhece). Veredito medido em 30/11/2026 no
+`eco-qa-33`: **9 casos, 0 falhas, 1 pulo** em 1,956 s
+(`android/build/outputs/androidTest-results/connected/debug/TEST-eco-qa-33(AVD) - 13-_-.xml`), com o
+`fd` e o `busy_timeout` de cada porta logados em `ferramentas/out/eco-qa-28-cartilha.log`.
+
+**O que foi preciso acrescentar ao build.** `android/build.gradle` ganhou
+`testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'` e tres
+`androidTestImplementation` (`junit:4.13.2`, `androidx.test:runner:1.5.2`,
+`kotlin-stdlib:1.9.20`). O `kotlin-stdlib` nao e enfeite: sem ele o runner morre em
+`registerTestStorage` com `NoClassDefFoundError: kotlin/jvm/internal/Lambda`, medido na primeira
+passada. Nada disso entra no pacote do app -- `grep -c kotlin` em cada `classes*.dex` do APK debug
+deu **0**, e as tres linhas so existem no escopo `androidTest`.
+
+**Abertura limpa, provada no AVD com o lote desta onda.** Sequencia medida em
+`ferramentas/out/eco-qa-29-abertura.log` e `eco-qa-30-abertura-prova.log`, sem tocar no pacote
+assinado: `adb uninstall br.com.caracore.eco` (a saida do uninstall foi
+`Failure [DELETE_FAILED_INTERNAL_ERROR]`, e ainda assim o pacote sumiu de `pm list packages` --
+declarado, nao escondido), `adb install -r` do `caracore-eco-debug.apk` de 319.284 bytes com
+`sha256 a6291d38b7997434f25fbb156c73a0d7fb5edd2f8ecc66a72399c611f72a5ad6` → `Success`,
+`am start -W` da `TelaOperacaoLocal` → `Status: ok`, `LaunchState: COLD`, `TotalTime: 2953 ms`,
+`topResumedActivity` na propria tela, processo vivo (`pidof` = 10137), **0** `FATAL EXCEPTION` na
+janela de 522 linhas do logcat contada desde o start (o passo 8 do registro nomeia o intervalo; a
+onda nao mediu se o buffer foi limpo antes, e nao afirma isso) e **nenhuma entrada nova** no dropbox
+(3 linhas com o pacote antes, 3 depois;
+a unica `data_app_crash` do pacote continua a de 10:33:25Z, pid 4285, do pacote velho). O arquivo
+criado pelo app foi puxado com `run-as` e lido fora do aparelho
+(`ferramentas/out/eco-qa-33-banco-lido.log`): `user_version = [(1,)]`, `journal_mode = wal`,
+**12** nomes de tabela (as 11 do esquema + `android_metadata`), 5 visoes, 1 gatilho, e os padroes
+semeados (3 zonas, 2 periodos, 11 chaves de config, 5 regras). Detalhe honesto: nessa leitura de
+mesa o `PRAGMA foreign_keys` da conexao do Python responde **0** -- e exatamente o efeito
+por-conexao descrito acima, e nao o estado do app.
+
+**Placar da rodada.** Os cinco portoes de bancada reexecutados na arvore congelada desta onda
+(`ferramentas/out/eco-qa-34-congelado.sha`, hashes dos tres arquivos tocados):
+`compilar-e-rodar-bancada` **66 verificacoes / 0 falhas** PORTAO VERDE; `rodar-testes-unitarios`
+**251** testes OK; `validar-esquema` **26** provas / 0 falhas; `validar-camada-dados` **96 / 0**
+PORTAO VERDE; `validar-canal-atualizacao` **132 / 0** PORTAO VERDE (6 pacotes, 29 recusas nomeadas).
+`./gradlew lint assembleDebug testDebugUnitTest` → `BUILD SUCCESSFUL`, lint com **0 erros / 18 avisos**
+e as mesmas **251** unidades no Gradle (`eco-qa-38-gradle-lint-test.log`).
+
+**Onde eu errei nesta onda.** (a) Escrevi a assercao do pragma cobrando o numero lido pela porta de
+leitura: o vermelho era meu, nao do codigo, e custou duas sondas ate a verdade aparecer. (b) Chamei
+aquele valor de "a conexao aberta", singular, sem saber que o processo tem uma piscina de leituras.
+(c) A primeira versao da sonda chamava `banco.getWritableDatabaseForSonda()`, metodo que nao existe
+no produto -- cria-lo seria codigo de producao para servir teste; a sonda passou a abrir o mesmo
+arquivo pela API publica do Android. (d) Deixei a sonda de conexoes medir a porta de escrita
+*depois* de ja ter reescrito o pragma, o que nao respondia nada; a segunda passada mediu na abertura
+limpa. (e) Escrevi `logcat -c` na sequencia da abertura limpa sem ter medido que o buffer foi limpo:
+o registro so nomeia a janela de 522 linhas contada desde o start, e a frase acima foi corrigida nessa
+medida. (f) Escrevi de memoria a linha de comando do `emulator` no `BUILD.md` e so fui conferir no
+processo vivo depois; a forma lida (pid 11992) e a que ficou la. (g) Medi EOL com `grep -c $'\r'` e o
+padrao chegou vazio ao grep, dando "todas as linhas com CR" -- leitura falsa. Re-medido com `awk`
+byte a byte: **0** linhas com CR no disco e **0** no blob de `HEAD`, ou seja, a arvore esta em **LF**
+e as minhas edicoes nao moveram EOL (o aviso `LF will be replaced by CRLF` do `git diff` vem do
+`core.autocrlf=true` sem `.gitattributes`, que e a decisao aberta V-48 do dono).
+
+**Nao medido:** aparelho fisico (o AVD nao mede disco real, lock sob radio pesado nem checkpoint de
+WAL com dias de historia), `RETURNING` num motor >= 3.35, e qualquer API 24/25 do `minSdk`.
+**Nao tocado:** o `caracore-eco-1.0.0.apk` e a pasta `entrega-release-20261129` (so leitura de hash),
+`EsquemaBanco.java` (`VERSAO = 1` intacto), `docs/index.html`, `docs/assets/*.png`, a vitrine, o
+canal e a custodia de chaves. **Nenhum commit, push, etiqueta, merge ou deploy** executado aqui.
+Ponta medida as 08:07 de 30/11/2026: `HEAD == refs/remotes/origin/master == 6f7c335` com `0 / 0`, e o
+lote vive so no disco (4 modificados + a pasta nova `android/src/androidTest`).
+**Fato lido nesta passada, e nao e desta onda:** a etiqueta `v1.0.0` (anotada, 29/11 19:58) aponta para
+`28712ec`, e o `EcoBanco.java` desse commit tem o pragma na porta errada -- linha 67,
+`db.execSQL(PRAGMA_BUSY_TIMEOUT);`. O defeito esta portanto na **fonte etiquetada**, nao num passo
+posterior de empacotamento; mover etiqueta, trocar artefato ou reescrever catalogo e ato do dono com o
+Release Builder.
+
+### 13.28 A publicacao da 1.0.1: etiqueta, release e o que ela nao move (30/11/2026)
+
+**Foi pedido explicito do dono nesta rodada.** Nenhuma medicao anterior foi reescrita: as linhas que
+diziam "sem etiqueta, sem release, sem `.apk`" eram verdade na hora em que foram medidas e agora tem a
+data em que venceram. O que segue e o estado medido depois do ato.
+
+- **Commit do lote.** `6c4f190` traz a correcao (`EcoBanco.java` com o pragma na porta de leitura, a
+  blindagem de `executar()`), a cartilha de instrumentacao
+  `android/src/androidTest/java/br/com/caracore/eco/aparelho/EcoBancoAberturaTest.java`, a certidao
+  `dist/CERT-FINGERPRINT-1.0.1.txt` sanitizada e os textos. `775af8d` traz o bump `versionCode 2` /
+  `versionName '1.0.1'` e as tres dependencias `androidTestImplementation` em `android/build.gradle`.
+  Medido agora: `HEAD == refs/remotes/origin/master == 775af8d`, `0 / 0`.
+- **Etiqueta.** `v1.0.1` anotada (objeto `c789316`), que se desambigua para `775af8d`. No remoto,
+  `git ls-remote origin refs/tags/v1.0.1` devolve o mesmo par. A anotacao carrega as duas somas (pacote
+  e certificado), o commit de origem, o hash do build sem assinatura e o placar do portao.
+- **Release.** publica (`isDraft false`, `isPrerelease false`), `target = master`,
+  `published_at = 2026-11-30T15:06:08Z`, com o selo **Latest** trocado de lado -- a 1.0.0 deixa de ser a
+  mais nova. Tres ativos: `caracore-eco-1.0.1.apk`, `SHA256SUMS.txt`, `CERT-FINGERPRINT-1.0.1.txt`. O
+  `.apk` baixado da release e identico byte a byte ao `dist/caracore-eco-1.0.1.apk` (`cmp`, 226.192 B).
+- **Numeros do pacote.** SHA-256 `9aded61768708183dc1b8c087036e0a7370617fccebd00da8b183248e930ddfa`;
+  assinatura so no esquema **v2** (v1 `false`, v2 `true`, v3/v4 `false`), 1 signatario; impressao do
+  certificado `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- **a mesma** da 1.0.0,
+  e por isso ele instala por cima sem desinstalar (`adb install -r` = `Success` no AVD).
+- **Reprodutibilidade.** O build sem assinatura reproduz
+  `7fdbd3583ca85e48ada1f667303addb033c9bb990a12bfdeb89d386db47af5b3` em duas corridas, uma delas com
+  `--rerun-tasks`; as 15 entradas do zip tem nomes e somas iguais, e a diferenca para o assinado e de
+  exatamente 4.096 B -- o bloco que o esquema v2 acrescenta depois do diretorio central. O pacote **nao**
+  carrega o SHA do commit (`META-INF/version-control-info.textproto` = `NO_SUPPORTED_VCS_FOUND`), entao a
+  amarracao artefato <-> fonte e externa: etiqueta + corpo da release.
+- **O que a publicacao nao moveu.** O endereco da loja (`download.caracore.com.br/eco/…`) e o gateway
+  seguem descendo a 1.0.0, a vitrine continua anunciando a 1.0.0, `…/releases/eco/latest.json` responde
+  404 `no_release` e `ChaveDoCanal.CHAVE_PUBLICA_BASE64` segue vazia (`atualizacao/ChaveDoCanal.java:37`).
+  Mover ponteiro de download, reescrever vitrine e reimplantar o gateway sao pedidos proprios do dono --
+  e frente do Site Builder e do Release Builder, nao desta.
+- **Continua sem prova:** aparelho fisico (tudo foi medido em AVD), o canal assinado de ponta a ponta e
+  qualquer API 24/25 do `minSdk`. O `minSdk 24` e afirmacao de configuracao, nao de execucao.
+
 ## 15. Proximos passos antes de expandir o codigo do app
 
 Nada aqui autoriza etiqueta ou release. **O primeiro commit e o primeiro push foram pedido
@@ -2734,6 +2936,11 @@ publicacao abaixo continuam atos do dono.
    (`EsquemaBanco`, `Executor`, `ProjetorBanco`, `RecomposerBanco`) e nenhuma `SQLiteOpenHelper` —
    o helper do celular mora em `aparelho/EcoBanco.java` e so e exercitado num telefone de verdade.
    Verde de bancada nao e verde de aparelho.
+   **Re-escrito em 30/11/2026 (secao 13.27):** a frase acima ganhou a outra metade. O `EcoBanco` do
+   celular ja e exercitado num aparelho emulado, com cartilha propria em `src/androidTest` (nove
+   casos, 0 falhas, 1 pulo no AVD API 33), e o `onConfigure` deste item precisou ser reescrito: o
+   `PRAGMA busy_timeout` ia por `execSQL` e derrubava a abertura do pacote 1.0.0 publicado. O que
+   falta continua sendo o aparelho fisico, e verde de bancada continua nao sendo verde de aparelho.
 2. **Traducao de cores como funcao pura ANTES de qualquer desenho**: `CorEco` + `CorEcoTest`
    cobrindo V-18/V-19. *Prova:* JUnit local na esteira do `ReplayBancada`.
 3. **Tokens visuais** `res/values/eco_semantica.xml` e silhuetas vetor (Gaspar/Eco), com o
@@ -2939,6 +3146,10 @@ Da rodada de site e loja (28/11/2026):
   **Essa linha e o estado daquele momento, e foi vencida no mesmo dia:** o `git init` aconteceu,
   o `origin` aponta para o repo publico e houve envios autorizados pelo dono — a prova esta na
   V-47. Etiquetar e publicar continua sem prova: nao ha tag, nao ha release, nao ha `.apk`.
+  **Essa ultima frase venceu-se em 30/11/2026:** ha duas etiquetas (`v1.0.0`, `v1.0.1`), duas releases
+  publicas e dois `.apk` assinados em `dist/`. O que continua sem prova nao e a existencia do artefato,
+  e o canal: o gateway ainda responde 404 e a chave publica do manifesto segue vazia. Medicao na
+  secao 13.28.
 
 Da rodada da vitrine CSO (28/11/2026):
 
@@ -3043,6 +3254,11 @@ Da primeira importacao e dos dois primeiros pushes (28/11/2026):
   > **nao ha etiqueta, nao ha release, nao ha `.apk`** — e por isso a frase central ("abrir o codigo
   > nao publica aplicativo") segue verdadeira: o que o Pages serve hoje e a pagina de leitura, sem
   > pacote. O registro acima fica como foi medido de manha, com a data dele.
+  > **Essa "Continua de pe" caiu em 29--30/11/2026** (secoes 13.26 e 13.28): ha duas etiquetas
+  > (`v1.0.0`, `v1.0.1`), duas releases publicas e dois `.apk` assinados. A frase central, no entanto,
+  > nao se desfaz com isso: o que o Pages serve ainda e so a pagina de leitura, porque o binario e
+  > gitignored e mora na Central (`download.caracore.com.br/eco/`) e nos ativos da release. Abrir o
+  > codigo continua sem publicar aplicativo -- o pacote passa por outro caminho, com pedido proprio.
 - **Fim de linha: medido e nao consertado de passagem.** Os `.bat` do disco sao CRLF e o blob saiu LF
   (`core.autocrlf=true`, sem `.gitattributes`). Corrigir seria acrescentar um arquivo que nao estava no
   recorte aprovado, entao virou V-48 com o numero de bytes medidos e a comparacao com `caracore-site`
