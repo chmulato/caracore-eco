@@ -1,9 +1,16 @@
 package br.com.caracore.eco.aparelho;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.View;
@@ -13,11 +20,15 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import java.io.IOException;
+import br.com.caracore.eco.dominio.FormatadorTempo;
 import br.com.caracore.eco.dominio.PainelDeGestao;
+import br.com.caracore.eco.dominio.RelatorioCobertura;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
 import java.util.ArrayList;
@@ -56,8 +67,8 @@ import java.util.List;
  *   uma zona -- chute de tela e como se inventa uma mesa no salao errado;
  * - a unidade cadastrada e sempre MESA (o seletor mesa/comanda/cartao e da
  *   onda 5), e a faixa de aviso de novidade continua fora: ela depende do canal
- *   e das decisoes D-1/D-2 do dono (chave e endereco), e o manifesto desta onda
- *   nao pede a permissao INTERNET.
+ *   e das decisoes D-1/D-2 do dono (chave e endereco); INTERNET tambem pode
+ *   ser usada por uma fonte autorizada do roteador, sem habilitar o canal.
  *
  * Cada bloco recebe uma marca em {@code setTag}, e a cartilha de aparelho
  * {@code TelaOperacaoLocalInstrumentadoTest} procura os blocos por essa marca.
@@ -96,6 +107,28 @@ public final class TelaOperacaoLocal extends Activity {
     private static final String ROTULO_ATUALIZAR = "Atualizar (reler o arquivo)";
     private static final String ROTULO_SAIDA_LINHA = "Saida";
     private static final String ROTULO_USAR_AVULSA = "Usar a etiqueta avulsa";
+    private static final String ROTULO_DORMIR = "Dormir operacao";
+    private static final String ROTULO_ACORDAR = "Acordar operacao";
+    private static final String ESTADO_ACORDADO = "Operacao acordada";
+    private static final String ESTADO_DORMINDO =
+            "Operacao dormindo: presenca e tempo de visita continuam; alertas por tempo pausados";
+    private static final String DESCRICAO_ACORDAR = "Acordar a operacao e retomar os relogios";
+    private static final String DESCRICAO_DORMIR = "Colocar a operacao em modo dormir";
+    private static final String TITULO_RELATORIO = "Relatorio da cobertura";
+    private static final String ROTULO_PASSAGENS = "Passagens detectadas";
+    private static final String ROTULO_MEDIA_RELATORIO = "Permanencia media";
+    private static final String FONTE_BLUETOOTH = "Bluetooth";
+    private static final String FONTE_WIFI = "Wi-Fi (roteador)";
+    private static final String SEM_DADOS_BLUETOOTH = "Nenhum sinal observado neste periodo";
+    private static final String RESUMO_WIFI_INDISPONIVEL = "Clientes Wi-Fi da loja: sem API do roteador";
+    private static final String SEM_AMOSTRAS_WIFI = "Sem amostras agregadas do roteador";
+    private static final String SEM_MEDIA_WIFI = "nao disponivel para contagem agregada";
+    private static final String WIFI_SEM_HISTORICO =
+            "Estado do Wi-Fi deste aparelho nao conta clientes da loja nem permanencia individual";
+    private static final String SEM_MEDIA_RELATORIO = "sem permanencia media disponivel";
+    private static final String AVISO_BLUETOOTH =
+            "BLE + descoberta classica: so sinais anunciados/descobriveis; silencio >90 s inicia nova passagem. "
+                    + "Enderecos aleatorios podem duplicar; permanencia estimada e consumo maior de bateria.";
     private static final String GAVETA_FECHADA = "Detalhes tecnicos (aperte para abrir)";
     private static final String GAVETA_ABERTA = "Detalhes tecnicos (aperte para fechar)";
     private static final String ZONA_TODAS = "Todas as zonas";
@@ -109,10 +142,21 @@ public final class TelaOperacaoLocal extends Activity {
     private EditText campoEtiqueta;
     private EditText campoApelido;
     private Spinner seletorZona;
+    private Spinner seletorPeriodoRelatorio;
+    private Spinner seletorFonteRelatorio;
+    private TextView resumoRelatorio;
+    private TextView estadoRelatorio;
+    private TextView tituloPermanenciaRelatorio;
+    private LinearLayout graficoPassagens;
+    private LinearLayout graficoPermanencia;
+    private Button botaoAtivarBluetooth;
     private TextView valorPresentes;
     private TextView valorAlertas;
     private TextView valorAtendidas;
     private TextView valorMedio;
+    private TextView estadoOperacao;
+    private Button botaoSono;
+    private Button botaoUsarAvulsa;
     private LinearLayout listaPresentes;
     private LinearLayout listaHistorico;
     private LinearLayout listaZonas;
@@ -122,8 +166,19 @@ public final class TelaOperacaoLocal extends Activity {
     private Button botaoGaveta;
     private TextView corpoGaveta;
     private final List<String> codigosDeZona = new ArrayList<String>();
+    private final List<View> controlesBloqueadosDuranteSono = new ArrayList<View>();
     private boolean gavetaAberta;
+    private boolean configurandoSeletores;
     private String ultimaAcao = "(nenhuma tecla apertada)";
+    private static final int PEDIDO_PERMISSOES_BLUETOOTH = 7302;
+    private final Handler atualizadorTela = new Handler(Looper.getMainLooper());
+    private final Runnable atualizarRelatorio = new Runnable() {
+        @Override
+        public void run() {
+            redesenhar();
+            atualizadorTela.postDelayed(this, ServicoLeituraBluetooth.INTERVALO_AMOSTRA_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle estadoSalvo) {
@@ -131,6 +186,7 @@ public final class TelaOperacaoLocal extends Activity {
         operacao = ((EcoAplicacao) getApplication()).operacao();
         setContentView(montarTela());
         montarSeletorDeZonas();
+        montarSeletoresRelatorio();
         redesenhar();
     }
 
@@ -144,7 +200,140 @@ public final class TelaOperacaoLocal extends Activity {
     protected void onResume() {
         super.onResume();
         startService(new Intent(this, ServicoTurnoLocal.class));
+        if (operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH
+                && temPermissoesBluetooth()) {
+            iniciarServicoBluetooth();
+        }
+        atualizadorTela.removeCallbacks(atualizarRelatorio);
+        atualizadorTela.postDelayed(atualizarRelatorio, ServicoLeituraBluetooth.INTERVALO_AMOSTRA_MS);
         redesenhar();
+    }
+
+    @Override
+    protected void onPause() {
+        atualizadorTela.removeCallbacks(atualizarRelatorio);
+        super.onPause();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int codigo, String[] permissoes, int[] resultados) {
+        super.onRequestPermissionsResult(codigo, permissoes, resultados);
+        if (codigo != PEDIDO_PERMISSOES_BLUETOOTH) {
+            return;
+        }
+        if (temPermissoesBluetooth()) {
+            if (Build.VERSION.SDK_INT >= 30 && !temPermissaoLocalizacaoEmSegundoPlano()) {
+                iniciarServicoBluetooth();
+                explicarLocalizacaoEmSegundoPlano();
+            } else {
+                iniciarServicoBluetooth();
+            }
+        } else {
+            operacao.informarEstadoBluetooth(
+                    "Bluetooth pausado: conceda dispositivos proximos e localizacao para medir a cobertura");
+        }
+        redesenhar();
+    }
+
+    private void ativarBluetooth() {
+        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH) {
+            operacao.selecionarFonteCobertura(
+                    RelatorioCobertura.Fonte.BLUETOOTH, System.currentTimeMillis());
+            seletorFonteRelatorio.setSelection(0);
+        }
+        if (operacao.bluetoothAtivo()) {
+            stopService(new Intent(this, ServicoLeituraBluetooth.class));
+            operacao.marcarBluetoothAtivo(false);
+            operacao.informarEstadoBluetooth("Leitura Bluetooth pausada pelo operador");
+            redesenhar();
+            return;
+        }
+        if (!temPermissoesBluetooth()) {
+            requestPermissions(permissoesBluetooth(), PEDIDO_PERMISSOES_BLUETOOTH);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 30 && !temPermissaoLocalizacaoEmSegundoPlano()) {
+            iniciarServicoBluetooth();
+            explicarLocalizacaoEmSegundoPlano();
+            return;
+        }
+        iniciarServicoBluetooth();
+        redesenhar();
+    }
+
+    private String[] permissoesBluetooth() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            return new String[] {
+                    android.Manifest.permission.BLUETOOTH_SCAN,
+                    android.Manifest.permission.BLUETOOTH_CONNECT,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+            };
+        }
+        if (Build.VERSION.SDK_INT == 29) {
+            return new String[] {
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            };
+        }
+        return new String[] {
+                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.Manifest.permission.ACCESS_FINE_LOCATION
+        };
+    }
+
+    private boolean temPermissoesBluetooth() {
+        String[] permissoes = permissoesBluetooth();
+        for (String permissao : permissoes) {
+            if (android.Manifest.permission.ACCESS_BACKGROUND_LOCATION.equals(permissao)) {
+                continue;
+            }
+            if (checkSelfPermission(permissao) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void iniciarServicoBluetooth() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(new Intent(this, ServicoLeituraBluetooth.class));
+        } else {
+            startService(new Intent(this, ServicoLeituraBluetooth.class));
+        }
+    }
+
+    private boolean temPermissaoLocalizacaoEmSegundoPlano() {
+        return Build.VERSION.SDK_INT < 29 || checkSelfPermission(
+                android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void explicarLocalizacaoEmSegundoPlano() {
+        operacao.informarEstadoBluetooth(
+                "Varredura ativa; Android pode limitar leituras em segundo plano sem localizacao permanente");
+        new AlertDialog.Builder(this)
+                .setTitle("Leitura durante o dia")
+                .setMessage("Para manter a observacao Bluetooth quando a tela nao estiver aberta, permita "
+                        + "localizacao em segundo plano nas configuracoes. Sem isso, o Android pode limitar "
+                        + "as leituras; o app continua utilizavel.")
+                .setPositiveButton("Abrir configuracoes", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Intent configuracoes = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(configuracoes);
+                    }
+                })
+                .setNegativeButton("Continuar", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        iniciarServicoBluetooth();
+                        redesenhar();
+                    }
+                })
+                .show();
     }
 
     // ------------------------------------------------------------------ montagem
@@ -156,6 +345,22 @@ public final class TelaOperacaoLocal extends Activity {
         coluna.setPadding(margem, margem, margem, margem);
 
         coluna.addView(marcador(FLUXO, "eco:fluxo", true, TEXTO_CAPTION));
+
+        estadoOperacao = marcador(ESTADO_ACORDADO, "eco:estado:operacao", true, TEXTO_CORPO);
+        estadoOperacao.setPadding(0, dp(8), 0, dp(4));
+        estadoOperacao.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        coluna.addView(estadoOperacao);
+        botaoSono = new Button(this);
+        botaoSono.setTag("eco:botao:sono");
+        botaoSono.setMinHeight(dp(48));
+        botaoSono.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXTO_CORPO);
+        botaoSono.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View origem) {
+                alternarSono();
+            }
+        });
+        coluna.addView(botaoSono);
 
         seletorZona = new Spinner(this);
         seletorZona.setTag("eco:seletor:zona");
@@ -171,6 +376,48 @@ public final class TelaOperacaoLocal extends Activity {
             }
         });
         coluna.addView(seletorZona);
+
+        coluna.addView(marcador(TITULO_RELATORIO, "eco:relatorio:titulo", true, TEXTO_CORPO));
+        LinearLayout seletoresRelatorio = new LinearLayout(this);
+        seletoresRelatorio.setOrientation(LinearLayout.HORIZONTAL);
+        seletorPeriodoRelatorio = new Spinner(this);
+        seletorPeriodoRelatorio.setTag("eco:relatorio:periodo");
+        seletorFonteRelatorio = new Spinner(this);
+        seletorFonteRelatorio.setTag("eco:relatorio:fonte");
+        seletoresRelatorio.addView(seletorPeriodoRelatorio,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        seletoresRelatorio.addView(seletorFonteRelatorio,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        coluna.addView(seletoresRelatorio);
+
+        botaoAtivarBluetooth = new Button(this);
+        botaoAtivarBluetooth.setTag("eco:relatorio:ativar-bluetooth");
+        botaoAtivarBluetooth.setText("Ativar leitura Bluetooth");
+        botaoAtivarBluetooth.setMinHeight(dp(48));
+        botaoAtivarBluetooth.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View origem) {
+                ativarBluetooth();
+            }
+        });
+        coluna.addView(botaoAtivarBluetooth);
+
+        resumoRelatorio = marcador("", "eco:relatorio:resumo", true, TEXTO_CORPO);
+        estadoRelatorio = marcador("", "eco:relatorio:estado", false, TEXTO_CAPTION);
+        graficoPassagens = new LinearLayout(this);
+        graficoPassagens.setOrientation(LinearLayout.VERTICAL);
+        graficoPassagens.setTag("eco:relatorio:grafico:passagens");
+        graficoPermanencia = new LinearLayout(this);
+        graficoPermanencia.setOrientation(LinearLayout.VERTICAL);
+        graficoPermanencia.setTag("eco:relatorio:grafico:permanencia");
+        coluna.addView(resumoRelatorio);
+        coluna.addView(estadoRelatorio);
+        coluna.addView(marcador(ROTULO_PASSAGENS, "eco:relatorio:titulo:passagens", true, TEXTO_CAPTION));
+        coluna.addView(graficoPassagens);
+        tituloPermanenciaRelatorio = marcador(ROTULO_MEDIA_RELATORIO,
+                "eco:relatorio:titulo:permanencia", true, TEXTO_CAPTION);
+        coluna.addView(tituloPermanenciaRelatorio);
+        coluna.addView(graficoPermanencia);
 
         valorPresentes = new TextView(this);
         valorAlertas = new TextView(this);
@@ -208,10 +455,10 @@ public final class TelaOperacaoLocal extends Activity {
         textoSobra = new TextView(this);
         textoSobra.setTag("eco:aviso:texto");
         textoSobra.setTextSize(TEXTO_CORPO);
-        Button usarAvulsa = new Button(this);
-        usarAvulsa.setTag("eco:aviso:avulsa");
-        usarAvulsa.setText(ROTULO_USAR_AVULSA);
-        usarAvulsa.setOnClickListener(new View.OnClickListener() {
+        botaoUsarAvulsa = new Button(this);
+        botaoUsarAvulsa.setTag("eco:aviso:avulsa");
+        botaoUsarAvulsa.setText(ROTULO_USAR_AVULSA);
+        botaoUsarAvulsa.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View origem) {
                 usarEtiquetaAvulsa();
@@ -221,7 +468,8 @@ public final class TelaOperacaoLocal extends Activity {
         faixaSobra.setOrientation(LinearLayout.VERTICAL);
         faixaSobra.setTag("eco:aviso:sobra");
         faixaSobra.addView(textoSobra);
-        faixaSobra.addView(usarAvulsa);
+        faixaSobra.addView(botaoUsarAvulsa);
+        controlesBloqueadosDuranteSono.add(botaoUsarAvulsa);
         coluna.addView(faixaSobra);
 
         campoEtiqueta = new EditText(this);
@@ -356,6 +604,7 @@ public final class TelaOperacaoLocal extends Activity {
         botao.setText(rotulo);
         botao.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         botao.setOnClickListener(acao);
+        controlesBloqueadosDuranteSono.add(botao);
         return botao;
     }
 
@@ -383,6 +632,22 @@ public final class TelaOperacaoLocal extends Activity {
         long agora = System.currentTimeMillis();
         PainelDeGestao painel = operacao.painelDeGestao(zonaSelecionada(), agora);
 
+        redesenharRelatorio(agora);
+
+        boolean dormindo = painel.estaDormindo();
+        estadoOperacao.setText(dormindo
+                ? ESTADO_DORMINDO
+                : ESTADO_ACORDADO);
+        botaoSono.setText(dormindo ? ROTULO_ACORDAR : ROTULO_DORMIR);
+        botaoSono.setContentDescription(dormindo
+                ? DESCRICAO_ACORDAR
+                : DESCRICAO_DORMIR);
+        campoEtiqueta.setEnabled(!dormindo);
+        campoApelido.setEnabled(!dormindo);
+        for (View controle : controlesBloqueadosDuranteSono) {
+            controle.setEnabled(!dormindo);
+        }
+
         valorPresentes.setText(String.valueOf(painel.presentesAgora()));
         valorAlertas.setText(String.valueOf(painel.alertasAtivos()));
         valorAtendidas.setText(String.valueOf(painel.pessoasAtendidas()));
@@ -407,6 +672,220 @@ public final class TelaOperacaoLocal extends Activity {
         if (gavetaAberta) {
             corpoGaveta.setText(operacao.painel(agora));
         }
+    }
+
+    private void montarSeletoresRelatorio() {
+        configurandoSeletores = true;
+        ArrayAdapter<String> periodos = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, new String[] { "Dia", "Semana", "Mes" });
+        periodos.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        seletorPeriodoRelatorio.setAdapter(periodos);
+        ArrayAdapter<String> fontes = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, new String[] { FONTE_BLUETOOTH, FONTE_WIFI });
+        fontes.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        seletorFonteRelatorio.setAdapter(fontes);
+        seletorFonteRelatorio.setSelection(
+                operacao.fonteCobertura() == RelatorioCobertura.Fonte.WIFI ? 1 : 0);
+        configurandoSeletores = false;
+        seletorPeriodoRelatorio.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> pai, View vista, int posicao, long id) {
+                TelaOperacaoLocal.this.redesenhar();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> pai) {
+                TelaOperacaoLocal.this.redesenhar();
+            }
+        });
+        seletorFonteRelatorio.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> pai, View vista, int posicao, long id) {
+                if (configurandoSeletores) {
+                    return;
+                }
+                RelatorioCobertura.Fonte fonte = posicao == 1
+                        ? RelatorioCobertura.Fonte.WIFI : RelatorioCobertura.Fonte.BLUETOOTH;
+                if (fonte == operacao.fonteCobertura()) {
+                    redesenhar();
+                    return;
+                }
+                operacao.selecionarFonteCobertura(fonte, System.currentTimeMillis());
+                if (fonte == RelatorioCobertura.Fonte.BLUETOOTH) {
+                    ativarBluetooth();
+                } else {
+                    stopService(new Intent(TelaOperacaoLocal.this, ServicoLeituraBluetooth.class));
+                    operacao.informarEstadoBluetooth("Bluetooth desligado pelo modo Wi-Fi selecionado");
+                }
+                redesenhar();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> pai) {
+                redesenhar();
+            }
+        });
+    }
+
+    private void redesenharRelatorio(long referencia) {
+        RelatorioCobertura.Periodo periodo = periodoRelatorio();
+        if (seletorFonteRelatorio.getSelectedItemPosition() == 1) {
+            tituloPermanenciaRelatorio.setText("Permanencia individual");
+            botaoAtivarBluetooth.setVisibility(View.GONE);
+            EstadoWifiLocal estado = operacao.estadoWifiLocal();
+            String estadoRadio = !estado.radioLigado ? "radio desligado"
+                    : estado.conectado ? "aparelho conectado" : "radio ligado, sem conexao";
+            try {
+                RelatorioCobertura.Resultado resultado = operacao.relatorioWifi(periodo, referencia);
+                if (resultado.amostrasWifi > 0) {
+                    String mediaWifi = resultado.temPermanenciaMediaEstimada()
+                            ? FormatadorTempo.deMs(resultado.permanenciaMediaEstimadaMs)
+                            : "indisponivel sem entradas agregadas";
+                    resumoRelatorio.setText("Pico de clientes: " + resultado.picoEstacoesWifi
+                            + " | novas conexoes: " + resultado.totalPassagens
+                            + " | permanencia estimada: " + mediaWifi);
+                    estadoRelatorio.setText("Wi-Fi do aparelho: " + estadoRadio
+                            + " | fonte agregada do roteador ativa; radios nao sao alterados pelo app");
+                    desenharGraficoWifi(resultado);
+                    if (resultado.temPermanenciaMediaEstimada()) {
+                        tituloPermanenciaRelatorio.setText("Permanencia estimada (roteador)");
+                        desenharGraficoPermanencia(resultado);
+                    }
+                } else {
+                    resumoRelatorio.setText(RESUMO_WIFI_INDISPONIVEL);
+                    estadoRelatorio.setText("Wi-Fi do aparelho: " + estadoRadio + " | "
+                            + WIFI_SEM_HISTORICO + "; radios nao sao alterados pelo app");
+                    graficoPassagens.removeAllViews();
+                    graficoPassagens.addView(marcador(SEM_AMOSTRAS_WIFI,
+                            "eco:relatorio:sem-wifi", false, TEXTO_CAPTION));
+                }
+            } catch (IOException e) {
+                resumoRelatorio.setText("Falha na consulta ao roteador: " + e.getMessage());
+                estadoRelatorio.setText("A operacao local continua; revise a integracao Wi-Fi.");
+                graficoPassagens.removeAllViews();
+                graficoPassagens.addView(marcador("Consulta indisponivel",
+                        "eco:relatorio:sem-wifi", false, TEXTO_CAPTION));
+            }
+            graficoPermanencia.removeAllViews();
+            graficoPermanencia.addView(marcador(SEM_MEDIA_WIFI,
+                    "eco:relatorio:sem-media", false, TEXTO_CAPTION));
+            return;
+        }
+
+        tituloPermanenciaRelatorio.setText("Permanencia media Bluetooth");
+        botaoAtivarBluetooth.setVisibility(View.VISIBLE);
+        botaoAtivarBluetooth.setText(operacao.bluetoothAtivo()
+                ? "Pausar leitura Bluetooth" : "Ativar leitura Bluetooth");
+        botaoAtivarBluetooth.setContentDescription(operacao.bluetoothAtivo()
+                ? "Pausar observacao Bluetooth" : "Solicitar permissao e iniciar observacao Bluetooth");
+        RelatorioCobertura.Resultado resultado = operacao.relatorioBluetooth(
+                periodo, zonaSelecionada(), referencia);
+        String media = resultado.temPermanenciaMediaEstimada()
+                ? FormatadorTempo.deMs(resultado.permanenciaMediaEstimadaMs)
+                : resultado.temTempoMedio() ? FormatadorTempo.deMs(resultado.tempoMedioMs)
+                        : SEM_MEDIA_RELATORIO;
+        String medida = resultado.temPermanenciaMediaEstimada()
+                ? "Permanencia estimada" : ROTULO_MEDIA_RELATORIO;
+        String resumo = "Dispositivos observados/passagens: " + resultado.totalPassagens
+                + " | " + medida + ": " + media;
+        if (!resultado.temPermanenciaMediaEstimada()) {
+            resumo += " | saidas inferidas fora da media: " + resultado.saidasInferidas;
+        }
+        resumoRelatorio.setText(resumo);
+        String estadoBluetooth = operacao.estadoBluetooth();
+        if (!operacao.bluetoothAtivo() && "Bluetooth ainda nao iniciado".equals(estadoBluetooth)) {
+            estadoBluetooth = "Toque em Ativar leitura para iniciar";
+        }
+        estadoRelatorio.setText(estadoBluetooth + " | " + AVISO_BLUETOOTH
+                + " Radios do aparelho nao sao alterados pelo app.");
+        desenharGraficoPassagens(resultado);
+        desenharGraficoPermanencia(resultado);
+    }
+
+    private void desenharGraficoWifi(RelatorioCobertura.Resultado resultado) {
+        graficoPassagens.removeAllViews();
+        int maximo = Math.max(1, resultado.picoEstacoesWifi);
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            LinearLayout linha = new LinearLayout(this);
+            linha.setOrientation(LinearLayout.HORIZONTAL);
+            linha.setTag("eco:relatorio:linha:passagens");
+            TextView rotulo = marcador(ponto.rotulo, null, false, TEXTO_CAPTION);
+            linha.addView(rotulo, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+            ProgressBar barra = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            barra.setMax(maximo);
+            barra.setProgress(ponto.picoEstacoesWifi);
+            barra.setContentDescription(ponto.rotulo + ": " + ponto.picoEstacoesWifi
+                    + " clientes conectados");
+            linha.addView(barra, new LinearLayout.LayoutParams(0, dp(24), 1f));
+            linha.addView(marcador(String.valueOf(ponto.picoEstacoesWifi), null, false, TEXTO_CAPTION),
+                    new LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT));
+            graficoPassagens.addView(linha);
+        }
+    }
+
+    private void desenharGraficoPassagens(RelatorioCobertura.Resultado resultado) {
+        graficoPassagens.removeAllViews();
+        int maximo = 1;
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            maximo = Math.max(maximo, ponto.passagens);
+        }
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            LinearLayout linha = new LinearLayout(this);
+            linha.setOrientation(LinearLayout.HORIZONTAL);
+            linha.setTag("eco:relatorio:linha:passagens");
+            TextView rotulo = marcador(ponto.rotulo, null, false, TEXTO_CAPTION);
+            linha.addView(rotulo, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+            ProgressBar barra = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            barra.setMax(maximo);
+            barra.setProgress(ponto.passagens);
+            barra.setContentDescription(ponto.rotulo + ": " + ponto.passagens + " passagens");
+            linha.addView(barra, new LinearLayout.LayoutParams(0, dp(24), 1f));
+            TextView valor = marcador(String.valueOf(ponto.passagens), null, false, TEXTO_CAPTION);
+            linha.addView(valor, new LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT));
+            graficoPassagens.addView(linha);
+        }
+    }
+
+    private void desenharGraficoPermanencia(RelatorioCobertura.Resultado resultado) {
+        graficoPermanencia.removeAllViews();
+        long maximo = 1L;
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            long valor = ponto.temPermanenciaMediaEstimada()
+                    ? ponto.permanenciaMediaEstimadaMs : ponto.tempoMedioMs;
+            maximo = Math.max(maximo, valor);
+        }
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            LinearLayout linha = new LinearLayout(this);
+            linha.setOrientation(LinearLayout.HORIZONTAL);
+            linha.setTag("eco:relatorio:linha:permanencia");
+            TextView rotulo = marcador(ponto.rotulo, null, false, TEXTO_CAPTION);
+            linha.addView(rotulo, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+            ProgressBar barra = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            barra.setMax(100);
+            long duracaoMedida = ponto.temPermanenciaMediaEstimada()
+                    ? ponto.permanenciaMediaEstimadaMs : ponto.tempoMedioMs;
+            boolean temValor = ponto.temPermanenciaMediaEstimada() || ponto.temTempoMedio();
+            barra.setProgress(temValor ? (int) Math.min(100L, duracaoMedida * 100L / maximo) : 0);
+            String texto = temValor ? FormatadorTempo.deMs(duracaoMedida) : "-";
+            String tipo = ponto.temPermanenciaMediaEstimada() ? " de permanencia estimada"
+                    : " de permanencia media confirmada";
+            barra.setContentDescription(ponto.rotulo + ": " + texto + tipo);
+            linha.addView(barra, new LinearLayout.LayoutParams(0, dp(24), 1f));
+            TextView valor = marcador(texto, null, false, TEXTO_CAPTION);
+            linha.addView(valor, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+            graficoPermanencia.addView(linha);
+        }
+    }
+
+    private RelatorioCobertura.Periodo periodoRelatorio() {
+        int posicao = seletorPeriodoRelatorio.getSelectedItemPosition();
+        if (posicao == 1) {
+            return RelatorioCobertura.Periodo.SEMANA;
+        }
+        if (posicao == 2) {
+            return RelatorioCobertura.Periodo.MES;
+        }
+        return RelatorioCobertura.Periodo.DIA;
     }
 
     private void preencher(LinearLayout lista, List<PainelDeGestao.Pessoa> pessoas, boolean comSaida,
@@ -440,6 +919,7 @@ public final class TelaOperacaoLocal extends Activity {
             Button saida = new Button(this);
             saida.setTag("eco:botao:saida-linha");
             saida.setText(ROTULO_SAIDA_LINHA);
+            saida.setEnabled(!operacao.estaDormindo());
             final String etiqueta = pessoa.codigoTag;
             saida.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -469,6 +949,11 @@ public final class TelaOperacaoLocal extends Activity {
         if (gavetaAberta) {
             corpoGaveta.setText(operacao.painel(System.currentTimeMillis()));
         }
+    }
+
+    private void alternarSono() {
+        long agora = System.currentTimeMillis();
+        agir(operacao.estaDormindo() ? operacao.acordar(agora) : operacao.dormir(agora));
     }
 
     // ------------------------------------------------------------------ miudo

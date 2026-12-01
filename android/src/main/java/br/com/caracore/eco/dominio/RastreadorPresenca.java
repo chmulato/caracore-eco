@@ -148,6 +148,27 @@ public final class RastreadorPresenca {
         return saidas;
     }
 
+    /**
+     * Congela as janelas temporais da presenca pelo periodo operacional parado.
+     * A evidenca ja coletada conserva a idade que tinha ao entrar em sono.
+     */
+    public void deslocarRelogioPausado(long pausaMs) {
+        if (pausaMs <= 0L) {
+            return;
+        }
+        for (int i = 0; i < janela.size(); i++) {
+            Amostra amostra = janela.get(i);
+            janela.set(i, new Amostra(deslocar(amostra.instanteCaptura, pausaMs), amostra.classe, amostra.leitor));
+        }
+        ultimoForteEm = deslocar(ultimoForteEm, pausaMs);
+        ultimoObservadoEm = deslocar(ultimoObservadoEm, pausaMs);
+        inicioCorridaDentroEm = deslocar(inicioCorridaDentroEm, pausaMs);
+        inicioCorridaForaEm = deslocar(inicioCorridaForaEm, pausaMs);
+        if (cursorCaptura != Long.MIN_VALUE) {
+            cursorCaptura = deslocar(cursorCaptura, pausaMs);
+        }
+    }
+
     // ------------------------------------------------------------------ decisao manual
 
     /** O operador viu a pessoa chegar. Vale mais que qualquer radio. */
@@ -405,6 +426,13 @@ public final class RastreadorPresenca {
 
     private void limparaJanelaDeVoto() {
         janela.clear();
+    }
+
+    private static long deslocar(long instante, long pausaMs) {
+        if (instante == SEM_INSTANTE) {
+            return instante;
+        }
+        return instante > Long.MAX_VALUE - pausaMs ? Long.MAX_VALUE : instante + pausaMs;
     }
 
     // ------------------------------------------------------------------ confianca

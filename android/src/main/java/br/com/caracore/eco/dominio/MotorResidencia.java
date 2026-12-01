@@ -3,8 +3,10 @@ package br.com.caracore.eco.dominio;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Motor de tempo de residencia. Recebe leituras brutas, mantem uma maquina de
@@ -41,6 +43,7 @@ public final class MotorResidencia {
     private final CatalogoTags catalogo;
     private final PoliticaSessao politica;
     private final OuvidorDoMotor ouvidor;
+    private ModoOperacao modoOperacao = ModoOperacao.restaurar(null);
 
     private long proximoId = 1L;
     private long ultimaAmostragemEm = -1L;
@@ -55,6 +58,7 @@ public final class MotorResidencia {
         if (catalogo == null || politica == null || ouvidor == null) {
             throw new IllegalArgumentException("catalogo, politica e ouvidor sao obrigatorios");
         }
+
         this.catalogo = catalogo;
         this.politica = politica;
         this.ouvidor = ouvidor;
@@ -90,6 +94,7 @@ public final class MotorResidencia {
      * janela.
      */
     public void reconfigurarZona(ZonaConfig novaZona) {
+        exigeAcordado();
         zonas.put(novaZona.codigo(), novaZona);
         List<String> chaves = new ArrayList<String>(rastreadores.keySet());
         for (String chave : chaves) {
@@ -116,7 +121,9 @@ public final class MotorResidencia {
      * aberta mesmo antes de o radio reafirmar a presenca.
      */
     public void reAdotar(Sessao s, long agora) {
+        exigeAcordado();
         registrarIdVisto(s.idLocal());
+        modoOperacao.registrarSessao(s.idLocal());
         if (s.estaFechada()) {
             guardarParaEmenda(s.codigoTag(), s);
         } else {
@@ -152,6 +159,11 @@ public final class MotorResidencia {
     /** Alimenta o motor com uma leitura de radio. Leitura manual tem metodo proprio. */
     public List<Transicao> registrar(Leitura leitura) {
         contadorLeituras++;
+        if (modoOperacao.estaDormindo()) {
+            contadorRejeitadas++;
+            ouvidor.leituraRejeitada(leitura, "operacao em modo dormir");
+            return Collections.emptyList();
+        }
         ZonaConfig zona = zonas.get(leitura.codigoZona());
         if (zona == null) {
             contadorRejeitadas++;
@@ -167,7 +179,16 @@ public final class MotorResidencia {
 
         Sessao aberta = abertasPorTag.get(leitura.codigoTag());
         if (aberta != null) {
+            long avistamentoAnterior = aberta.ultimoAvistamentoEm();
             aberta.avistadoEm(leitura.instanteCaptura());
+            if (aberta.ultimoAvistamentoEm() != avistamentoAnterior) {
+                long pausasAntesDoSinal = modoOperacao.pausaAlertasDaSessao(aberta.idLocal(),
+                        leitura.instanteCaptura());
+                modoOperacao.sinalVisto(aberta.idLocal(), leitura.instanteCaptura());
+                if (pausasAntesDoSinal > 0L) {
+                    ouvidor.modoSonoAlterado(modoOperacao.serializar(), leitura.instanteCaptura());
+                }
+            }
         }
 
         RastreadorPresenca rastreador = rastreadorDe(leitura.codigoTag(), zona);
@@ -185,14 +206,16 @@ public final class MotorResidencia {
      */
     public List<Transicao> inspecionarTempo(long agora) {
         List<Transicao> todas = new ArrayList<Transicao>();
-        for (RastreadorPresenca r : new ArrayList<RastreadorPresenca>(rastreadores.values())) {
-            List<Transicao> emitidas = r.inspecionarTempo(agora);
-            for (Transicao t : emitidas) {
-                aplicar(t, r);
+        if (!modoOperacao.estaDormindo()) {
+            for (RastreadorPresenca r : new ArrayList<RastreadorPresenca>(rastreadores.values())) {
+                List<Transicao> emitidas = r.inspecionarTempo(agora);
+                for (Transicao t : emitidas) {
+                    aplicar(t, r);
+                }
+                todas.addAll(emitidas);
             }
-            todas.addAll(emitidas);
+            checarTetos(agora);
         }
-        checarTetos(agora);
         podarFechadasRecentes(agora);
         amostrarInventario(agora);
         ouvidor.cicloProcessado(agora, todas);
@@ -203,6 +226,7 @@ public final class MotorResidencia {
 
     /** O operador viu chegar. Vale mesmo com tag fora do catalogo. */
     public Transicao marcarEntradaManual(String codigoTag, String codigoZona, long agora) {
+        exigeAcordado();
         ZonaConfig zona = exigeZona(codigoZona);
         RastreadorPresenca r = rastreadorDe(codigoTag, zona);
         Transicao t = r.marcarEntradaManual(agora);
@@ -211,6 +235,7 @@ public final class MotorResidencia {
     }
 
     public Transicao marcarSaidaManual(String codigoTag, long agora) {
+        exigeAcordado();
         Sessao aberta = abertasPorTag.get(codigoTag);
         if (aberta == null) {
             return Transicao.nenhuma(codigoTag + "@manual", agora, "sessao desta tag ja estava fechada");
@@ -224,6 +249,7 @@ public final class MotorResidencia {
 
     /** Atalho da tela: fechar pela mesa, sem saber o codigo da tag. */
     public List<Transicao> marcarSaidaPorMesa(String codigoMesa, long agora) {
+        exigeAcordado();
         List<Transicao> feitas = new ArrayList<Transicao>();
         for (Sessao s : new ArrayList<Sessao>(abertasPorTag.values())) {
             if (codigoMesa.equals(s.codigoMesa())) {
@@ -239,19 +265,73 @@ public final class MotorResidencia {
      * de saida nem notificar o ouvidor como visita fechada.
      */
     public boolean anularSessao(String idLocal, String motivo) {
+        exigeAcordado();
         Sessao aberta = abertasPorTag.remove(idLocalToTag(idLocal));
         if (aberta != null) {
             aberta.invalidar(motivo);
             contadorDivergencias++;
+            limparPausaDaSessao(aberta.idLocal(), aberta.ultimoAvistamentoEm());
             return true;
         }
         for (Sessao s : historico) {
             if (s.idLocal().equals(idLocal)) {
                 s.invalidar(motivo);
+                limparPausaDaSessao(s.idLocal(), s.ultimoAvistamentoEm());
                 return true;
             }
         }
         return false;
+    }
+
+    /** Entra no sono global sem fechar nem alterar as visitas em curso. */
+    public boolean dormir(long agora) {
+        if (!modoOperacao.dormir(agora, abertasPorTag.values())) {
+            return false;
+        }
+        ouvidor.modoSonoAlterado(modoOperacao.serializar(), agora);
+        return true;
+    }
+
+    /** Acorda e retoma todos os relogios operacionais a partir do ponto pausado. */
+    public boolean acordar(long agora) {
+        if (!modoOperacao.estaDormindo()) {
+            return false;
+        }
+        long pausaMs = modoOperacao.duracaoSono(agora);
+        if (!modoOperacao.acordar(agora, abertasPorTag.values())) {
+            return false;
+        }
+        for (RastreadorPresenca rastreador : rastreadores.values()) {
+            rastreador.deslocarRelogioPausado(pausaMs);
+        }
+        ouvidor.modoSonoAlterado(modoOperacao.serializar(), agora);
+        return true;
+    }
+
+    /** Recompõe o modo global e seus relogios a partir da chave de configuracao existente. */
+    public void restaurarModoSono(String estadoSerializado) {
+        ModoOperacao restaurado = ModoOperacao.restaurar(estadoSerializado);
+        Set<String> idsValidos = new LinkedHashSet<String>();
+        for (Sessao sessao : abertasPorTag.values()) {
+            idsValidos.add(sessao.idLocal());
+        }
+        for (Sessao sessao : fechadasRecentesPorTag.values()) {
+            idsValidos.add(sessao.idLocal());
+        }
+        restaurado.reterSessoes(idsValidos);
+        modoOperacao = restaurado;
+    }
+
+    public boolean estaDormindo() {
+        return modoOperacao.estaDormindo();
+    }
+
+    public Map<String, Long> pausasAlertas(long agora) {
+        return modoOperacao.pausasAlertas(agora, abertasPorTag.values());
+    }
+
+    public Map<String, Long> pausasDesdeUltimoSinal(long agora) {
+        return modoOperacao.pausasDesdeUltimoSinal(agora, abertasPorTag.values());
     }
 
     // ------------------------------------------------------------------ leitura de estado
@@ -380,6 +460,7 @@ public final class MotorResidencia {
             // depois da emenda ficam sem termo na equacao 4.5, e a prova de ida e
             // volta chama isso de presenca observada sem termo de zona.
             fechadaRecente.mudarParaZona(zona.codigo(), zona.rotulo(), t.instanteFato());
+            modoOperacao.registrarSessao(fechadaRecente.idLocal());
             abertasPorTag.put(tag, fechadaRecente);
             historico.remove(fechadaRecente);
             contadorEmendas++;
@@ -394,6 +475,7 @@ public final class MotorResidencia {
         // entrada e o que faz a soma dos segmentos bater com T_res exatamente,
         // mesmo quando nao existe nenhum ponto intermediario cadastrado.
         nova.mudarParaZona(zona.codigo(), zona.rotulo(), t.instanteFato());
+        modoOperacao.registrarSessao(nova.idLocal());
         abertasPorTag.put(tag, nova);
         ouvidor.sessaoAberta(nova, t);
     }
@@ -456,7 +538,9 @@ public final class MotorResidencia {
             if (zona == null) {
                 continue;
             }
-            if (s.duracaoMs(agora) > zona.tetoSessaoMs() && s.estado() == EstadoSessao.EM_CURSO) {
+            long pausa = modoOperacao.pausaAlertasDaSessao(s.idLocal(), agora);
+            if (s.duracaoAlertaMs(agora, pausa) > zona.tetoSessaoMs()
+                    && s.estado() == EstadoSessao.EM_CURSO) {
                 s.suspenderPorPerdaDeSinal(agora);
                 s.setObservacao("acima do teto de " + zona.tetoSessaoMs() + " ms da zona " + zona.codigo());
                 ouvidor.sessaoAcimaDoTeto(s, agora);
@@ -484,16 +568,26 @@ public final class MotorResidencia {
         return zona;
     }
 
+    private void exigeAcordado() {
+        if (modoOperacao.estaDormindo()) {
+            throw new IllegalStateException("operacao em modo dormir; acorde antes de continuar");
+        }
+    }
+
     private void guardarParaEmenda(String tag, Sessao fechada) {
         while (fechadasRecentesPorTag.size() >= MEMORIA_EMENDA) {
             String maisVelha = fechadasRecentesPorTag.keySet().iterator().next();
-            fechadasRecentesPorTag.remove(maisVelha);
+            Sessao removida = fechadasRecentesPorTag.remove(maisVelha);
+            limparPausaDaSessao(removida.idLocal(), fechada.saidaEm());
         }
         fechadasRecentesPorTag.put(tag, fechada);
     }
 
     private void podarFechadasRecentes(long agora) {
         if (politica.toleranciaEmendaMs() <= 0L) {
+            for (Sessao sessao : fechadasRecentesPorTag.values()) {
+                limparPausaDaSessao(sessao.idLocal(), agora);
+            }
             fechadasRecentesPorTag.clear();
             return;
         }
@@ -505,7 +599,14 @@ public final class MotorResidencia {
             }
         }
         for (String tag : vencidas) {
-            fechadasRecentesPorTag.remove(tag);
+            Sessao removida = fechadasRecentesPorTag.remove(tag);
+            limparPausaDaSessao(removida.idLocal(), agora);
+        }
+    }
+
+    private void limparPausaDaSessao(String idLocal, long agora) {
+        if (modoOperacao.removerSessao(idLocal)) {
+            ouvidor.modoSonoAlterado(modoOperacao.serializar(), agora);
         }
     }
 

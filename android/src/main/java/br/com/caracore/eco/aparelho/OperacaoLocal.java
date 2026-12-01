@@ -2,12 +2,15 @@ package br.com.caracore.eco.aparelho;
 
 import android.content.Context;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 import br.com.caracore.eco.dados.EsquemaBanco;
 import br.com.caracore.eco.dados.Executor;
@@ -16,9 +19,12 @@ import br.com.caracore.eco.dados.RecomposerBanco;
 import br.com.caracore.eco.dominio.AgendaPeriodos;
 import br.com.caracore.eco.dominio.AvaliadorAlerta;
 import br.com.caracore.eco.dominio.MotorResidencia;
+import br.com.caracore.eco.dominio.ObservadorBluetooth;
 import br.com.caracore.eco.dominio.PainelDeGestao;
 import br.com.caracore.eco.dominio.PeriodoOperacao;
+import br.com.caracore.eco.dominio.RelatorioCobertura;
 import br.com.caracore.eco.dominio.Sessao;
+import br.com.caracore.eco.dominio.Tecnologia;
 import br.com.caracore.eco.dominio.Transicao;
 import br.com.caracore.eco.dominio.UnidadeSessao;
 import br.com.caracore.eco.dominio.ZonaConfig;
@@ -68,11 +74,11 @@ import br.com.caracore.eco.dominio.ZonaConfig;
  *
  * O que esta casca NAO faz, declarado em vez de escondido no comentario:
  *
- * - nao liga o canal de atualizacao (sem INTERNET no manifesto, sem chave do
- *   canal -- D-1/D-2 continuam decisoes do dono), entao a faixa de
+ * - nao liga o canal de atualizacao (sem chave nem endpoint do canal --
+ *   D-1/D-2 continuam decisoes do dono), entao a faixa de
  *   {@link FaixaDeAviso} entra na tela vazia e so o rodape de marca e escrito;
- * - nao tem leitor BLE: as transicoes que nascem aqui sao todas
- *   {@code MANUAL}, com a confianca e a tecnologia marcadas como tais;
+ * - as teclas de entrada continuam criando transicoes {@code MANUAL}; a
+ *   varredura BLE/classica agrega contagens sem gravar enderecos;
  * - nao faz nada em thread propria. {@link EcoBanco} abre o SQLite no
  *   construtor, e o painel escreve no fio principal. Num pacote de bancada, com
  *   uma tabela de dezenas de linhas, isso e aceitavel e medido; na onda 5, com
@@ -85,6 +91,7 @@ public final class OperacaoLocal {
     /** As duas zonas que a tela de bancada sabe nomear, sempre com o mesmo codigo. */
     public static final String ZONA_SALAO = "SALAO";
     public static final String ZONA_CAIXA = "CAIXA";
+    public static final String AMOSTRA_BLUETOOTH = "__COBERTURA_BLUETOOTH__";
 
     /**
      * O teto usado fora de qualquer turno cadastrado. Mesmo numero do
@@ -107,6 +114,8 @@ public final class OperacaoLocal {
     private final EcoBanco banco;
     private final ProjetorBanco projetor;
     private final RecomposerBanco recomposer;
+    private final Context contexto;
+    private final ObservadorBluetooth observadorBluetooth = new ObservadorBluetooth();
 
     private final String linhaDaAbertura;
     private final long[] corteDeRetencao;
@@ -118,10 +127,15 @@ public final class OperacaoLocal {
     private Map<String, Long> tetosPorZona;
     private long ticks;
     private long ultimoTickEmMs;
+    private RelatorioCobertura.Fonte fonteCobertura;
+    private FonteClientesWifi fonteClientesWifi;
+    private String estadoBluetooth = "Bluetooth ainda nao iniciado";
+    private boolean bluetoothAtivo;
 
-    private OperacaoLocal(EcoBanco banco, ProjetorBanco projetor, RecomposerBanco recomposer,
+    private OperacaoLocal(Context contexto, EcoBanco banco, ProjetorBanco projetor, RecomposerBanco recomposer,
             String linhaDaAbertura, long[] corteDeRetencao, boolean arquivoSemVisita,
-            boolean fusoAnotadoNestaAbertura) {
+            boolean fusoAnotadoNestaAbertura, RelatorioCobertura.Fonte fonteCobertura) {
+        this.contexto = contexto.getApplicationContext();
         this.banco = banco;
         this.projetor = projetor;
         this.recomposer = recomposer;
@@ -129,6 +143,7 @@ public final class OperacaoLocal {
         this.corteDeRetencao = corteDeRetencao;
         this.arquivoSemVisita = arquivoSemVisita;
         this.fusoAnotadoNestaAbertura = fusoAnotadoNestaAbertura;
+        this.fonteCobertura = fonteCobertura;
     }
 
     /**
@@ -160,13 +175,15 @@ public final class OperacaoLocal {
         }
 
         MotorResidencia motor = recomposer.motorRecomposto(agora, projetor);
+        motor.restaurarModoSono(configDaAbertura.get(EsquemaBanco.CHAVE_MODO_SONO));
         RecomposerBanco.Acervo acervo = recomposer.recompor(agora);
         String linhaDaAbertura = acervo.resumo();
         long[] corte = projetor.purgarVencidas(agora);
         boolean arquivoSemVisita = banco.contar("sessao") == 0L && banco.contar("transicao") == 0L;
 
-        OperacaoLocal operacao = new OperacaoLocal(banco, projetor, recomposer, linhaDaAbertura,
-                corte, arquivoSemVisita, fusoAnotadoNestaAbertura);
+        OperacaoLocal operacao = new OperacaoLocal(contexto, banco, projetor, recomposer, linhaDaAbertura,
+                corte, arquivoSemVisita, fusoAnotadoNestaAbertura,
+                fonteConfigurada(configDaAbertura.get(EsquemaBanco.CHAVE_FONTE_COBERTURA)));
         operacao.motor = motor;
         operacao.avaliador = new AvaliadorAlerta(acervo.regras, agendaDe(acervo.periodos),
                 LIMITE_FORA_DE_TURNO_MS);
@@ -179,6 +196,62 @@ public final class OperacaoLocal {
     /** O motor vivo: quem decide permanencia, emenda e cor de setor. */
     public MotorResidencia motor() {
         return motor;
+    }
+
+    public synchronized RelatorioCobertura.Fonte fonteCobertura() {
+        return fonteCobertura;
+    }
+
+    public synchronized void selecionarFonteCobertura(RelatorioCobertura.Fonte fonte, long agora) {
+        if (fonte == null) {
+            throw new IllegalArgumentException("fonte de cobertura obrigatoria");
+        }
+        fonteCobertura = fonte;
+        projetor.fonteCoberturaAlterada(fonte.name(), agora);
+    }
+
+    /** Injeta uma API autorizada do roteador; sem ela, o app continua usando o estado Wi-Fi local. */
+    public synchronized void configurarFonteClientesWifi(FonteClientesWifi fonte) {
+        fonteClientesWifi = fonte;
+    }
+
+    public EstadoWifiLocal estadoWifiLocal() {
+        return EstadoWifiLocal.consultar(contexto);
+    }
+
+    /** A chave de radio so vive em memoria e nunca e escrita no banco ou em logs. */
+    public synchronized void observarBluetooth(String identificadorEfemero, long instante) {
+        if (fonteCobertura == RelatorioCobertura.Fonte.BLUETOOTH) {
+            observadorBluetooth.observar(identificadorEfemero, instante);
+        }
+    }
+
+    public synchronized void amostrarBluetooth(long instante) {
+        if (fonteCobertura != RelatorioCobertura.Fonte.BLUETOOTH) {
+            return;
+        }
+        ObservadorBluetooth.Amostra amostra = observadorBluetooth.amostrar(instante);
+        projetor.registrarAmostraCobertura(AMOSTRA_BLUETOOTH, amostra.instante,
+                amostra.dispositivosPresentes, amostra.novasPassagens);
+    }
+
+    public synchronized void informarEstadoBluetooth(String estado) {
+        if (estado == null || estado.trim().isEmpty()) {
+            throw new IllegalArgumentException("estado Bluetooth obrigatorio");
+        }
+        estadoBluetooth = estado.trim();
+    }
+
+    public synchronized String estadoBluetooth() {
+        return estadoBluetooth;
+    }
+
+    public synchronized void marcarBluetoothAtivo(boolean ativo) {
+        bluetoothAtivo = ativo;
+    }
+
+    public synchronized boolean bluetoothAtivo() {
+        return bluetoothAtivo;
     }
 
     /** Quantas batidas do relogio do turno este processo ja deu. */
@@ -230,6 +303,9 @@ public final class OperacaoLocal {
      * programador; a frase abaixo diz o que apertar.
      */
     public String marcarEntrada(String codigoTag, String codigoZona, long agora) {
+        if (motor.estaDormindo()) {
+            return "recusa: a operacao esta dormindo; aperte ACORDAR antes de continuar";
+        }
         String tag = normalizar(codigoTag);
         if (tag.length() == 0) {
             return "recusa: digite o codigo da etiqueta antes de marcar entrada";
@@ -269,6 +345,9 @@ public final class OperacaoLocal {
      * cartao) e da onda 5, junto com a tela de cadastro.
      */
     public String cadastrarEtiqueta(String codigoTag, String codigoObjeto, String rotulo, long agora) {
+        if (motor.estaDormindo()) {
+            return "recusa: a operacao esta dormindo; aperte ACORDAR antes de continuar";
+        }
         String tag = normalizar(codigoTag);
         if (tag.length() == 0) {
             return "recusa: digite o codigo da etiqueta antes de cadastrar";
@@ -290,6 +369,9 @@ public final class OperacaoLocal {
 
     /** Saida marcada pelo caixa. Tag sem sessao aberta devolve linha, nao erro. */
     public String marcarSaida(String codigoTag, long agora) {
+        if (motor.estaDormindo()) {
+            return "recusa: a operacao esta dormindo; aperte ACORDAR antes de continuar";
+        }
         String tag = normalizar(codigoTag);
         if (tag.length() == 0) {
             return "recusa: digite o codigo da etiqueta antes de marcar saida";
@@ -330,9 +412,35 @@ public final class OperacaoLocal {
      */
     public int avaliarAlertas(long agora) {
         AvaliadorAlerta.Resultado resultado = avaliador.avaliar(motor.inventarioAtual(agora, null), agora,
-                tetosPorZona);
+                tetosPorZona, motor.pausasAlertas(agora), motor.pausasDesdeUltimoSinal(agora));
         projetor.registrarAlertas(resultado, agora);
         return resultado.disparados.size();
+    }
+
+    public String dormir(long agora) {
+        if (!motor.dormir(agora)) {
+            return "a operacao ja esta dormindo";
+        }
+        avaliarAlertas(agora);
+        return "MODO DORMINDO: visitas mantidas e alertas por tempo pausados";
+    }
+
+    public String acordar(long agora) {
+        if (!motor.acordar(agora)) {
+            return "a operacao ja esta ativa";
+        }
+        List<Transicao> transicoes = motor.inspecionarTempo(agora);
+        int alertas = avaliarAlertas(agora);
+        return "MODO ACORDADO: " + transicoes.size() + " transicao(oes) retomada(s), "
+                + alertas + " novo(s) alerta(s)";
+    }
+
+    public boolean estaDormindo() {
+        return motor.estaDormindo();
+    }
+
+    public TimeZone fusoAtual() {
+        return projetor.fusoAtual();
     }
 
     /**
@@ -342,7 +450,11 @@ public final class OperacaoLocal {
      * ser a prova de que a escrita chegou ao arquivo.
      */
     public void recomporDoArquivo(long agora) {
+        if (motor.estaDormindo()) {
+            throw new IllegalStateException("operacao em modo dormir; acorde antes de reler o arquivo");
+        }
         motor = recomposer.motorRecomposto(agora, projetor);
+        motor.restaurarModoSono(recomposer.carregarConfig().get(EsquemaBanco.CHAVE_MODO_SONO));
     }
 
     // ------------------------------------------------------------------ o que a tela mostra
@@ -364,7 +476,65 @@ public final class OperacaoLocal {
         }
         return PainelDeGestao.montar(visitas, motor.catalogo(), motor.zonas(),
                 recomposer.carregarAlertasAbertos(), alvosComAlerta, filtro, projetor.fusoAtual(), agora,
-                banco.primeiroLongo(SELECAO_TRANSICOES_AVULSAS, 0L), motor.contadorDivergencias());
+                banco.primeiroLongo(SELECAO_TRANSICOES_AVULSAS, 0L), motor.contadorDivergencias(),
+                motor.estaDormindo());
+    }
+
+    /** Relatorio de passagens Bluetooth dentro do dia, semana ou mes local. */
+    public RelatorioCobertura.Resultado relatorioBluetooth(RelatorioCobertura.Periodo periodo,
+            String zonaFiltro, long referencia) {
+        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
+        List<Executor.Fila> amostrasRadio = banco.consultar("SELECT instante, em_curso, pendentes"
+                + " FROM inventario_amostra WHERE codigo_zona = "
+                + EsquemaBanco.texto(AMOSTRA_BLUETOOTH) + " AND instante >= "
+                + Math.max(0L, intervalo[0] - ObservadorBluetooth.JANELA_SEM_SINAL_MS)
+                + " AND instante <= " + intervalo[1] + " ORDER BY instante");
+        if (!amostrasRadio.isEmpty()) {
+            List<RelatorioCobertura.AmostraBluetooth> amostras =
+                    new ArrayList<RelatorioCobertura.AmostraBluetooth>();
+            for (Executor.Fila linha : amostrasRadio) {
+                amostras.add(new RelatorioCobertura.AmostraBluetooth(
+                        linha.longo(0), linha.inteiro(1), linha.inteiro(2)));
+            }
+            return RelatorioCobertura.bluetoothObservado(amostras, periodo, referencia,
+                    projetor.fusoAtual());
+        }
+
+        String zona = normalizar(zonaFiltro);
+        String filtro = zona.length() == 0 ? PainelDeGestao.TODAS_AS_ZONAS : zona;
+        List<Sessao> visitas = recomposer.visitasDoIntervalo(intervalo[0], intervalo[1] - 1L,
+                filtro, referencia);
+        String where = " WHERE s.entrada_em >= " + intervalo[0] + " AND s.entrada_em < " + intervalo[1]
+                + " AND s.estado <> 'INVALIDA'";
+        if (filtro != null) {
+            where += " AND s.codigo_zona = " + EsquemaBanco.texto(filtro);
+        }
+        List<Executor.Fila> origens = banco.consultar("SELECT s.id_local,"
+                + " (SELECT t.tecnologia FROM transicao t WHERE t.sessao_id = s.id ORDER BY t.id LIMIT 1)"
+                + " FROM sessao s" + where);
+        Map<String, Tecnologia> tecnologiaPorSessao = new HashMap<String, Tecnologia>();
+        for (Executor.Fila origem : origens) {
+            if (!origem.nulo(1)) {
+                tecnologiaPorSessao.put(origem.texto(0), Tecnologia.valueOf(origem.texto(1)));
+            }
+        }
+        return RelatorioCobertura.bluetooth(visitas, tecnologiaPorSessao, periodo, referencia,
+                projetor.fusoAtual());
+    }
+
+    public RelatorioCobertura.Resultado relatorioWifi(RelatorioCobertura.Periodo periodo,
+            long referencia) throws IOException {
+        FonteClientesWifi fonte;
+        synchronized (this) {
+            fonte = fonteClientesWifi;
+        }
+        if (fonte == null) {
+            return RelatorioCobertura.wifi(new ArrayList<RelatorioCobertura.AmostraWifi>(),
+                    periodo, referencia, projetor.fusoAtual());
+        }
+        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
+        List<RelatorioCobertura.AmostraWifi> amostras = fonte.consultarAmostras(intervalo[0], intervalo[1]);
+        return RelatorioCobertura.wifi(amostras, periodo, referencia, projetor.fusoAtual());
     }
 
     /** As zonas do arquivo, para o seletor da tela montar "Todas" + cada uma delas. */
@@ -395,6 +565,7 @@ public final class OperacaoLocal {
                 .append(" amostras cortadas=").append(corteDeRetencao[1]).append('\n');
 
         sb.append("abertas do motor: ").append(motor.abertas().size());
+        sb.append(" | modo: ").append(motor.estaDormindo() ? "dormindo" : "acordado");
         List<Sessao> abertas = motor.abertas();
         for (int i = 0; i < abertas.size(); i++) {
             sb.append(linhaDaSessao(abertas.get(i), agora));
@@ -460,6 +631,17 @@ public final class OperacaoLocal {
             tetos.put(z.codigo(), Long.valueOf(z.tetoSessaoMs()));
         }
         return tetos;
+    }
+
+    private static RelatorioCobertura.Fonte fonteConfigurada(String valor) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return RelatorioCobertura.Fonte.BLUETOOTH;
+        }
+        try {
+            return RelatorioCobertura.Fonte.valueOf(valor.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("fonte de cobertura invalida no arquivo: " + valor, e);
+        }
     }
 
     private String linhaDaSessao(Sessao s, long agora) {

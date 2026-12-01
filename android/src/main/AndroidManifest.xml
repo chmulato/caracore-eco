@@ -2,14 +2,12 @@
 <!--
     Manifesto da casca minima do CaraCore Eco (onda do Gradle, 29/11/2026).
 
-    Zero <uses-permission> aqui, e isso e medido, nao descuido:
+    Permissoes para leitura de radios e conexao de rede estao declaradas abaixo.
 
-    - o BLE entra na onda 4 (`sensor/`), junto com o `ServicoLeitura` em
-      primeiro plano; enquanto nao ha leitor, nao ha por que pedir
-      BLUETOOTH_SCAN/CONNECT ou a localizacao que o pareamento exige;
-    - o canal de atualizacao (`atualizacao/`) existe e compila, mas a casca nao
-      o liga: sem INTERNET o app nao abre soquete nenhum, e a faixa de aviso da
-      tela fica para a onda que tem chave do canal (D-1/D-2 em docs/01);
+    - BLE e descoberta classica observam apenas sinais que o sistema expoe;
+      anuncios ausentes e enderecos aleatorios limitam a contagem;
+    - INTERNET permite implementar uma fonte autorizada do roteador, mas nao
+      ha endpoint nem credenciais configurados nesta bancada;
     - `install-self` e `REQUEST_INSTALL_PACKAGES` tambem nao: o pacote desta
       onda nunca e distribuido.
 
@@ -44,6 +42,23 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".aparelho.EcoAplicacao"
         android:allowBackup="false"
@@ -65,5 +80,10 @@
         <service
             android:name=".aparelho.ServicoTurnoLocal"
             android:exported="false" />
+
+        <service
+            android:name=".aparelho.ServicoLeituraBluetooth"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

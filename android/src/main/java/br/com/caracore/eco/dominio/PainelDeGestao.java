@@ -108,9 +108,10 @@ public final class PainelDeGestao {
     private final int alertasAtivos;
     private final long avulsas;
     private final long divergencias;
+    private final boolean dormindo;
 
     private PainelDeGestao(List<Pessoa> presentes, List<Pessoa> historico, List<ResumoZona> zonas,
-            String tempoMedio, int alertasAtivos, long avulsas, long divergencias) {
+            String tempoMedio, int alertasAtivos, long avulsas, long divergencias, boolean dormindo) {
         this.presentes = Collections.unmodifiableList(presentes);
         this.historico = Collections.unmodifiableList(historico);
         this.zonas = Collections.unmodifiableList(zonas);
@@ -118,11 +119,19 @@ public final class PainelDeGestao {
         this.alertasAtivos = alertasAtivos;
         this.avulsas = avulsas;
         this.divergencias = divergencias;
+        this.dormindo = dormindo;
     }
 
     public static PainelDeGestao montar(List<Sessao> visitasDoRecorte, CatalogoTags catalogo,
             List<ZonaConfig> zonasConfig, List<Alerta> alertasAbertos, Set<String> alvosComAlerta,
             String zonaFiltro, TimeZone fuso, long agoraMs, long avulsas, long divergencias) {
+        return montar(visitasDoRecorte, catalogo, zonasConfig, alertasAbertos, alvosComAlerta, zonaFiltro,
+                fuso, agoraMs, avulsas, divergencias, false);
+    }
+
+    public static PainelDeGestao montar(List<Sessao> visitasDoRecorte, CatalogoTags catalogo,
+            List<ZonaConfig> zonasConfig, List<Alerta> alertasAbertos, Set<String> alvosComAlerta,
+            String zonaFiltro, TimeZone fuso, long agoraMs, long avulsas, long divergencias, boolean dormindo) {
 
         List<Sessao> visitas = new ArrayList<Sessao>();
         if (visitasDoRecorte != null) {
@@ -191,7 +200,7 @@ public final class PainelDeGestao {
         }
 
         return new PainelDeGestao(naCasa, passadas, resumo, tempoMedioDe(visitas, agoraMs),
-                alertasContados, avulsas, divergencias);
+                alertasContados, avulsas, divergencias, dormindo);
     }
 
     // ------------------------------------------------------------------ cartoes
@@ -231,6 +240,10 @@ public final class PainelDeGestao {
 
     public long divergencias() {
         return divergencias;
+    }
+
+    public boolean estaDormindo() {
+        return dormindo;
     }
 
     /** A faixa de sobra so aparece quando ha sobra: casa limpa nao pede olhar. */

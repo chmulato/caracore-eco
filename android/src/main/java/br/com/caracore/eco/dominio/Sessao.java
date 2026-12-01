@@ -233,6 +233,14 @@ public final class Sessao {
     }
 
     /**
+     * Tempo ativo para limiares operacionais. A duracao da visita continua
+     * sendo tempo civil e nunca usa esta subtracao.
+     */
+    public long duracaoAlertaMs(long agora, long pausaAlertasMs) {
+        return Math.max(0L, duracaoMs(agora) - Math.max(0L, pausaAlertasMs));
+    }
+
+    /**
      * Tempo efetivamente observado. E o que o gestor deve comparar com a media
      * configurada: uma sessao com 40 % de tempo cego nao e prova de nada.
      */

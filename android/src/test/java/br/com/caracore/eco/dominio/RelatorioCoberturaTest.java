@@ -1,0 +1,243 @@
+package br.com.caracore.eco.dominio;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+
+import org.junit.Test;
+
+public class RelatorioCoberturaTest {
+
+    private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
+    private static final long HORA = 3_600_000L;
+    private static final long MEIO_MINUTO = 30_000L;
+
+    @Test
+    public void diaContaEntradasBluetoothEMediaSoFechadasConfirmadas() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        Sessao confirmada = sessao("ble-1", inicio + 9 * HORA, inicio + 10 * HORA,
+                EstadoSessao.FECHADA, Confianca.ALTA);
+        Sessao inferida = sessao("ble-2", inicio + 10 * HORA, inicio + 12 * HORA,
+                EstadoSessao.FECHADA, Confianca.INFERIDA);
+        Sessao aberta = sessao("ble-3", inicio + 11 * HORA, -1L,
+                EstadoSessao.EM_CURSO, null);
+        Sessao invalida = sessao("ble-4", inicio + 12 * HORA, inicio + 13 * HORA,
+                EstadoSessao.INVALIDA, Confianca.ALTA);
+        Map<String, Tecnologia> fontes = fontes(confirmada, inferida, aberta, invalida);
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetooth(
+                Arrays.asList(confirmada, inferida, aberta, invalida), fontes,
+                RelatorioCobertura.Periodo.DIA, inicio + 15 * HORA, UTC);
+
+        assertEquals(15, resultado.pontos.size());
+        assertEquals(inicio + 15 * HORA, resultado.fim);
+        assertEquals(3, resultado.totalPassagens);
+        assertEquals(1, resultado.visitasNaMedia);
+        assertEquals(1, resultado.saidasInferidas);
+        assertEquals(HORA, resultado.tempoMedioMs);
+        assertEquals(1, resultado.pontos.get(9).passagens);
+        assertEquals(1, resultado.pontos.get(9).visitasNaMedia);
+        assertEquals(1, resultado.pontos.get(10).saidasInferidas);
+        assertEquals(1, resultado.pontos.get(11).passagens);
+        assertFalse(resultado.pontos.get(11).temTempoMedio());
+    }
+
+    @Test
+    public void semanaComecaSegundaEMediaERecalculadaSobreTodasAsVisitas() {
+        long segunda = instante(2026, Calendar.MARCH, 2, 0, 0);
+        Sessao segundaCurta = sessao("a", segunda + HORA, segunda + 2 * HORA,
+                EstadoSessao.FECHADA, Confianca.ALTA);
+        Sessao tercaLonga = sessao("b", segunda + 25 * HORA, segunda + 29 * HORA,
+                EstadoSessao.FECHADA, Confianca.ESTREITA);
+        Sessao domingoFora = sessao("c", segunda + 7 * 24 * HORA, segunda + 8 * 24 * HORA,
+                EstadoSessao.FECHADA, Confianca.ALTA);
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetooth(
+                Arrays.asList(segundaCurta, tercaLonga, domingoFora), fontes(segundaCurta, tercaLonga, domingoFora),
+                RelatorioCobertura.Periodo.SEMANA, segunda + 2 * 24 * HORA + 2 * HORA, UTC);
+
+        assertEquals(3, resultado.pontos.size());
+        assertEquals(segunda + 2 * 24 * HORA + 2 * HORA, resultado.fim);
+        assertEquals(2, resultado.totalPassagens);
+        assertEquals(2, resultado.visitasNaMedia);
+        assertEquals(2 * HORA + HORA / 2, resultado.tempoMedioMs);
+        assertEquals("02/03", resultado.pontos.get(0).rotulo);
+        assertEquals(1, resultado.pontos.get(0).passagens);
+        assertEquals(1, resultado.pontos.get(1).passagens);
+    }
+
+    @Test
+    public void mesUsaQuantidadeRealDeDiasEExcluiOutrasFontes() {
+        long inicio = instante(2026, Calendar.FEBRUARY, 1, 0, 0);
+        Sessao ble = sessao("ble", inicio + 5 * HORA, inicio + 6 * HORA,
+                EstadoSessao.FECHADA, Confianca.ALTA);
+        Sessao manual = sessao("manual", inicio + 6 * HORA, inicio + 8 * HORA,
+                EstadoSessao.FECHADA, Confianca.MANUAL);
+        Map<String, Tecnologia> fontes = new HashMap<String, Tecnologia>();
+        fontes.put("ble", Tecnologia.BLE);
+        fontes.put("manual", Tecnologia.MANUAL);
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetooth(
+                Arrays.asList(ble, manual), fontes, RelatorioCobertura.Periodo.MES,
+                inicio + 27 * 24 * HORA + 23 * HORA, UTC);
+
+        assertEquals(28, resultado.pontos.size());
+        assertEquals(1, resultado.totalPassagens);
+        assertEquals(1, resultado.visitasNaMedia);
+    }
+
+    @Test
+    public void wifiMostraPicoDeEstacoesPorBaldeSemMediaDePermanencia() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        List<RelatorioCobertura.AmostraWifi> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(inicio + 9 * HORA, 4),
+                new RelatorioCobertura.AmostraWifi(inicio + 9 * HORA + 10 * 60_000L, 7),
+                new RelatorioCobertura.AmostraWifi(inicio + 10 * HORA, 2));
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.wifi(amostras,
+                RelatorioCobertura.Periodo.DIA, inicio + 12 * HORA, UTC);
+
+        assertEquals(7, resultado.picoEstacoesWifi);
+        assertEquals(3, resultado.amostrasWifi);
+        assertEquals(7, resultado.pontos.get(9).picoEstacoesWifi);
+        assertEquals(2, resultado.pontos.get(10).picoEstacoesWifi);
+        assertFalse(resultado.temTempoMedio());
+        assertEquals(0, resultado.totalPassagens);
+    }
+
+    @Test
+    public void wifiRoteadorCalculaMediaEstimadaQuandoAPIForneceEntradasAgregadas() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        List<RelatorioCobertura.AmostraWifi> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(inicio, 2, 2),
+                new RelatorioCobertura.AmostraWifi(inicio + MEIO_MINUTO, 2, 0),
+                new RelatorioCobertura.AmostraWifi(inicio + 2 * MEIO_MINUTO, 0, 0));
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.wifi(
+                amostras, RelatorioCobertura.Periodo.DIA, inicio + 2 * MEIO_MINUTO, UTC);
+
+        assertEquals(2, resultado.totalPassagens);
+        assertEquals(2, resultado.picoEstacoesWifi);
+        assertEquals(0, resultado.visitasNaMedia);
+        assertFalse(resultado.temTempoMedio());
+        assertTrue(resultado.temPermanenciaMediaEstimada());
+        assertEquals(2 * MEIO_MINUTO, resultado.permanenciaMediaEstimadaMs);
+    }
+
+    @Test
+    public void wifiSemFonteExternaDevolveRelatorioVazioSemBloquearOperacao() {
+        long referencia = instante(2026, Calendar.MARCH, 3, 10, 0);
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.wifi(
+                null, RelatorioCobertura.Periodo.DIA, referencia, UTC);
+
+        assertTrue("a serie horaria continua disponivel para a interface", resultado.pontos.size() > 0);
+        assertEquals(0, resultado.totalPassagens);
+        assertEquals(0, resultado.amostrasWifi);
+        assertFalse(resultado.temTempoMedio());
+        assertFalse(resultado.temPermanenciaMediaEstimada());
+    }
+
+    @Test
+    public void bluetoothObservadoEstimaPermanenciaSemAlterarMediaDeSessoesConfirmadas() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        List<RelatorioCobertura.AmostraBluetooth> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 2, 2),
+                new RelatorioCobertura.AmostraBluetooth(inicio + MEIO_MINUTO, 2, 0),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 2 * MEIO_MINUTO, 0, 0));
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(
+                amostras, RelatorioCobertura.Periodo.DIA, inicio + 2 * MEIO_MINUTO, UTC);
+
+        assertEquals(2, resultado.totalPassagens);
+        assertEquals(0, resultado.visitasNaMedia);
+        assertFalse(resultado.temTempoMedio());
+        assertTrue(resultado.temPermanenciaMediaEstimada());
+        assertEquals(2 * MEIO_MINUTO, resultado.permanenciaMediaEstimadaMs);
+    }
+
+    @Test
+    public void bluetoothObservadoNaoEstimaResidenciaAtravessandoLacunaLonga() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        List<RelatorioCobertura.AmostraBluetooth> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 1, 1),
+                new RelatorioCobertura.AmostraBluetooth(
+                        inicio + ObservadorBluetooth.JANELA_SEM_SINAL_MS + 1L, 0, 0));
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(
+                amostras, RelatorioCobertura.Periodo.DIA, inicio + HORA, UTC);
+
+        assertEquals(1, resultado.totalPassagens);
+        assertFalse(resultado.temPermanenciaMediaEstimada());
+    }
+
+    @Test
+    public void diaLimitaBaldeAtualAoInstanteDaReferencia() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 17, 30);
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetooth(null, null,
+                RelatorioCobertura.Periodo.DIA, referencia, UTC);
+
+        assertEquals(instante(2026, Calendar.MARCH, 4, 0, 0), resultado.inicio);
+        assertEquals(referencia, resultado.fim);
+        assertEquals(18, resultado.pontos.size());
+        assertEquals(0, resultado.totalPassagens);
+        assertFalse(resultado.temTempoMedio());
+        assertTrue(resultado.pontos.get(0).rotulo.startsWith("00:00"));
+    }
+
+    @Test
+    public void semanaEMesLimitamBaldeAtualAoInstanteDaReferencia() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 17, 30);
+
+        RelatorioCobertura.Resultado semana = RelatorioCobertura.wifi(null,
+                RelatorioCobertura.Periodo.SEMANA, referencia, UTC);
+        RelatorioCobertura.Resultado mes = RelatorioCobertura.wifi(null,
+                RelatorioCobertura.Periodo.MES, referencia, UTC);
+
+        assertEquals(3, semana.pontos.size());
+        assertEquals(referencia, semana.fim);
+        assertEquals(4, mes.pontos.size());
+        assertEquals(referencia, mes.fim);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void amostraWifiNaoAceitaContagemNegativa() {
+        new RelatorioCobertura.AmostraWifi(0L, -1);
+    }
+
+    private static Sessao sessao(String id, long entrada, long saida, EstadoSessao estado,
+            Confianca confiancaSaida) {
+        Sessao sessao = new Sessao(id, id, "COBERTURA", UnidadeSessao.CARTAO, id,
+                entrada, Confianca.ALTA, "entrada confirmada");
+        if (estado == EstadoSessao.INVALIDA) {
+            sessao.invalidar("nao houve passagem");
+        } else if (estado == EstadoSessao.FECHADA) {
+            sessao.fechar(saida, confiancaSaida, "saida");
+        }
+        return sessao;
+    }
+
+    private static Map<String, Tecnologia> fontes(Sessao... sessoes) {
+        Map<String, Tecnologia> fontes = new HashMap<String, Tecnologia>();
+        for (Sessao sessao : sessoes) {
+            fontes.put(sessao.idLocal(), Tecnologia.BLE);
+        }
+        return fontes;
+    }
+
+    private static long instante(int ano, int mes, int dia, int hora, int minuto) {
+        Calendar calendario = Calendar.getInstance(UTC, Locale.ROOT);
+        calendario.clear();
+        calendario.set(ano, mes, dia, hora, minuto);
+        return calendario.getTimeInMillis();
+    }
+}

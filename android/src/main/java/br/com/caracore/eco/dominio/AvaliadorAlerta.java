@@ -100,6 +100,16 @@ public final class AvaliadorAlerta {
      * reserva quando o relogio esta fora de qualquer turno cadastrado.
      */
     public Resultado avaliar(Inventario inventario, long agora, Map<String, Long> tetoPorZonaMs) {
+        return avaliar(inventario, agora, tetoPorZonaMs, Collections.<String, Long>emptyMap(),
+                Collections.<String, Long>emptyMap());
+    }
+
+    /**
+     * Avalia limiares com o tempo de sono removido somente dos relogios
+     * temporais. Ocupacao e contagem instantanea e continua sendo avaliada.
+     */
+    public Resultado avaliar(Inventario inventario, long agora, Map<String, Long> tetoPorZonaMs,
+            Map<String, Long> pausaPorSessaoMs, Map<String, Long> pausaDesdeSinalMs) {
         List<Alerta> disparados = new ArrayList<Alerta>();
         List<String> alvosVistos = new ArrayList<String>();
 
@@ -108,11 +118,12 @@ public final class AvaliadorAlerta {
                 continue;
             }
             if (RegraAlerta.ALVO_SESSAO.equals(regra.alvo())) {
-                disparados.addAll(avaliarSessoes(regra, inventario, agora, tetoPorZonaMs, alvosVistos));
+                disparados.addAll(avaliarSessoes(regra, inventario, agora, tetoPorZonaMs, alvosVistos,
+                        pausaPorSessaoMs));
             } else if (RegraAlerta.ALVO_OCUPACAO.equals(regra.alvo())) {
                 disparados.addAll(avaliarOcupacao(regra, inventario, agora, alvosVistos));
             } else if (RegraAlerta.ALVO_DETECTACAO.equals(regra.alvo())) {
-                disparados.addAll(avaliarDeteccao(regra, inventario, agora, alvosVistos));
+                disparados.addAll(avaliarDeteccao(regra, inventario, agora, alvosVistos, pausaDesdeSinalMs));
             }
         }
 
@@ -123,7 +134,7 @@ public final class AvaliadorAlerta {
     // ------------------------------------------------------------------ por sessao
 
     private List<Alerta> avaliarSessoes(RegraAlerta regra, Inventario inventario, long agora,
-            Map<String, Long> tetoPorZonaMs, List<String> alvosVistos) {
+            Map<String, Long> tetoPorZonaMs, List<String> alvosVistos, Map<String, Long> pausaPorSessaoMs) {
         List<Alerta> novos = new ArrayList<Alerta>();
         for (Sessao s : inventario.abertas()) {
             if (!regra.seAplicaA(s.codigoZona())) {
@@ -133,12 +144,13 @@ public final class AvaliadorAlerta {
             if (limite <= 0L) {
                 continue;
             }
-            double fracao = (double) s.duracaoMs(agora) / (double) limite;
+            long duracaoAtiva = s.duracaoAlertaMs(agora, valorDe(pausaPorSessaoMs, s.idLocal()));
+            double fracao = (double) duracaoAtiva / (double) limite;
             NivelAlerta nivelCalculado = NivelAlerta.de(fracao);
             String alvo = "sessao:" + s.idLocal();
             alvosVistos.add(chaveDisparo(alvo));
             if (deveDisparar(regra, alvo, nivelCalculado, agora)) {
-                novos.add(registrar(regra, alvo, rotuloDaSessao(s), limite, s.duracaoMs(agora), agora,
+                novos.add(registrar(regra, alvo, rotuloDaSessao(s), limite, duracaoAtiva, agora,
                         Alerta.UNIDADE_TEMPO));
             }
         }
@@ -180,13 +192,14 @@ public final class AvaliadorAlerta {
     // ------------------------------------------------------------------ por deteccao
 
     private List<Alerta> avaliarDeteccao(RegraAlerta regra, Inventario inventario, long agora,
-            List<String> alvosVistos) {
+            List<String> alvosVistos, Map<String, Long> pausaDesdeSinalMs) {
         List<Alerta> novos = new ArrayList<Alerta>();
         for (Sessao s : inventario.abertas()) {
             if (s.estado() != EstadoSessao.AGUARDANDO_CONFIRMACAO || !regra.seAplicaA(s.codigoZona())) {
                 continue;
             }
-            long semSinalHa = agora - s.ultimoAvistamentoEm();
+            long semSinalHa = Math.max(0L, agora - s.ultimoAvistamentoEm()
+                    - valorDe(pausaDesdeSinalMs, s.idLocal()));
             String alvo = "revisao:" + s.idLocal();
             alvosVistos.add(chaveDisparo(alvo));
             if (semSinalHa >= regra.limiteOverrideMs() && deveDisparar(regra, alvo, NivelAlerta.REVISAO, agora)) {
@@ -284,5 +297,10 @@ public final class AvaliadorAlerta {
     private static String rotuloDaSessao(Sessao s) {
         String mesa = s.codigoMesa() != null ? s.codigoMesa() : s.codigoTag();
         return s.unidade().rotulo() + " " + mesa;
+    }
+
+    private static long valorDe(Map<String, Long> valores, String idSessao) {
+        Long valor = valores == null ? null : valores.get(idSessao);
+        return valor == null ? 0L : Math.max(0L, valor.longValue());
     }
 }

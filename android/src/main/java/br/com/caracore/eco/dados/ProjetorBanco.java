@@ -102,6 +102,15 @@ public final class ProjetorBanco implements OuvidorDoMotor {
         escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_FUSO_INSTALACAO, fuso.getID(), agoraMs));
     }
 
+    @Override
+    public void modoSonoAlterado(String estadoSerializado, long agora) {
+        escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_MODO_SONO, estadoSerializado, agora));
+    }
+
+    public void fonteCoberturaAlterada(String fonte, long agora) {
+        escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_FONTE_COBERTURA, fonte, agora));
+    }
+
     /**
      * Os cinco parametros de politica de sessao viram linhas de config. Sem
      * isso, reiniciar o app volta a rodar com a opiniao do programador, e a
@@ -294,6 +303,16 @@ public final class ProjetorBanco implements OuvidorDoMotor {
         escrever("INSERT INTO inventario_amostra (instante, codigo_zona, em_curso, pendentes) VALUES ("
                 + inventario.instante() + ", " + EsquemaBanco.texto(inventario.codigoZona()) + ", "
                 + inventario.emCurso() + ", " + inventario.pendentesDeConfirmacao() + ")");
+    }
+
+    /** Persiste somente contagens agregadas de radio; identificadores de dispositivos nao entram no arquivo. */
+    public void registrarAmostraCobertura(String origem, long instante, int presentes, int novasPassagens) {
+        if (origem == null || origem.trim().isEmpty() || presentes < 0 || novasPassagens < 0) {
+            throw new IllegalArgumentException("origem e contagens validas sao obrigatorias");
+        }
+        escrever("INSERT INTO inventario_amostra (instante, codigo_zona, em_curso, pendentes) VALUES ("
+                + instante + ", " + EsquemaBanco.texto(origem.trim()) + ", "
+                + presentes + ", " + novasPassagens + ")");
     }
 
     // ------------------------------------------------------------------ entrada de radio

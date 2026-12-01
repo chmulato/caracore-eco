@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CaraCore Eco</string>
+    <string name="title_activity_main">CaraCore Eco</string>
+    <string name="package_name">br.com.caracore.eco</string>
+    <string name="custom_url_scheme">br.com.caracore.eco</string>
+</resources>

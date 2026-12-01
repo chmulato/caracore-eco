@@ -348,6 +348,10 @@ public final class EsquemaBanco {
     public static final String CHAVE_EXIGIR_CATALOGO = "abrir_somente_com_catalogo";
     /** Reentrada sem saida conta como emenda (0) ou abre visita nova (1). */
     public static final String CHAVE_PERMITIR_SOBREPOSICAO = "permitir_sobreposicao";
+    /** Estado operacional e pausas de alertas, guardados sem alterar o DDL do esquema v1. */
+    public static final String CHAVE_MODO_SONO = "modo_sono";
+    /** Fonte unica de observacao da cobertura, guardada sem alterar o DDL do esquema v1. */
+    public static final String CHAVE_FONTE_COBERTURA = "fonte_cobertura";
 
     public static final int RETENCAO_LEITURAS_PADRAO_DIAS = 30;
     public static final int RETENCAO_AMOSTRAS_PADRAO_DIAS = 180;

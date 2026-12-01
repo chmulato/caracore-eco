@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -227,6 +228,75 @@ public class MotorResidenciaBancadaTest {
         long depois = BASE + 3 * 60 * MIN + 40_000L;
         assertEquals(3, avaliador
                 .avaliar(b.motor.inventarioAtual(depois, "SALAO"), depois, tetos).resolvidos.size());
+    }
+
+    @Test
+    public void alertaDeSessaoRetomaDoRelogioPausadoEnquantoDuracaoCivilContinua() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
+        Sessao sessao = b.motor.sessaoDaTag("MESA01");
+        RegraAlerta aviso = new RegraAlerta("AVISO_TESTE", "Aviso", RegraAlerta.ALVO_SESSAO, null,
+                NivelAlerta.AVISO, 0L, false, false, 0L, 0, true);
+        AvaliadorAlerta avaliador = new AvaliadorAlerta(Collections.singletonList(aviso),
+                new AgendaPeriodos(), 30 * MIN);
+        Map<String, Long> tetos = new LinkedHashMap<String, Long>();
+        tetos.put("SALAO", Long.valueOf(100_000L));
+
+        assertTrue(avaliador.avaliar(b.motor.inventarioAtual(BASE + 60_000L, null), BASE + 60_000L, tetos,
+                b.motor.pausasAlertas(BASE + 60_000L), b.motor.pausasDesdeUltimoSinal(BASE + 60_000L))
+                .disparados.isEmpty());
+        assertTrue(b.motor.dormir(BASE + 60_000L));
+        long duranteSono = BASE + 110_000L;
+        AvaliadorAlerta.Resultado durante = avaliador.avaliar(b.motor.inventarioAtual(duranteSono, null),
+                duranteSono, tetos, b.motor.pausasAlertas(duranteSono), b.motor.pausasDesdeUltimoSinal(duranteSono));
+        assertTrue("o sono nao deve adiantar o limiar temporal", durante.disparados.isEmpty());
+        assertTrue(b.motor.acordar(duranteSono));
+
+        long antesDoLimiar = BASE + 129_999L;
+        assertTrue(avaliador.avaliar(b.motor.inventarioAtual(antesDoLimiar, null), antesDoLimiar, tetos,
+                b.motor.pausasAlertas(antesDoLimiar), b.motor.pausasDesdeUltimoSinal(antesDoLimiar))
+                .disparados.isEmpty());
+        long noLimiar = BASE + 130_000L;
+        AvaliadorAlerta.Resultado retomado = avaliador.avaliar(b.motor.inventarioAtual(noLimiar, null), noLimiar,
+                tetos, b.motor.pausasAlertas(noLimiar), b.motor.pausasDesdeUltimoSinal(noLimiar));
+
+        assertEquals(1, retomado.disparados.size());
+        assertEquals(80_000L, retomado.disparados.get(0).observadoMs());
+        assertEquals("a visita continua contando todo o tempo civil, inclusive o sono",
+                130_000L, sessao.duracaoMs(noLimiar));
+    }
+
+    @Test
+    public void dormirMantemPresencaBloqueiaAcoesEReabreRelogiosAoAcordar() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
+        Sessao sessao = b.motor.sessaoDaTag("MESA01");
+        long inicioSono = BASE + S;
+        long acordarEm = BASE + 5 * MIN;
+
+        assertTrue(b.motor.dormir(inicioSono));
+        assertTrue(b.motor.estaDormindo());
+        assertTrue(b.motor.inspecionarTempo(acordarEm).isEmpty());
+        assertTrue(b.motor.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + 2 * MIN, "balcao")).isEmpty());
+        assertEquals(EstadoSessao.EM_CURSO, sessao.estado());
+        assertEquals(1, b.motor.inventarioAtual(acordarEm, "SALAO").presentes());
+        assertEquals(5 * MIN, sessao.duracaoMs(acordarEm));
+        assertEquals(1, b.ouvidor.transicoes().size());
+
+        boolean saidaBloqueada = false;
+        try {
+            b.motor.marcarSaidaManual("MESA01", acordarEm);
+        } catch (IllegalStateException e) {
+            saidaBloqueada = e.getMessage().contains("modo dormir");
+        }
+        assertTrue("a unica transicao do operador permitida e acordar", saidaBloqueada);
+        assertTrue(b.motor.acordar(acordarEm));
+        assertFalse(b.motor.estaDormindo());
+        assertTrue(b.motor.inspecionarTempo(acordarEm).isEmpty());
+        assertEquals("o relogio de presenca retoma sem converter o sono em perda",
+                EstadoPresenca.PRESENTE, b.rastreador("MESA01", "SALAO").estado());
+        assertEquals("a visita pode ser fechada depois de acordar",
+                TipoTransicao.SAIDA, b.motor.marcarSaidaManual("MESA01", acordarEm + S).tipo());
     }
 
     private static int contagem(List<String> lista, String agulha) {

@@ -1,0 +1,339 @@
+:root {
+  font-size: 100%;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow-x: hidden;
+  background: var(--ion-background-color);
+  color: var(--ion-text-color);
+  font-size: 1rem;
+  font-size: clamp(1rem, 0.97rem + 0.16vw, 1.125rem);
+}
+
+ion-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.eco-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.eco-content {
+  --background: var(--ion-background-color);
+  --padding-top: 1rem;
+  --padding-end: 1rem;
+  --padding-bottom: 1.5rem;
+  --padding-start: 1rem;
+}
+
+@supports (padding: env(safe-area-inset-top)) {
+  .eco-content {
+    --padding-end: calc(1rem + env(safe-area-inset-right, 0px));
+    --padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    --padding-start: calc(1rem + env(safe-area-inset-left, 0px));
+  }
+}
+
+ion-button,
+.touch-target {
+  min-width: var(--eco-touch-target);
+  min-height: var(--eco-touch-target);
+}
+
+.dashboard {
+  width: 100%;
+  max-width: var(--eco-content-max);
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+  gap: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.dashboard-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-heading h1,
+.panel h2 {
+  margin: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-heading h1 {
+  font-size: 1.75rem;
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+}
+
+.intro,
+.panel p,
+.indicator-card ion-card-content {
+  max-width: 68ch;
+  line-height: 1.55;
+}
+
+.eyebrow {
+  margin: 0 0 0.4rem;
+  color: var(--ion-color-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.setup-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--eco-touch-target);
+  padding: 0.5rem 0.875rem;
+  border: 1px solid #9fb6b5;
+  border-radius: 999px;
+  background: #e6eeeb;
+  color: #173c43;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.setup-badge.is-active {
+  border-color: #80a78f;
+  background: #e3f0e7;
+  color: #15552f;
+}
+
+.control-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #d5d9d3;
+  border-radius: 1rem;
+  background: #ffffff;
+}
+
+.control-item {
+  min-width: 0;
+  min-height: var(--eco-touch-target);
+  --background: #ffffff;
+  --border-color: #e1e5df;
+  --inner-padding-end: 0.5rem;
+}
+
+.control-item ion-label {
+  font-weight: 650;
+}
+
+.control-item ion-select {
+  max-width: 65%;
+  min-height: var(--eco-touch-target);
+}
+
+.action-button,
+.refresh-button {
+  min-height: var(--eco-touch-target);
+  margin: 0;
+}
+
+.notice,
+.error-notice {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  line-height: 1.5;
+}
+
+.notice {
+  border: 1px solid #9fb6b5;
+  background: #e6eeeb;
+  color: #173c43;
+}
+
+.error-notice {
+  border: 1px solid #b75a52;
+  background: #fff0ee;
+  color: #74251e;
+}
+
+.indicator-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.indicator-card {
+  min-width: 0;
+  margin: 0;
+  border-radius: 1rem;
+}
+
+.indicator-card ion-card-title {
+  font-size: 1.65rem;
+  overflow-wrap: anywhere;
+}
+
+.indicator-card ion-card-subtitle {
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.panel {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #d5d9d3;
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 0.25rem 1rem rgba(16, 64, 80, 0.06);
+}
+
+.panel h2 {
+  font-size: 1.25rem;
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.55rem);
+}
+
+.panel p {
+  margin: 0.75rem 0 0;
+}
+
+.empty-chart {
+  display: grid;
+  min-height: 9rem;
+  place-items: center;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px dashed #9fb6b5;
+  border-radius: 0.75rem;
+  color: #3c555b;
+  text-align: center;
+}
+
+.report-chart {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 32rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chart-row {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, 3.5rem) minmax(0, 1fr) minmax(2rem, auto);
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  min-width: 0;
+}
+
+.chart-label,
+.chart-value {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.chart-value {
+  text-align: end;
+}
+
+.chart-track {
+  display: block;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7ece8;
+}
+
+.chart-bar {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--ion-color-primary);
+}
+
+.support-note {
+  padding-top: 0.875rem;
+  border-top: 1px solid #e1e5df;
+  color: #42575c;
+}
+
+@media (min-width: 42rem) {
+  .control-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .action-button {
+    grid-column: 1 / -1;
+  }
+
+  .indicator-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr);
+  }
+
+  .dashboard-heading h1 {
+    max-width: 22ch;
+  }
+}
+
+@media (min-width: 68rem) {
+  .indicator-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .detail-grid {
+    grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 34rem) {
+  .eco-content {
+    --padding-top: 0.75rem;
+  }
+
+  .dashboard {
+    gap: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

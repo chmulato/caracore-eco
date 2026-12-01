@@ -67,6 +67,10 @@ public interface OuvidorDoMotor {
     default void cicloProcessado(long agora, List<Transicao> transicoes) {
     }
 
+    /** Estado global de sono e relogios pausados, para persistir sem migrar o esquema. */
+    default void modoSonoAlterado(String estadoSerializado, long agora) {
+    }
+
     /** Ouvidor que nao faz nada. Util em teste de isolacao. */
     OuvidorDoMotor NADA = new OuvidorDoMotor() {
         @Override
@@ -82,6 +86,7 @@ public interface OuvidorDoMotor {
         private final List<Sessao> emendadas = new java.util.ArrayList<Sessao>();
         private final List<Inventario> amostras = new java.util.ArrayList<Inventario>();
         private final List<String> avisos = new java.util.ArrayList<String>();
+        private final List<String> estadosDeSono = new java.util.ArrayList<String>();
 
         @Override
         public void transicao(Transicao t) {
@@ -123,6 +128,11 @@ public interface OuvidorDoMotor {
             amostras.add(inventario);
         }
 
+        @Override
+        public void modoSonoAlterado(String estadoSerializado, long agora) {
+            estadosDeSono.add(estadoSerializado);
+        }
+
         public List<Transicao> transicoes() {
             return Collections.unmodifiableList(transicoes);
         }
@@ -145,6 +155,10 @@ public interface OuvidorDoMotor {
 
         public List<String> avisos() {
             return Collections.unmodifiableList(avisos);
+        }
+
+        public List<String> estadosDeSono() {
+            return Collections.unmodifiableList(estadosDeSono);
         }
     }
 }

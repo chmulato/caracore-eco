@@ -18,6 +18,7 @@ import android.widget.TextView;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import br.com.caracore.eco.dados.Executor;
+import br.com.caracore.eco.dados.EsquemaBanco;
 import br.com.caracore.eco.dominio.PainelDeGestao;
 
 import org.junit.After;
@@ -78,6 +79,15 @@ public class TelaOperacaoLocalInstrumentadoTest {
     public void limparOMesmoArquivoQueOTelaUsa() {
         contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
         pararRelogio();
+        OperacaoLocal operacaoAtual = ((EcoAplicacao) contexto.getApplicationContext()).operacao();
+        contexto.stopService(new Intent(contexto, ServicoLeituraBluetooth.class));
+        operacaoAtual.marcarBluetoothAtivo(false);
+        if (operacaoAtual.estaDormindo()) {
+            operacaoAtual.acordar(System.currentTimeMillis());
+        }
+        operacaoAtual.selecionarFonteCobertura(
+                br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.BLUETOOTH,
+                System.currentTimeMillis());
         arquivo = new EcoBanco(contexto);
         arquivo.emTransacao(new Runnable() {
             @Override
@@ -86,6 +96,10 @@ public class TelaOperacaoLocalInstrumentadoTest {
                 for (int i = 0; i < ordem.length; i++) {
                     arquivo.executar("DELETE FROM " + ordem[i]);
                 }
+                arquivo.executar("DELETE FROM inventario_amostra WHERE codigo_zona = "
+                        + EsquemaBanco.texto(OperacaoLocal.AMOSTRA_BLUETOOTH));
+                arquivo.executar("DELETE FROM config WHERE chave = "
+                        + EsquemaBanco.texto(EsquemaBanco.CHAVE_MODO_SONO));
             }
         });
     }
@@ -103,6 +117,7 @@ public class TelaOperacaoLocalInstrumentadoTest {
             tela = null;
         }
         pararRelogio();
+        contexto.stopService(new Intent(contexto, ServicoLeituraBluetooth.class));
         if (arquivo != null) {
             arquivo.close();
             arquivo = null;
@@ -130,6 +145,33 @@ public class TelaOperacaoLocalInstrumentadoTest {
         assertTrue("a tela nao tem resumo por zona", todas("eco:linha:zona").size() >= 1);
         assertTrue("o cabecalho do fluxo sumiu: " + texto("eco:fluxo"),
                 texto("eco:fluxo").contains("Tempo contado"));
+    }
+
+    @Test
+    public void relatorio_muda_a_granularidade_e_nao_inventa_media_wifi() {
+        abrirTela();
+
+        int horasDoDia = linhasDoRelatorio("eco:relatorio:linha:passagens");
+        assertTrue("dia mostra as horas ja transcorridas", horasDoDia >= 1 && horasDoDia <= 24);
+        assertEquals(horasDoDia, linhasDoRelatorio("eco:relatorio:linha:permanencia"));
+        assertTrue("a origem Bluetooth explica limites da deteccao",
+                texto("eco:relatorio:estado").contains("enderecos aleatorios"));
+
+        escolherSpinner("eco:relatorio:periodo", 1);
+        int diasDaSemana = linhasDoRelatorio("eco:relatorio:linha:passagens");
+        assertTrue("semana mostra os dias ja transcorridos", diasDaSemana >= 1 && diasDaSemana <= 7);
+        escolherSpinner("eco:relatorio:periodo", 2);
+        int diasNoMes = linhasDoRelatorio("eco:relatorio:linha:passagens");
+        assertTrue("mes mostra dias transcorridos", diasNoMes >= 1 && diasNoMes <= 31);
+
+        escolherSpinner("eco:relatorio:fonte", 1);
+        assertTrue(texto("eco:relatorio:estado").contains("Wi-Fi"));
+        assertTrue(texto("eco:relatorio:sem-media").contains("nao disponivel"));
+        assertTrue(texto("eco:relatorio:sem-wifi").contains("Sem amostras"));
+        assertEquals(br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.WIFI,
+                ((EcoAplicacao) contexto.getApplicationContext()).operacao().fonteCobertura());
+        assertFalse("a coleta Bluetooth nao fica ativa no modo Wi-Fi",
+                ((EcoAplicacao) contexto.getApplicationContext()).operacao().bluetoothAtivo());
     }
 
     // ------------------------------------------------------------------ cadastro e entrada
@@ -177,6 +219,31 @@ public class TelaOperacaoLocalInstrumentadoTest {
         assertEquals(1, contar("sessao WHERE saida_em IS NOT NULL"));
 
         Log.i(TAG, "tela t2 acao=" + texto("eco:linha:acao"));
+    }
+
+    @Test
+    public void modo_dormir_mantem_presenca_bloqueia_operacao_e_persiste_ate_acordar() {
+        abrirTela();
+        assertEquals("Operacao acordada", texto("eco:estado:operacao"));
+
+        apertar("eco:botao:sono");
+        assertTrue(texto("eco:estado:operacao").contains("Operacao dormindo"));
+        assertEquals("Acordar operacao", texto("eco:botao:sono"));
+        assertFalse(habilitada("eco:botao:entrada"));
+        assertFalse(habilitada("eco:botao:cadastrar"));
+        assertFalse(habilitada("eco:campo:etiqueta"));
+        assertEquals(0, contar("sessao"));
+        assertTrue(valor("SELECT valor FROM config WHERE chave = "
+                + EsquemaBanco.texto(EsquemaBanco.CHAVE_MODO_SONO)).startsWith("1|D|"));
+        assertTrue("o modo persiste e volta ativo mesmo em nova instancia",
+                OperacaoLocal.abrir(contexto).estaDormindo());
+
+        apertar("eco:botao:sono");
+        assertEquals("Operacao acordada", texto("eco:estado:operacao"));
+        assertEquals("Dormir operacao", texto("eco:botao:sono"));
+        assertTrue(habilitada("eco:botao:entrada"));
+        assertTrue(valor("SELECT valor FROM config WHERE chave = "
+                + EsquemaBanco.texto(EsquemaBanco.CHAVE_MODO_SONO)).startsWith("1|A|-1|"));
     }
 
     // ------------------------------------------------------------------ E4 pela tela
@@ -288,6 +355,7 @@ public class TelaOperacaoLocalInstrumentadoTest {
 
     private void pararRelogio() {
         contexto.stopService(new Intent(contexto, ServicoTurnoLocal.class));
+        contexto.stopService(new Intent(contexto, ServicoLeituraBluetooth.class));
     }
 
     private void escolherZona(final int posicao) {
@@ -298,6 +366,29 @@ public class TelaOperacaoLocalInstrumentadoTest {
             }
         });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    private void escolherSpinner(final String marca, final int posicao) {
+        naTela(new Runnable() {
+            @Override
+            public void run() {
+                ((Spinner) procurar(tela.getWindow().getDecorView(), marca)).setSelection(posicao);
+            }
+        });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    private int linhasDoRelatorio(final String marca) {
+        final int[] valor = new int[1];
+        naTela(new Runnable() {
+            @Override
+            public void run() {
+                List<View> linhas = new ArrayList<View>();
+                procurarTudo(tela.getWindow().getDecorView(), marca, linhas);
+                valor[0] = linhas.size();
+            }
+        });
+        return valor[0];
     }
 
     private void escrever(final String marca, final String valor) {
@@ -359,6 +450,19 @@ public class TelaOperacaoLocalInstrumentadoTest {
                 View vista = procurar(tela.getWindow().getDecorView(), alvo);
                 assertNotNull("vista sem marca: " + alvo, vista);
                 valor[0] = vista.getVisibility();
+            }
+        });
+        return valor[0];
+    }
+
+    private boolean habilitada(final String marca) {
+        final boolean[] valor = new boolean[1];
+        naTela(new Runnable() {
+            @Override
+            public void run() {
+                View vista = procurar(tela.getWindow().getDecorView(), marca);
+                assertNotNull("vista sem marca: " + marca, vista);
+                valor[0] = vista.isEnabled();
             }
         });
         return valor[0];
