@@ -55,11 +55,16 @@ public final class EcoCoveragePlugin extends Plugin {
             return;
         }
 
-        OperacaoLocal operacao = operacao();
-        operacao.selecionarFonteCobertura(fonte, System.currentTimeMillis());
-        if (fonte == RelatorioCobertura.Fonte.WIFI) {
-            pararBluetooth(operacao);
-            resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+        try {
+            OperacaoLocal operacao = operacao();
+            operacao.selecionarFonteCobertura(fonte, System.currentTimeMillis());
+            if (fonte == RelatorioCobertura.Fonte.WIFI) {
+                pararBluetooth(operacao);
+                resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+                return;
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            call.reject("Nao foi possivel selecionar a fonte de cobertura.", "SOURCE_CHANGE_FAILED", e);
             return;
         }
 
@@ -74,15 +79,20 @@ public final class EcoCoveragePlugin extends Plugin {
             return;
         }
 
-        OperacaoLocal operacao = operacao();
-        if (!active) {
-            pararBluetooth(operacao);
-            resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+        try {
+            OperacaoLocal operacao = operacao();
+            if (!active) {
+                pararBluetooth(operacao);
+                resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+                return;
+            }
+            operacao.selecionarFonteCobertura(
+                    RelatorioCobertura.Fonte.BLUETOOTH, System.currentTimeMillis());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            call.reject("Nao foi possivel alterar a leitura Bluetooth.", "BLUETOOTH_STATE_FAILED", e);
             return;
         }
 
-        operacao.selecionarFonteCobertura(
-                RelatorioCobertura.Fonte.BLUETOOTH, System.currentTimeMillis());
         solicitarPermissoesBluetooth(call);
     }
 
@@ -130,10 +140,18 @@ public final class EcoCoveragePlugin extends Plugin {
 
     private void iniciarBluetooth(PluginCall call) {
         Intent servico = new Intent(getContext(), ServicoLeituraBluetooth.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            getContext().startForegroundService(servico);
-        } else {
-            getContext().startService(servico);
+        OperacaoLocal operacao = operacao();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                getContext().startForegroundService(servico);
+            } else {
+                getContext().startService(servico);
+            }
+            operacao.marcarBluetoothAtivo(true);
+        } catch (IllegalStateException | SecurityException e) {
+            operacao.marcarBluetoothAtivo(false);
+            call.reject("Android nao permitiu iniciar a leitura Bluetooth.", "BLUETOOTH_START_FAILED", e);
+            return;
         }
         resolverFonte(call, RelatorioCobertura.Periodo.DIA);
     }

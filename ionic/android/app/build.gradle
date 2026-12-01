@@ -22,21 +22,23 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
-}
 
-sourceSets {
-    main.java {
-        srcDir rootProject.file('../../android/src/main/java')
-        include 'br/com/caracore/eco/MainActivity.java'
-        include 'br/com/caracore/eco/aparelho/EcoAplicacao.java'
-        include 'br/com/caracore/eco/aparelho/EcoBanco.java'
-        include 'br/com/caracore/eco/aparelho/EcoCoveragePlugin.java'
-        include 'br/com/caracore/eco/aparelho/EstadoWifiLocal.java'
-        include 'br/com/caracore/eco/aparelho/FonteClientesWifi.java'
-        include 'br/com/caracore/eco/aparelho/OperacaoLocal.java'
-        include 'br/com/caracore/eco/aparelho/ServicoLeituraBluetooth.java'
-        include 'br/com/caracore/eco/dados/*.java'
-        include 'br/com/caracore/eco/dominio/*.java'
+    sourceSets {
+        main.java.srcDir rootProject.file('../../android/src/main/java')
+        main.java.include 'br/com/caracore/eco/MainActivity.java'
+        main.java.include 'br/com/caracore/eco/aparelho/EcoAplicacao.java'
+        main.java.include 'br/com/caracore/eco/aparelho/EcoBanco.java'
+        main.java.include 'br/com/caracore/eco/aparelho/EcoCoveragePlugin.java'
+        main.java.include 'br/com/caracore/eco/aparelho/EstadoWifiLocal.java'
+        main.java.include 'br/com/caracore/eco/aparelho/FonteClientesWifi.java'
+        main.java.include 'br/com/caracore/eco/aparelho/OperacaoLocal.java'
+        main.java.include 'br/com/caracore/eco/aparelho/ServicoLeituraBluetooth.java'
+        main.java.include 'br/com/caracore/eco/dados/*.java'
+        main.java.include 'br/com/caracore/eco/dominio/*.java'
+
+        test.java.srcDir rootProject.file('../../android/src/test/java')
+        test.java.include 'br/com/caracore/eco/dominio/*.java'
+        test.java.include 'com/getcapacitor/myapp/ExampleUnitTest.java'
     }
 }
 

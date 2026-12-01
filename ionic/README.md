@@ -1,9 +1,18 @@
 # Base Ionic Android
 
-Este frontend inicial usa Ionic React, Vite e Capacitor. Ele fica isolado em
-`ionic/` e declara somente `@capacitor/android`; nao ha dependencia, script ou
-plataforma iOS. A tela atual e uma estrutura visual, sem leitura de radios ou
-dados de negocio ligados.
+Este app usa Ionic React, Vite e Capacitor e declara somente
+`@capacitor/android`; nao ha dependencia, script ou plataforma iOS. O plugin
+nativo `EcoCoveragePlugin` liga a tela ao `OperacaoLocal`, ao esquema SQLite v1
+e ao servico Bluetooth ja existente em `android/src/`, sem copiar os calculos
+de dominio. A selecao Bluetooth/Wi-Fi e do periodo, os indicadores e a serie
+grafica usam os resultados locais do dominio.
+
+Bluetooth observa somente anuncios e dispositivos descobriveis que o Android
+expoe; nao garante detectar cada telefone nem identificar uma pessoa. A
+permanencia observada e uma estimativa. Wi-Fi informa o estado deste aparelho,
+mas nao a lista de clientes da loja: para contagem e permanencia Wi-Fi e
+necessaria uma implementacao autorizada de `FonteClientesWifi`, ainda nao
+configurada.
 
 ## Adaptacao de tela
 
@@ -36,12 +45,12 @@ Comandos usados/para repetir, dentro de `ionic/`:
 4. `npm run cap:android:add` gera a plataforma Android (ja executado).
 5. `npm run cap:android:sync` recompila o frontend e sincroniza assets/plugins.
 6. `cd android` e `gradlew.bat testDebugUnitTest lintDebug assembleDebug`
-   verificam o projeto Android.
+   verificam o projeto Android. O modulo inclui as suites unitarias do dominio
+   em `android/src/test/java/br/com/caracore/eco/dominio/`.
 
-O build web e o Android de depuracao passaram; o projeto Capacitor inclui apenas
-um teste unitario de exemplo. A compilacao nao executou o app em dispositivo ou
-emulador, nao certifica adaptacao visual e nao produz um APK de release. O lint
-Android ainda reporta avisos do template; o build web alerta que o bundle
-principal excede 500 kB. Antes de certificar a interface, validar em telas
-compactas, medias e tablet, retrato/paisagem, escala de fonte e versoes de
-System WebView.
+Validar em dispositivo as permissoes Bluetooth, coleta em primeiro plano,
+persistencia e leitura dos relatorios; nenhum aparelho/emulador foi usado nesta
+etapa. A compilacao nao certifica adaptacao visual e nao produz APK de release.
+O build web alerta que o bundle principal excede 500 kB e o lint ainda reporta
+avisos; antes da entrega, validar telas compactas, medias e tablet, retrato e
+paisagem, escala de fonte, bateria, segundo plano e versoes de System WebView.
