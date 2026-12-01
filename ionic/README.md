@@ -48,9 +48,26 @@ Comandos usados/para repetir, dentro de `ionic/`:
    verificam o projeto Android. O modulo inclui as suites unitarias do dominio
    em `android/src/test/java/br/com/caracore/eco/dominio/`.
 
+## Pacote de homologacao
+
+O modulo Android esta configurado como versao `1.0.2` (`versionCode 3`), acima
+da versao publicada `1.0.1`. Para gerar um APK release assinado, a configuracao
+local de assinatura deve estar disponivel e a tarefa deve ser solicitada
+explicitamente:
+
+```powershell
+cd ionic\android
+.\gradlew.bat assembleRelease -PecoAssinarRelease=true
+```
+
+O Gradle gera o APK em `app\build\outputs\apk\release\`. A compilacao nao
+publica o arquivo; antes da homologacao, conferir assinatura, certificado,
+versao, SHA-256 e instalacao/atualizacao em aparelho.
+
 Validar em dispositivo as permissoes Bluetooth, coleta em primeiro plano,
 persistencia e leitura dos relatorios; nenhum aparelho/emulador foi usado nesta
-etapa. A compilacao nao certifica adaptacao visual e nao produz APK de release.
+etapa. A compilacao nao certifica adaptacao visual nem substitui a validacao de
+instalacao, atualizacao e assinatura do pacote de release.
 O build web alerta que o bundle principal excede 500 kB e o lint ainda reporta
 avisos; antes da entrega, validar telas compactas, medias e tablet, retrato e
 paisagem, escala de fonte, bateria, segundo plano e versoes de System WebView.
