@@ -160,6 +160,34 @@ public class MotorResidenciaBancadaTest {
         assertEquals(EstadoPresenca.AUSENTE, b.rastreador("PASSANTE", "SALAO").estado());
     }
 
+    @Test
+    public void amostraComMaisDeDoisMinutosDeAtrasoERejeitadaMasNaFronteiraEProcessada() {
+        Bancada atrasada = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Leitura velha = new Leitura("MESA01", "SALAO", FORTE, BASE, BASE + 120_001L,
+                "balcao", Tecnologia.BLE);
+
+        assertTrue(atrasada.motor.registrar(velha).isEmpty());
+        assertEquals(1L, atrasada.motor.contadorRejeitadas());
+        assertTrue(atrasada.motor.abertas().isEmpty());
+
+        Bancada noLimite = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Leitura limite = new Leitura("MESA01", "SALAO", FORTE, BASE, BASE + 120_000L,
+                "balcao", Tecnologia.BLE);
+        assertTrue(noLimite.motor.registrar(limite).isEmpty());
+        assertEquals(0L, noLimite.motor.contadorRejeitadas());
+        assertEquals(1L, noLimite.motor.contadorLeituras());
+    }
+
+    @Test
+    public void proximoIdLocalNaoRepeteVisitasJaRecompostas() {
+        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        b.motor.registrarIdVisto("S41");
+
+        b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
+
+        assertEquals("S42", b.motor.sessaoDaTag("MESA01").idLocal());
+    }
+
     // ------------------------------------------------------------------ H
 
     @Test

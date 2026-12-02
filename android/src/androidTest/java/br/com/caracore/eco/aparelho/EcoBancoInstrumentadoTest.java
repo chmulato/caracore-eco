@@ -3,13 +3,16 @@ package br.com.caracore.eco.aparelho;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.database.sqlite.SQLiteConstraintException;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import br.com.caracore.eco.dados.Executor;
+import br.com.caracore.eco.dados.ProjetorBanco;
 import br.com.caracore.eco.dominio.RegraAlerta;
 
 import org.junit.After;
@@ -153,6 +156,75 @@ public class EcoBancoInstrumentadoTest {
         assertEquals("regras de alerta padrao", RegraAlerta.padrao().size(), contar("regra_alerta"));
     }
 
+    @Test
+    public void unidadeDeTagForaDoCatalogoERecusadaPeloSqlite() {
+        try {
+            banco.executar("INSERT INTO tag (codigo, unidade, rotulo, cadastrada_em) "
+                    + "VALUES ('TAG-INVALIDA', 'PESSOA', '12', 1)");
+            fail("unidade que nao representa objeto fisico foi aceita");
+        } catch (SQLiteConstraintException esperada) {
+            assertEquals(0, contar("tag"));
+        }
+    }
+
+    @Test
+    public void codigoDeTagDuplicadoERecusadoPeloSqlite() {
+        banco.executar("INSERT INTO tag (codigo, unidade, codigo_objeto, rotulo, cadastrada_em) "
+                + "VALUES ('TAG-UNICA', 'MESA', '12', 'Mesa 12', 1)");
+
+        try {
+            banco.executar("INSERT INTO tag (codigo, unidade, codigo_objeto, rotulo, cadastrada_em) "
+                    + "VALUES ('TAG-UNICA', 'COMANDA', '44', 'Comanda 44', 2)");
+            fail("codigo duplicado foi aceito");
+        } catch (SQLiteConstraintException esperada) {
+            assertEquals(1, contar("tag"));
+        }
+    }
+
+    @Test
+    public void purgaRealRespeitaLimitesEPreservaHistoricoEConfiguracao() {
+        final long dia = 86_400_000L;
+        long agora = 200L * dia;
+        long corteLeituras = agora - 30L * dia;
+        long corteAmostras = agora - 180L * dia;
+        long[] deslocamentos = { -1L, 0L, 1L };
+        for (long deslocamento : deslocamentos) {
+            inserirLeitura(corteLeituras + deslocamento);
+            inserirAmostra(corteAmostras + deslocamento);
+        }
+
+        long sessaoId = banco.inserir("INSERT INTO sessao (id_local, codigo_tag, codigo_zona, unidade,"
+                + " entrada_em, confianca_entrada, estado, dia_local, minuto_entrada, created_at, updated_at)"
+                + " VALUES ('preservar', 'TAG-1', 'SALAO', 'MESA', 1, 'ALTA', 'EM_CURSO',"
+                + " '1970-01-01', 0, 1, 1)");
+        banco.executar("INSERT INTO segmento (sessao_id, codigo_zona, rotulo_zona, inicio_em) VALUES ("
+                + sessaoId + ", 'SALAO', 'Salao', 1)");
+        banco.executar("INSERT INTO transicao (chave_serie, codigo_tag, codigo_zona, tipo, instante_fato,"
+                + " instante_decisao, confianca, tecnologia, sessao_id, gravada_em) VALUES "
+                + "('serie-1', 'TAG-1', 'SALAO', 'ENTRADA', 1, 1, 'ALTA', 'BLE', "
+                + sessaoId + ", 1)");
+        banco.executar("INSERT INTO alerta (codigo_regra, rotulo_regra, nivel, identificador_alvo, "
+                + "rotulo_alvo, limite_ms, observado_ms, unidade, disparado_em) VALUES "
+                + "('regra-1', 'Regra', 'AVISO', 'TAG-1', 'Mesa 1', 100, 100, 'MESA', 1)");
+        banco.executar("INSERT INTO config (chave, valor, atualizado_em) "
+                + "VALUES ('preservar_purga', 'sim', 1)");
+        int configuracoesAntes = contar("config");
+
+        long[] purga = new ProjetorBanco(banco).purgarVencidas(agora);
+
+        assertEquals(1L, purga[0]);
+        assertEquals(1L, purga[1]);
+        assertEquals(corteLeituras, purga[2]);
+        assertEquals(corteAmostras, purga[3]);
+        assertEquals("o instante exatamente no corte ainda e retido", 2, contar("leitura"));
+        assertEquals("a amostra exatamente no corte ainda e retida", 2, contar("inventario_amostra"));
+        assertEquals("a sessao historica nao foi removida", 1, contar("sessao"));
+        assertEquals("o segmento da sessao nao foi removido", 1, contar("segmento"));
+        assertEquals("a transicao historica nao foi removida", 1, contar("transicao"));
+        assertEquals("o alerta nao foi removido", 1, contar("alerta"));
+        assertEquals("as configuracoes nao foram removidas", configuracoesAntes, contar("config"));
+    }
+
     // ------------------------------------------------------------------ portas do Android
 
     @Test
@@ -222,6 +294,17 @@ public class EcoBancoInstrumentadoTest {
     /** `contar("sonda_rota WHERE id = 3")` vale: o complemento vai colado no FROM. */
     private int contar(String deOnde) {
         return Integer.parseInt(valor("SELECT COUNT(*) FROM " + deOnde).trim());
+    }
+
+    private void inserirLeitura(long instante) {
+        banco.executar("INSERT INTO leitura (codigo_tag, codigo_zona, leitor, rssi, instante_captura,"
+                + " instante_recebimento, tecnologia) VALUES ('TAG-1', 'SALAO', 'LEITOR-1', -50, "
+                + instante + ", " + instante + ", 'BLE')");
+    }
+
+    private void inserirAmostra(long instante) {
+        banco.executar("INSERT INTO inventario_amostra (instante, codigo_zona, em_curso, pendentes) VALUES ("
+                + instante + ", 'SALAO', 1, 0)");
     }
 
     private List<String> nomes(String tipo) {

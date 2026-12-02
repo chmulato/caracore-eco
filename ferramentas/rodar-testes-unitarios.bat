@@ -1,9 +1,9 @@
 @echo off
 rem ============================================================================================
-rem  CaraCore Eco - testes unitarios do dominio, sem Gradle
+rem  CaraCore Eco - testes unitarios de regra e dados, sem Gradle
 rem
-rem  O que isto faz, em linguagem de loja: compila o nucleo de conta (o mesmo que
-rem  vai dentro do celular) junto com a cartilha de testes e roda a cartilha. Se
+rem  O que isto faz, em linguagem de loja: compila o nucleo de conta, a camada
+rem  de dados e a cartilha de testes, e roda os casos. Se
 rem  alguma promessa de deteccao ou de tempo de residencia tiver caido, este
 rem  arquivo mostra a linha com FALHA e sai com codigo 1.
 rem
@@ -22,11 +22,9 @@ rem  e sobre a linha CSO, e o que ela nunca pode escrever. A comparacao do carta
 rem  com a vitrine publicada nao passa por aqui - quem le docs/index.html e o
 rem  instrumento do canal, na sessao 11.
 rem
-rem  Por que isto existe fora do celular: o dominio nao importa nada do Android,
-rem  entao da para conferir a matematica em segundos, com o mesmo JUnit dos outros
-rem  produtos da casa, antes de gastar dez minutos num build de APK. Quando o
-rem  projeto Gradle nascer, ele passa a rodar estes mesmos arquivos de teste;
-rem  este script e a prova de que eles ja rodavam antes do Gradle existir.
+rem  Por que isto existe fora do celular: dominio e dados nao importam nada do
+rem  Android, entao da para conferir a matematica e as politicas de persistencia
+rem  em segundos, sem precisar de SDK ou build de APK.
 rem
 rem  COMO USAR
 rem    1. De dois cliques em "rodar-testes-unitarios.bat", ou, na janela preta:
@@ -45,6 +43,7 @@ cd /d "%~dp0.."
 
 set "TESTROOT=android\src\test\java"
 set "DOMINIO=android\src\main\java\br\com\caracore\eco\dominio"
+set "DADOS=android\src\main\java\br\com\caracore\eco\dados"
 set "CANAL=android\src\main\java\br\com\caracore\eco\atualizacao"
 set "COMUM=android\src\main\java\br\com\caracore\eco\comum"
 set "OUT=ferramentas\out\unitarios"
@@ -63,6 +62,10 @@ if not exist "%DOMINIO%\MotorResidencia.java" (
 )
 if not exist "%CANAL%\ClienteDeCanal.java" (
     echo [FALHA] nao encontrei o canal de atualizacao em %CD%\%CANAL%
+    exit /b 2
+)
+if not exist "%DADOS%\ProjetorBanco.java" (
+    echo [FALHA] nao encontrei a camada de dados em %CD%\%DADOS%
     exit /b 2
 )
 if not exist "%COMUM%\ConviteDaCasa.java" (
@@ -94,6 +97,10 @@ mkdir "%OUT%"
 
 rem Barras normais, nao invertidas: o @file do javac come "\o" como escape de acento.
 for /f "delims=" %%f in ('dir /b /s "%DOMINIO%\*.java"') do (
+    set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+for /f "delims=" %%f in ('dir /b /s "%DADOS%\*.java"') do (
     set "P=%%f"
     echo !P:\=/!>> "%LISTA%"
 )
@@ -131,7 +138,7 @@ if not defined CLASSES (
 )
 
 echo.
-echo [1/2] compilando dominio + canal + convite + cartilha
+echo [1/2] compilando dominio + dados + canal + convite + cartilha
 javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%J%;%H%" -d "%OUT%" @"%LISTA%"
 if errorlevel 1 (
     echo [FALHA] nao compilou - nada foi medido.

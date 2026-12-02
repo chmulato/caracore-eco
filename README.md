@@ -158,6 +158,8 @@ outros produtos: testar com aparelho físico de verdade, e não só no simulador
   metade técnica: as ferramentas da casa, o que cada uma prova e o que fazer
   quando uma delas fica vermelha.
 - **Como o pacote vai ser distribuído e conferido** — [`dist/README.md`](dist/README.md).
+- **Quais regras de negócio o código aplica e como os testes as rastreiam** —
+  o [inventário de regras](docs/03-inventario-regras-negocio.md).
 - **Para detalhes de arquitetura, segurança, rádio BLE/Wi-Fi e build** — a
   [documentação técnica](docs/02-tecnico.md) diz o que existe no código, o que
   ainda é plano e como qualquer pessoa confere isso com o próprio comando.

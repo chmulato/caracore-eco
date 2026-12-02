@@ -15,6 +15,8 @@ import java.util.TimeZone;
 public final class RelatorioCobertura {
 
     private static final long INTERVALO_MAXIMO_ESTIMAVEL_MS = 90_000L;
+    private static final long HORA_MS = 60L * 60L * 1000L;
+    private static final long JANELA_DIA_MS = 24L * HORA_MS;
 
     public enum Periodo {
         DIA, SEMANA, MES
@@ -181,7 +183,7 @@ public final class RelatorioCobertura {
     private RelatorioCobertura() {
     }
 
-    /** Limites locais [inicio, fim) para o periodo selecionado. */
+    /** Limites [inicio, fim) do dia movel de 24 h ou do periodo civil local selecionado. */
     public static long[] intervalo(Periodo periodo, long referencia, TimeZone fuso) {
         Calendar[] limites = limitesPeriodo(periodo, referencia, fuso);
         return new long[] { limites[0].getTimeInMillis(), limites[1].getTimeInMillis() };
@@ -322,18 +324,15 @@ public final class RelatorioCobertura {
 
         List<Balde> feitos = new ArrayList<Balde>();
         if (periodo == Periodo.DIA) {
-            Calendar cursor = (Calendar) inicio.clone();
+            long cursor = inicio.getTimeInMillis();
+            long limite = fim.getTimeInMillis();
             SimpleDateFormat formato = new SimpleDateFormat("HH:mm Z", Locale.ROOT);
             formato.setTimeZone(zona);
-            while (cursor.before(fim)) {
-                long inicioBalde = cursor.getTimeInMillis();
-                Calendar proximo = (Calendar) cursor.clone();
-                proximo.add(Calendar.HOUR_OF_DAY, 1);
-                if (proximo.after(fim)) {
-                    proximo = (Calendar) fim.clone();
-                }
+            while (cursor < limite) {
+                long inicioBalde = cursor;
+                long proximo = Math.min(cursor + HORA_MS, limite);
                 String rotulo = formato.format(new Date(inicioBalde));
-                feitos.add(new Balde(inicioBalde, proximo.getTimeInMillis(), rotulo));
+                feitos.add(new Balde(inicioBalde, proximo, rotulo));
                 cursor = proximo;
             }
         } else {
@@ -360,6 +359,14 @@ public final class RelatorioCobertura {
             throw new IllegalArgumentException("periodo obrigatorio");
         }
         TimeZone zona = fuso == null ? TimeZone.getDefault() : (TimeZone) fuso.clone();
+        if (periodo == Periodo.DIA) {
+            Calendar fim = Calendar.getInstance(zona, Locale.ROOT);
+            fim.setTimeInMillis(referencia);
+            Calendar inicio = (Calendar) fim.clone();
+            inicio.setTimeInMillis(referencia - JANELA_DIA_MS);
+            return new Calendar[] { inicio, fim };
+        }
+
         Calendar inicio = Calendar.getInstance(zona, Locale.ROOT);
         inicio.setTimeInMillis(referencia);
         inicio.set(Calendar.HOUR_OF_DAY, 0);
@@ -374,9 +381,7 @@ public final class RelatorioCobertura {
             inicio.set(Calendar.DAY_OF_MONTH, 1);
         }
         Calendar fim = (Calendar) inicio.clone();
-        if (periodo == Periodo.DIA) {
-            fim.add(Calendar.DAY_OF_MONTH, 1);
-        } else if (periodo == Periodo.SEMANA) {
+        if (periodo == Periodo.SEMANA) {
             fim.add(Calendar.DAY_OF_MONTH, 7);
         } else {
             fim.add(Calendar.MONTH, 1);

@@ -152,7 +152,7 @@ public class TelaOperacaoLocalInstrumentadoTest {
         abrirTela();
 
         int horasDoDia = linhasDoRelatorio("eco:relatorio:linha:passagens");
-        assertTrue("dia mostra as horas ja transcorridas", horasDoDia >= 1 && horasDoDia <= 24);
+        assertEquals("dia sempre cobre 24 horas", 24, horasDoDia);
         assertEquals(horasDoDia, linhasDoRelatorio("eco:relatorio:linha:permanencia"));
         assertTrue("a origem Bluetooth explica limites da deteccao",
                 texto("eco:relatorio:estado").contains("enderecos aleatorios"));

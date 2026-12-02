@@ -21,6 +21,11 @@
 
 plugins {
     id 'com.android.application' version '8.7.3'
+    id 'jacoco'
+}
+
+jacoco {
+    toolVersion = '0.8.12'
 }
 
 def assinarRelease = providers.gradleProperty('ecoAssinarRelease').orNull == 'true'
@@ -74,6 +79,7 @@ android {
     buildTypes {
         debug {
             minifyEnabled false
+            enableUnitTestCoverage = true
         }
         release {
             minifyEnabled false
@@ -99,4 +105,40 @@ dependencies {
     androidTestImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.20'
+}
+
+def pacotesCobertos = [
+    'br/com/caracore/eco/dominio/**',
+    'br/com/caracore/eco/dados/**',
+    'br/com/caracore/eco/atualizacao/**',
+    'br/com/caracore/eco/comum/**'
+]
+
+tasks.register('unitTestCoverage', JacocoReport) {
+    group = 'verification'
+    description = 'Executa os testes unitarios debug e gera cobertura JaCoCo das regras de negocio.'
+    dependsOn 'testDebugUnitTest'
+
+    executionData.setFrom(fileTree("$buildDir/outputs/unit_test_code_coverage/debugUnitTest") {
+        include '**/*.exec'
+    })
+    sourceDirectories.setFrom(files("$projectDir/src/main/java"))
+    classDirectories.setFrom(fileTree("$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes") {
+        includes = pacotesCobertos
+    })
+
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/debugUnitTest/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/debugUnitTest/report.xml')
+    }
+
+    doFirst {
+        def dadosDeExecucao = executionData.files.findAll { it.isFile() && it.length() > 0 }
+        if (dadosDeExecucao.isEmpty()) {
+            throw new GradleException('JaCoCo nao encontrou dados de execucao dos testes unitarios debug.')
+        }
+    }
 }

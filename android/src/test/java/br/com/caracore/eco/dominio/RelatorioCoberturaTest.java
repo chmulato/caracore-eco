@@ -37,17 +37,18 @@ public class RelatorioCoberturaTest {
                 Arrays.asList(confirmada, inferida, aberta, invalida), fontes,
                 RelatorioCobertura.Periodo.DIA, inicio + 15 * HORA, UTC);
 
-        assertEquals(15, resultado.pontos.size());
+        assertEquals(24, resultado.pontos.size());
         assertEquals(inicio + 15 * HORA, resultado.fim);
+        assertEquals(inicio - 9 * HORA, resultado.inicio);
         assertEquals(3, resultado.totalPassagens);
         assertEquals(1, resultado.visitasNaMedia);
         assertEquals(1, resultado.saidasInferidas);
         assertEquals(HORA, resultado.tempoMedioMs);
-        assertEquals(1, resultado.pontos.get(9).passagens);
-        assertEquals(1, resultado.pontos.get(9).visitasNaMedia);
-        assertEquals(1, resultado.pontos.get(10).saidasInferidas);
-        assertEquals(1, resultado.pontos.get(11).passagens);
-        assertFalse(resultado.pontos.get(11).temTempoMedio());
+        assertEquals(1, pontoNoInstante(resultado, inicio + 9 * HORA).passagens);
+        assertEquals(1, pontoNoInstante(resultado, inicio + 9 * HORA).visitasNaMedia);
+        assertEquals(1, pontoNoInstante(resultado, inicio + 10 * HORA).saidasInferidas);
+        assertEquals(1, pontoNoInstante(resultado, inicio + 11 * HORA).passagens);
+        assertFalse(pontoNoInstante(resultado, inicio + 11 * HORA).temTempoMedio());
     }
 
     @Test
@@ -107,8 +108,8 @@ public class RelatorioCoberturaTest {
 
         assertEquals(7, resultado.picoEstacoesWifi);
         assertEquals(3, resultado.amostrasWifi);
-        assertEquals(7, resultado.pontos.get(9).picoEstacoesWifi);
-        assertEquals(2, resultado.pontos.get(10).picoEstacoesWifi);
+        assertEquals(7, pontoNoInstante(resultado, inicio + 9 * HORA).picoEstacoesWifi);
+        assertEquals(2, pontoNoInstante(resultado, inicio + 10 * HORA).picoEstacoesWifi);
         assertFalse(resultado.temTempoMedio());
         assertEquals(0, resultado.totalPassagens);
     }
@@ -180,18 +181,56 @@ public class RelatorioCoberturaTest {
     }
 
     @Test
-    public void diaLimitaBaldeAtualAoInstanteDaReferencia() {
+    public void estimativaBluetoothAceitaLacunaDeNoventaSegundosMasNaoMaior() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        RelatorioCobertura.Resultado limite = RelatorioCobertura.bluetoothObservado(Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 1, 1),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 90_000L, 0, 0)),
+                RelatorioCobertura.Periodo.DIA, inicio + 90_000L, UTC);
+        RelatorioCobertura.Resultado acima = RelatorioCobertura.bluetoothObservado(Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 1, 1),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 90_001L, 0, 0)),
+                RelatorioCobertura.Periodo.DIA, inicio + 90_001L, UTC);
+
+        assertEquals(90_000L, limite.permanenciaMediaEstimadaMs);
+        assertEquals(0L, acima.permanenciaMediaEstimadaMs);
+    }
+
+    @Test
+    public void diaMostraJanelaCompletaDeVinteQuatroHorasAteAReferencia() {
         long referencia = instante(2026, Calendar.MARCH, 4, 17, 30);
 
         RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetooth(null, null,
                 RelatorioCobertura.Periodo.DIA, referencia, UTC);
 
-        assertEquals(instante(2026, Calendar.MARCH, 4, 0, 0), resultado.inicio);
+        assertEquals(referencia - 24 * HORA, resultado.inicio);
         assertEquals(referencia, resultado.fim);
-        assertEquals(18, resultado.pontos.size());
+        assertEquals(24, resultado.pontos.size());
         assertEquals(0, resultado.totalPassagens);
         assertFalse(resultado.temTempoMedio());
-        assertTrue(resultado.pontos.get(0).rotulo.startsWith("00:00"));
+        assertTrue(resultado.pontos.get(0).rotulo.startsWith("17:30"));
+        assertEquals(HORA, resultado.pontos.get(0).fim - resultado.pontos.get(0).inicio);
+        assertEquals(HORA,
+                resultado.pontos.get(resultado.pontos.size() - 1).fim
+                        - resultado.pontos.get(resultado.pontos.size() - 1).inicio);
+    }
+
+    @Test
+    public void diaMantemVinteQuatroHorasDuranteMudancaDeHorarioDeVerao() {
+        TimeZone novaYork = TimeZone.getTimeZone("America/New_York");
+        Calendar calendario = Calendar.getInstance(novaYork, Locale.ROOT);
+        calendario.clear();
+        calendario.set(2026, Calendar.MARCH, 9, 12, 0);
+        long referencia = calendario.getTimeInMillis();
+
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.wifi(null,
+                RelatorioCobertura.Periodo.DIA, referencia, novaYork);
+
+        assertEquals(24 * HORA, resultado.fim - resultado.inicio);
+        assertEquals(24, resultado.pontos.size());
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            assertEquals(HORA, ponto.fim - ponto.inicio);
+        }
     }
 
     @Test
@@ -232,6 +271,16 @@ public class RelatorioCoberturaTest {
             fontes.put(sessao.idLocal(), Tecnologia.BLE);
         }
         return fontes;
+    }
+
+    private static RelatorioCobertura.Ponto pontoNoInstante(
+            RelatorioCobertura.Resultado resultado, long instante) {
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            if (instante >= ponto.inicio && instante < ponto.fim) {
+                return ponto;
+            }
+        }
+        throw new AssertionError("nenhum balde contem o instante " + instante);
     }
 
     private static long instante(int ano, int mes, int dia, int hora, int minuto) {
