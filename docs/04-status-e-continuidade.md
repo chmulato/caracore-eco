@@ -3,6 +3,8 @@
 Atualizado em 02/12/2026. Este documento resume o estado verificado para quem
 retomar o trabalho; a especificacao das regras continua em
 [03-inventario-regras-negocio.md](03-inventario-regras-negocio.md).
+O [plano de fechamento](06-plano-fechamento.md) organiza as pendencias,
+dependencias e criterios de conclusao para as proximas etapas.
 
 ## Estado atual
 
