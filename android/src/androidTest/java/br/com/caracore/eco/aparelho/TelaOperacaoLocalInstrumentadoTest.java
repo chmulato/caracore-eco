@@ -5,17 +5,36 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import static androidx.test.espresso.Espresso.closeSoftKeyboard;
+import static androidx.test.espresso.Espresso.onData;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.is;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.espresso.accessibility.AccessibilityChecks;
 
 import br.com.caracore.eco.dados.Executor;
 import br.com.caracore.eco.dados.EsquemaBanco;
@@ -26,6 +45,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -102,10 +123,12 @@ public class TelaOperacaoLocalInstrumentadoTest {
                         + EsquemaBanco.texto(EsquemaBanco.CHAVE_MODO_SONO));
             }
         });
+        operacaoAtual.recomporDoArquivo(System.currentTimeMillis());
     }
 
     @After
     public void fecharATelaEPararORelogio() {
+        ((EcoAplicacao) contexto.getApplicationContext()).operacao().configurarFonteClientesWifi(null);
         final Activity atual = tela;
         if (atual != null) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
@@ -148,14 +171,78 @@ public class TelaOperacaoLocalInstrumentadoTest {
     }
 
     @Test
+    public void tema_mantem_contraste_e_indica_a_area_selecionada() {
+        abrirTela();
+        final Button inicio = (Button) primeira("eco:navegacao:operacao");
+        final Button estatisticas = (Button) primeira("eco:navegacao:estatisticas");
+        final TextView valor = (TextView) primeira("eco:valor:presentes");
+        final Button entrada = (Button) primeira("eco:botao:entrada");
+        final int[] cores = new int[2];
+        naTela(new Runnable() {
+            @Override
+            public void run() {
+                TypedValue fundo = new TypedValue();
+                assertTrue(tela.getTheme().resolveAttribute(android.R.attr.windowBackground, fundo, true));
+                int corFundo = tela.getColor(fundo.resourceId);
+                assertContraste(valor.getCurrentTextColor(), corFundo);
+                assertNotNull(inicio.getBackgroundTintList());
+                assertNotNull(estatisticas.getBackgroundTintList());
+                cores[0] = corDoBotao(inicio);
+                cores[1] = corDoBotao(estatisticas);
+                assertTrue("area atual deve ter cor distinta", cores[0] != cores[1]);
+                assertContraste(inicio.getCurrentTextColor(), cores[0]);
+                assertContraste(estatisticas.getCurrentTextColor(), cores[1]);
+            }
+        });
+        apertar("eco:navegacao:estatisticas");
+        naTela(new Runnable() {
+            @Override
+            public void run() {
+                assertEquals(cores[1], corDoBotao(inicio));
+                assertEquals(cores[0], corDoBotao(estatisticas));
+                TextView resumo = (TextView) procurar(tela.getWindow().getDecorView(),
+                        "eco:relatorio:distribuicao:resumo");
+                TypedValue fundo = new TypedValue();
+                assertTrue(tela.getTheme().resolveAttribute(android.R.attr.windowBackground, fundo, true));
+                assertContraste(resumo.getCurrentTextColor(), tela.getColor(fundo.resourceId));
+            }
+        });
+        apertar("eco:navegacao:operacao");
+        apertar("eco:botao:sono");
+        naTela(new Runnable() {
+            @Override
+            public void run() {
+                assertFalse(entrada.isEnabled());
+                assertContraste(entrada.getCurrentTextColor(), corDoBotao(entrada));
+            }
+        });
+    }
+
+    private static int corDoBotao(Button botao) {
+        return botao.getBackgroundTintList().getColorForState(
+                botao.getDrawableState(), botao.getBackgroundTintList().getDefaultColor());
+    }
+
+    private static void assertContraste(int texto, int fundo) {
+        assertEquals("texto precisa ser opaco para medir contraste", 255, Color.alpha(texto));
+        assertEquals("fundo precisa ser opaco para medir contraste", 255, Color.alpha(fundo));
+        double claro = Math.max(Color.luminance(texto), Color.luminance(fundo));
+        double escuro = Math.min(Color.luminance(texto), Color.luminance(fundo));
+        assertTrue("contraste de texto deve ser pelo menos 4,5:1",
+                (claro + 0.05) / (escuro + 0.05) >= 4.5);
+    }
+
+    @Test
     public void relatorio_muda_a_granularidade_e_nao_inventa_media_wifi() {
         abrirTela();
+        apertar("eco:navegacao:estatisticas");
 
+        assertEquals("Sem dados de passagens", texto("eco:relatorio:destaque"));
         int horasDoDia = linhasDoRelatorio("eco:relatorio:linha:passagens");
         assertEquals("dia sempre cobre 24 horas", 24, horasDoDia);
         assertEquals(horasDoDia, linhasDoRelatorio("eco:relatorio:linha:permanencia"));
         assertTrue("a origem Bluetooth explica limites da deteccao",
-                texto("eco:relatorio:estado").contains("enderecos aleatorios"));
+                texto("eco:relatorio:estado").contains("Enderecos aleatorios"));
 
         escolherSpinner("eco:relatorio:periodo", 1);
         int diasDaSemana = linhasDoRelatorio("eco:relatorio:linha:passagens");
@@ -172,6 +259,183 @@ public class TelaOperacaoLocalInstrumentadoTest {
                 ((EcoAplicacao) contexto.getApplicationContext()).operacao().fonteCobertura());
         assertFalse("a coleta Bluetooth nao fica ativa no modo Wi-Fi",
                 ((EcoAplicacao) contexto.getApplicationContext()).operacao().bluetoothAtivo());
+    }
+
+    @Test
+    public void pessoa_seleciona_periodos_e_entende_quando_wifi_nao_tem_media() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(false);
+        abrirTela();
+        onView(withTagValue(is((Object) "eco:navegacao:estatisticas"))).perform(click());
+
+        onView(withTagValue(is((Object) "eco:relatorio:periodo"))).perform(scrollTo(), click());
+        onData(is((Object) "Semana")).inRoot(isPlatformPopup()).perform(click());
+        assertTrue(texto("eco:relatorio:intervalo").startsWith("Semana atual: "));
+        assertTrue(linhasDoRelatorio("eco:relatorio:linha:passagens") >= 1);
+        assertTrue(linhasDoRelatorio("eco:relatorio:linha:passagens") <= 7);
+
+        onView(withTagValue(is((Object) "eco:relatorio:periodo"))).perform(scrollTo(), click());
+        onData(is((Object) "Mes")).inRoot(isPlatformPopup()).perform(click());
+        assertTrue(texto("eco:relatorio:intervalo").startsWith("Mes atual: "));
+        assertTrue(linhasDoRelatorio("eco:relatorio:linha:passagens") >= 1);
+        assertTrue(linhasDoRelatorio("eco:relatorio:linha:passagens") <= 31);
+
+        onView(withTagValue(is((Object) "eco:relatorio:periodo"))).perform(scrollTo(), click());
+        onData(is((Object) "Dia")).inRoot(isPlatformPopup()).perform(click());
+        assertTrue(texto("eco:relatorio:intervalo").startsWith("Ultimas 24 horas: "));
+        assertEquals(24, linhasDoRelatorio("eco:relatorio:linha:passagens"));
+
+        onView(withTagValue(is((Object) "eco:relatorio:fonte"))).perform(scrollTo(), click());
+        onData(is((Object) "Wi-Fi (roteador)")).inRoot(isPlatformPopup()).perform(click());
+        onView(withTagValue(is((Object) "eco:relatorio:destaque")))
+                .check(matches(withText("Sem dados do roteador")));
+        onView(withTagValue(is((Object) "eco:relatorio:estado")))
+                .check(matches(withText(containsString("Wi-Fi"))));
+        onView(withTagValue(is((Object) "eco:relatorio:evolucao"))).perform(scrollTo(), click());
+        onView(withTagValue(is((Object) "eco:relatorio:sem-media")))
+                .perform(scrollTo()).check(matches(isDisplayed()))
+                .check(matches(withText(containsString("nao disponivel"))));
+    }
+
+    @Test
+    public void distribuicao_diaria_mostra_quartis_e_media_de_faixas_com_amostras() {
+        OperacaoLocal operacao = ((EcoAplicacao) contexto.getApplicationContext()).operacao();
+        operacao.configurarFonteClientesWifi(new FonteClientesWifi() {
+            @Override
+            public List<br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi> consultarAmostras(
+                    long inicio, long fim) {
+                long hora = 60 * MINUTO;
+                return Arrays.asList(
+                        new br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi(fim - 4 * hora, 0),
+                        new br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi(fim - 3 * hora, 2),
+                        new br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi(fim - 2 * hora, 4),
+                        new br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi(fim - hora, 10));
+            }
+        });
+        abrirTela();
+        apertar("eco:navegacao:estatisticas");
+        escolherSpinner("eco:relatorio:fonte", 1);
+        assertEquals("Distribuicao do pico de clientes por hora",
+                texto("eco:relatorio:distribuicao:titulo"));
+        String resumo = texto("eco:relatorio:distribuicao:resumo");
+        assertTrue(resumo.contains("Faixas completas com amostras: 4/24"));
+        assertTrue(resumo.contains("Minimo 0 | Q1 1,50 | Mediana 3,00 | Q3 5,50 | Maximo 10 | Media 4,00"));
+        assertEquals("10 clientes no pico", texto("eco:relatorio:destaque"));
+        assertEquals(1, ((ViewGroup) primeira("eco:relatorio:distribuicao:grafico")).getChildCount());
+        assertEquals(View.GONE, visibilidade("eco:relatorio:grafico:passagens"));
+        apertar("eco:relatorio:evolucao");
+        assertEquals(View.VISIBLE, visibilidade("eco:relatorio:grafico:passagens"));
+        apertar("eco:relatorio:evolucao");
+        assertEquals(View.GONE, visibilidade("eco:relatorio:grafico:passagens"));
+
+        escolherSpinner("eco:relatorio:periodo", 1);
+        assertEquals("Distribuicao do pico de clientes por dia",
+                texto("eco:relatorio:distribuicao:titulo"));
+        escolherSpinner("eco:relatorio:periodo", 2);
+        assertTrue(texto("eco:relatorio:distribuicao:resumo").contains("Faixas completas com amostras:"));
+    }
+
+    @Test
+    public void relatorio_wifi_exibe_pico_e_estimativa_em_cada_periodo_e_limpa_dados_antigos() {
+        OperacaoLocal operacao = ((EcoAplicacao) contexto.getApplicationContext()).operacao();
+        operacao.configurarFonteClientesWifi(new FonteClientesWifi() {
+            @Override
+            public List<br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi> consultarAmostras(
+                    long inicio, long fim) {
+                long primeiro = fim - Math.min(60_000L, (fim - inicio) / 2);
+                long segundo = primeiro + Math.min(30_000L, (fim - primeiro) / 2);
+                return Arrays.asList(
+                        new br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi(primeiro, 3, 2),
+                        new br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi(segundo, 2, 0));
+            }
+        });
+        abrirTela();
+        apertar("eco:navegacao:estatisticas");
+        escolherSpinner("eco:relatorio:fonte", 1);
+        for (int periodo = 0; periodo < 3; periodo++) {
+            escolherSpinner("eco:relatorio:periodo", periodo);
+            assertEquals("Pico de clientes conectados", texto("eco:relatorio:titulo:passagens"));
+            assertEquals("Permanencia estimada (roteador)", texto("eco:relatorio:titulo:permanencia"));
+            assertEquals("3 clientes no pico", texto("eco:relatorio:destaque"));
+            assertTrue(texto("eco:relatorio:resumo").contains("Novas conexoes: 2"));
+            assertTrue(linhasDoRelatorio("eco:relatorio:linha:permanencia") > 0);
+            assertFalse(textos("eco:relatorio:valor:permanencia").stream().allMatch("-"::equals));
+            assertEquals(0, todas("eco:relatorio:sem-media").size());
+        }
+
+        operacao.configurarFonteClientesWifi(new FonteClientesWifi() {
+            @Override
+            public List<br.com.caracore.eco.dominio.RelatorioCobertura.AmostraWifi> consultarAmostras(
+                    long inicio, long fim) {
+                return Collections.emptyList();
+            }
+        });
+        escolherSpinner("eco:relatorio:periodo", 0);
+        assertEquals(0, linhasDoRelatorio("eco:relatorio:linha:permanencia"));
+        assertTrue(texto("eco:relatorio:sem-media").contains("nao disponivel"));
+        assertTrue(texto("eco:relatorio:sem-wifi").contains("Sem amostras"));
+        operacao.selecionarFonteCobertura(
+                br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.BLUETOOTH, System.currentTimeMillis());
+        escolherSpinner("eco:relatorio:fonte", 0);
+        assertEquals("Passagens detectadas", texto("eco:relatorio:titulo:passagens"));
+    }
+
+    @Test
+    public void pessoa_alterna_entre_operacao_e_estatisticas_sem_perder_periodo() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(false);
+        abrirTela();
+        assertEquals(View.VISIBLE, visibilidade("eco:area:operacao"));
+        assertEquals(View.GONE, visibilidade("eco:area:estatisticas"));
+        onView(withTagValue(is((Object) "eco:navegacao:estatisticas"))).perform(click());
+        onView(withTagValue(is((Object) "eco:relatorio:periodo"))).check(matches(isDisplayed()))
+                .perform(click());
+        onData(is((Object) "Semana")).inRoot(isPlatformPopup()).perform(click());
+        assertTrue(texto("eco:relatorio:intervalo").startsWith("Semana atual: "));
+        onView(withTagValue(is((Object) "eco:navegacao:operacao"))).perform(click());
+        assertEquals(View.VISIBLE, visibilidade("eco:area:operacao"));
+        assertEquals(View.GONE, visibilidade("eco:area:estatisticas"));
+        onView(withTagValue(is((Object) "eco:navegacao:estatisticas"))).perform(click());
+        assertTrue(texto("eco:relatorio:intervalo").startsWith("Semana atual: "));
+        pressBack();
+        assertEquals(View.VISIBLE, visibilidade("eco:area:operacao"));
+        assertEquals(View.GONE, visibilidade("eco:area:estatisticas"));
+        onView(withTagValue(is((Object) "eco:navegacao:estatisticas"))).perform(click());
+        assertTrue(texto("eco:relatorio:intervalo").startsWith("Semana atual: "));
+    }
+
+    @Test
+    public void pessoa_cadastra_etiqueta_e_registra_entrada_e_saida_pela_tela() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(false);
+        abrirTela();
+
+        onView(withTagValue(is((Object) "eco:campo:etiqueta")))
+                .perform(scrollTo(), replaceText("TAG-UX1"));
+        onView(withTagValue(is((Object) "eco:campo:apelido")))
+                .perform(scrollTo(), replaceText("Mesa da janela"));
+        closeSoftKeyboard();
+
+        onView(withTagValue(is((Object) "eco:botao:entrada"))).perform(scrollTo(), click());
+        onView(withTagValue(is((Object) "eco:linha:acao")))
+                .check(matches(withText(containsString("escolha a zona"))));
+        assertEquals(0, contar("sessao"));
+
+        onView(withTagValue(is((Object) "eco:seletor:zona"))).perform(scrollTo(), click());
+        onData(containsString("SALAO")).inRoot(isPlatformPopup()).perform(click());
+        onView(withTagValue(is((Object) "eco:botao:entrada"))).perform(scrollTo(), click());
+        onView(withTagValue(is((Object) "eco:linha:acao")))
+                .check(matches(withText(containsString("CADASTRAR"))));
+        assertEquals(0, contar("sessao"));
+
+        onView(withTagValue(is((Object) "eco:botao:cadastrar"))).perform(scrollTo(), click());
+        assertEquals(1, contar("tag WHERE codigo = 'TAG-UX1'"));
+
+        onView(withTagValue(is((Object) "eco:botao:entrada"))).perform(scrollTo(), click());
+        onView(withTagValue(is((Object) "eco:valor:presentes"))).check(matches(withText("1")));
+        assertTrue(textos("eco:linha:pessoa").get(0).contains("Mesa da janela"));
+
+        onView(withTagValue(is((Object) "eco:botao:saida-linha"))).perform(scrollTo(), click());
+        onView(withTagValue(is((Object) "eco:valor:presentes"))).check(matches(withText("0")));
+        onView(withTagValue(is((Object) "eco:valor:atendidas"))).check(matches(withText("1")));
+        assertEquals(1, contar("sessao WHERE codigo_tag = 'TAG-UX1' AND saida_em IS NOT NULL"));
     }
 
     // ------------------------------------------------------------------ cadastro e entrada

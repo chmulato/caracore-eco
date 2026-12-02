@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -26,13 +29,16 @@ import android.widget.Spinner;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.text.SimpleDateFormat;
 import br.com.caracore.eco.dominio.FormatadorTempo;
 import br.com.caracore.eco.dominio.PainelDeGestao;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * A tela de gestao da loja: o fluxo Pessoa -> Mesa ocupada -> Tempo contado em
@@ -120,7 +126,7 @@ public final class TelaOperacaoLocal extends Activity {
     private static final String FONTE_BLUETOOTH = "Bluetooth";
     private static final String FONTE_WIFI = "Wi-Fi (roteador)";
     private static final String SEM_DADOS_BLUETOOTH = "Nenhum sinal observado neste periodo";
-    private static final String RESUMO_WIFI_INDISPONIVEL = "Clientes Wi-Fi da loja: sem API do roteador";
+    private static final String RESUMO_WIFI_INDISPONIVEL = "Clientes Wi-Fi da loja: sem amostras do roteador";
     private static final String SEM_AMOSTRAS_WIFI = "Sem amostras agregadas do roteador";
     private static final String SEM_MEDIA_WIFI = "nao disponivel para contagem agregada";
     private static final String WIFI_SEM_HISTORICO =
@@ -144,9 +150,16 @@ public final class TelaOperacaoLocal extends Activity {
     private Spinner seletorZona;
     private Spinner seletorPeriodoRelatorio;
     private Spinner seletorFonteRelatorio;
+    private TextView intervaloRelatorio;
+    private TextView destaqueRelatorio;
     private TextView resumoRelatorio;
+    private TextView avisoResumoRelatorio;
     private TextView estadoRelatorio;
+    private TextView tituloPassagensRelatorio;
     private TextView tituloPermanenciaRelatorio;
+    private TextView tituloDistribuicao;
+    private TextView resumoDistribuicao;
+    private LinearLayout graficoDistribuicao;
     private LinearLayout graficoPassagens;
     private LinearLayout graficoPermanencia;
     private Button botaoAtivarBluetooth;
@@ -168,6 +181,10 @@ public final class TelaOperacaoLocal extends Activity {
     private final List<String> codigosDeZona = new ArrayList<String>();
     private final List<View> controlesBloqueadosDuranteSono = new ArrayList<View>();
     private boolean gavetaAberta;
+    private boolean detalhesRelatorioAbertos;
+    private boolean evolucaoRelatorioAberta;
+    private boolean emEstatisticas;
+    private Button botaoInicio;
     private boolean configurandoSeletores;
     private String ultimaAcao = "(nenhuma tecla apertada)";
     private static final int PEDIDO_PERMISSOES_BLUETOOTH = 7302;
@@ -213,6 +230,15 @@ public final class TelaOperacaoLocal extends Activity {
     protected void onPause() {
         atualizadorTela.removeCallbacks(atualizarRelatorio);
         super.onPause();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (emEstatisticas) {
+            botaoInicio.performClick();
+        } else {
+            super.onBackPressed();
+        }
     }
 
     @Override
@@ -343,13 +369,20 @@ public final class TelaOperacaoLocal extends Activity {
         coluna.setOrientation(LinearLayout.VERTICAL);
         int margem = dp(14);
         coluna.setPadding(margem, margem, margem, margem);
+        final LinearLayout areaOperacao = new LinearLayout(this);
+        areaOperacao.setOrientation(LinearLayout.VERTICAL);
+        areaOperacao.setTag("eco:area:operacao");
+        final LinearLayout areaEstatisticas = new LinearLayout(this);
+        areaEstatisticas.setOrientation(LinearLayout.VERTICAL);
+        areaEstatisticas.setTag("eco:area:estatisticas");
+        areaEstatisticas.setVisibility(View.GONE);
 
-        coluna.addView(marcador(FLUXO, "eco:fluxo", true, TEXTO_CAPTION));
+        areaOperacao.addView(marcador(FLUXO, "eco:fluxo", true, TEXTO_CAPTION));
 
         estadoOperacao = marcador(ESTADO_ACORDADO, "eco:estado:operacao", true, TEXTO_CORPO);
         estadoOperacao.setPadding(0, dp(8), 0, dp(4));
         estadoOperacao.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        coluna.addView(estadoOperacao);
+        areaOperacao.addView(estadoOperacao);
         botaoSono = new Button(this);
         botaoSono.setTag("eco:botao:sono");
         botaoSono.setMinHeight(dp(48));
@@ -360,10 +393,11 @@ public final class TelaOperacaoLocal extends Activity {
                 alternarSono();
             }
         });
-        coluna.addView(botaoSono);
+        areaOperacao.addView(botaoSono);
 
         seletorZona = new Spinner(this);
         seletorZona.setTag("eco:seletor:zona");
+        seletorZona.setMinimumHeight(dp(48));
         seletorZona.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> pai, View vista, int posicao, long id) {
@@ -377,18 +411,23 @@ public final class TelaOperacaoLocal extends Activity {
         });
         coluna.addView(seletorZona);
 
-        coluna.addView(marcador(TITULO_RELATORIO, "eco:relatorio:titulo", true, TEXTO_CORPO));
+        areaEstatisticas.addView(marcador(TITULO_RELATORIO, "eco:relatorio:titulo", true, TEXTO_CORPO));
         LinearLayout seletoresRelatorio = new LinearLayout(this);
         seletoresRelatorio.setOrientation(LinearLayout.HORIZONTAL);
         seletorPeriodoRelatorio = new Spinner(this);
         seletorPeriodoRelatorio.setTag("eco:relatorio:periodo");
+        seletorPeriodoRelatorio.setMinimumHeight(dp(48));
         seletorFonteRelatorio = new Spinner(this);
         seletorFonteRelatorio.setTag("eco:relatorio:fonte");
+        seletorFonteRelatorio.setMinimumHeight(dp(48));
         seletoresRelatorio.addView(seletorPeriodoRelatorio,
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         seletoresRelatorio.addView(seletorFonteRelatorio,
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        coluna.addView(seletoresRelatorio);
+        areaEstatisticas.addView(seletoresRelatorio);
+
+        intervaloRelatorio = marcador("", "eco:relatorio:intervalo", false, TEXTO_CORPO);
+        areaEstatisticas.addView(intervaloRelatorio);
 
         botaoAtivarBluetooth = new Button(this);
         botaoAtivarBluetooth.setTag("eco:relatorio:ativar-bluetooth");
@@ -400,24 +439,74 @@ public final class TelaOperacaoLocal extends Activity {
                 ativarBluetooth();
             }
         });
-        coluna.addView(botaoAtivarBluetooth);
-
-        resumoRelatorio = marcador("", "eco:relatorio:resumo", true, TEXTO_CORPO);
+        destaqueRelatorio = marcador("", "eco:relatorio:destaque", true, TEXTO_CARTAO);
+        resumoRelatorio = marcador("", "eco:relatorio:resumo", false, TEXTO_CORPO);
+        avisoResumoRelatorio = marcador("", "eco:relatorio:aviso", false, TEXTO_CAPTION);
         estadoRelatorio = marcador("", "eco:relatorio:estado", false, TEXTO_CAPTION);
+        estadoRelatorio.setVisibility(View.GONE);
+        final Button detalhesRelatorio = new Button(this);
+        detalhesRelatorio.setTag("eco:relatorio:detalhes");
+        detalhesRelatorio.setText("Entenda os dados (abrir)");
+        detalhesRelatorio.setMinHeight(dp(48));
+        detalhesRelatorio.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View origem) {
+                detalhesRelatorioAbertos = !detalhesRelatorioAbertos;
+                estadoRelatorio.setVisibility(detalhesRelatorioAbertos ? View.VISIBLE : View.GONE);
+                detalhesRelatorio.setText(detalhesRelatorioAbertos
+                        ? "Entenda os dados (fechar)" : "Entenda os dados (abrir)");
+            }
+        });
         graficoPassagens = new LinearLayout(this);
         graficoPassagens.setOrientation(LinearLayout.VERTICAL);
         graficoPassagens.setTag("eco:relatorio:grafico:passagens");
         graficoPermanencia = new LinearLayout(this);
         graficoPermanencia.setOrientation(LinearLayout.VERTICAL);
         graficoPermanencia.setTag("eco:relatorio:grafico:permanencia");
-        coluna.addView(resumoRelatorio);
-        coluna.addView(estadoRelatorio);
-        coluna.addView(marcador(ROTULO_PASSAGENS, "eco:relatorio:titulo:passagens", true, TEXTO_CAPTION));
-        coluna.addView(graficoPassagens);
+        areaEstatisticas.addView(destaqueRelatorio);
+        areaEstatisticas.addView(avisoResumoRelatorio);
+        areaEstatisticas.addView(botaoAtivarBluetooth);
+        areaEstatisticas.addView(resumoRelatorio);
+        tituloPassagensRelatorio = marcador(ROTULO_PASSAGENS,
+                "eco:relatorio:titulo:passagens", true, TEXTO_CAPTION);
+        tituloDistribuicao = marcador("", "eco:relatorio:distribuicao:titulo", true, TEXTO_CORPO);
+        resumoDistribuicao = marcador("", "eco:relatorio:distribuicao:resumo", false, TEXTO_CORPO);
+        graficoDistribuicao = new LinearLayout(this);
+        graficoDistribuicao.setOrientation(LinearLayout.VERTICAL);
+        graficoDistribuicao.setTag("eco:relatorio:distribuicao:grafico");
+        areaEstatisticas.addView(tituloDistribuicao);
+        areaEstatisticas.addView(resumoDistribuicao);
+        areaEstatisticas.addView(graficoDistribuicao);
+        final Button evolucaoRelatorio = new Button(this);
+        evolucaoRelatorio.setTag("eco:relatorio:evolucao");
+        evolucaoRelatorio.setText("Ver evolucao por faixa");
+        evolucaoRelatorio.setMinHeight(dp(48));
+        evolucaoRelatorio.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View origem) {
+                evolucaoRelatorioAberta = !evolucaoRelatorioAberta;
+                int visibilidade = evolucaoRelatorioAberta ? View.VISIBLE : View.GONE;
+                tituloPassagensRelatorio.setVisibility(visibilidade);
+                graficoPassagens.setVisibility(visibilidade);
+                tituloPermanenciaRelatorio.setVisibility(visibilidade);
+                graficoPermanencia.setVisibility(visibilidade);
+                evolucaoRelatorio.setText(evolucaoRelatorioAberta
+                        ? "Ocultar evolucao por faixa" : "Ver evolucao por faixa");
+            }
+        });
+        areaEstatisticas.addView(evolucaoRelatorio);
+        tituloPassagensRelatorio.setVisibility(View.GONE);
+        graficoPassagens.setVisibility(View.GONE);
+        areaEstatisticas.addView(tituloPassagensRelatorio);
+        areaEstatisticas.addView(graficoPassagens);
         tituloPermanenciaRelatorio = marcador(ROTULO_MEDIA_RELATORIO,
                 "eco:relatorio:titulo:permanencia", true, TEXTO_CAPTION);
-        coluna.addView(tituloPermanenciaRelatorio);
-        coluna.addView(graficoPermanencia);
+        tituloPermanenciaRelatorio.setVisibility(View.GONE);
+        graficoPermanencia.setVisibility(View.GONE);
+        areaEstatisticas.addView(tituloPermanenciaRelatorio);
+        areaEstatisticas.addView(graficoPermanencia);
+        areaEstatisticas.addView(detalhesRelatorio);
+        areaEstatisticas.addView(estadoRelatorio);
 
         valorPresentes = new TextView(this);
         valorAlertas = new TextView(this);
@@ -431,26 +520,26 @@ public final class TelaOperacaoLocal extends Activity {
         segundaLinha.setOrientation(LinearLayout.HORIZONTAL);
         segundaLinha.addView(cartao("atendidas", TITULO_ATENDIDAS, valorAtendidas));
         segundaLinha.addView(cartao("medio", TITULO_MEDIO, valorMedio));
-        coluna.addView(primeiraLinha);
-        coluna.addView(segundaLinha);
+        areaOperacao.addView(primeiraLinha);
+        areaOperacao.addView(segundaLinha);
 
-        coluna.addView(marcador(SECAO_PRESENTES, "eco:secao:presentes", true, TEXTO_CORPO));
+        areaOperacao.addView(marcador(SECAO_PRESENTES, "eco:secao:presentes", true, TEXTO_CORPO));
         listaPresentes = new LinearLayout(this);
         listaPresentes.setOrientation(LinearLayout.VERTICAL);
         listaPresentes.setTag("eco:lista:presentes");
-        coluna.addView(listaPresentes);
+        areaOperacao.addView(listaPresentes);
 
-        coluna.addView(marcador(SECAO_HISTORICO, "eco:secao:historico", true, TEXTO_CORPO));
+        areaOperacao.addView(marcador(SECAO_HISTORICO, "eco:secao:historico", true, TEXTO_CORPO));
         listaHistorico = new LinearLayout(this);
         listaHistorico.setOrientation(LinearLayout.VERTICAL);
         listaHistorico.setTag("eco:lista:historico");
-        coluna.addView(listaHistorico);
+        areaOperacao.addView(listaHistorico);
 
-        coluna.addView(marcador(SECAO_ZONAS, "eco:secao:zonas", true, TEXTO_CORPO));
+        areaOperacao.addView(marcador(SECAO_ZONAS, "eco:secao:zonas", true, TEXTO_CORPO));
         listaZonas = new LinearLayout(this);
         listaZonas.setOrientation(LinearLayout.VERTICAL);
         listaZonas.setTag("eco:lista:zonas");
-        coluna.addView(listaZonas);
+        areaOperacao.addView(listaZonas);
 
         textoSobra = new TextView(this);
         textoSobra.setTag("eco:aviso:texto");
@@ -470,7 +559,7 @@ public final class TelaOperacaoLocal extends Activity {
         faixaSobra.addView(textoSobra);
         faixaSobra.addView(botaoUsarAvulsa);
         controlesBloqueadosDuranteSono.add(botaoUsarAvulsa);
-        coluna.addView(faixaSobra);
+        areaOperacao.addView(faixaSobra);
 
         campoEtiqueta = new EditText(this);
         campoEtiqueta.setTag("eco:campo:etiqueta");
@@ -480,21 +569,23 @@ public final class TelaOperacaoLocal extends Activity {
         campoEtiqueta.setHint(ETIQUETA_SUGESTAO + " - " + ROTULO_ETIQUETA);
         campoEtiqueta.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         campoEtiqueta.setSingleLine(true);
+        campoEtiqueta.setMinHeight(dp(48));
 
         campoApelido = new EditText(this);
         campoApelido.setTag("eco:campo:apelido");
         campoApelido.setHint(ROTULO_APELIDO);
         campoApelido.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         campoApelido.setSingleLine(true);
+        campoApelido.setMinHeight(dp(48));
 
-        coluna.addView(campoEtiqueta);
-        coluna.addView(campoApelido);
-        coluna.addView(linhaDeBotoes());
+        areaOperacao.addView(campoEtiqueta);
+        areaOperacao.addView(campoApelido);
+        areaOperacao.addView(linhaDeBotoes());
 
         linhaAcao = new TextView(this);
         linhaAcao.setTag("eco:linha:acao");
         linhaAcao.setTextSize(TEXTO_CORPO);
-        coluna.addView(linhaAcao);
+        areaOperacao.addView(linhaAcao);
 
         botaoGaveta = new Button(this);
         botaoGaveta.setTag("eco:gaveta:botao");
@@ -510,17 +601,72 @@ public final class TelaOperacaoLocal extends Activity {
         corpoGaveta.setTypeface(Typeface.MONOSPACE);
         corpoGaveta.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXTO_CAPTION);
         corpoGaveta.setVisibility(View.GONE);
-        coluna.addView(botaoGaveta);
-        coluna.addView(corpoGaveta);
+        areaOperacao.addView(botaoGaveta);
+        areaOperacao.addView(corpoGaveta);
 
         TextView rodape = new TextView(this);
         rodape.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXTO_CAPTION);
         FaixaDeAviso.aplicarMarca(rodape);
-        coluna.addView(rodape);
+        areaOperacao.addView(rodape);
 
-        ScrollView rolagem = new ScrollView(this);
+        coluna.addView(areaOperacao);
+        coluna.addView(areaEstatisticas);
+        final ScrollView rolagem = new ScrollView(this);
         rolagem.addView(coluna);
-        return rolagem;
+        LinearLayout navegacao = new LinearLayout(this);
+        navegacao.setOrientation(LinearLayout.HORIZONTAL);
+        final Button irOperacao = new Button(this);
+        final Button irEstatisticas = new Button(this);
+        botaoInicio = irOperacao;
+        irOperacao.setTag("eco:navegacao:operacao");
+        irEstatisticas.setTag("eco:navegacao:estatisticas");
+        irOperacao.setText("Inicio (atual)");
+        irEstatisticas.setText("Estatisticas");
+        irOperacao.setMinHeight(dp(48));
+        irEstatisticas.setMinHeight(dp(48));
+        irOperacao.setContentDescription("Inicio, selecionado");
+        irEstatisticas.setContentDescription("Estatisticas");
+        irOperacao.setSelected(true);
+        irOperacao.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View origem) {
+                areaOperacao.setVisibility(View.VISIBLE);
+                areaEstatisticas.setVisibility(View.GONE);
+                emEstatisticas = false;
+                irOperacao.setSelected(true);
+                irEstatisticas.setSelected(false);
+                irOperacao.setText("Inicio (atual)");
+                irEstatisticas.setText("Estatisticas");
+                irOperacao.setContentDescription("Inicio, selecionado");
+                irEstatisticas.setContentDescription("Estatisticas");
+                rolagem.scrollTo(0, 0);
+            }
+        });
+        irEstatisticas.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View origem) {
+                areaOperacao.setVisibility(View.GONE);
+                areaEstatisticas.setVisibility(View.VISIBLE);
+                emEstatisticas = true;
+                irOperacao.setSelected(false);
+                irEstatisticas.setSelected(true);
+                irOperacao.setText("Inicio");
+                irEstatisticas.setText("Estatisticas (atual)");
+                irOperacao.setContentDescription("Inicio");
+                irEstatisticas.setContentDescription("Estatisticas, selecionada");
+                rolagem.scrollTo(0, 0);
+            }
+        });
+        navegacao.addView(irOperacao,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        navegacao.addView(irEstatisticas,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.addView(navegacao);
+        raiz.addView(rolagem, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return raiz;
     }
 
     /** Cartao do topo: o numero em cima, o nome embaixo, os dois do mesmo bloco. */
@@ -729,20 +875,41 @@ public final class TelaOperacaoLocal extends Activity {
 
     private void redesenharRelatorio(long referencia) {
         RelatorioCobertura.Periodo periodo = periodoRelatorio();
+        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, operacao.fusoAtual());
+        SimpleDateFormat formato = new SimpleDateFormat("dd/MM/yyyy HH:mm Z", Locale.ROOT);
+        formato.setTimeZone(operacao.fusoAtual());
+        String nomePeriodo = periodo == RelatorioCobertura.Periodo.DIA ? "Ultimas 24 horas"
+                : periodo == RelatorioCobertura.Periodo.SEMANA ? "Semana atual" : "Mes atual";
+        intervaloRelatorio.setText(nomePeriodo + ": " + formato.format(new Date(intervalo[0]))
+                + " ate " + formato.format(new Date(intervalo[1])));
+        String faixa = periodo == RelatorioCobertura.Periodo.DIA ? "hora" : "dia";
+        tituloDistribuicao.setText(seletorFonteRelatorio.getSelectedItemPosition() == 1
+                ? "Distribuicao do pico de clientes por " + faixa
+                : "Distribuicao de passagens por " + faixa);
+        resumoDistribuicao.setText("Distribuicao indisponivel: sem faixas completas com amostras.");
+        graficoDistribuicao.removeAllViews();
         if (seletorFonteRelatorio.getSelectedItemPosition() == 1) {
+            tituloPassagensRelatorio.setText("Pico de clientes conectados");
             tituloPermanenciaRelatorio.setText("Permanencia individual");
+            destaqueRelatorio.setText("Sem dados do roteador");
+            avisoResumoRelatorio.setText(
+                    "Contagem agregada de dispositivos; nao identifica pessoas nem filtra zonas.");
             botaoAtivarBluetooth.setVisibility(View.GONE);
+            graficoPermanencia.removeAllViews();
+            graficoPermanencia.addView(marcador(SEM_MEDIA_WIFI,
+                    "eco:relatorio:sem-media", false, TEXTO_CAPTION));
             EstadoWifiLocal estado = operacao.estadoWifiLocal();
             String estadoRadio = !estado.radioLigado ? "radio desligado"
                     : estado.conectado ? "aparelho conectado" : "radio ligado, sem conexao";
             try {
                 RelatorioCobertura.Resultado resultado = operacao.relatorioWifi(periodo, referencia);
+                desenharDistribuicao(resultado);
                 if (resultado.amostrasWifi > 0) {
+                    destaqueRelatorio.setText(resultado.picoEstacoesWifi + " clientes no pico");
                     String mediaWifi = resultado.temPermanenciaMediaEstimada()
                             ? FormatadorTempo.deMs(resultado.permanenciaMediaEstimadaMs)
                             : "indisponivel sem entradas agregadas";
-                    resumoRelatorio.setText("Pico de clientes: " + resultado.picoEstacoesWifi
-                            + " | novas conexoes: " + resultado.totalPassagens
+                    resumoRelatorio.setText("Novas conexoes: " + resultado.totalPassagens
                             + " | permanencia estimada: " + mediaWifi);
                     estadoRelatorio.setText("Wi-Fi do aparelho: " + estadoRadio
                             + " | fonte agregada do roteador ativa; radios nao sao alterados pelo app");
@@ -760,18 +927,17 @@ public final class TelaOperacaoLocal extends Activity {
                             "eco:relatorio:sem-wifi", false, TEXTO_CAPTION));
                 }
             } catch (IOException e) {
+                destaqueRelatorio.setText("Dados do roteador indisponiveis");
                 resumoRelatorio.setText("Falha na consulta ao roteador: " + e.getMessage());
                 estadoRelatorio.setText("A operacao local continua; revise a integracao Wi-Fi.");
                 graficoPassagens.removeAllViews();
                 graficoPassagens.addView(marcador("Consulta indisponivel",
                         "eco:relatorio:sem-wifi", false, TEXTO_CAPTION));
             }
-            graficoPermanencia.removeAllViews();
-            graficoPermanencia.addView(marcador(SEM_MEDIA_WIFI,
-                    "eco:relatorio:sem-media", false, TEXTO_CAPTION));
             return;
         }
 
+        tituloPassagensRelatorio.setText(ROTULO_PASSAGENS);
         tituloPermanenciaRelatorio.setText("Permanencia media Bluetooth");
         botaoAtivarBluetooth.setVisibility(View.VISIBLE);
         botaoAtivarBluetooth.setText(operacao.bluetoothAtivo()
@@ -780,15 +946,27 @@ public final class TelaOperacaoLocal extends Activity {
                 ? "Pausar observacao Bluetooth" : "Solicitar permissao e iniciar observacao Bluetooth");
         RelatorioCobertura.Resultado resultado = operacao.relatorioBluetooth(
                 periodo, zonaSelecionada(), referencia);
+        desenharDistribuicao(resultado);
+        boolean haAmostras = false;
+        for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
+            if (ponto.amostrasBluetooth > 0) {
+                haAmostras = true;
+                break;
+            }
+        }
+        destaqueRelatorio.setText(!haAmostras && resultado.totalPassagens == 0
+                ? "Sem dados de passagens" : resultado.totalPassagens + " passagens detectadas");
+        avisoResumoRelatorio.setText(
+                "Contagem aproximada; uma passagem pode ser contada mais de uma vez."
+                        + " A leitura por radio nao filtra zonas.");
         String media = resultado.temPermanenciaMediaEstimada()
                 ? FormatadorTempo.deMs(resultado.permanenciaMediaEstimadaMs)
                 : resultado.temTempoMedio() ? FormatadorTempo.deMs(resultado.tempoMedioMs)
                         : SEM_MEDIA_RELATORIO;
         String medida = resultado.temPermanenciaMediaEstimada()
                 ? "Permanencia estimada" : ROTULO_MEDIA_RELATORIO;
-        String resumo = "Dispositivos observados/passagens: " + resultado.totalPassagens
-                + " | " + medida + ": " + media;
-        if (!resultado.temPermanenciaMediaEstimada()) {
+        String resumo = medida + ": " + media;
+        if (!resultado.temPermanenciaMediaEstimada() && resultado.saidasInferidas > 0) {
             resumo += " | saidas inferidas fora da media: " + resultado.saidasInferidas;
         }
         resumoRelatorio.setText(resumo);
@@ -800,6 +978,76 @@ public final class TelaOperacaoLocal extends Activity {
                 + " Radios do aparelho nao sao alterados pelo app.");
         desenharGraficoPassagens(resultado);
         desenharGraficoPermanencia(resultado);
+    }
+
+    private void desenharDistribuicao(RelatorioCobertura.Resultado resultado) {
+        RelatorioCobertura.DistribuicaoFaixas dados = resultado.distribuicao(operacao.fusoAtual());
+        String base = "Faixas completas com amostras: " + dados.faixasUsadas + "/" + dados.faixasTotais
+                + ". A coleta em uma faixa pode ser parcial.";
+        if (!dados.temDados()) {
+            resumoDistribuicao.setText(base + " Distribuicao indisponivel.");
+            return;
+        }
+        String valores = "Minimo " + dados.minimo + " | Q1 " + numero(dados.primeiroQuartil)
+                + " | Mediana " + numero(dados.mediana) + " | Q3 " + numero(dados.terceiroQuartil)
+                + " | Maximo " + dados.maximo + " | Media " + numero(dados.media);
+        resumoDistribuicao.setText(base + "\n" + valores
+                + "\nQ1, mediana e Q3 dividem os valores em quatro partes; triangulo: media."
+                + " Valores arredondados a 2 casas.");
+        GraficoCaixa grafico = new GraficoCaixa(dados);
+        grafico.setContentDescription(valores);
+        graficoDistribuicao.addView(grafico,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+    }
+
+    private static String numero(double valor) {
+        return String.format(new Locale("pt", "BR"), "%.2f", valor);
+    }
+
+    private final class GraficoCaixa extends View {
+        private final RelatorioCobertura.DistribuicaoFaixas dados;
+        private final Paint tinta = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        GraficoCaixa(RelatorioCobertura.DistribuicaoFaixas dados) {
+            super(TelaOperacaoLocal.this);
+            this.dados = dados;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float esquerda = dp(12);
+            float largura = Math.max(0, getWidth() - dp(24));
+            float centro = getHeight() / 2f;
+            float minimo = posicao(dados.minimo, esquerda, largura);
+            float q1 = posicao(dados.primeiroQuartil, esquerda, largura);
+            float mediana = posicao(dados.mediana, esquerda, largura);
+            float q3 = posicao(dados.terceiroQuartil, esquerda, largura);
+            float maximo = posicao(dados.maximo, esquerda, largura);
+            float media = posicao(dados.media, esquerda, largura);
+            tinta.setColor(resumoDistribuicao.getCurrentTextColor());
+            tinta.setStyle(Paint.Style.STROKE);
+            tinta.setStrokeWidth(dp(2));
+            canvas.drawLine(minimo, centro, maximo, centro, tinta);
+            canvas.drawLine(minimo, centro - dp(8), minimo, centro + dp(8), tinta);
+            canvas.drawLine(maximo, centro - dp(8), maximo, centro + dp(8), tinta);
+            canvas.drawRect(q1, centro - dp(12), q3, centro + dp(12), tinta);
+            canvas.drawLine(mediana, centro - dp(12), mediana, centro + dp(12), tinta);
+            tinta.setStyle(Paint.Style.FILL);
+            Path marcadorMedia = new Path();
+            marcadorMedia.moveTo(media, centro - dp(21));
+            marcadorMedia.lineTo(media - dp(5), centro - dp(15));
+            marcadorMedia.lineTo(media + dp(5), centro - dp(15));
+            marcadorMedia.close();
+            canvas.drawPath(marcadorMedia, tinta);
+        }
+
+        private float posicao(double valor, float esquerda, float largura) {
+            if (dados.minimo == dados.maximo) {
+                return esquerda + largura / 2f;
+            }
+            return esquerda + (float) ((valor - dados.minimo) / (dados.maximo - dados.minimo)) * largura;
+        }
     }
 
     private void desenharGraficoWifi(RelatorioCobertura.Resultado resultado) {
@@ -871,7 +1119,7 @@ public final class TelaOperacaoLocal extends Activity {
                     : " de permanencia media confirmada";
             barra.setContentDescription(ponto.rotulo + ": " + texto + tipo);
             linha.addView(barra, new LinearLayout.LayoutParams(0, dp(24), 1f));
-            TextView valor = marcador(texto, null, false, TEXTO_CAPTION);
+            TextView valor = marcador(texto, "eco:relatorio:valor:permanencia", false, TEXTO_CAPTION);
             linha.addView(valor, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
             graficoPermanencia.addView(linha);
         }

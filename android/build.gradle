@@ -51,12 +51,10 @@ android {
         applicationId 'br.com.caracore.eco'
         minSdk 24
         targetSdk 35
-        // Primeira versao; aumentar o codigo inteiro a cada pacote posterior.
-        // 1.0.1 (30/11/2026): o versionCode sobe para o pacote novo substituir o
-        // 1.0.0 no aparelho, e o applicationId nao muda de proposito -- e ele, com
-        // a mesma keystore, que faz a instalacao ser atualizacao por cima.
-        versionCode 2
-        versionName '1.0.1'
+        // Aumentar o codigo a cada pacote; manter applicationId e assinatura
+        // para permitir atualizacao sobre a versao instalada.
+        versionCode 3
+        versionName '1.0.2'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -104,6 +102,8 @@ dependencies {
     // eco-qa-33, API 33, em 30/11/2026).
     androidTestImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:runner:1.5.2'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-accessibility:3.5.1'
     androidTestImplementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.20'
 }
 

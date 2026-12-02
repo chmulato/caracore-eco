@@ -5,9 +5,8 @@
     So os dois nomes que o manifesto aponta. Os rotulos dos botoes e as dicas de
     campo moram em Java, na {@code TelaOperacaoLocal}, porque os portoes de
     bancada compilam `aparelho/` com `javac` contra o `android.jar` - e nesse
-    classpath o `R` gerado pelo AAPT nao existe. O cabecalho da classe explica a
-    troca e aponta a onda 5, onde layout, cores (V-17 a V-24 em docs/00) e a copy
-    revisada da loja chegam juntos.
+    classpath o `R` gerado pelo AAPT nao existe. O tema de identidade fica em
+    recursos Android e nao define as cores semanticas de estado.
 
     Tudo em ASCII, igual ao resto do codigo versionado desta casa: etiqueta com
     acento pertence a copy da onda 5.
@@ -17,5 +16,5 @@
 -->
 <resources>
     <string name="nome_do_app">CaraCore Eco</string>
-    <string name="nome_da_tela">Operacao local</string>
+    <string name="nome_da_tela">CaraCore Eco</string>
 </resources>

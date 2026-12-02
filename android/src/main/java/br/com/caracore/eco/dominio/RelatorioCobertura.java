@@ -73,6 +73,7 @@ public final class RelatorioCobertura {
         public final long tempoMedioMs;
         public final int picoEstacoesWifi;
         public final int amostrasWifi;
+        public final int amostrasBluetooth;
         public final int picoDispositivosBluetooth;
         public final long permanenciaMediaEstimadaMs;
 
@@ -86,6 +87,7 @@ public final class RelatorioCobertura {
             tempoMedioMs = balde.visitasNaMedia == 0 ? 0L : balde.somaDuracaoMs / balde.visitasNaMedia;
             picoEstacoesWifi = balde.picoEstacoesWifi;
             amostrasWifi = balde.amostrasWifi;
+            amostrasBluetooth = balde.amostrasBluetooth;
             picoDispositivosBluetooth = balde.picoDispositivosBluetooth;
             permanenciaMediaEstimadaMs = balde.passagens == 0 ? 0L
                     : balde.somaDispositivoMs / balde.passagens;
@@ -115,7 +117,7 @@ public final class RelatorioCobertura {
         public final int picoDispositivosBluetooth;
         public final long permanenciaMediaEstimadaMs;
 
-        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes) {
+        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long referencia) {
             this.fonte = fonte;
             this.periodo = periodo;
             List<Ponto> feitos = new ArrayList<Ponto>();
@@ -139,8 +141,8 @@ public final class RelatorioCobertura {
                 somaDispositivoMs += balde.somaDispositivoMs;
             }
             pontos = Collections.unmodifiableList(feitos);
-            inicio = baldes.get(0).inicio;
-            fim = baldes.get(baldes.size() - 1).fim;
+            inicio = baldes.isEmpty() ? referencia : baldes.get(0).inicio;
+            fim = baldes.isEmpty() ? referencia : baldes.get(baldes.size() - 1).fim;
             totalPassagens = passagens;
             visitasNaMedia = visitas;
             saidasInferidas = inferidas;
@@ -158,6 +160,48 @@ public final class RelatorioCobertura {
         public boolean temPermanenciaMediaEstimada() {
             return totalPassagens > 0 && permanenciaMediaEstimadaMs > 0L;
         }
+
+        /** Distribuicao das contagens em faixas completas com amostras da fonte. */
+        public DistribuicaoFaixas distribuicao(TimeZone fuso) {
+            List<Long> valores = new ArrayList<Long>();
+            for (Ponto ponto : pontos) {
+                if (!faixaCompleta(ponto, periodo, fuso)) {
+                    continue;
+                }
+                if (fonte == Fonte.WIFI && ponto.amostrasWifi > 0) {
+                    valores.add((long) ponto.picoEstacoesWifi);
+                } else if (fonte == Fonte.BLUETOOTH && ponto.amostrasBluetooth > 0) {
+                    valores.add((long) ponto.passagens);
+                }
+            }
+            return new DistribuicaoFaixas(valores, pontos.size());
+        }
+    }
+
+    public static final class DistribuicaoFaixas {
+        public final int faixasUsadas;
+        public final int faixasTotais;
+        public final long minimo;
+        public final double primeiroQuartil;
+        public final double mediana;
+        public final double terceiroQuartil;
+        public final long maximo;
+        public final double media;
+
+        private DistribuicaoFaixas(List<Long> valores, int faixasTotais) {
+            this.faixasUsadas = valores.size();
+            this.faixasTotais = faixasTotais;
+            minimo = EstatisticaResidencia.minimo(valores);
+            primeiroQuartil = EstatisticaResidencia.percentil(valores, 0.25);
+            mediana = EstatisticaResidencia.percentil(valores, 0.50);
+            terceiroQuartil = EstatisticaResidencia.percentil(valores, 0.75);
+            maximo = EstatisticaResidencia.maximo(valores);
+            media = EstatisticaResidencia.media(valores);
+        }
+
+        public boolean temDados() {
+            return faixasUsadas > 0;
+        }
     }
 
     private static final class Balde {
@@ -170,6 +214,7 @@ public final class RelatorioCobertura {
         long somaDuracaoMs;
         int picoEstacoesWifi;
         int amostrasWifi;
+        int amostrasBluetooth;
         int picoDispositivosBluetooth;
         long somaDispositivoMs;
 
@@ -219,7 +264,7 @@ public final class RelatorioCobertura {
                 balde.somaDuracaoMs += duracao;
             }
         }
-        return new Resultado(Fonte.BLUETOOTH, periodo, baldes);
+        return new Resultado(Fonte.BLUETOOTH, periodo, baldes, referencia);
     }
 
     /**
@@ -248,6 +293,7 @@ public final class RelatorioCobertura {
             for (AmostraBluetooth amostra : ordenadas) {
                 Balde balde = baldeNoInstante(baldes, amostra.instante);
                 if (balde != null) {
+                    balde.amostrasBluetooth++;
                     balde.passagens += amostra.novasPassagens;
                     balde.picoDispositivosBluetooth = Math.max(
                             balde.picoDispositivosBluetooth, amostra.dispositivosPresentes);
@@ -258,7 +304,7 @@ public final class RelatorioCobertura {
                 anterior = amostra;
             }
         }
-        return new Resultado(Fonte.BLUETOOTH, periodo, baldes);
+        return new Resultado(Fonte.BLUETOOTH, periodo, baldes, referencia);
     }
 
     /**
@@ -299,7 +345,7 @@ public final class RelatorioCobertura {
                 anterior = amostra;
             }
         }
-        return new Resultado(Fonte.WIFI, periodo, baldes);
+        return new Resultado(Fonte.WIFI, periodo, baldes, referencia);
     }
 
     private static boolean entradaNoRecorte(Sessao sessao, Map<String, Tecnologia> fontePorSessao,
@@ -352,6 +398,16 @@ public final class RelatorioCobertura {
             }
         }
         return feitos;
+    }
+
+    private static boolean faixaCompleta(Ponto ponto, Periodo periodo, TimeZone fuso) {
+        if (periodo == Periodo.DIA) {
+            return ponto.fim - ponto.inicio == HORA_MS;
+        }
+        Calendar proximoDia = Calendar.getInstance(fuso == null ? TimeZone.getDefault() : fuso, Locale.ROOT);
+        proximoDia.setTimeInMillis(ponto.inicio);
+        proximoDia.add(Calendar.DAY_OF_MONTH, 1);
+        return ponto.fim == proximoDia.getTimeInMillis();
     }
 
     private static Calendar[] limitesPeriodo(Periodo periodo, long referencia, TimeZone fuso) {

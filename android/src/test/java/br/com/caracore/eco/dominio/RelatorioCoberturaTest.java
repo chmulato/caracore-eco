@@ -21,6 +21,105 @@ public class RelatorioCoberturaTest {
     private static final long MEIO_MINUTO = 30_000L;
 
     @Test
+    public void distribuicaoDiariaUsaPassagensPorHoraComAmostraIncluindoZero() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        long inicio = referencia - 24 * HORA;
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio + HORA, 0, 0),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 2 * HORA, 2, 2),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 3 * HORA, 4, 4),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 4 * HORA, 10, 10)),
+                RelatorioCobertura.Periodo.DIA, referencia, UTC);
+
+        RelatorioCobertura.DistribuicaoFaixas distribuicao = resultado.distribuicao(UTC);
+        assertEquals(24, distribuicao.faixasTotais);
+        assertEquals(4, distribuicao.faixasUsadas);
+        assertEquals(0, distribuicao.minimo);
+        assertEquals(1.5, distribuicao.primeiroQuartil, 0.0001);
+        assertEquals(3.0, distribuicao.mediana, 0.0001);
+        assertEquals(5.5, distribuicao.terceiroQuartil, 0.0001);
+        assertEquals(10, distribuicao.maximo);
+        assertEquals(4.0, distribuicao.media, 0.0001);
+    }
+
+    @Test
+    public void distribuicaoSemanalEMensalExcluiDiaParcialESemAmostra() {
+        long segunda = instante(2026, Calendar.MARCH, 2, 0, 0);
+        long referencia = segunda + 3 * 24 * HORA + HORA;
+        List<RelatorioCobertura.AmostraWifi> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(segunda + HORA, 2, 20),
+                new RelatorioCobertura.AmostraWifi(segunda + 2 * 24 * HORA + HORA, 8, 30),
+                new RelatorioCobertura.AmostraWifi(segunda + 3 * 24 * HORA, 100, 40));
+        for (RelatorioCobertura.Periodo periodo : Arrays.asList(
+                RelatorioCobertura.Periodo.SEMANA, RelatorioCobertura.Periodo.MES)) {
+            RelatorioCobertura.DistribuicaoFaixas distribuicao =
+                    RelatorioCobertura.wifi(amostras, periodo, referencia, UTC).distribuicao(UTC);
+            assertEquals(periodo == RelatorioCobertura.Periodo.SEMANA ? 4 : 5, distribuicao.faixasTotais);
+            assertEquals(2, distribuicao.faixasUsadas);
+            assertEquals(2, distribuicao.minimo);
+            assertEquals(3.5, distribuicao.primeiroQuartil, 0.0001);
+            assertEquals(5.0, distribuicao.mediana, 0.0001);
+            assertEquals(6.5, distribuicao.terceiroQuartil, 0.0001);
+            assertEquals(8, distribuicao.maximo);
+            assertEquals(5.0, distribuicao.media, 0.0001);
+        }
+    }
+
+    @Test
+    public void distribuicaoReconheceDiaCompletoComHorarioDeVerao() {
+        TimeZone fuso = TimeZone.getTimeZone("America/New_York");
+        Calendar calendario = Calendar.getInstance(fuso, Locale.ROOT);
+        calendario.clear();
+        calendario.set(2026, Calendar.MARCH, 8, 1, 0);
+        long amostra = calendario.getTimeInMillis();
+        calendario.set(2026, Calendar.MARCH, 9, 12, 0);
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.wifi(Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(amostra, 7)),
+                RelatorioCobertura.Periodo.MES, calendario.getTimeInMillis(), fuso);
+
+        RelatorioCobertura.DistribuicaoFaixas distribuicao = resultado.distribuicao(fuso);
+        assertEquals(1, distribuicao.faixasUsadas);
+        assertEquals(7, distribuicao.minimo);
+        assertEquals(7.0, distribuicao.mediana, 0.0001);
+        assertEquals(7, distribuicao.maximo);
+    }
+
+    @Test
+    public void distribuicaoSemAmostraOuSomenteDiaParcialFicaIndisponivel() {
+        long segunda = instante(2026, Calendar.MARCH, 2, 0, 0);
+        RelatorioCobertura.Resultado parcial = RelatorioCobertura.bluetoothObservado(Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(segunda + HORA, 1, 1)),
+                RelatorioCobertura.Periodo.SEMANA, segunda + 2 * HORA, UTC);
+        assertFalse(parcial.distribuicao(UTC).temDados());
+        RelatorioCobertura.Resultado semAmostras = RelatorioCobertura.bluetooth(null, null,
+                RelatorioCobertura.Periodo.DIA, segunda + 2 * HORA, UTC);
+        assertFalse(semAmostras.distribuicao(UTC).temDados());
+    }
+
+    @Test
+    public void semanaEMesNoInicioDoPeriodoRetornamIntervaloVazioSemFalha() {
+        long segunda = instante(2026, Calendar.MARCH, 2, 0, 0);
+        long inicioDoMes = instante(2026, Calendar.MARCH, 1, 0, 0);
+        RelatorioCobertura.Periodo[] periodos = {
+                RelatorioCobertura.Periodo.SEMANA, RelatorioCobertura.Periodo.MES
+        };
+        long[] referencias = {segunda, inicioDoMes};
+        for (int i = 0; i < periodos.length; i++) {
+            RelatorioCobertura.Resultado[] resultados = {
+                    RelatorioCobertura.bluetooth(null, null, periodos[i], referencias[i], UTC),
+                    RelatorioCobertura.bluetoothObservado(null, periodos[i], referencias[i], UTC),
+                    RelatorioCobertura.wifi(null, periodos[i], referencias[i], UTC)
+            };
+            for (RelatorioCobertura.Resultado resultado : resultados) {
+                assertEquals(referencias[i], resultado.inicio);
+                assertEquals(referencias[i], resultado.fim);
+                assertTrue(resultado.pontos.isEmpty());
+                assertEquals(0, resultado.totalPassagens);
+            }
+        }
+    }
+
+    @Test
     public void diaContaEntradasBluetoothEMediaSoFechadasConfirmadas() {
         long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
         Sessao confirmada = sessao("ble-1", inicio + 9 * HORA, inicio + 10 * HORA,

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="eco_petroleo">#104050</color>
+    <color name="eco_petroleo_escuro">#092C37</color>
+    <color name="eco_verde_acao">#0B5C3B</color>
+    <color name="eco_papel">#FBFAF7</color>
+    <color name="eco_texto">#1F2933</color>
+    <color name="eco_texto_suave">#4A5763</color>
+    <color name="eco_desabilitado">#DDE1DE</color>
+    <color name="eco_branco">#FFFFFF</color>
+
+    <style name="Theme.Eco" parent="@android:style/Theme.Material.Light.DarkActionBar">
+        <item name="android:colorPrimary">@color/eco_petroleo</item>
+        <item name="android:colorPrimaryDark">@color/eco_petroleo_escuro</item>
+        <item name="android:colorAccent">@color/eco_verde_acao</item>
+        <item name="android:windowBackground">@color/eco_papel</item>
+        <item name="android:statusBarColor">@color/eco_petroleo_escuro</item>
+        <item name="android:navigationBarColor">@color/eco_petroleo_escuro</item>
+        <item name="android:textColorPrimary">@color/eco_texto</item>
+        <item name="android:textColorSecondary">@color/eco_texto_suave</item>
+        <item name="android:textColorHint">@color/eco_texto_suave</item>
+        <item name="android:textViewStyle">@style/Eco.Texto</item>
+        <item name="android:buttonStyle">@style/Eco.Botao</item>
+    </style>
+
+    <style name="Eco.Texto" parent="@android:style/Widget.Material.TextView">
+        <item name="android:textColor">@color/eco_texto</item>
+    </style>
+
+    <style name="Eco.Botao" parent="@android:style/Widget.Material.Button">
+        <item name="android:backgroundTint">@color/eco_botao_fundo</item>
+        <item name="android:textColor">@color/eco_botao_texto</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+</resources>
