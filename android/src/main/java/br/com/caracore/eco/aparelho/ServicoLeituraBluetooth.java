@@ -260,6 +260,7 @@ public final class ServicoLeituraBluetooth extends Service {
     public void onDestroy() {
         agendador.removeCallbacks(amostrar);
         agendador.removeCallbacks(iniciarDescoberta);
+        ((EcoAplicacao) getApplication()).operacao().interromperObservacaoBluetooth();
         ((EcoAplicacao) getApplication()).operacao().marcarBluetoothAtivo(false);
         if (leitorBle != null) {
             try {

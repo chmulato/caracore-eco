@@ -71,6 +71,7 @@ public final class RelatorioCobertura {
         public final int visitasNaMedia;
         public final int saidasInferidas;
         public final long tempoMedioMs;
+        public final double medianaMs;
         public final int picoEstacoesWifi;
         public final int amostrasWifi;
         public final int amostrasBluetooth;
@@ -85,6 +86,7 @@ public final class RelatorioCobertura {
             visitasNaMedia = balde.visitasNaMedia;
             saidasInferidas = balde.saidasInferidas;
             tempoMedioMs = balde.visitasNaMedia == 0 ? 0L : balde.somaDuracaoMs / balde.visitasNaMedia;
+            medianaMs = EstatisticaResidencia.percentil(balde.duracoes, 0.50);
             picoEstacoesWifi = balde.picoEstacoesWifi;
             amostrasWifi = balde.amostrasWifi;
             amostrasBluetooth = balde.amostrasBluetooth;
@@ -110,14 +112,22 @@ public final class RelatorioCobertura {
         public final List<Ponto> pontos;
         public final int totalPassagens;
         public final int visitasNaMedia;
+        public final int sessoesEmAndamento;
         public final int saidasInferidas;
         public final long tempoMedioMs;
+        public final double medianaMs;
         public final int picoEstacoesWifi;
         public final int amostrasWifi;
         public final int picoDispositivosBluetooth;
         public final long permanenciaMediaEstimadaMs;
+        private final List<Long> duracoes;
 
         private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long referencia) {
+            this(fonte, periodo, baldes, referencia, null, 0, 0L);
+        }
+
+        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long referencia,
+                List<Long> duracoesPeriodo, int emAndamento, long inicioContagem) {
             this.fonte = fonte;
             this.periodo = periodo;
             List<Ponto> feitos = new ArrayList<Ponto>();
@@ -129,6 +139,7 @@ public final class RelatorioCobertura {
             int amostras = 0;
             int picoBluetooth = 0;
             long somaDispositivoMs = 0L;
+            List<Long> duracoesFechadas = new ArrayList<Long>();
             for (Balde balde : baldes) {
                 feitos.add(new Ponto(balde));
                 passagens += balde.passagens;
@@ -139,14 +150,29 @@ public final class RelatorioCobertura {
                 amostras += balde.amostrasWifi;
                 picoBluetooth = Math.max(picoBluetooth, balde.picoDispositivosBluetooth);
                 somaDispositivoMs += balde.somaDispositivoMs;
+                duracoesFechadas.addAll(balde.duracoes);
             }
             pontos = Collections.unmodifiableList(feitos);
-            inicio = baldes.isEmpty() ? referencia : baldes.get(0).inicio;
             fim = baldes.isEmpty() ? referencia : baldes.get(baldes.size() - 1).fim;
+            long inicioPeriodo = baldes.isEmpty() ? referencia : baldes.get(0).inicio;
+            inicio = duracoesPeriodo == null ? inicioPeriodo
+                    : Math.min(fim, Math.max(inicioContagem, inicioPeriodo));
+            if (duracoesPeriodo != null) {
+                duracoesFechadas = new ArrayList<Long>(duracoesPeriodo);
+                visitas = duracoesPeriodo.size();
+                passagens = visitas;
+                soma = 0L;
+                for (Long duracao : duracoesPeriodo) {
+                    soma += duracao;
+                }
+            }
             totalPassagens = passagens;
             visitasNaMedia = visitas;
+            sessoesEmAndamento = emAndamento;
             saidasInferidas = inferidas;
             tempoMedioMs = visitas == 0 ? 0L : soma / visitas;
+            duracoes = Collections.unmodifiableList(duracoesFechadas);
+            medianaMs = EstatisticaResidencia.percentil(duracoes, 0.50);
             picoEstacoesWifi = picoWifi;
             amostrasWifi = amostras;
             picoDispositivosBluetooth = picoBluetooth;
@@ -154,7 +180,7 @@ public final class RelatorioCobertura {
         }
 
         public boolean temTempoMedio() {
-            return fonte == Fonte.BLUETOOTH && visitasNaMedia > 0;
+            return visitasNaMedia > 0;
         }
 
         public boolean temPermanenciaMediaEstimada() {
@@ -168,6 +194,7 @@ public final class RelatorioCobertura {
                 if (!faixaCompleta(ponto, periodo, fuso)) {
                     continue;
                 }
+
                 if (fonte == Fonte.WIFI && ponto.amostrasWifi > 0) {
                     valores.add((long) ponto.picoEstacoesWifi);
                 } else if (fonte == Fonte.BLUETOOTH && ponto.amostrasBluetooth > 0) {
@@ -175,6 +202,11 @@ public final class RelatorioCobertura {
                 }
             }
             return new DistribuicaoFaixas(valores, pontos.size());
+        }
+
+        /** Distribuicao das duracoes validas, nao das contagens por faixa. */
+        public DistribuicaoFaixas distribuicaoResidencia() {
+            return new DistribuicaoFaixas(duracoes, duracoes.size());
         }
     }
 
@@ -217,6 +249,7 @@ public final class RelatorioCobertura {
         int amostrasBluetooth;
         int picoDispositivosBluetooth;
         long somaDispositivoMs;
+        final List<Long> duracoes = new ArrayList<Long>();
 
         Balde(long inicio, long fim, String rotulo) {
             this.inicio = inicio;
@@ -262,9 +295,59 @@ public final class RelatorioCobertura {
                 }
                 balde.visitasNaMedia++;
                 balde.somaDuracaoMs += duracao;
+                balde.duracoes.add(Long.valueOf(duracao));
             }
         }
         return new Resultado(Fonte.BLUETOOTH, periodo, baldes, referencia);
+    }
+
+    public static Resultado sessoesCobertura(List<SessaoCobertura> sessoes, Fonte fonte,
+            Periodo periodo, long referencia, TimeZone fuso) {
+        return sessoesCobertura(sessoes, fonte, periodo, referencia, fuso, 0L);
+    }
+
+    /** Cada sessao contribui uma vez ao periodo e pela sua intersecao em cada faixa. */
+    public static Resultado sessoesCobertura(List<SessaoCobertura> sessoes, Fonte fonte,
+            Periodo periodo, long referencia, TimeZone fuso, long inicioContagem) {
+        if (fonte == null) {
+            throw new IllegalArgumentException("fonte obrigatoria");
+        }
+        if (inicioContagem < 0L) {
+            throw new IllegalArgumentException("inicio de contagem invalido");
+        }
+        List<Balde> baldes = baldes(periodo, referencia, fuso);
+        List<Long> duracoesPeriodo = new ArrayList<Long>();
+        int emAndamento = 0;
+        if (sessoes != null) {
+            for (SessaoCobertura sessao : sessoes) {
+                if (sessao == null || !sessao.valida || sessao.duracaoMs() <= 0L) {
+                    continue;
+                }
+                if (baldes.isEmpty()) {
+                    continue;
+                }
+                long inicio = Math.max(Math.max(sessao.entrada, baldes.get(0).inicio), inicioContagem);
+                long fim = Math.min(sessao.saida, referencia);
+                if (fim <= inicio) {
+                    continue;
+                }
+                duracoesPeriodo.add(Long.valueOf(fim - inicio));
+                if (sessao.emAndamento) {
+                    emAndamento++;
+                }
+                for (Balde balde : baldes) {
+                    long duracao = Math.min(fim, balde.fim) - Math.max(inicio, balde.inicio);
+                    if (duracao <= 0L) {
+                        continue;
+                    }
+                    balde.passagens++;
+                    balde.visitasNaMedia++;
+                    balde.somaDuracaoMs += duracao;
+                    balde.duracoes.add(Long.valueOf(duracao));
+                }
+            }
+        }
+        return new Resultado(fonte, periodo, baldes, referencia, duracoesPeriodo, emAndamento, inicioContagem);
     }
 
     /**

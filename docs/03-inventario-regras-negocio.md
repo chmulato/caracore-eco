@@ -1,9 +1,93 @@
 # Inventario das regras de negocio
 
+## Direcao de produto atualizada em 02/12/2026
+
+O objetivo do Eco Android (Echo) e medir localmente tempo de residencia e
+fluxo/presenca de aparelhos na area de cobertura de lojas, pontos comerciais
+ou eventos, sem cadastro previo, para apoiar decisoes operacionais. Nao e um
+sistema de seguranca patrimonial, catraca ou identificacao individual.
+O produto deve usar uma fonte por vez: Wi-Fi ambiental e preferencial;
+se estiver indisponivel, informar o motivo e permitir a escolha manual de
+Bluetooth, sem troca automatica. A contagem e a permanencia sao estimativas,
+nao contagens de pessoas. Identificadores observados sao temporarios e podem
+mudar ou deixar de ser vistos.
+
+### Premissas aprovadas para a evolucao
+
+- Contagem continua a partir do ponto inicial (24h, 48h, 7 dias e ciclo
+  mensal), sem teto artificial de 3 horas ou outro limite de duracao.
+- Estatisticas de residencia por periodo, incluindo media, mediana e
+  distribuicao; zeramento solicitado com historico e backup local restauravel,
+  sem perda dos dados coletados.
+- Nao reabrir perguntas genericas sobre comercio versus eventos, finalidade,
+  privacidade/consentimento generico ou corte artificial de duracao. Isso nao
+  substitui decisoes tecnicas ainda necessarias para o comportamento concreto.
+
+Essas premissas definem o objetivo, nao uma prova de desempenho em campo.
+A implementacao local e suas limitacoes estao detalhadas abaixo.
+
+O fluxo principal nao exige cadastro de etiquetas nem entradas e saidas
+manuais; o fluxo anterior e seus dados permanecem preservados. O metodo atual
+agrupa sinais Bluetooth em sessoes estimadas; o endereco bruto nao e gravado,
+mas uma chave SHA-256 temporaria e mantida enquanto a sessao esta aberta.
+Sua precisao em campo e a politica dos dados existentes ainda precisam de
+validacao; o esquema anterior permanece na versao 1.
+
+**A tabela abaixo e um inventario historico da implementacao, nao o contrato
+atual do produto.** Em particular, RN-002 e RN-004 a RN-006 nao podem ser
+aplicadas ao novo fluxo de cobertura, que nao exige catalogo ou servico BLE
+proprio. RN-003 descreve o filtro e o motor de etiquetas; a cobertura Bluetooth
+existente usa enderecos temporariamente em memoria, sem grava-los em texto
+claro. RN-009 a
+RN-013, RN-035 a RN-038 e RN-050 descrevem o fluxo de etiquetas ou intervencao
+manual a ser retirado, nao requisitos da nova jornada. As demais regras
+dependentes de etiquetas, sessoes e zonas tambem precisam ser reavaliadas;
+nenhuma deve ser eliminada do codigo ou marcada como atendida apenas por este
+aviso. A matriz e os cenarios historicos continuam como evidencias do sistema
+antigo, nao como validacao do novo objetivo.
+
+### Comportamento atualmente implementado e suas limitacoes
+
+- Periodos: ultimas 24 horas no diario; semana e mes atuais transcorridos,
+  conforme escolha anterior. Exibir periodo, fonte e estado da observacao.
+- Na cobertura Bluetooth, agrupar sinais pelo identificador temporario em
+  memoria; encerrar apos 90 segundos sem sinal, com saida no ultimo sinal.
+  Essa saida e estimada, nao uma saida fisica confirmada. Sessoes abertas sao
+  checkpoints transacionais; o banco guarda apenas o hash SHA-256 do
+  identificador enquanto a sessao esta aberta e remove essa chave ao fechar.
+  Reinicio com lacuna maior que o timeout fecha a sessao no ultimo sinal salvo;
+  o checkpoint mais recente pode atrasar ate um ciclo de amostragem.
+- Cada sessao valida contribui uma vez ao total de cada periodo em que tenha
+  duracao observada positiva; media e mediana usam somente a intersecao da
+  sessao com o periodo. Cada faixa grafica recebe sua propria intersecao.
+  Sessoes abertas usam ate o ultimo sinal, nao ate o instante da consulta;
+  anuladas e duracao zero ficam fora da contagem e do denominador. A media
+  historica de etiquetas mantem seus filtros anteriores.
+- `Zerar contagem` salva um marco no banco e recorta a contagem a partir desse
+  instante; restaurar volta ao marco anterior sem apagar sessoes posteriores.
+  Os marcos sao empilhados, e nao ocorre virada automatica mensal. Esse ponto
+  restauravel usa o mesmo banco e nao e copia de seguranca externa; dados
+  anteriormente apagados nao podem ser recuperados.
+- O banco local separado `eco_cobertura.db` guarda sessoes encerradas e marcos
+  sem identificadores de aparelho. Sua migracao propria para a versao 3 inclui
+  checkpoints de sessoes abertas; o `EsquemaBanco.VERSAO` do banco anterior
+  permanece 1. O antigo
+  comando de limpeza irreversivel de sessoes foi retirado da jornada.
+- A API Wi-Fi comum do Android lista pontos de acesso, nao todos os aparelhos
+  proximos ([documentacao Android](https://developer.android.com/develop/connectivity/wifi/wifi-scan)).
+  Nao contar pontos de acesso como clientes. Na ausencia de fonte ambiental
+  comprovada, informar Wi-Fi indisponivel e oferecer selecao manual de
+  Bluetooth. Dados de clientes conectados ao roteador nao substituem
+  automaticamente a cobertura ambiental escolhida.
+- Para validar o metodo, comparar suas estimativas com permanencias conhecidas
+  em cenario controlado, incluindo visitas anteriores ao periodo, visitas em
+  andamento, perda de sinal, mudanca de identificador e intervalos sem
+  amostras. Registrar metodologia, amostras, erro e limites; definir com
+  produto criterios de aceitacao antes de afirmar precisao.
+
 Este documento consolida as regras confirmadas no codigo da aplicacao em
-01/12/2026. Cada regra possui identificador proprio, objetivo, origem e estado
-de implementacao. Quando o codigo disser mais de um comportamento, eles foram
-separados em regras verificaveis.
+01/12/2026, antes da mudanca de direcao acima. Cada regra historica possui
+identificador proprio, objetivo, origem e estado de implementacao naquela data.
 
 ## Convencoes
 

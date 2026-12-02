@@ -24,6 +24,7 @@ import br.com.caracore.eco.dominio.PainelDeGestao;
 import br.com.caracore.eco.dominio.PeriodoOperacao;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 import br.com.caracore.eco.dominio.Sessao;
+import br.com.caracore.eco.dominio.SessaoCobertura;
 import br.com.caracore.eco.dominio.Tecnologia;
 import br.com.caracore.eco.dominio.Transicao;
 import br.com.caracore.eco.dominio.UnidadeSessao;
@@ -115,7 +116,8 @@ public final class OperacaoLocal {
     private final ProjetorBanco projetor;
     private final RecomposerBanco recomposer;
     private final Context contexto;
-    private final ObservadorBluetooth observadorBluetooth = new ObservadorBluetooth();
+    private final BancoSessoesCobertura bancoCobertura;
+    private final ObservadorBluetooth observadorBluetooth;
 
     private final String linhaDaAbertura;
     private final long[] corteDeRetencao;
@@ -136,6 +138,9 @@ public final class OperacaoLocal {
             String linhaDaAbertura, long[] corteDeRetencao, boolean arquivoSemVisita,
             boolean fusoAnotadoNestaAbertura, RelatorioCobertura.Fonte fonteCobertura) {
         this.contexto = contexto.getApplicationContext();
+        this.bancoCobertura = new BancoSessoesCobertura(this.contexto);
+        this.observadorBluetooth = new ObservadorBluetooth();
+        this.observadorBluetooth.restaurarPresencas(this.bancoCobertura.presencasAbertas());
         this.banco = banco;
         this.projetor = projetor;
         this.recomposer = recomposer;
@@ -219,10 +224,15 @@ public final class OperacaoLocal {
         return EstadoWifiLocal.consultar(contexto);
     }
 
-    /** A chave de radio so vive em memoria e nunca e escrita no banco ou em logs. */
+    /** O identificador bruto nao e gravado; somente seu hash temporario da sessao aberta e persistido. */
     public synchronized void observarBluetooth(String identificadorEfemero, long instante) {
         if (fonteCobertura == RelatorioCobertura.Fonte.BLUETOOTH) {
-            observadorBluetooth.observar(identificadorEfemero, instante);
+            if (observadorBluetooth.observar(identificadorEfemero, instante)) {
+                bancoCobertura.sincronizarBluetooth(observadorBluetooth.sessoesEncerradasPendentes(),
+                        observadorBluetooth.exportarPresencas());
+                observadorBluetooth.confirmarEncerradas(
+                        observadorBluetooth.sessoesEncerradasPendentes().size());
+            }
         }
     }
 
@@ -231,8 +241,73 @@ public final class OperacaoLocal {
             return;
         }
         ObservadorBluetooth.Amostra amostra = observadorBluetooth.amostrar(instante);
+        persistirEstadoBluetooth(amostra);
         projetor.registrarAmostraCobertura(AMOSTRA_BLUETOOTH, amostra.instante,
                 amostra.dispositivosPresentes, amostra.novasPassagens);
+    }
+
+    private void persistirEstadoBluetooth(ObservadorBluetooth.Amostra amostra) {
+        bancoCobertura.sincronizarBluetooth(amostra.sessoesEncerradas,
+                observadorBluetooth.exportarPresencas());
+        observadorBluetooth.confirmarEncerradas(amostra.sessoesEncerradas.size());
+    }
+
+    /** Persiste estado aberto no ciclo de vida sem inventar uma saida. */
+    public synchronized void interromperObservacaoBluetooth() {
+        ObservadorBluetooth.Amostra amostra = observadorBluetooth.amostrar(System.currentTimeMillis());
+        persistirEstadoBluetooth(amostra);
+    }
+
+    public synchronized RelatorioCobertura.Resultado relatorioSessoesCobertura(
+            RelatorioCobertura.Fonte fonte, RelatorioCobertura.Periodo periodo, long referencia) {
+        long inicio = bancoCobertura.inicioContagem();
+        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
+        List<SessaoCobertura> sessoes =
+                bancoCobertura.consultar(fonte.name(), Math.max(inicio, intervalo[0]), intervalo[1]);
+        if (fonte == RelatorioCobertura.Fonte.BLUETOOTH) {
+            sessoes.addAll(observadorBluetooth.sessoesParaRelatorio(referencia));
+        }
+        return RelatorioCobertura.sessoesCobertura(
+                sessoes, fonte, periodo, referencia, projetor.fusoAtual(), inicio);
+    }
+
+    public synchronized void zerarContagem(long instante) {
+        bancoCobertura.zerar(instante);
+    }
+
+    public synchronized boolean restaurarContagem() {
+        return bancoCobertura.restaurar();
+    }
+
+    public static final class ContagemAcumulada {
+        public final int sessoes;
+        public final long inicio;
+
+        private ContagemAcumulada(int sessoes, long inicio) {
+            this.sessoes = sessoes;
+            this.inicio = inicio;
+        }
+    }
+
+    public synchronized ContagemAcumulada contagemAcumulada(RelatorioCobertura.Fonte fonte, long agora) {
+        long inicio = bancoCobertura.inicioContagem();
+        List<SessaoCobertura> sessoes =
+                bancoCobertura.consultar(fonte.name(), inicio, agora);
+        if (fonte == RelatorioCobertura.Fonte.BLUETOOTH) {
+            sessoes.addAll(observadorBluetooth.sessoesParaRelatorio(agora));
+        }
+        int contagem = 0;
+        long primeiroInstante = inicio > 0L ? inicio : -1L;
+        for (SessaoCobertura sessao : sessoes) {
+            if (sessao.valida && sessao.entrada <= agora && inicio == 0L
+                    && (primeiroInstante < 0L || sessao.entrada < primeiroInstante)) {
+                primeiroInstante = sessao.entrada;
+            }
+            if (sessao.valida && Math.min(sessao.saida, agora) > Math.max(sessao.entrada, inicio)) {
+                contagem++;
+            }
+        }
+        return new ContagemAcumulada(contagem, primeiroInstante);
     }
 
     public synchronized void informarEstadoBluetooth(String estado) {
@@ -484,18 +559,8 @@ public final class OperacaoLocal {
     public RelatorioCobertura.Resultado relatorioBluetooth(RelatorioCobertura.Periodo periodo,
             String zonaFiltro, long referencia) {
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
-        List<Executor.Fila> amostrasRadio = banco.consultar("SELECT instante, em_curso, pendentes"
-                + " FROM inventario_amostra WHERE codigo_zona = "
-                + EsquemaBanco.texto(AMOSTRA_BLUETOOTH) + " AND instante >= "
-                + Math.max(0L, intervalo[0] - ObservadorBluetooth.JANELA_SEM_SINAL_MS)
-                + " AND instante <= " + intervalo[1] + " ORDER BY instante");
-        if (!amostrasRadio.isEmpty()) {
-            List<RelatorioCobertura.AmostraBluetooth> amostras =
-                    new ArrayList<RelatorioCobertura.AmostraBluetooth>();
-            for (Executor.Fila linha : amostrasRadio) {
-                amostras.add(new RelatorioCobertura.AmostraBluetooth(
-                        linha.longo(0), linha.inteiro(1), linha.inteiro(2)));
-            }
+        List<RelatorioCobertura.AmostraBluetooth> amostras = amostrasBluetooth(intervalo);
+        if (!amostras.isEmpty()) {
             return RelatorioCobertura.bluetoothObservado(amostras, periodo, referencia,
                     projetor.fusoAtual());
         }
@@ -520,6 +585,29 @@ public final class OperacaoLocal {
         }
         return RelatorioCobertura.bluetooth(visitas, tecnologiaPorSessao, periodo, referencia,
                 projetor.fusoAtual());
+    }
+
+    /** A cobertura automatica nao usa sessoes antigas de etiquetas como substituto. */
+    public RelatorioCobertura.Resultado relatorioBluetoothObservado(
+            RelatorioCobertura.Periodo periodo, long referencia) {
+        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
+        return RelatorioCobertura.bluetoothObservado(amostrasBluetooth(intervalo), periodo,
+                referencia, projetor.fusoAtual());
+    }
+
+    private List<RelatorioCobertura.AmostraBluetooth> amostrasBluetooth(long[] intervalo) {
+        List<Executor.Fila> amostrasRadio = banco.consultar("SELECT instante, em_curso, pendentes"
+                + " FROM inventario_amostra WHERE codigo_zona = "
+                + EsquemaBanco.texto(AMOSTRA_BLUETOOTH) + " AND instante >= "
+                + Math.max(0L, intervalo[0] - ObservadorBluetooth.JANELA_SEM_SINAL_MS)
+                + " AND instante <= " + intervalo[1] + " ORDER BY instante");
+        List<RelatorioCobertura.AmostraBluetooth> amostras =
+                new ArrayList<RelatorioCobertura.AmostraBluetooth>();
+        for (Executor.Fila linha : amostrasRadio) {
+            amostras.add(new RelatorioCobertura.AmostraBluetooth(
+                    linha.longo(0), linha.inteiro(1), linha.inteiro(2)));
+        }
+        return amostras;
     }
 
     public RelatorioCobertura.Resultado relatorioWifi(RelatorioCobertura.Periodo periodo,
@@ -635,7 +723,7 @@ public final class OperacaoLocal {
 
     private static RelatorioCobertura.Fonte fonteConfigurada(String valor) {
         if (valor == null || valor.trim().isEmpty()) {
-            return RelatorioCobertura.Fonte.BLUETOOTH;
+            return RelatorioCobertura.Fonte.WIFI;
         }
         try {
             return RelatorioCobertura.Fonte.valueOf(valor.trim());

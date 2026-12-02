@@ -1,5 +1,11 @@
 # Avaliacao de cenarios de usabilidade assistida por IA
 
+**Escopo historico:** o usuario decidiu retirar o cadastro e a operacao manual
+por etiquetas e priorizar a residencia media de aparelhos na cobertura. Os
+cenarios abaixo descrevem a interface anterior e precisam ser revisados antes
+de serem usados como criterio de aceitacao da nova jornada. Veja a direcao atual
+no [inventario](03-inventario-regras-negocio.md).
+
 Este roteiro avalia se as tarefas principais do Eco parecem compreensiveis e
 economicas em passos para uma pessoa sem treinamento. Ele complementa o
 [inventario de regras](03-inventario-regras-negocio.md) e os testes: nao cria

@@ -265,6 +265,171 @@ public class RelatorioCoberturaTest {
     }
 
     @Test
+    public void mediaAgregadaUsaSomaDasContagensEDeteccoesEmCadaPeriodo() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        long inicio = referencia - 4 * MEIO_MINUTO;
+        List<RelatorioCobertura.AmostraBluetooth> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 1, 1),
+                new RelatorioCobertura.AmostraBluetooth(inicio + MEIO_MINUTO, 3, 2),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 2 * MEIO_MINUTO, 3, 0),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 3 * MEIO_MINUTO, 0, 0));
+        for (RelatorioCobertura.Periodo periodo : RelatorioCobertura.Periodo.values()) {
+            RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(
+                    amostras, periodo, referencia, UTC);
+            assertEquals(3, resultado.totalPassagens);
+            assertTrue(resultado.temPermanenciaMediaEstimada());
+            assertEquals(7 * MEIO_MINUTO / 3, resultado.permanenciaMediaEstimadaMs);
+            assertEquals(0, resultado.visitasNaMedia);
+        }
+    }
+
+    @Test
+    public void mediaAgregadaSemNovasDeteccoesNaoInventadaMesmoComPresenca() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        List<RelatorioCobertura.AmostraBluetooth> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(referencia - 2 * MEIO_MINUTO, 2, 0),
+                new RelatorioCobertura.AmostraBluetooth(referencia - MEIO_MINUTO, 2, 0));
+        for (RelatorioCobertura.Periodo periodo : RelatorioCobertura.Periodo.values()) {
+            RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(
+                    amostras, periodo, referencia, UTC);
+            assertEquals(0, resultado.totalPassagens);
+            assertFalse(resultado.temPermanenciaMediaEstimada());
+        }
+    }
+
+    @Test
+    public void sessoesFechadasCalculamMediaMedianaEQuartisNosTresPeriodos() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        long saida = referencia - 2 * HORA;
+        List<SessaoCobertura> sessoes = Arrays.asList(
+                new SessaoCobertura(saida - 60_000L, saida, true),
+                new SessaoCobertura(saida - 120_000L, saida, true),
+                new SessaoCobertura(saida - 300_000L, saida, true),
+                new SessaoCobertura(saida - 900_000L, saida, false),
+                new SessaoCobertura(saida, saida, true));
+        for (RelatorioCobertura.Periodo periodo : RelatorioCobertura.Periodo.values()) {
+            RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(
+                    sessoes, RelatorioCobertura.Fonte.BLUETOOTH, periodo, referencia, UTC);
+            assertEquals(3, resultado.visitasNaMedia);
+            assertEquals(3, resultado.totalPassagens);
+            assertEquals(160_000L, resultado.tempoMedioMs);
+            assertEquals(120_000.0, resultado.medianaMs, 0.001);
+            assertEquals(90_000.0, resultado.distribuicaoResidencia().primeiroQuartil, 0.001);
+            assertEquals(210_000.0, resultado.distribuicaoResidencia().terceiroQuartil, 0.001);
+        }
+    }
+
+    @Test
+    public void sessoesLongasEEmAndamentoSaoRecortadasUmaVezPorPeriodo() {
+        long referencia = instante(2026, Calendar.MARCH, 29, 12, 0);
+        long entrada = referencia - 8 * 24 * HORA;
+        List<SessaoCobertura> sessoes = Arrays.asList(
+                new SessaoCobertura(entrada, referencia, true, true),
+                new SessaoCobertura(referencia - HORA, referencia, true),
+                new SessaoCobertura(entrada, referencia, false),
+                new SessaoCobertura(referencia, referencia, true));
+        for (RelatorioCobertura.Periodo periodo : RelatorioCobertura.Periodo.values()) {
+            RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(
+                    sessoes, RelatorioCobertura.Fonte.BLUETOOTH, periodo, referencia, UTC);
+            long duracaoLonga = periodo == RelatorioCobertura.Periodo.DIA ? 24 * HORA
+                    : periodo == RelatorioCobertura.Periodo.SEMANA ? 156 * HORA : 192 * HORA;
+            assertEquals(2, resultado.totalPassagens);
+            assertEquals(1, resultado.sessoesEmAndamento);
+            assertEquals(2, resultado.visitasNaMedia);
+            assertEquals((duracaoLonga + HORA) / 2, resultado.tempoMedioMs);
+            assertEquals((duracaoLonga + HORA) / 2.0, resultado.medianaMs, 0.001);
+            assertEquals(duracaoLonga, resultado.distribuicaoResidencia().maximo);
+        }
+    }
+
+    @Test
+    public void zerarRecortaSessaoAtivaERestaurarRecuperaHistoricoEEventosNovos() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        long marco = referencia - 2 * HORA;
+        List<SessaoCobertura> sessoes = Arrays.asList(
+                new SessaoCobertura(referencia - 6 * HORA, referencia, true, true),
+                new SessaoCobertura(referencia - HORA, referencia, true));
+        RelatorioCobertura.Resultado zerada = RelatorioCobertura.sessoesCobertura(sessoes,
+                RelatorioCobertura.Fonte.BLUETOOTH, RelatorioCobertura.Periodo.DIA, referencia, UTC, marco);
+        assertEquals(2, zerada.totalPassagens);
+        assertEquals(3 * HORA / 2, zerada.tempoMedioMs);
+        assertEquals(marco, zerada.inicio);
+        RelatorioCobertura.Resultado restaurada = RelatorioCobertura.sessoesCobertura(sessoes,
+                RelatorioCobertura.Fonte.BLUETOOTH, RelatorioCobertura.Periodo.DIA, referencia, UTC, 0L);
+        assertEquals(2, restaurada.totalPassagens);
+        assertEquals(7 * HORA / 2, restaurada.tempoMedioMs);
+        RelatorioCobertura.Resultado recemZerada = RelatorioCobertura.sessoesCobertura(sessoes,
+                RelatorioCobertura.Fonte.BLUETOOTH, RelatorioCobertura.Periodo.DIA,
+                referencia, UTC, referencia);
+        assertEquals(0, recemZerada.totalPassagens);
+        assertFalse(recemZerada.temTempoMedio());
+    }
+
+    @Test
+    public void sessaoAtravesDeFaixasContaUmaVezNoPeriodoERecortaCadaFaixa() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        SessaoCobertura sessao = new SessaoCobertura(referencia - 2 * HORA - HORA / 2,
+                referencia - HORA / 2, true);
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(
+                Arrays.asList(sessao), RelatorioCobertura.Fonte.BLUETOOTH,
+                RelatorioCobertura.Periodo.DIA, referencia, UTC);
+        assertEquals(1, resultado.totalPassagens);
+        assertEquals(2 * HORA, resultado.tempoMedioMs);
+        assertEquals(HORA / 2, pontoNoInstante(resultado, referencia - 2 * HORA - 1).tempoMedioMs);
+        assertEquals(HORA, pontoNoInstante(resultado, referencia - HORA - 1).tempoMedioMs);
+        assertEquals(HORA / 2, pontoNoInstante(resultado, referencia - 1).tempoMedioMs);
+    }
+
+    @Test
+    public void sessoesForaDoRecorteEAnuladasNaoEntramNoDenominador() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        long inicio = referencia - 24 * HORA;
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(Arrays.asList(
+                new SessaoCobertura(inicio - HORA, inicio - 1, true),
+                new SessaoCobertura(referencia, referencia + HORA, true),
+                new SessaoCobertura(inicio, inicio + HORA, false),
+                new SessaoCobertura(inicio, inicio, true)),
+                RelatorioCobertura.Fonte.BLUETOOTH, RelatorioCobertura.Periodo.DIA, referencia, UTC);
+        assertEquals(0, resultado.visitasNaMedia);
+        assertEquals(0, resultado.tempoMedioMs);
+        assertFalse(resultado.temTempoMedio());
+        assertFalse(resultado.distribuicaoResidencia().temDados());
+    }
+
+    @Test
+    public void mediaGlobalPonderaCadaSessaoENaoAsMediasDasFaixas() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        long umaHoraAntes = referencia - HORA;
+        long duasHorasAntes = referencia - 2 * HORA;
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(Arrays.asList(
+                new SessaoCobertura(duasHorasAntes - 10_000L, duasHorasAntes, true),
+                new SessaoCobertura(duasHorasAntes - 20_000L, duasHorasAntes, true),
+                new SessaoCobertura(umaHoraAntes - 90_000L, umaHoraAntes, true)),
+                RelatorioCobertura.Fonte.BLUETOOTH, RelatorioCobertura.Periodo.DIA, referencia, UTC);
+        assertEquals(3, resultado.visitasNaMedia);
+        assertEquals(40_000L, resultado.tempoMedioMs);
+        assertEquals(20_000.0, resultado.medianaMs, 0.001);
+    }
+
+    @Test
+    public void semanaEMesRespeitamInicioInclusivoEFimExclusivo() {
+        long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
+        for (RelatorioCobertura.Periodo periodo : Arrays.asList(
+                RelatorioCobertura.Periodo.SEMANA, RelatorioCobertura.Periodo.MES)) {
+            long inicio = RelatorioCobertura.intervalo(periodo, referencia, UTC)[0];
+            RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(Arrays.asList(
+                    new SessaoCobertura(inicio - 60_000L, inicio, true),
+                    new SessaoCobertura(inicio - 60_001L, inicio - 1L, true),
+                    new SessaoCobertura(referencia - 60_000L, referencia, true)),
+                    RelatorioCobertura.Fonte.BLUETOOTH, periodo, referencia, UTC);
+            assertEquals(1, resultado.visitasNaMedia);
+            assertEquals(60_000L, resultado.tempoMedioMs);
+            assertEquals(inicio, resultado.inicio);
+            assertEquals(referencia, resultado.fim);
+        }
+    }
+
+    @Test
     public void bluetoothObservadoNaoEstimaResidenciaAtravessandoLacunaLonga() {
         long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
         List<RelatorioCobertura.AmostraBluetooth> amostras = Arrays.asList(

@@ -9,6 +9,17 @@
 
 # CaraCore Eco
 
+> **Atualizacao de objetivo (02/12/2026):** o produto passa a priorizar a
+> estimativa do tempo medio de residencia de aparelhos na cobertura, sem
+> cadastro. Wi-Fi ambiental e preferencial, mas a API Wi-Fi comum do Android
+> nao identifica todos os aparelhos proximos. A jornada principal usa sessoes
+> Bluetooth por janela de silencio; a observacao ambiental Wi-Fi permanece
+> indisponivel, e o fluxo antigo de etiquetas permanece preservado fora da
+> jornada principal. Veja o metodo, as pendencias de campo e as
+> limitacoes no [inventario](docs/03-inventario-regras-negocio.md). As secoes
+> abaixo descrevem decisoes anteriores e nao devem ser lidas como promessa do
+> novo comportamento.
+
 **Eco** é o mascote que acompanha o movimento da casa. Ele olha para o que já
 está acontecendo — quem entrou, quem saiu, há quanto tempo uma mesa, uma
 comanda ou um setor está ocupado — e devolve isso para quem está em campo em

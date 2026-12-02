@@ -6,6 +6,29 @@ retomar o trabalho; a especificacao das regras continua em
 O [plano de fechamento](06-plano-fechamento.md) organiza as pendencias,
 dependencias e criterios de conclusao para as proximas etapas.
 
+## Mudanca de objetivo: implementacao local em andamento
+
+Em 02/12/2026 o usuario definiu o objetivo como tempo medio de residencia de
+aparelhos na cobertura, sem cadastro, por dia, semana e mes. Prefere Wi-Fi
+ambiental; quando indisponivel, a mudanca para Bluetooth sera manual. O usuario
+decidiu retirar a operacao por etiquetas da jornada principal. O contrato de
+transicao e as limitacoes estao no
+inicio do [inventario](03-inventario-regras-negocio.md).
+
+**A jornada principal local usa sessoes Bluetooth por 90 segundos de silencio**:
+saida no ultimo sinal, estatisticas por 24 horas, semana e mes. A API Wi-Fi
+comum lista pontos de acesso, nao aparelhos proximos; a tela explicita a
+indisponibilidade ambiental e oferece selecao manual de Bluetooth. Checkpoints
+transacionais persistem sessoes abertas com hash temporario do identificador,
+removido ao fechar; a recuperacao respeita timeout e ultimo sinal salvo.
+Os relatorios recortam sessoes abertas e longas pelo periodo e marco ativo.
+Zerar empilha um marco restauravel sem apagar sessoes, mas nao cria copia
+externa. Banco e jornada ainda precisam de prova em aparelho isolado e a
+precisao nao foi validada em campo.
+O banco separado e a jornada ainda precisam de prova em aparelho isolado;
+a precisao nao foi validada em campo. As secoes abaixo sao
+historicas onde descrevem a jornada anterior.
+
 ## Estado atual
 
 - Branch de trabalho: `master`, acompanhando `origin/master`.

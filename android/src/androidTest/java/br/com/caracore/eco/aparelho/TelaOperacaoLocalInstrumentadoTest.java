@@ -150,6 +150,41 @@ public class TelaOperacaoLocalInstrumentadoTest {
     // ------------------------------------------------------------------ cartoes
 
     @Test
+    public void cobertura_principal_nao_exige_etiqueta_e_mostra_os_tres_periodos() {
+        OperacaoLocal operacao = ((EcoAplicacao) contexto.getApplicationContext()).operacao();
+        long agora = System.currentTimeMillis();
+        int sessoesAntes = operacao.relatorioSessoesCobertura(
+                br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.BLUETOOTH,
+                br.com.caracore.eco.dominio.RelatorioCobertura.Periodo.DIA, agora).totalPassagens;
+        operacao.cadastrarEtiqueta("TAG-ANTIGA", "", "", agora);
+        operacao.marcarEntrada("TAG-ANTIGA", OperacaoLocal.ZONA_SALAO, agora);
+        operacao.selecionarFonteCobertura(
+                br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.WIFI, agora);
+        Intent intencao = new Intent(contexto, TelaCobertura.class);
+        intencao.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        tela = InstrumentationRegistry.getInstrumentation().startActivitySync(intencao);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        assertEquals(null, primeira("eco:campo:etiqueta"));
+        assertEquals(null, primeira("eco:botao:entrada"));
+        assertEquals(null, primeira("eco:botao:cadastrar"));
+        assertTrue(texto("eco:cobertura:estado").contains("Observacao ambiental indisponivel"));
+        assertTrue(texto("eco:cobertura:media:dia").contains("Indisponivel"));
+        assertTrue(texto("eco:cobertura:media:semana").contains("Indisponivel"));
+        assertTrue(texto("eco:cobertura:media:mes").contains("Indisponivel"));
+        assertEquals(1, contar("tag WHERE codigo = 'TAG-ANTIGA'"));
+
+        escolherSpinner("eco:relatorio:fonte", 1);
+        assertEquals(br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.BLUETOOTH,
+                operacao.fonteCobertura());
+        assertEquals("visitas antigas nao viram cobertura observada", sessoesAntes,
+                operacao.relatorioSessoesCobertura(
+                        br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.BLUETOOTH,
+                        br.com.caracore.eco.dominio.RelatorioCobertura.Periodo.DIA, agora).totalPassagens);
+        assertTrue(primeira("eco:relatorio:ativar-bluetooth").isShown());
+    }
+
+    @Test
     public void a_tela_abre_com_quatro_cartoes_e_nenhum_numero_inventado() {
         abrirTela();
 

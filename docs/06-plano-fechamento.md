@@ -4,6 +4,25 @@ Registrado em 02/12/2026 para continuidade por pessoas e outras IAs. Este e
 um plano, nao uma declaracao de que as etapas foram executadas. O contexto
 verificado esta em [04-status-e-continuidade.md](04-status-e-continuidade.md).
 
+## Revisao de escopo posterior ao plano
+
+O usuario redefiniu o objetivo para estimar a permanencia media de
+aparelhos na cobertura, sem cadastro, e decidiu retirar a operacao por
+etiquetas. Wi-Fi ambiental e preferencial, com selecao manual de Bluetooth
+quando indisponivel. A jornada principal local agora usa sessoes por janela
+de silencio; a operacao anterior e seus dados estao preservados. Permanecem
+pendentes a validacao de campo e a prova do banco, da migracao e da interface
+em aparelho isolado, incluindo encerramento abrupto e retomada de sessoes
+abertas. Checkpoints periodicos reduzem a janela de perda, mas o ultimo sinal
+salvo pode estar ate um ciclo de amostragem atrasado. Marcos restauraveis de
+zeramento nao sao copia externa do banco.
+
+As etapas abaixo refletem o escopo anterior: a rastreabilidade das 110 regras,
+o campo `rotulo`, a fonte de roteador e os cenarios de cadastro nao constituem
+mais prioridades automaticas da nova jornada. Reclassifique as regras e
+cenarios para o novo objetivo antes de tomar a matriz historica como contrato.
+Consulte a secao inicial do [inventario](03-inventario-regras-negocio.md).
+
 ## Ponto de partida
 
 - Referencia de codigo ao elaborar o plano: commit `c34ea64`. A proxima versao

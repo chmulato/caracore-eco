@@ -1,0 +1,196 @@
+package br.com.caracore.eco.aparelho;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import br.com.caracore.eco.dominio.SessaoCobertura;
+import br.com.caracore.eco.dominio.ObservadorBluetooth;
+
+public class BancoSessoesCoberturaInstrumentadoTest {
+    @Test
+    public void zerarERestaurarPreservaHistoricoEAmostrasPosterioresAoReabrir() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        BancoSessoesCobertura banco = new BancoSessoesCobertura(contexto, nome);
+        try {
+            banco.registrar("BLUETOOTH", Arrays.asList(
+                    new SessaoCobertura(1L, 19L, true)));
+            banco.zerar(20L);
+            banco.registrar("BLUETOOTH", Arrays.asList(new SessaoCobertura(21L, 30L, true)));
+            banco.zerar(40L);
+            banco.close();
+            banco = new BancoSessoesCobertura(contexto, nome);
+            assertEquals(40L, banco.inicioContagem());
+            assertEquals(true, banco.restaurar());
+            assertEquals(20L, banco.inicioContagem());
+            assertEquals(1, banco.consultar("BLUETOOTH", banco.inicioContagem(), 50L).size());
+            assertEquals(true, banco.restaurar());
+            assertEquals(0L, banco.inicioContagem());
+            assertEquals(2, banco.consultar("BLUETOOTH", 0L, 50L).size());
+            assertEquals(false, banco.restaurar());
+        } finally {
+            banco.close();
+            contexto.deleteDatabase(nome);
+        }
+    }
+
+    @Test
+    public void migracaoDoBancoAnteriorPreservaSessoes() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        SQLiteDatabase antigo = contexto.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null);
+        BancoSessoesCobertura banco = null;
+        try {
+            antigo.execSQL("CREATE TABLE sessao_cobertura (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + " fonte TEXT NOT NULL, entrada INTEGER NOT NULL, saida INTEGER NOT NULL,"
+                    + " valida INTEGER NOT NULL)");
+            antigo.execSQL("INSERT INTO sessao_cobertura (fonte, entrada, saida, valida)"
+                    + " VALUES ('BLUETOOTH', 1, 20, 1)");
+            antigo.setVersion(1);
+            antigo.close();
+            banco = new BancoSessoesCobertura(contexto, nome);
+            assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
+            assertEquals(0L, banco.inicioContagem());
+            banco.zerar(10L);
+            assertEquals(true, banco.restaurar());
+            assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
+        } finally {
+            if (antigo.isOpen()) {
+                antigo.close();
+            }
+            if (banco != null) {
+                banco.close();
+            }
+            contexto.deleteDatabase(nome);
+        }
+    }
+
+    @Test
+    public void migracaoDaVersaoDoisPreservaMarcosEAdicionaCheckpointDePresenca() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        SQLiteDatabase antigo = contexto.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null);
+        BancoSessoesCobertura banco = null;
+        try {
+            antigo.execSQL("CREATE TABLE sessao_cobertura (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + " fonte TEXT NOT NULL, entrada INTEGER NOT NULL, saida INTEGER NOT NULL,"
+                    + " valida INTEGER NOT NULL CHECK (valida IN (0,1)), CHECK (saida >= entrada))");
+            antigo.execSQL("CREATE INDEX idx_cobertura_fonte_saida"
+                    + " ON sessao_cobertura(fonte, saida)");
+            antigo.execSQL("CREATE TABLE marco_contagem (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + " inicio INTEGER NOT NULL CHECK (inicio >= 0))");
+            antigo.execSQL("INSERT INTO sessao_cobertura (fonte, entrada, saida, valida)"
+                    + " VALUES ('BLUETOOTH', 1, 20, 1)");
+            antigo.execSQL("INSERT INTO marco_contagem (inicio) VALUES (10)");
+            antigo.setVersion(2);
+            antigo.close();
+
+            banco = new BancoSessoesCobertura(contexto, nome);
+            assertEquals(10L, banco.inicioContagem());
+            assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
+            try (Cursor cursor = banco.getReadableDatabase().rawQuery(
+                    "SELECT * FROM presenca_aberta LIMIT 0", null)) {
+                assertEquals(4, cursor.getColumnCount());
+            }
+        } finally {
+            if (antigo.isOpen()) {
+                antigo.close();
+            }
+            if (banco != null) {
+                banco.close();
+            }
+            contexto.deleteDatabase(nome);
+        }
+    }
+
+    @Test
+    public void processoNovoRestauraPresencaEAoFecharMoveUmaVezParaHistorico() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        BancoSessoesCobertura banco = new BancoSessoesCobertura(contexto, nome);
+        try {
+            ObservadorBluetooth primeiro = new ObservadorBluetooth();
+            primeiro.observar("AA:BB:CC:DD:EE:FF", 1_000L);
+            primeiro.observar("AA:BB:CC:DD:EE:FF", 31_000L);
+            banco.sincronizarBluetooth(java.util.Collections.<SessaoCobertura>emptyList(),
+                    primeiro.exportarPresencas());
+            String idSessao = primeiro.exportarPresencas().get(0).idSessao;
+            String chaveHash = primeiro.exportarPresencas().get(0).chave;
+            assertTrue(!chaveHash.contains("AA:BB:CC:DD:EE:FF"));
+            try (Cursor cursor = banco.getReadableDatabase().rawQuery(
+                    "SELECT chave FROM presenca_aberta", null)) {
+                assertEquals(true, cursor.moveToFirst());
+                assertEquals(chaveHash, cursor.getString(0));
+            }
+            banco.close();
+
+            banco = new BancoSessoesCobertura(contexto, nome);
+            ObservadorBluetooth restaurado = new ObservadorBluetooth();
+            restaurado.restaurarPresencas(banco.presencasAbertas());
+            restaurado.observar("AA:BB:CC:DD:EE:FF", 61_000L);
+            SessaoCobertura atual = restaurado.sessoesParaRelatorio(61_000L).get(0);
+            assertEquals(1_000L, atual.entrada);
+            assertEquals(61_000L, atual.saida);
+            assertEquals(idSessao, atual.idSessao);
+
+            ObservadorBluetooth.Amostra encerramento = restaurado.amostrar(151_000L);
+            banco.sincronizarBluetooth(encerramento.sessoesEncerradas,
+                    restaurado.exportarPresencas());
+            restaurado.confirmarEncerradas(encerramento.sessoesEncerradas.size());
+            banco.close();
+
+            banco = new BancoSessoesCobertura(contexto, nome);
+            assertEquals(0, banco.presencasAbertas().size());
+            List<SessaoCobertura> historico = banco.consultar("BLUETOOTH", 0L, 200_000L);
+            assertEquals(1, historico.size());
+            assertEquals(idSessao, historico.get(0).idSessao);
+        } finally {
+            banco.close();
+            contexto.deleteDatabase(nome);
+        }
+    }
+
+    @Test
+    public void reabreSessoesSemIdentificadoresEFiltraFonteEIntervalo() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        BancoSessoesCobertura banco = new BancoSessoesCobertura(contexto, nome);
+        try {
+            banco.registrar("BLUETOOTH", Arrays.asList(
+                    new SessaoCobertura(10L, 20L, true),
+                    new SessaoCobertura(20L, 30L, false),
+                    new SessaoCobertura(30L, 40L, true)));
+            banco.registrar("WIFI", Arrays.asList(new SessaoCobertura(10L, 25L, true)));
+            banco.close();
+            banco = new BancoSessoesCobertura(contexto, nome);
+            try (Cursor cursor = banco.getReadableDatabase().rawQuery(
+                    "SELECT * FROM sessao_cobertura LIMIT 0", null)) {
+                assertArrayEquals(new String[] {"id", "fonte", "entrada", "saida", "valida", "id_sessao"},
+                        cursor.getColumnNames());
+            }
+            List<SessaoCobertura> sessoes = banco.consultar("BLUETOOTH", 19L, 40L);
+            assertEquals(3, sessoes.size());
+            assertEquals(10L, sessoes.get(0).entrada);
+            assertEquals(20L, sessoes.get(0).saida);
+            assertEquals(true, sessoes.get(0).valida);
+            assertEquals(false, sessoes.get(1).valida);
+            assertEquals(1, banco.consultar("WIFI", 20L, 40L).size());
+        } finally {
+            banco.close();
+            contexto.deleteDatabase(nome);
+        }
+    }
+}
