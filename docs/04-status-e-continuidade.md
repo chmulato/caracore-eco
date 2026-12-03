@@ -145,14 +145,30 @@ nunca `emulator-5556`.
   com serial explicito, `OK (N tests)` lido na saida e nunca
   `emulator-5556`.
 - Os vereditos `OK (14 tests)`, `OK (12 tests)` e `OK (4 tests)` das outras tres classes
-  ficam declarados como **memoria de sessao, sem artefato em disco**: o unico relatorio
-  de instrumentacao guardado
-  (`android/build/reports/androidTests/connected/debug`, gravado em 01/12/2026 20:36, de
-  uma arvore anterior) e **vermelho** no conjunto - somario de 23 testes com 5 falhas, e
-  `TelaOperacaoLocalInstrumentadoTest` com 7 testes e 5 falhas. Nenhuma dessas tres
-  classes foi reexecutada depois dos nomes desta rodada, entao o bloco instrumentado
-  inteiro esta **AGUARDANDO DISPOSITIVO**, e o que continua valendo como prova e a
-  bancada JVM (380 testes) e os quatro scripts de portao. As jornadas de tela usam
+  seguem **memoria de sessao**: nenhuma execucao gravada em disco registrou esses tres
+  numeros. A varredura de 03/12/2026 achou, fora da arvore, duas execucoes de dispositivo
+  de 30/11/2026 em pasta temporaria (valem enquanto ela nao for limpa), com outros recortes:
+  `%TEMP%\cc-eco-validacao\instrumentado.txt` (17:22), `am instrument` com
+  `EcoBancoInstrumentadoTest` (9 casos) e `OperacaoLocalInstrumentadoTest` (3 casos) na
+  mesma passada, **`FAILURES!!!` com `Tests run: 12, Failures: 1`** - falha no caso
+  `e2_o_aviso_apita_uma_vez_e_reabrir_o_app_nao_o_faz_apitar_de_novo`, com
+  `fechar a visita encerra os tres avisos expected:<0> but was:<3>`; e
+  `%TEMP%\eco-gradle-3011\build\outputs\androidTest-results\connected\debug\eco-qa-33(AVD) - 13\testlog\test-results.log`
+  (15:43), so `EcoBancoInstrumentadoTest`, **`OK (9 tests)`**, no qual o log imprime a
+  premissa `o motor SQLite 3.32.2 do aparelho nem compila RETURNING; rota exercitada so a
+  partir do 3.35` no caso `returning_passa_pela_porta_de_leitura_quando_o_motor_o_conhece`.
+  O caminho do log das 15:43 nomeia o aparelho: `eco-qa-33(AVD) - 13`, a emulacao isolada
+  propria do [BUILD.md](../BUILD.md). O relatorio de 01/12/2026 20:36 continua o unico
+  guardado dentro da arvore (`android/build/reports/androidTests/connected/debug`, de uma
+  arvore anterior) e segue **vermelho** no conjunto - somario de 23 testes com 5 falhas, e
+  `TelaOperacaoLocalInstrumentadoTest` com 7 testes e 5 falhas.
+- **Nenhum dos tres artefatos menciona `BancoSessoesCoberturaInstrumentadoTest`** (0
+  ocorrencias em cada arquivo, medido em 03/12/2026), entao a ressalva `R1` nao se move: a
+  prova de cobertura em banco continua **AGUARDANDO DISPOSITIVO** ate execucao em emulador
+  isolado proprio ou aparelho dedicado, com serial explicito e nunca `emulator-5556`.
+  Nenhuma das quatro classes instrumentadas foi reexecutada na arvore desta rodada, entao o
+  bloco instrumentado inteiro esta **AGUARDANDO DISPOSITIVO**, e o que continua valendo como
+  prova e a bancada JVM (380 testes) e os quatro scripts de portao. As jornadas de tela usam
   Espresso e Accessibility Test Framework nos controles acionados e conferem contraste e
   estados da navegacao no tema claro. Isso nao prova usabilidade percebida por pessoas
   leigas, nem substitui aparelho fisico.
