@@ -23,23 +23,37 @@ transacionais persistem sessoes abertas com hash temporario do identificador,
 removido ao fechar; a recuperacao respeita timeout e ultimo sinal salvo.
 Os relatorios recortam sessoes abertas e longas pelo periodo e marco ativo.
 Zerar empilha um marco restauravel sem apagar sessoes, mas nao cria copia
-externa. O banco separado ja tem prova em aparelho isolado: checkpoint
-transacional, migracao ate a versao 3 e remocao da linha de presenca quando a
-sessao encerra, gravados no mesmo diretorio de banco que o aplicativo usa.
-Faltam a precisao em campo e a morte real do processo, representada na prova
-por reabrir banco e observador com alavancas novas. As secoes abaixo sao
+externa. O banco separado tem a prova escrita para abrir no diretorio do
+aplicativo (`getTargetContext()`), com checkpoint transacional, migracao ate a
+versao 3 e remocao da linha de presenca quando a sessao encerra. Depois da
+correcao do contexto, ainda nao houve reexecucao dessa prova em emulador
+isolado; o que se mediu foi a falha anterior - 5 casos, 5 falhas, gravados no
+diretorio do pacote de teste (ressalva `R1`, em `Verificacoes mais recentes`).
+Faltam a precisao em campo e a morte real do processo, representada na
+prova por reabrir banco e observador com alavancas novas. As secoes abaixo sao
 historicas onde descrevem a jornada anterior.
 
 ## Estado atual
 
-- Branch de trabalho: `master`, acompanhando `origin/master`.
-- A ponta medida em 03/12/2026 e `403c069` (== `origin/master`), o commit da vitrine que
-  troca "salao de festa/mesa" por recinto. O codigo abaixo dele nao mudou: a arvore de
-  `403c069` so difere de `52484ce` em `docs/index.html` (28 linhas somadas, 27 removidas).
+- Branch de trabalho: `master`. Acima de `origin/master` (em `403c069`, medido em
+  03/12/2026) estao o lote `d4e9f7d` e um registro so de documentacao que veio depois
+  dele, todos locais e nenhum enviado. A contagem de commits acima do remoto e intencional
+  aqui: ela se le com `git status -sb` e nao se escreve neste documento, porque cada
+  commit de docs envelhece a frase no instante em que nasce.
+- O ultimo commit de codigo, medido em 03/12/2026, e `d4e9f7d` (hash completo
+  `d4e9f7d5900cb3ba98d837a55726534574585720`): o lote do recinto generico, das fontes
+  de deteccao e da prova instrumentada corrigida, com 53 arquivos, 620 linhas somadas
+  e 296 removidas. O pai de `d4e9f7d` e `403c069` (== `origin/master`), o commit da
+  vitrine que troca "salao de festa/mesa" por recinto. O codigo abaixo de `403c069` nao
+  mudou: a arvore de `403c069` so difere de `52484ce` em `docs/index.html` (28 linhas
+  somadas, 27 removidas). Sobre `d4e9f7d` esta o registro so de documentacao que ponta a
+  `master` local; o hash desse registro se le com `git rev-parse HEAD`, porque este
+  documento nao pode registrar o proprio hash.
 - A base de cobertura e documentacao da jornada nova foi registrada no commit
-  `52484ce`, medido em 03/12/2026 como a mesma ponta de `origin/master`. O
-  registro anterior de status e matriz de regras ficou em `364a872`, tres
-  commits abaixo da ponta.
+  `52484ce` e o registro anterior de status e matriz de regras ficou em `364a872`, os
+  dois abaixo do lote de codigo. A distancia de cada um ate a ponta se le com
+  `git rev-list --count <hash>..HEAD` e nao se escreve aqui, pelo mesmo motivo da
+  contagem acima do remoto.
 - Proxima versao em desenvolvimento: `1.0.2`, com `versionCode 3`; isso nao
   significa que um pacote de release tenha sido publicado.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
@@ -85,8 +99,12 @@ historicas onde descrevem a jornada anterior.
 
 ## Verificacoes mais recentes
 
-Medidas em 03/12/2026 na arvore do commit `52484ce` (== `origin/master`), com a
-correcao da prova instrumentada ainda sem commit.
+Medidas em 03/12/2026 na arvore congelada dos 53 arquivos do lote, versionada no commit
+local `d4e9f7d` (ponta da `master` ate este registro so de documentacao). A correcao da
+prova instrumentada ja esta nesse commit, e o placar abaixo e do codigo daquela arvore.
+O que continua pendente e a reexecucao da parte instrumentada em emulador isolado ou
+aparelho proprio, quando houver dispositivo disponivel: serial dedicado e explicito,
+nunca `emulator-5556`.
 
 - Runner JVM da bancada (`ferramentas\rodar-testes-unitarios.bat`):
   **`OK (380 tests)`** em 9,314 s, com `PORTAO VERDE`.
@@ -104,16 +122,40 @@ correcao da prova instrumentada ainda sem commit.
 - `assembleDebugAndroidTest` e `gradlew lint`: passaram. Lint na variante
   `debug`: **0 erros, 87 avisos**; na `release`: **0 erros, 18 avisos**. Os dois
   APKs foram regerados nesta rodada (versao `1.0.2`, codigo `3`).
-- Toda a parte instrumentada foi executada em emulador isolado proprio (AVD
-  `eco-qa-33`, API 33), uma classe por vez com `am force-stop` entre elas:
-  `BancoSessoesCoberturaInstrumentadoTest` **`OK (7 tests)`**,
-  `TelaOperacaoLocalInstrumentadoTest` **`OK (14 tests)`** em 111,9 s,
-  `EcoBancoInstrumentadoTest` **`OK (12 tests)`** e
-  `OperacaoLocalInstrumentadoTest` **`OK (4 tests)`**, somando 37 testes com
-  0 falhas. As
-  jornadas de tela usam Espresso e Accessibility Test Framework nos controles
-  acionados e conferem contraste e estados da navegacao no tema claro. Isso nao
-  prova usabilidade percebida por pessoas leigas, nem substitui aparelho fisico.
+- A parte instrumentada desta rodada **nao tem execucao em dispositivo**. Ressalva
+  `R1`, com a historia conferida no `git`: o veredito **`OK (7 tests)`** de
+  `BancoSessoesCoberturaInstrumentadoTest` foi **registrado por engano no commit
+  `d4e9f7d`** e **retirado no registro so de documentacao que veio depois dele**, sem
+  suporte de nenhuma execucao anterior em emulador ou aparelho. As tres provas, medidas hoje: (1) os blobs de `docs/04` em
+  `52484ce` e `403c069` tem **0** ocorrencias de `OK (7 tests)` e a frase inteira entra
+  marcada como `+` no diff de `d4e9f7d`, entao nao foi herdada de ninguem; (2) a unica
+  execucao de dispositivo dessa classe registrada em disco e a rodada de validacao de
+  03/12/2026 na arvore `52484ce`, que deu **`Tests run: 5, Failures: 5`**
+  (`%TEMP%\eco-valid-52484ce\v6-instru-cobertura.log` e os cinco `v6-cobertura-*.log`,
+  cada um com o mesmo `Tests run: 5, Failures: 5`, enquanto a pasta temporaria nao for
+  limpa)
+  porque o arquivo nascia em `br.com.caracore.eco.test/databases`, nao no diretorio do
+  aplicativo; (3) a classe tinha **5** casos em `52484ce` e passou a **7** em `d4e9f7d`,
+  entao o `7` era contagem de metodo no arquivo, nunca veredito de execucao. Corrigido o
+  contexto (`getTargetContext()`), a classe segue **AGUARDANDO DISPOSITIVO**: falta ver
+  passar o checkpoint visivel depois de reabrir banco e observador, a migracao ate
+  `user_version` 3, a remocao da linha de presenca quando a sessao encerra e a ausencia
+  do identificador cru nos bytes do arquivo. Execucao so em emulador isolado proprio
+  (AVD `eco-qa-33`, API 33; roteiro em [BUILD.md](../BUILD.md)) ou aparelho dedicado,
+  com serial explicito, `OK (N tests)` lido na saida e nunca
+  `emulator-5556`.
+- Os vereditos `OK (14 tests)`, `OK (12 tests)` e `OK (4 tests)` das outras tres classes
+  ficam declarados como **memoria de sessao, sem artefato em disco**: o unico relatorio
+  de instrumentacao guardado
+  (`android/build/reports/androidTests/connected/debug`, gravado em 01/12/2026 20:36, de
+  uma arvore anterior) e **vermelho** no conjunto - somario de 23 testes com 5 falhas, e
+  `TelaOperacaoLocalInstrumentadoTest` com 7 testes e 5 falhas. Nenhuma dessas tres
+  classes foi reexecutada depois dos nomes desta rodada, entao o bloco instrumentado
+  inteiro esta **AGUARDANDO DISPOSITIVO**, e o que continua valendo como prova e a
+  bancada JVM (380 testes) e os quatro scripts de portao. As jornadas de tela usam
+  Espresso e Accessibility Test Framework nos controles acionados e conferem contraste e
+  estados da navegacao no tema claro. Isso nao prova usabilidade percebida por pessoas
+  leigas, nem substitui aparelho fisico.
 - A prova da cobertura nova agora usa o contexto do **aplicativo**
   (`getTargetContext()`), e nao o da instrumentacao: com o contexto de teste o
   arquivo nascia no diretorio do pacote de teste (o `applicationId` com sufixo
@@ -122,7 +164,10 @@ correcao da prova instrumentada ainda sem commit.
   de processo confere, no mesmo diretorio de banco do app, o `PRAGMA
   user_version` 3 apos migrar de v2, o checkpoint visivel depois de reabrir banco
   e observador, a remocao da linha de presenca quando a sessao encerra e a
-  ausencia do identificador cru nos bytes do arquivo. Um teste nao mata o proprio
+  ausencia do identificador cru nos bytes do arquivo. Essa e a assercao escrita no
+  teste; quem ainda nao a viu passar em dispositivo e a ressalva `R1` do item anterior.
+  Um teste nao
+  mata o proprio
   processo: reabrir com alavancas novas e o equivalente executavel dessa morte, e
   a morte real continua por provar em aparelho.
 - A verificacao de texto encontrou **0 U+FFFD** em `android/src`.
@@ -190,7 +235,7 @@ Intencionalmente nao tocado:
 - `docs/index.html`, que nao contem nenhuma ocorrencia de "mesa" nem de "salao" (medido
   com grep case-insensitive nesta data).
 
-Medido nesta arvore depois da onda (03/12/2026): runner de bancada `OK (380 tests)`,
+Medido na arvore versionada em `d4e9f7d` (03/12/2026): runner de bancada `OK (380 tests)`,
 Gradle `testDebugUnitTest` com 380 testes em 26 suites (0 falhas, 0 erros, 0 pulados),
 lint `0 erros / 87 avisos` na `debug` e `0 erros / 18 avisos` na `release`, e os quatro
 scripts de bancada verdes (esquema com 26 provas, camada de dados, canal com 6 pacotes e
