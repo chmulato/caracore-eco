@@ -85,11 +85,15 @@ public final class ZonaConfig {
     }
 
     /**
-     * Punto de partida medido para um salao com um celular no balcao e tag na
-     * comanda: 3 amostras fortes em 6 s para entrar, 16 s sem sinal forte para
+     * Ponto de partida medido para um recinto com um celular no balcao e a tag
+     * na unidade: 3 amostras fortes em 6 s para entrar, 16 s sem sinal forte para
      * sair, 45 s de silencio viram perda observada, nunca saida.
+     *
+     * O `codigo` vem de quem chama, e a semente do app usa o codigo antigo de
+     * proposito: as visitas ja gravadas apontam para ele, entao troca-lo e
+     * migracao de dado, nao renomeacao.
      */
-    public static ZonaConfig padraoSalao(String codigo, String rotulo) {
+    public static ZonaConfig padraoRecinto(String codigo, String rotulo) {
         return new ZonaConfig(codigo, rotulo, TIPO_AREA, -68, -84, -95,
                 3, 6_000L, 2, 16_000L, 20_000L, 45_000L, false, 600_000L, 3 * 60 * 60 * 1000L);
     }
@@ -185,7 +189,7 @@ public final class ZonaConfig {
     /**
      * Janela de deriva: se a tag para de dar sinal forte mas continua aparecendo
      * fraca na faixa morta por mais que isso, a sessao fecha com confianca BAIXA.
-     * Sem essa regra, uma tag esquecida em cima da mesa ficaria "presente" para
+     * Sem essa regra, uma tag esquecida em uma unidade parada ficaria "presente" para
      * sempre; com ela, o desvio vira saida registrada como desvio, nao como fato.
      */
     public long janelaDerivaMs() {

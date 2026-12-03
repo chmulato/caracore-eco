@@ -6,7 +6,7 @@ package br.com.caracore.eco.atualizacao;
  * Por que esta classe existe separada do Android: a decisao de seguranca que
  * ela contem -- "so um pacote que passou na conferencia pode virar pedido de
  * instalacao, e o pedido so pode sair pelo provedor de arquivos do proprio
- * app" -- precisa ser testada na bancada, num JVM de mesa, sem emulador. Se a
+ * app" -- precisa ser testada na bancada, num JVM de bancada, sem emulador. Se a
  * decisao morasse dentro do codigo que importa `android.content.Intent`, ela
  * so seria conferida no aparelho, e a onda inteira estaria dependendo de algo
  * que ainda nao existe. O que fica do lado do celular (em

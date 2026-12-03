@@ -26,7 +26,7 @@ import org.junit.Test;
  */
 public class LinhaDeCoberturaTest {
 
-    private static final ZonaConfig SALAO = ZonaConfig.padraoSalao("SALAO", "Salao");
+    private static final ZonaConfig SALAO = ZonaConfig.padraoRecinto("SALAO", "Salao");
     private static final RaioDeAcao OITO_M = RaioDeAcao.declarado(SALAO, 8);
     private static final long T = 1_000L;
 
@@ -346,7 +346,7 @@ public class LinhaDeCoberturaTest {
 
         assertEquals(LinhaDeCobertura.Veredito.CORROBORADA, l.veredito());
         assertTrue(l.texto(), l.texto().contains("12 estacoes, sem identidade"));
-        assertTrue("a recusa de virar mesa acompanha a linha", l.motivo().contains("virar presenca de mesa"));
+        assertTrue("a recusa de virar unidade acompanha a linha", l.motivo().contains("virar presenca de unidade"));
     }
 
     @Test

@@ -11,9 +11,9 @@ import java.util.Map;
  * que o disparo dependa do relogio de residencia e nao da cadencia do beacon.
  *
  * Duas regras de educacao que precisam ficar escritas:
- * - cada alvo so dispara uma vez por nivel. A mesa avisa em 80 %, apita em
+ * - cada alvo so dispara uma vez por nivel. A unidade avisa em 80 %, apita em
  *   100 % e grita em 130 %, e nao faz barulho a cada 5 s dentro do mesmo nivel;
- * - alerta resolvido (virou a mesa, voltou o sinal, o operador invalidou)
+ * - alerta resolvido (unidade liberada, voltou o sinal, o operador invalidou)
  *   morre na listagem e fica no banco como prova do que aconteceu.
  */
 public final class AvaliadorAlerta {
@@ -183,7 +183,7 @@ public final class AvaliadorAlerta {
         alvosVistos.add(chaveDisparo(alvo));
         NivelAlerta nivel = NivelAlerta.de(inventario.ocupacaoFracao(capacidade));
         if (deveDisparar(regra, alvo, nivel, agora)) {
-            novos.add(registrar(regra, alvo, "Salao " + inventario.codigoZona(), capacidade,
+            novos.add(registrar(regra, alvo, "Area " + inventario.codigoZona(), capacidade,
                     inventario.presentes(), agora, Alerta.UNIDADE_LUGARES));
         }
         return novos;
@@ -295,8 +295,8 @@ public final class AvaliadorAlerta {
     }
 
     private static String rotuloDaSessao(Sessao s) {
-        String mesa = s.codigoMesa() != null ? s.codigoMesa() : s.codigoTag();
-        return s.unidade().rotulo() + " " + mesa;
+        String codigo = s.codigoObjeto() != null ? s.codigoObjeto() : s.codigoTag();
+        return s.unidade().rotulo() + " " + codigo;
     }
 
     private static long valorDe(Map<String, Long> valores, String idSessao) {

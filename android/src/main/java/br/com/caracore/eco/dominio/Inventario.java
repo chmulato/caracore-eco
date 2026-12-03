@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Fotografia do "quantos estao aqui agora". E o holdup/WIP do TCC aplicado ao
- * salao: inventario em processo, medido no instante.
+ * recinto: inventario em processo, medido no instante.
  *
  * O campo que nao aparece em nenhum concorrente: pendentesDeConfirmacao. Um
  * inventario que conta como presente algo que o detector parou de ver e uma
@@ -36,7 +36,7 @@ public final class Inventario {
     /**
      * Total presente. Inclui quem estamos com duvida, porque a pessoa esta la
      * ate prova em contrario; quem precisa de decisao humana esta no outro
-     * numero, e a soma dos dois e o que senta na mesa.
+     * numero, e a soma dos dois e o que ocupa a area.
      */
     public int presentes() {
         return emCurso + pendentesDeConfirmacao;

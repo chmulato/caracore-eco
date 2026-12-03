@@ -16,14 +16,14 @@ import org.junit.Test;
  * de perdas) nao estao medidas em lugar nenhum deste repo; e tudo que nao e "dentro" vira
  * estado incerto, que e a outra metade do pedido do dono em 28/11/2026.
  *
- * Os limiares desta cartilha sao os de {@link ZonaConfig#padraoSalao(String, String)} medidos no
+ * Os limiares desta cartilha sao os de {@link ZonaConfig#padraoRecinto(String, String)} medidos no
  * codigo: entrada -68, saida -84, chao -95. O exemplo de 8 m e a mesa compartilhada citada na
  * mensagem do dono, nao uma medida da casa.
  */
 public class RaioDeAcaoTest {
 
     private static ZonaConfig salao() {
-        return ZonaConfig.padraoSalao("SALAO", "Salao");
+        return ZonaConfig.padraoRecinto("SALAO", "Salao");
     }
 
     private static RaioDeAcao oitoMetros() {

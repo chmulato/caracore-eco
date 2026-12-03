@@ -17,7 +17,7 @@ public class CatalogoTagsTest {
         CatalogoTags.Registro registro = catalogo.buscarAtiva("TAG-MESA-12");
         assertNotNull(registro);
         assertEquals(UnidadeSessao.MESA, registro.unidade);
-        assertEquals("12", registro.codigoMesa);
+        assertEquals("12", registro.codigoObjeto);
         assertNull(registro.rotulo);
     }
 }

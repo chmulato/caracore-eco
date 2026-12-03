@@ -39,7 +39,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void oscilacaoMomentaneaNaoMarcaSaida() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.amostra("MESA01", "SALAO", FRACO, 22_000L);
         b.forte("MESA01", 24_000L, 40_000L);
@@ -54,7 +54,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void saidaRealUsaOUltimoAvistamentoForteComoInstante() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 30_000L);
         for (long t = 32_000L; t <= 48_000L; t += 2_000L) {
             b.amostra("MESA01", "SALAO", FRACO, t);
@@ -72,7 +72,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void silencioNuncaInventaSaida() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.silencioAte(70_000L);
 
@@ -89,13 +89,13 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void fechamentoInferidoSoExisteQuandoLigadoEFicaForaDaMedia() {
-        Bancada desligado = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada desligado = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         desligado.forte("MESA01", 0, 20_000L);
         desligado.silencioAte(700_000L);
         assertEquals("com a politica desligada o app nao chuta", 0, desligado.contar(TipoTransicao.SAIDA));
         assertTrue("a sessao continua pedindo o operador", desligado.motor.abertas().size() == 1);
 
-        Bancada ligado = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao")
+        Bancada ligado = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao")
                 .comFechamentoInferido(true, 600_000L));
         ligado.forte("MESA01", 0, 20_000L);
         ligado.silencioAte(700_000L);
@@ -116,7 +116,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void reentradaRapidaEmendaEUnaUmaUnicaVisita() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 30_000L);
         for (long t = 32_000L; t <= 46_000L; t += 2_000L) {
             b.amostra("MESA01", "SALAO", FRACO, t);
@@ -147,7 +147,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void passanteNaoAbreSessao() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"), 1_000L);
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"), 1_000L);
         for (long t = 0; t <= 3_000L; t += 1_000L) {
             b.amostra("PASSANTE", "SALAO", FORTE, t);
         }
@@ -162,7 +162,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void amostraComMaisDeDoisMinutosDeAtrasoERejeitadaMasNaFronteiraEProcessada() {
-        Bancada atrasada = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada atrasada = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Leitura velha = new Leitura("MESA01", "SALAO", FORTE, BASE, BASE + 120_001L,
                 "balcao", Tecnologia.BLE);
 
@@ -170,7 +170,7 @@ public class MotorResidenciaBancadaTest {
         assertEquals(1L, atrasada.motor.contadorRejeitadas());
         assertTrue(atrasada.motor.abertas().isEmpty());
 
-        Bancada noLimite = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada noLimite = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Leitura limite = new Leitura("MESA01", "SALAO", FORTE, BASE, BASE + 120_000L,
                 "balcao", Tecnologia.BLE);
         assertTrue(noLimite.motor.registrar(limite).isEmpty());
@@ -180,7 +180,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void proximoIdLocalNaoRepeteVisitasJaRecompostas() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.motor.registrarIdVisto("S41");
 
         b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
@@ -228,7 +228,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void alertaDisparaUmaVezPorNivelESeResolveQuandoAMesaVira() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
 
         AgendaPeriodos agenda = new AgendaPeriodos().adicionar(PeriodoOperacao.almocoPadrao());
@@ -260,7 +260,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void alertaDeSessaoRetomaDoRelogioPausadoEnquantoDuracaoCivilContinua() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
         Sessao sessao = b.motor.sessaoDaTag("MESA01");
         RegraAlerta aviso = new RegraAlerta("AVISO_TESTE", "Aviso", RegraAlerta.ALVO_SESSAO, null,
@@ -296,7 +296,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void dormirMantemPresencaBloqueiaAcoesEReabreRelogiosAoAcordar() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
         Sessao sessao = b.motor.sessaoDaTag("MESA01");
         long inicioSono = BASE + S;
@@ -341,7 +341,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void somaDosSegmentosEExatamenteOTempoDeResidencia() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"), 2_000L,
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"), 2_000L,
                 ZonaConfig.padraoPonto("BUFFET", "Buffet"));
         for (long t = 0; t <= 100_000L; t += 2_000L) {
             b.amostra("MESA01", "SALAO", FORTE, t);
@@ -381,7 +381,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void operadorFechaOQueODetectorNaoFechou() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.silencioAte(70_000L);
         b.marcarSaidaManual("MESA01", 80_000L);
@@ -398,7 +398,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void saidaManualFechaSessaoReAdotadaSemInventarEntradaOuAvistamento() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Sessao s = new Sessao("S42", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
                 Confianca.ESTREITA, "entrada anterior");
         s.marcarPersistidaEm(Long.valueOf(42L));
@@ -439,7 +439,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void saidaReAdotadaPendenteEncerraOTempoCegoSemApagarEstadoAnterior() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Sessao s = new Sessao("S43", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
                 Confianca.ALTA, "entrada anterior");
         s.mudarParaZona("SALAO", "Salao", BASE);
@@ -466,7 +466,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void saidaReAdotadaLimpaVotosParciaisEPermiteEmendaComNovasAmostras() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Sessao s = new Sessao("S44", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
                 Confianca.ESTREITA, "entrada anterior");
         s.mudarParaZona("SALAO", "Salao", BASE);
@@ -502,7 +502,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void saidaManualContinuaValendoDepoisDeReconfigurarAZona() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.motor.marcarEntradaManual("MESA01", "SALAO", BASE);
         Sessao s = b.motor.sessaoDaTag("MESA01");
         b.motor.reconfigurarZona(b.area.comLimiares(-67, -85));
@@ -517,7 +517,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void saidaPorMesaFechaReAdotadasSemAfetarOutraMesa() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Sessao primeira = new Sessao("S50", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
                 Confianca.MANUAL, "entrada");
         Sessao segunda = new Sessao("S51", "MESA02", "SALAO", UnidadeSessao.MESA, "01", BASE,
@@ -528,7 +528,7 @@ public class MotorResidenciaBancadaTest {
         b.motor.reAdotar(segunda, BASE + S);
         b.motor.reAdotar(outra, BASE + S);
 
-        List<Transicao> saidas = b.motor.marcarSaidaPorMesa("01", BASE + 10 * S);
+        List<Transicao> saidas = b.motor.marcarSaidaPorUnidade("01", BASE + 10 * S);
         assertEquals(2, saidas.size());
         assertEquals(TipoTransicao.SAIDA, saidas.get(0).tipo());
         assertEquals(TipoTransicao.SAIDA, saidas.get(1).tipo());
@@ -538,12 +538,12 @@ public class MotorResidenciaBancadaTest {
         assertEquals(1, b.motor.abertas().size());
         assertEquals(2, b.ouvidor.transicoes().size());
         assertEquals(0, b.motor.contadorDivergencias());
-        assertTrue(b.motor.marcarSaidaPorMesa("01", BASE + 11 * S).isEmpty());
+        assertTrue(b.motor.marcarSaidaPorUnidade("01", BASE + 11 * S).isEmpty());
     }
 
     @Test
     public void saidaReAdotadaResolveSoOsAlertasDaVisitaEncerrada() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         Sessao primeira = new Sessao("S70", "MESA01", "SALAO", UnidadeSessao.MESA, "01", BASE,
                 Confianca.MANUAL, "entrada");
         Sessao segunda = new Sessao("S71", "MESA02", "SALAO", UnidadeSessao.MESA, "02", BASE,
@@ -578,7 +578,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void rastreadorSemSessaoEVisitaFechadaReAdotadaNaoInventamSaida() {
-        ZonaConfig zona = ZonaConfig.padraoSalao("SALAO", "Salao");
+        ZonaConfig zona = ZonaConfig.padraoRecinto("SALAO", "Salao");
         RastreadorPresenca r = new RastreadorPresenca("MESA01", zona);
         assertEquals(TipoTransicao.NENHUMA, r.marcarSaidaManual(BASE).tipo());
         r.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + S, "balcao"));
@@ -602,7 +602,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void tagForaDoCatalogoNaoViraVisita() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("TAGSOLTA", 0, 60_000L);
 
         assertEquals("o radio afirmou presenca", 1, b.contar(TipoTransicao.ENTRADA));
@@ -614,7 +614,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void mesaInvalidadaSaiDaMediaMasFicaProvada() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 60_000L);
         Sessao s = b.motor.sessaoDaTag("MESA01");
         long ultimoAvistamento = s.ultimoAvistamentoEm();
@@ -643,7 +643,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void duasEmendasNaMesmaVisitaSomamOsDoisBuracos() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 30_000L);
         b.fracas("MESA01", "SALAO", 32_000L, 46_000L);
         b.forte("MESA01", 50_000L, 60_000L);
@@ -663,8 +663,8 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void emendaVindaDeOutraAreaContinuaSendosAMesmaVisita() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
-        ZonaConfig varanda = ZonaConfig.padraoSalao("VARANDA", "Varanda");
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
+        ZonaConfig varanda = ZonaConfig.padraoRecinto("VARANDA", "Varanda");
         b.motor.adicionarZona(varanda);
         b.forte("MESA01", 0, 30_000L);
         b.fracas("MESA01", "SALAO", 32_000L, 46_000L);
@@ -689,8 +689,8 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void reafirmacaoComAVisitaAbertaContaEmendaMasNaoCobraBuraco() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
-        b.motor.adicionarZona(ZonaConfig.padraoSalao("VARANDA", "Varanda"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
+        b.motor.adicionarZona(ZonaConfig.padraoRecinto("VARANDA", "Varanda"));
         b.forte("MESA01", 0, 30_000L);
         for (long t = 32_000L; t <= 42_000L; t += 2_000L) {
             b.amostra("MESA01", "VARANDA", FORTE, t);
@@ -709,7 +709,7 @@ public class MotorResidenciaBancadaTest {
 
     @Test
     public void buracoDeEmendaMisturadoComPerdaRealNaoSomaDuasVezes() {
-        Bancada b = new Bancada(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Bancada b = new Bancada(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.silencioAte(70_000L);
         b.forte("MESA01", 78_000L, 90_000L);

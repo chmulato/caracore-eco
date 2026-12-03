@@ -152,14 +152,14 @@ public final class PainelDeGestao {
         List<ZonaConfig> configs = zonasConfig == null ? new ArrayList<ZonaConfig>()
                 : new ArrayList<ZonaConfig>(zonasConfig);
 
-        List<Sessao> sentadas = separar(visitas, true);
+        List<Sessao> naArea = separar(visitas, true);
         List<Sessao> jaForam = separar(visitas, false);
-        Collections.sort(sentadas, porMaisTempoSentada(agoraMs));
+        Collections.sort(naArea, porMaisTempoNaArea(agoraMs));
         Collections.sort(jaForam, pelaSaidaMaisRecente());
 
         List<Pessoa> naCasa = new ArrayList<Pessoa>();
-        for (int i = 0; i < sentadas.size(); i++) {
-            naCasa.add(descrever(sentadas.get(i), catalogo, configs, alertaDe(sentadas.get(i), abertos),
+        for (int i = 0; i < naArea.size(); i++) {
+            naCasa.add(descrever(naArea.get(i), catalogo, configs, alertaDe(naArea.get(i), abertos),
                     alvosComAlerta, fuso, agoraMs));
         }
         List<Pessoa> passadas = new ArrayList<Pessoa>();
@@ -292,11 +292,11 @@ public final class PainelDeGestao {
     }
 
     /**
-     * A ordem pedida na tela e "quem esta a mais tempo sentado primeiro". Comparar
+     * A ordem pedida na tela e "quem esta ha mais tempo na area primeiro". Comparar
      * o texto formatado ("1 h" contra "58 min") ordenaria por dicionario, entao a
      * ordem nasce do milissegundo da sessao e o texto so veste depois.
      */
-    private static Comparator<Sessao> porMaisTempoSentada(final long agoraMs) {
+    private static Comparator<Sessao> porMaisTempoNaArea(final long agoraMs) {
         return new Comparator<Sessao>() {
             @Override
             public int compare(Sessao a, Sessao b) {
@@ -318,9 +318,9 @@ public final class PainelDeGestao {
             Set<String> alvosComAlerta, TimeZone fuso, long agoraMs) {
         CatalogoTags.Registro r = catalogo == null ? null : catalogo.buscar(s.codigoTag());
         String nome = r != null && temTexto(r.rotulo) ? r.rotulo.trim()
-                : (temTexto(s.codigoMesa()) ? s.codigoMesa().trim() : s.codigoTag());
-        String mesa = temTexto(s.codigoMesa()) ? s.codigoMesa().trim() : s.codigoTag();
-        String onde = rotuloDaZona(s.codigoZona(), configs) + " / " + s.unidade().rotulo() + " " + mesa;
+                : (temTexto(s.codigoObjeto()) ? s.codigoObjeto().trim() : s.codigoTag());
+        String codigo = temTexto(s.codigoObjeto()) ? s.codigoObjeto().trim() : s.codigoTag();
+        String onde = rotuloDaZona(s.codigoZona(), configs) + " / " + s.unidade().rotulo() + " " + codigo;
         boolean teveAlerta = alvosComAlerta != null && (alvosComAlerta.contains("sessao:" + s.idLocal())
                 || alvosComAlerta.contains("revisao:" + s.idLocal()));
         return new Pessoa(s.codigoTag(), nome, onde, relogioNoFuso(s.entradaEm(), fuso),

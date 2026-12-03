@@ -88,7 +88,7 @@ public final class MotorResidencia {
 
     /**
      * Reconfigura uma zona em voo. As maquinas de histerese daquela zona sao
-     * descartadas e recomecam do zero: medio ajustar um limiar com o salao
+     * descartadas e recomecam do zero: medio ajustar um limiar com o recinto
      * cheio e nao querer herdar decisoes velhas da parametrizacao antiga. As
      * sessoes abertas continuam as mesmas, só passam a ser julgadas pela nova
      * janela.
@@ -247,12 +247,12 @@ public final class MotorResidencia {
         return t;
     }
 
-    /** Atalho da tela: fechar pela mesa, sem saber o codigo da tag. */
-    public List<Transicao> marcarSaidaPorMesa(String codigoMesa, long agora) {
+    /** Atalho da tela: fechar pela unidade, sem saber o codigo da tag. */
+    public List<Transicao> marcarSaidaPorUnidade(String codigoObjeto, long agora) {
         exigeAcordado();
         List<Transicao> feitas = new ArrayList<Transicao>();
         for (Sessao s : new ArrayList<Sessao>(abertasPorTag.values())) {
-            if (codigoMesa.equals(s.codigoMesa())) {
+            if (codigoObjeto.equals(s.codigoObjeto())) {
                 feitas.add(marcarSaidaManual(s.codigoTag(), agora));
             }
         }
@@ -467,11 +467,11 @@ public final class MotorResidencia {
             ouvidor.sessaoEmendada(fechadaRecente, t);
             return;
         }
-        String mesa = registro != null ? registro.codigoMesa : tag;
+        String objeto = registro != null ? registro.codigoObjeto : tag;
         UnidadeSessao unidade = registro != null ? registro.unidade : UnidadeSessao.COMANDA;
-        Sessao nova = new Sessao("S" + (proximoId++), tag, zona.codigo(), unidade, mesa, t.instanteFato(),
+        Sessao nova = new Sessao("S" + (proximoId++), tag, zona.codigo(), unidade, objeto, t.instanteFato(),
                 t.confianca(), t.motivo());
-        // O salao tambem e um termo da equacao 4.5. Abrir o segmento da area na
+        // O recinto tambem e um termo da equacao 4.5. Abrir o segmento da area na
         // entrada e o que faz a soma dos segmentos bater com T_res exatamente,
         // mesmo quando nao existe nenhum ponto intermediario cadastrado.
         nova.mudarParaZona(zona.codigo(), zona.rotulo(), t.instanteFato());
@@ -504,7 +504,7 @@ public final class MotorResidencia {
         if (tipo == TipoTransicao.ENTRADA) {
             aberta.mudarParaZona(zona.codigo(), zona.rotulo(), t.instanteFato());
         } else {
-            // Voltou para o salao: fecha o ponto e reabre o segmento da area. E
+            // Voltou para o recinto: fecha o ponto e reabre o segmento da area. E
             // isso que faz a soma dos segmentos ser o T_res, sem buraco no meio.
             aberta.fecharSegmentoAtualEm(t.instanteFato());
             ZonaConfig area = zonas.get(aberta.codigoZona());

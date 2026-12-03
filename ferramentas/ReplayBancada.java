@@ -106,7 +106,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ A
 
     private static void casoA() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.amostra("MESA01", "SALAO", FRACO, 22_000L);
         b.forte("MESA01", 24_000L, 40_000L);
@@ -124,7 +124,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ B
 
     private static void casoB() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 30_000L);
         for (long t = 32_000L; t <= 48_000L; t += 2_000L) {
             b.amostra("MESA01", "SALAO", FRACO, t);
@@ -152,7 +152,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ C
 
     private static void casoC() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.silencioAte(70_000L);
 
@@ -172,7 +172,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ D
 
     private static void casoD() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao").comFechamentoInferido(true, 600_000L));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao").comFechamentoInferido(true, 600_000L));
         b.forte("MESA01", 0, 20_000L);
         b.silencioAte(700_000L);
 
@@ -202,7 +202,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ E
 
     private static void casoE() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 30_000L);
         for (long t = 32_000L; t <= 46_000L; t += 2_000L) {
             b.amostra("MESA01", "SALAO", FRACO, t);
@@ -234,7 +234,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ F
 
     private static void casoF() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"), 1_000L);
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"), 1_000L);
         b.amostra("PASSANTE", "SALAO", FORTE, 0L);
         b.amostra("PASSANTE", "SALAO", FORTE, 1_000L);
         b.amostra("PASSANTE", "SALAO", FORTE, 2_000L);
@@ -330,7 +330,7 @@ public final class ReplayBancada {
                 "fator=" + String.format(java.util.Locale.US, "%.4f", r.fatorLittle()));
         verificar("H o veredito do texto esta dentro da tolerancia de 10 %",
                 r.vereditoLittle().startsWith("consistente"), r.vereditoLittle());
-        nota("H", "20 visitas/h x 30 min de residencia = 10 mesas sentadas. O app mediu N="
+        nota("H", "20 visitas/h x 30 min de residencia = 10 mesas naArea. O app mediu N="
                 + String.format(java.util.Locale.US, "%.1f", r.inventarioMedio())
                 + " na serie de ocupacao e fator " + String.format(java.util.Locale.US, "%.3f", r.fatorLittle())
                 + ". Se o detector inventar saida, esse numero despenca e a conta delata sozinha");
@@ -339,7 +339,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ I
 
     private static void casoI() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
 
         AgendaPeriodos agenda = new AgendaPeriodos().adicionar(PeriodoOperacao.almocoPadrao());
@@ -392,7 +392,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ J
 
     private static void casoJ() {
-        ZonaConfig salao = ZonaConfig.padraoSalao("SALAO", "Salao");
+        ZonaConfig salao = ZonaConfig.padraoRecinto("SALAO", "Salao");
         ZonaConfig buffet = ZonaConfig.padraoPonto("BUFFET", "Buffet");
         Banco b = new Banco(salao, 2_000L, buffet);
 
@@ -457,7 +457,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ K
 
     private static void casoK() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("MESA01", 0, 20_000L);
         b.silencioAte(70_000L);
         int antesDeFechar = b.fechadas().size();
@@ -486,7 +486,7 @@ public final class ReplayBancada {
     // ------------------------------------------------------------------ L
 
     private static void casoL() {
-        Banco b = new Banco(ZonaConfig.padraoSalao("SALAO", "Salao"));
+        Banco b = new Banco(ZonaConfig.padraoRecinto("SALAO", "Salao"));
         b.forte("TAGSOLTA", 0, 60_000L);
 
         verificar("L tag sem cadastro nao virou cliente",
@@ -529,14 +529,14 @@ public final class ReplayBancada {
         int[] trilha = { FORTE, FORTE, FORTE, FRACO, FORTE, FORTE, FORTE, FORTE, FRACO, FRACO, FORTE, FORTE,
                 FORTE, FORTE };
         String relatorio = SintoniaRssi.relatorioDeTrilha(trilha, 4_000,
-                ZonaConfig.padraoSalao("SALAO", "Salao"));
+                ZonaConfig.padraoRecinto("SALAO", "Salao"));
         verificar("S uma trilha com buracos curtos seguidos de volta deu zero saida",
                 contar(relatorio, "SAIDA") == 0 && contar(relatorio, "ENTRADA") == 1,
                 relatorioLinhas(relatorio));
         int[] trilhaDeSaida = { FORTE, FORTE, FORTE, FRACO, FRACO, FRACO, FRACO, FRACO, FRACO, FRACO, FRACO,
                 FRACO, FRACO, FRACO };
         String relatorioSaida = SintoniaRssi.relatorioDeTrilha(trilhaDeSaida, 4_000,
-                ZonaConfig.padraoSalao("SALAO", "Salao"));
+                ZonaConfig.padraoRecinto("SALAO", "Salao"));
         verificar("S a mesma trilha sem volta deu exatamente uma saida",
                 contar(relatorioSaida, "SAIDA") == 1 && contar(relatorioSaida, "ENTRADA") == 1,
                 relatorioLinhas(relatorioSaida));

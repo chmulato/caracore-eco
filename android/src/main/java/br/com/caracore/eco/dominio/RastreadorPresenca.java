@@ -15,7 +15,7 @@ import java.util.Set;
  * 1. janela de voto (janelaVotoMs): so entram na contagem as amostras dos
  *    ultimos 20 s. Amostra velha nao vota.
  * 2. janela de confirmacao de entrada: exige N amostras DENTRO e que a corrida
- *    ja dure um tempo minimo, para um cliente passando pelo salao nao abrir
+ *    ja dure um tempo minimo, para um cliente passando pelo recinto nao abrir
  *    sessao.
  * 3. janela de confirmacao de saida: exige M amostras FORA e ausencia de sinal
  *    forte por um tempo. E o degrau de histerese que impede a saida falsa por
@@ -26,7 +26,7 @@ import java.util.Set;
  *
  * Dois relogios diferentes de proposito:
  * - o relogio FISICO (instanteCaptura) governa as janelas de voto, porque
- *   descreve o que aconteceu no salao;
+ *   descreve o que aconteceu no recinto;
  * - o relogio de OBSERVACAO (instanteRecebimento) governa a perda de sinal,
  *   porque descreve ate quando nos estivemos cegos. Varredura em lote no
  *   Android entrega amostras com atraso, e medir silencio pelo relogio errado

@@ -232,13 +232,13 @@ public final class ProvaCamadaDados {
         List<ZonaConfig> zonas = recomposer.carregarZonas();
         verificar("as 3 zonas voltam do arquivo", zonas.size() == 3, "tam=" + zonas.size());
         verificar("SALAO volta igual ao que o dominio descreve", "".equals(diff(zona(zonas, "SALAO"),
-                ZonaConfig.padraoSalao("SALAO", "Salao"))), diff(zona(zonas, "SALAO"),
-                ZonaConfig.padraoSalao("SALAO", "Salao")));
+                ZonaConfig.padraoRecinto("SALAO", "Recinto"))), diff(zona(zonas, "SALAO"),
+                ZonaConfig.padraoRecinto("SALAO", "Recinto")));
         verificar("BUFFET (ponto) volta igual", "".equals(diff(zona(zonas, "BUFFET"),
                 ZonaConfig.padraoPonto("BUFFET", "Buffet"))), diff(zona(zonas, "BUFFET"),
                 ZonaConfig.padraoPonto("BUFFET", "Buffet")));
         verificar("a largura da banda de histerese sobreviveu a ida e volta",
-                zona(zonas, "SALAO").larguraBandaDb() == ZonaConfig.padraoSalao("SALAO", "Salao")
+                zona(zonas, "SALAO").larguraBandaDb() == ZonaConfig.padraoRecinto("SALAO", "Recinto")
                         .larguraBandaDb(), "dB=" + zona(zonas, "SALAO").larguraBandaDb());
 
         List<PeriodoOperacao> periodos = recomposer.carregarPeriodos();
@@ -269,7 +269,7 @@ public final class ProvaCamadaDados {
                 "tam=" + deVolta.tamanho());
         CatalogoTags.Registro r = deVolta.buscar("PASSANTE");
         verificar("unidade e objeto do catalogo voltam trocados por texto, nao por posicao",
-                r != null && r.unidade == UnidadeSessao.COMANDA && "C-9".equals(r.codigoMesa)
+                r != null && r.unidade == UnidadeSessao.COMANDA && "C-9".equals(r.codigoObjeto)
                         && "Comanda C-9".equals(r.rotulo) && r.ativo, String.valueOf(r));
 
         projetor.registrarPolitica(PoliticaSessao.padrao(), T0);
@@ -398,7 +398,7 @@ public final class ProvaCamadaDados {
                 desvio += igual("tag", s.codigoTag(), l.texto(1));
                 desvio += igual("zona", s.codigoZona(), l.texto(2));
                 desvio += igual("unidade", s.unidade().name(), l.texto(3));
-                desvio += igual("objeto", s.codigoMesa(), l.texto(4));
+                desvio += igual("objeto", s.codigoObjeto(), l.texto(4));
                 desvio += igual("entrada", String.valueOf(s.entradaEm()), l.texto(5));
                 desvio += igual("estado", s.estado().name(), l.texto(6));
                 desvio += igual("saida", s.saidaEm() < 0L ? null : String.valueOf(s.saidaEm()), l.texto(7));
@@ -885,7 +885,7 @@ public final class ProvaCamadaDados {
         long b = 40 * MIN;
         long fim = T0 + 55 * MIN;
 
-        ZonaConfig varanda = ZonaConfig.padraoSalao("VARANDA", "Varanda");
+        ZonaConfig varanda = ZonaConfig.padraoRecinto("VARANDA", "Varanda");
         projetor.criarZona(varanda, T0);
         CatalogoTags novas = new CatalogoTags();
         novas.registrar("MESA09", UnidadeSessao.MESA, "09", "Mesa 09");

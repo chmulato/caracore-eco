@@ -5,7 +5,7 @@ package br.com.caracore.eco.dominio;
  * fracao disparar, se faz barulho e por quanto tempo fica em silencio depois de
  * disparar.
  *
- * O campo que evita o alarme chato: `silencioAposDisparoMs`. Uma mesa que
+ * O campo que evita o alarme chato: `silencioAposDisparoMs`. Uma unidade que
  * atravessa o limite nao deve apitar a cada segundo; ela apita uma vez por
  * nivel, e o operador ve o relogio correndo na tela.
  */
@@ -47,7 +47,7 @@ public final class RegraAlerta {
     }
 
     /**
-     * Conjunto padrao de uma operacao de almoco/jantar: aviso em 80 %, critico
+     * Conjunto padrao de um dia com dois turnos: aviso em 80 %, critico
      * em 100 % com som, extremo em 130 %, e a regra de deteccao (sessao pedindo
      * confirmacao humana ha mais de 2 min).
      */

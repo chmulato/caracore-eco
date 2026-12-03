@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Sintonia de limiares a partir de amostras reais etiquetadas. E a resposta para
- * a pergunta que todo instalador faz: "-68 dBm e bom pra minha mesa?".
+ * a pergunta que todo instalador faz: "-68 dBm e bom pro meu ponto de leitura?".
  *
  * Metodo: o operador encosta a tag no leitor (marco DENTRO) e a leva para o
  * corredor de saida (marco FORA). O app entao propoe:
@@ -87,7 +87,7 @@ public final class SintoniaRssi {
         } else if (sobreposicao) {
             motivo = "nuvens se cruzam (" + margem + " dB de margem): funciona, mas com saidas lentas";
         } else if (margem < MARGEM_CONFORTAVEL_DB) {
-            motivo = "margem apertada (" + margem + " dB): funciona, mas sem folga para o ruido do salao";
+            motivo = "margem apertada (" + margem + " dB): funciona, mas sem folga para o ruido do recinto";
         }
         boolean utilizavel = margem >= MARGEM_MINIMA_DB;
         return new Sugestao(rssiEntrada, rssiSaida, margem, dentro.length, fora.length, utilizavel, motivo);
@@ -107,7 +107,7 @@ public final class SintoniaRssi {
     /**
      * Simula a decisao de histerese sobre uma trilha real de RSSI. Serve para
      * responder "com esses limiares, essa trilha daria uma saida falsa?" antes
-     * de montar a mesa no salao.
+     * de posicionar a unidade no recinto.
      */
     public static String relatorioDeTrilha(int[] trilha, int intervaloMs, ZonaConfig zona) {
         RastreadorPresenca r = new RastreadorPresenca("TRILHA", zona);

@@ -4,7 +4,7 @@ package br.com.caracore.eco.dominio;
  * As duas alavancas de avaliacao do console, escritas em puro Java.
  *
  * O dono pediu, em 28/11/2026, que a avaliacao por **Wi-Fi existente** (cobertura ampla do
- * local) e a avaliacao por **Bluetooth** (zona curta calibrada, exemplo declarado: mesa
+ * local) e a avaliacao por **Bluetooth** (zona curta calibrada, exemplo declarado: unidade
  * compartilhada a ~8 m em meio a multidao) aparecam no console como controles explicitos,
  * e nao como comportamento escondido do app. Aqui uma alavanca e um estado que se pode ler,
  * alternar e explicar; o que ela pode causar fica travado na escada de {@link Autoridade},
@@ -18,7 +18,7 @@ package br.com.caracore.eco.dominio;
  * nenhuma** no esquema (`grep` de 28/11/2026 sobre as 12 chaves de `EsquemaBanco` devolve
  * `wifi_vizinhos_ligado` e nada parecido com `bluetooth`), entao o padrao LIGADA do Bluetooth
  * aqui nao vem de disco nenhum - vem da promessa da secao 6 de `docs/00` ("tag BLE por
- * objeto ... a ancora de AREA e o que da o estar no salao"). Criar chave nova sem este
+ * objeto ... a ancora de AREA e o que da o estar no recinto"). Criar chave nova sem este
  * consumidor existir era exatamente o tipo de linha que a casa recusa; agora existe.
  *
  * A terceira alavanca, {@link Alavanca#MANUAL_DO_OPERADOR}, nao e recheio: a secao 6 promete
@@ -191,7 +191,7 @@ public final class AlavancaDeAvaliacao {
         String porque = pedido == null || pedido.trim().isEmpty() ? "o pedido nao foi dito" : pedido.trim();
         if (alavanca == Alavanca.WIFI_DO_LOCAL) {
             return "o Wi-Fi do local nao faz isso (" + porque + "): ele corrobora a contagem agregada e nunca "
-                    + "abre nem fecha sessao de mesa";
+                    + "abre nem fecha sessao";
         }
         if (alavanca == Alavanca.BLUETOOTH_DA_ZONA) {
             return "o Bluetooth da zona nao decide sozinho (" + porque + "): ele alimenta a histerese, que ainda "

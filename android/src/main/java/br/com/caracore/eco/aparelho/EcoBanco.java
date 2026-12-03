@@ -18,7 +18,7 @@ import java.util.Locale;
  * O que este arquivo e: a unica porta do app para o arquivo de banco. Ele
  * implementa a mesma interface que a bancada usa (ferramentas/ExecutorSqlite3),
  * e e isso que faz o ProjetorBanco e o RecompiladorBanco serem o mesmo
- * byte-code no celular e em cima da mesa.
+ * byte-code no celular e na bancada.
  *
  * Por que a chave estrangeira se liga em onConfigure e nao em onCreate: o
  * SQLite so cobra FOREIGN KEY quando a conexao pede, e o pedido e no-op dentro
@@ -36,7 +36,7 @@ import java.util.Locale;
  * loja, e historia de loja e o ativo.
  *
  * O que a bancada nao pode provar sobre este arquivo: ele importa Android, e o
- * portao de mesa compila dominio + dados sem android.jar. A prova dele e, por
+ * portao de bancada compila dominio + dados sem android.jar. A prova dele e, por
  * isso, de compilacao, e e o que ferramentas/validar-camada-dados.bat faz quando
  * o SDK esta na maquina. Comportamento so se confere no aparelho, e a cartilha
  * que faz isso e src/androidTest/java/br/com/caracore/eco/aparelho/

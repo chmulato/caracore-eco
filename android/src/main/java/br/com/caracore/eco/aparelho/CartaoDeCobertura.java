@@ -29,8 +29,8 @@ import br.com.caracore.eco.dominio.RaioDeAcao;
  * - sem alavanca ligada, os dois textos de estado continuam visiveis com a frase
  *   "desligada (...)": uma alavanca que so existe quando esta ligada nao e um controle
  *   explicito, e o pedido do dono em 28/11/2026 foi justamente o contrario;
- * - o raio aparece **por item**, junto da linha, porque a mesa do fundo e a mesa da porta nao
- *   tem o mesmo alcance, e o console nao pode mostrar um numero unico para o salao inteiro.
+ * - o raio aparece **por item**, junto da linha, porque a unidade do fundo e a unidade da porta nao
+ *   tem o mesmo alcance, e o console nao pode mostrar um numero unico para o recinto inteiro.
  *
  * Alternativa nao adotada, registrada: um {@code SwitchMaterial} por alavanca. Ela continuaria
  * mais bonita e traz a animacao de graca, mas puxa AndroidX -- que nenhuma classe desta casa
@@ -95,7 +95,7 @@ public final class CartaoDeCobertura {
 
     /**
      * Texto unico do cartao, para quem tem so um {@code TextView} na tela ou para o leitor de
-     * tela. Ordem fixa: o item, o raio, as alavancas -- o lojista le primeiro o que a mesa
+     * tela. Ordem fixa: o item, o raio, as alavancas -- o lojista le primeiro o que a unidade
      * significa e so depois o porque tecnico.
      */
     public static String textoDoCartao(LinhaDeCobertura linha, RaioDeAcao raio, AlavancaDeAvaliacao alavancas) {

@@ -41,21 +41,22 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A tela de gestao da loja: o fluxo Pessoa -> Mesa ocupada -> Tempo contado em
+ * A tela de gestao da loja: o fluxo Pessoa -> Unidade ocupada -> Tempo contado em
  * quatro cartoes, duas listas, o resumo por zona e uma gaveta de diagnostico.
  *
  * Nenhum numero nasce aqui. Os cartoes, as linhas e o aviso de sobra vem de
- * {@link PainelDeGestao#montar}, que a cartilha de mesa {@code
+ * {@link PainelDeGestao#montar}, que a cartilha de bancada {@code
  * PainelDeGestaoTest} morde caso por caso; a janela do dia e o fuso da
  * instalacao sao escolha do {@link OperacaoLocal}, nao desta classe. O que a
  * tela decide e aparencia: o que mostrar, em que ordem, e com que rotulo.
  *
- * As duas listas separam quem esta sentado de quem ja saiu porque a pergunta do
- * caixa e diferente nas duas: "tem mesa livre?" e "o almoco fechou em quanto
- * tempo?". Na lista de presentes cada linha traz o proprio botao SAIDA -- o
- * achado E4 da Fase de Validacao Real mostrou que a tecla do caixa fecha ate a
- * visita que voltou do arquivo, e obrigar o operador a digitar de novo a
- * etiqueta que esta na sua frente e um degrau a mais no balcao.
+ * As duas listas separam quem ainda esta na area de quem ja saiu porque a
+ * pergunta do caixa e diferente nas duas: "tem unidade livre?" e "o ultimo
+ * atendimento fechou em quanto tempo?". Na lista de presentes cada linha traz
+ * o proprio botao SAIDA -- o achado E4 da Fase de Validacao Real mostrou que a
+ * tecla do caixa fecha ate a visita que voltou do arquivo, e obrigar o operador
+ * a digitar de novo a etiqueta que esta na sua frente e um degrau a mais no
+ * balcao.
  *
  * A gaveta DETALHES TECNICOS guarda o dump antigo ({@link OperacaoLocal#painel}),
  * que era a tela inteira ate aqui. Ele continua existindo porque e o que a banca
@@ -70,9 +71,9 @@ import java.util.Locale;
  *   coluna para isso, entao o numero zera quando o app reabre;
  * - o seletor de zona e filtro de leitura. Com "Todas as zonas" chosen, a tecla
  *   ENTRADA devolve a recusa nomeada do {@code OperacaoLocal} em vez de chutar
- *   uma zona -- chute de tela e como se inventa uma mesa no salao errado;
- * - a unidade cadastrada e sempre MESA (o seletor mesa/comanda/cartao e da
- *   onda 5), e a faixa de aviso de novidade continua fora: ela depende do canal
+ *   uma zona -- chute de tela e como se inventa uma unidade no recinto errado;
+ * - a unidade cadastrada e sempre MESA (o seletor de unidade e da onda 5), e a
+ *   faixa de aviso de novidade continua fora: ela depende do canal
  *   e das decisoes D-1/D-2 do dono (chave e endereco); INTERNET tambem pode
  *   ser usada por uma fonte autorizada do roteador, sem habilitar o canal.
  *
@@ -95,18 +96,18 @@ import java.util.Locale;
  */
 public final class TelaOperacaoLocal extends Activity {
 
-    private static final String FLUXO = "Pessoa  ->  Mesa ocupada  ->  Tempo contado";
+    private static final String FLUXO = "Pessoa  ->  Unidade ocupada  ->  Tempo contado";
     private static final String TITULO_PRESENTES = "Presentes agora";
     private static final String TITULO_ALERTAS = "Alertas ativos";
     private static final String TITULO_ATENDIDAS = "Pessoas atendidas";
     private static final String TITULO_MEDIO = "Tempo medio";
-    private static final String SECAO_PRESENTES = "Quem esta sentado";
+    private static final String SECAO_PRESENTES = "Quem esta na area";
     private static final String SECAO_HISTORICO = "Historico de hoje";
     private static final String SECAO_ZONAS = "Resumo por zona";
-    private static final String VAZIO_PRESENTES = "ninguem sentado na zona escolhida";
+    private static final String VAZIO_PRESENTES = "ninguem na area escolhida";
     private static final String VAZIO_HISTORICO = "nenhuma visita fechada hoje na zona escolhida";
     private static final String ROTULO_ETIQUETA = "Etiqueta";
-    private static final String ROTULO_APELIDO = "Apelido da mesa (opcional)";
+    private static final String ROTULO_APELIDO = "Apelido da unidade (opcional)";
     private static final String ROTULO_ENTRADA = "Marcar entrada";
     private static final String ROTULO_SAIDA = "Marcar saida";
     private static final String ROTULO_CADASTRAR = "Cadastrar etiqueta";
@@ -564,7 +565,7 @@ public final class TelaOperacaoLocal extends Activity {
         campoEtiqueta = new EditText(this);
         campoEtiqueta.setTag("eco:campo:etiqueta");
         // Sem texto pronto: o valor de exemplo de uma casca anterior (TAG-01)
-        // virava cadastro de uma mesa que nao existe, porque o campo ia direto
+        // virava cadastro de uma unidade que nao existe, porque o campo ia direto
         // para a tecla. Agora exemplo e so dica, e some no primeiro toque.
         campoEtiqueta.setHint(ETIQUETA_SUGESTAO + " - " + ROTULO_ETIQUETA);
         campoEtiqueta.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);

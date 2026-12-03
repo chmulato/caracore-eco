@@ -6,7 +6,7 @@ package br.com.caracore.eco.dominio;
  * cartao), nunca um nome de pessoa.
  */
 public enum UnidadeSessao {
-    /** Tag fixa na mesa. Uma sessao = a mesa ocupada. */
+    /** Tag fixa em uma mesa. Uma sessao = essa mesa ocupada. */
     MESA("mesa"),
     /** Tag/pulseira/cartao entregue junto com a comanda numerada. */
     COMANDA("comanda"),

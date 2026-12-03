@@ -5,8 +5,8 @@ package br.com.caracore.eco.dominio;
  *
  * Aplicacao direta da equacao geral do TCC (secao 4.5): o tempo de residencia
  * do cliente e a soma dos tempos gastos em cada etapa do processo. O simulador
- * sorteia esses tempos; o Eco os mede. Cada zona de tipo PONTO (fila do buffet,
- * balanca, caixa, mesa) vira um termo da equacao, e a soma dos segmentos tem de
+ * sorteia esses tempos; o Eco os mede. Cada zona de tipo PONTO (fila do balcao,
+ * balanca, caixa, atendimento) vira um termo da equacao, e a soma dos segmentos tem de
  * bater com T_res = saida - entrada.
  */
 public final class SegmentoResidencia {

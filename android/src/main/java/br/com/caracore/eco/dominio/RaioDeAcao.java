@@ -36,7 +36,7 @@ public final class RaioDeAcao {
     /**
      * Trava de entrada, nao lei da fisica: um numero absurdo digitado no console nao pode
      * virar legenda de zona. A casa nao mediu propagacao neste aparelho, entao o teto e o
-     * ponto em que "a mesa desta zona" deixa de ser uma frase com sentido em um salao.
+     * ponto em que "a unidade desta zona" deixa de ser uma frase com sentido num recinto.
      */
     public static final int METROS_MAXIMOS = 300;
 

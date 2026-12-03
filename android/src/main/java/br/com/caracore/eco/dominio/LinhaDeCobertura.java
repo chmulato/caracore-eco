@@ -3,7 +3,7 @@ package br.com.caracore.eco.dominio;
 /**
  * A linha de cobertura que o console escreve por item e por zona.
  *
- * A pergunta que esta classe responde na tela e uma so: **"o que o Eco pode afirmar desta mesa
+ * A pergunta que esta classe responde na tela e uma so: **"o que o Eco pode afirmar desta unidade
  * / comanda / cartao agora, com as alavancas que o lojista ligou e com o raio que alguem
  * declarou?"**. Ela e compositora, nao decisora: o veredito de presenca vem de
  * {@link RastreadorPresenca} ({@link EstadoPresenca}), a faixa de sinal vem de
@@ -27,7 +27,7 @@ package br.com.caracore.eco.dominio;
  * - {@link Veredito#AMBIGUA} - banda morta de histerese, chao de radio (-120), ou amostra que
  *   chegou por uma fonte que a alavanca desligou.
  * - {@link Veredito#NADA_COLHENDO} - as duas alavancas de radio desligadas e nenhuma amostra: a
- *   linha existe para o lojista nao ler tela vazia como "nao ha ninguem no salao".
+ *   linha existe para o lojista nao ler tela vazia como "nao ha ninguem no recinto".
  * - {@link Veredito#ITEM_NAO_CADASTRADO} - recusa com nome. E a guarda da regra mais antiga da
  *   casa: o Eco monitora objeto cadastrado (mesa, comanda, cartao, objeto), nunca pessoa. Uma
  *   tag que nao esta no catalogo nao ganha linha de presenca; ganha a recusa.
@@ -200,7 +200,7 @@ public final class LinhaDeCobertura {
         }
         return new LinhaDeCobertura(Veredito.CORROBORADA,
                 "contagem da rede local: " + estacoesVistas + " estacoes, sem identidade",
-                alavancas.recusaDeAutoridade(AlavancaDeAvaliacao.Alavanca.WIFI_DO_LOCAL, "virar presenca de mesa"));
+                alavancas.recusaDeAutoridade(AlavancaDeAvaliacao.Alavanca.WIFI_DO_LOCAL, "virar presenca de unidade"));
     }
 
     private static AlavancaDeAvaliacao.Alavanca alavancaDa(Tecnologia tecnologia) {

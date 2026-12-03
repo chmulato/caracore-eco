@@ -32,7 +32,7 @@ public final class PoliticaSessao {
     }
 
     /**
-     * Padrao de salao: emenda ate 45 s (o tempo de uma ida ao buffet com o
+     * Padrao de recinto: emenda ate 45 s (o tempo de uma ida ao balcao com o
      * celular no bolso), tag fora do catalogo nao abre sessao, amostra do
      * inventario a cada 30 s e leitura entregue com mais de 2 min de atraso e
      * rejeitada (Doze profundo nao pode reescrever o passado).

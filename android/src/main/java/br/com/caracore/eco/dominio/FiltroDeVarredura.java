@@ -86,7 +86,7 @@ public final class FiltroDeVarredura {
     public static String normalizarUuid(String bruto) {
         if (bruto == null || bruto.trim().isEmpty()) {
             throw new IllegalArgumentException("uuidServico vazio: sem servico proprio o filtro vira"
-                    + " escuta geral de tudo que anuncia no salao");
+                    + " escuta geral de tudo que anuncia no recinto");
         }
         String limpo = bruto.trim().toUpperCase();
         if (limpo.indexOf(':') >= 0 || limpo.length() == 12 && soHexadecimal(limpo)) {

@@ -89,8 +89,12 @@ import br.com.caracore.eco.dominio.ZonaConfig;
  */
 public final class OperacaoLocal {
 
-    /** As duas zonas que a tela de bancada sabe nomear, sempre com o mesmo codigo. */
-    public static final String ZONA_SALAO = "SALAO";
+    /**
+     * As duas zonas que a tela de bancada sabe nomear, sempre com o mesmo codigo.
+     * O codigo gravado e o da semente antiga: troca-lo seria migracao de dado,
+     * nao renomeacao, porque as visitas ja escritas apontam para ele.
+     */
+    public static final String ZONA_RECINTO = "SALAO";
     public static final String ZONA_CAIXA = "CAIXA";
     public static final String AMOSTRA_BLUETOOTH = "__COBERTURA_BLUETOOTH__";
 
@@ -175,7 +179,7 @@ public final class OperacaoLocal {
         }
         if (banco.contar("zona") == 0L) {
             projetor.registrarPolitica(recomposer.politicaDeConfig(configDaAbertura), agora);
-            projetor.criarZona(ZonaConfig.padraoSalao(ZONA_SALAO, "Salao"), agora);
+            projetor.criarZona(ZonaConfig.padraoRecinto(ZONA_RECINTO, "Recinto"), agora);
             projetor.criarZona(ZonaConfig.padraoPonto(ZONA_CAIXA, "Caixa"), agora);
         }
 
@@ -387,7 +391,7 @@ public final class OperacaoLocal {
         }
         String zona = normalizar(codigoZona);
         if (zona.length() == 0) {
-            return "recusa: escolha a zona da mesa antes de marcar entrada";
+            return "recusa: escolha a zona do recinto antes de marcar entrada";
         }
         if (motor.catalogo().buscarAtiva(tag) == null) {
             return "ENTRADA " + tag + " em " + zona + " -> nada gravado | " + porqueSemVisita(tag, zona);
@@ -404,7 +408,7 @@ public final class OperacaoLocal {
     }
 
     /**
-     * Cadastro de etiqueta: o codigo que o caixa ve na mesa vira linha na tabela
+     * Cadastro de etiqueta: o codigo que o caixa ve na unidade vira linha na tabela
      * {@code tag} e registro no catalogo do motor, nesta ordem -- o arquivo
      * primeiro, porque um catalogo que o disco nao conhece e memoria de app que
      * o arquivo nao sabe.
@@ -416,8 +420,8 @@ public final class OperacaoLocal {
      * proxima tecla, e a entrada seguinte vira visita de verdade.
      *
      * A casca cadastra como {@code MESA} com o proprio codigo de etiqueta como
-     * objeto quando a loja nao digita outro: o seletor de unidade (mesa, comanda,
-     * cartao) e da onda 5, junto com a tela de cadastro.
+     * objeto quando a loja nao digita outro: o seletor de unidade (MESA, COMANDA,
+     * CARTAO, OBJETO) e da onda 5, junto com a tela de cadastro.
      */
     public String cadastrarEtiqueta(String codigoTag, String codigoObjeto, String rotulo, long agora) {
         if (motor.estaDormindo()) {
@@ -477,7 +481,7 @@ public final class OperacaoLocal {
      * Casa inteira, e nao zona por zona, e uma exigencia do dominio:
      * {@code AvaliadorAlerta.fecharAlertasOrfaos} encerra, em cada chamada, todo
      * alerta cujo alvo nao apareceu na lista daquela chamada -- avaliar uma zona
-     * de cada vez faria o inventario do caixa fechar o aviso do salao. Uma
+     * de cada vez faria o inventario do caixa fechar o aviso da outra zona. Uma
      * passada por chamada tambem e o que impede o loop: o avaliador so le o
      * motor, e o projetor so escreve linha nova se ainda nao ha alerta aberto
      * para a mesma regra e o mesmo alvo.

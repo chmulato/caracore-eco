@@ -118,7 +118,7 @@ identificador proprio, objetivo, origem e estado de implementacao naquela data.
 | RN-010 | Tag pode ser MESA, COMANDA, CARTAO ou OBJETO. | Valores fora dessa lista nao podem ser persistidos. | Implementada no banco | [EsquemaBanco.java](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java), [UnidadeSessao.java](../android/src/main/java/br/com/caracore/eco/dominio/UnidadeSessao.java) |
 | RN-011 | Tag inativa nao abre sessao. | A entrada so ocorre se `buscarAtiva()` encontrar o registro. | Implementada | [CatalogoTags.java](../android/src/main/java/br/com/caracore/eco/dominio/CatalogoTags.java), [MotorResidencia.java](../android/src/main/java/br/com/caracore/eco/dominio/MotorResidencia.java) |
 | RN-012 | Codigo da tag tem de ser unico no banco. | Registro duplicado nao gera outra identidade. | Implementada | [EsquemaBanco.java](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java) |
-| RN-013 | Para a tela, a mesa pode ser encontrada pelo codigo da tag ou pelo objeto cadastrado. | Se nao houver objeto, a tag vira referencia visual. | Implementada | [CatalogoTags.java](../android/src/main/java/br/com/caracore/eco/dominio/CatalogoTags.java) |
+| RN-013 | Para a tela, a unidade pode ser encontrada pelo codigo da tag ou pelo objeto cadastrado. | Se nao houver objeto, a tag vira referencia visual. | Implementada | [CatalogoTags.java](../android/src/main/java/br/com/caracore/eco/dominio/CatalogoTags.java) |
 
 ## 3. Zonas e histerese BLE
 
@@ -152,7 +152,7 @@ identificador proprio, objetivo, origem e estado de implementacao naquela data.
 | RN-034 | Sessao fechada com relogio invertido ancorada a entrada. | Saida anterior a entrada vira entrada e observacao registra correcao de relogio. | Implementada | [Sessao.java](../android/src/main/java/br/com/caracore/eco/dominio/Sessao.java) |
 | RN-035 | O operador pode registrar entrada manual. | Entrada manual tem prioridade sobre o radio e usa confianca MANUAL. | Implementada | [RastreadorPresenca.java](../android/src/main/java/br/com/caracore/eco/dominio/RastreadorPresenca.java), [MotorResidencia.java](../android/src/main/java/br/com/caracore/eco/dominio/MotorResidencia.java) |
 | RN-036 | O operador pode fechar uma sessao manualmente. | Saida manual fecha no instante do toque e usa confianca MANUAL. | Implementada | [RastreadorPresenca.java](../android/src/main/java/br/com/caracore/eco/dominio/RastreadorPresenca.java), [MotorResidencia.java](../android/src/main/java/br/com/caracore/eco/dominio/MotorResidencia.java) |
-| RN-037 | O operador pode fechar todas as sessoes de uma mesa por um atalho. | Todas as sessoes abertas ligadas ao mesmo codigo de mesa sao fechadas. | Implementada | [MotorResidencia.java](../android/src/main/java/br/com/caracore/eco/dominio/MotorResidencia.java) |
+| RN-037 | O operador pode fechar todas as sessoes de uma unidade por um atalho. | Todas as sessoes abertas ligadas ao mesmo codigo de unidade sao fechadas. | Implementada | [MotorResidencia.java](../android/src/main/java/br/com/caracore/eco/dominio/MotorResidencia.java) |
 | RN-038 | O operador pode invalidar uma sessao. | A sessao sai da contabilidade, fecha no ultimo avistamento e registra motivo. | Implementada | [MotorResidencia.java](../android/src/main/java/br/com/caracore/eco/dominio/MotorResidencia.java), [Sessao.java](../android/src/main/java/br/com/caracore/eco/dominio/Sessao.java) |
 
 ## 5. Emendas, pontos e tempo cego
@@ -354,7 +354,7 @@ existentes por classe; ela deve ser refinada para apontar o metodo exato.
 | C-RN010 | Persistir cada unidade permitida e uma unidade fora da enumeracao. | MESA/COMANDA/CARTAO/OBJETO passam; unidade invalida e recusada pelo banco. |
 | C-RN011 | Tentar entrada com tag inativa e ativa, mantendo o sinal elegivel. | Inativa nao abre sessao; ativa pode abrir. |
 | C-RN012 | Inserir duas tags com o mesmo codigo no SQLite real. | Segunda identidade e recusada; nao surge duplicata. |
-| C-RN013 | Buscar mesa com objeto cadastrado e sem objeto cadastrado. | Retorna codigo do objeto quando presente; caso contrario, codigo da tag. |
+| C-RN013 | Buscar unidade com objeto cadastrado e sem objeto cadastrado. | Retorna codigo do objeto quando presente; caso contrario, codigo da tag. |
 | C-RN014 | Construir uma zona AREA e uma PONTO, sem enviar transicoes. | Classificacao de tipo esta correta; efeito de fluxo e isolado em C-RN044. |
 | C-RN015 | Limiar de entrada mais forte que saida versus limiares iguais/invertidos, com margem >= 6 dB no caso valido. | Ordem entrada/saida e aceita ou recusada; margem menor que 6 dB pertence somente a C-RN016. |
 | C-RN016 | Margem exatamente 6 dB versus margem positiva abaixo de 6 dB, mantendo ordem valida. | Limite 6 dB e aceito; margem menor e recusada. |
@@ -383,7 +383,7 @@ existentes por classe; ela deve ser refinada para apontar o metodo exato.
 | C-RN034 | Fechar com saida anterior a entrada. | Saida ancora na entrada e observacao registra correcao do relogio. |
 | C-RN035 | Tag ativa com entrada candidata por radio e decisao manual do operador. | Entrada manual prevalece e recebe confianca MANUAL; elegibilidade sem cadastro e C-RN050. |
 | C-RN036 | Fechar sessao manualmente em instante conhecido. | Saida usa instante do comando e confianca MANUAL. |
-| C-RN037 | Fechar em lote mesa com varias sessoes e manter sessao de outra mesa. | Fecha todas e somente as sessoes ligadas a mesa alvo. |
+| C-RN037 | Fechar em lote uma unidade com varias sessoes e manter sessao de outra unidade. | Fecha todas e somente as sessoes ligadas a unidade alvo. |
 | C-RN038 | Invalidar sessao aberta com motivo e ultimo avistamento conhecido. | Sai da contabilidade, fecha no ultimo avistamento e preserva motivo. |
 | C-RN039 | Tolerancia customizada; reaparecer antes, no limite e depois dele. | Antes/no limite reabre a mesma sessao; depois nao reabre a antiga. |
 | C-RN040 | Politica padrao de 45 s; reaparecer exatamente no limite e logo depois. | No limite emenda; acima do limite nao emenda. |
@@ -478,9 +478,13 @@ da loja. Os arquivos ficam em `android/build/`, coberto pelo `.gitignore`, e nao
 sao enviados a nenhum servidor; so sao baixadas dependencias de build dos
 repositorios Gradle declarados quando faltam no cache local.
 
-Medicao em 01/12/2026, apos 359 testes unitarios: **80,02% das linhas**
-(3.560/4.449) e **70,73% dos branches** (1.771/2.504) nas quatro camadas
-incluidas. A meta de linhas acima de 80% foi atingida por margem pequena; a
+Medicao em 03/12/2026, apos 380 testes unitarios: **80,47% das linhas**
+(3.717/4.619) e **70,93% dos branches** (1.847/2.604) nas quatro camadas
+incluidas. A corrida anterior, na mesma arvore e sem forcar reexecucao, deu
+71,01% (1.849/2.604): o numerador de branch oscila mais ou menos 2 entre
+execucoes e o de linha nao. A medicao de 01/12/2026, com 359 testes (80,02% e
+70,73%), fica superada. A meta de linhas acima de 80% foi atingida por margem
+pequena; a
 porcentagem JaCoCo e cobertura estrutural de codigo, nao prova por si so que
 cada RN tem teste. Para isso, usar a matriz de rastreabilidade acima e manter
 as provas de integracao onde SQLite/Android real sao parte da regra. Os numeros

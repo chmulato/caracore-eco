@@ -157,7 +157,7 @@ public class TelaOperacaoLocalInstrumentadoTest {
                 br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.BLUETOOTH,
                 br.com.caracore.eco.dominio.RelatorioCobertura.Periodo.DIA, agora).totalPassagens;
         operacao.cadastrarEtiqueta("TAG-ANTIGA", "", "", agora);
-        operacao.marcarEntrada("TAG-ANTIGA", OperacaoLocal.ZONA_SALAO, agora);
+        operacao.marcarEntrada("TAG-ANTIGA", OperacaoLocal.ZONA_RECINTO, agora);
         operacao.selecionarFonteCobertura(
                 br.com.caracore.eco.dominio.RelatorioCobertura.Fonte.WIFI, agora);
         Intent intencao = new Intent(contexto, TelaCobertura.class);
@@ -552,7 +552,7 @@ public class TelaOperacaoLocalInstrumentadoTest {
         long agora = System.currentTimeMillis();
         OperacaoLocal semeia = OperacaoLocal.abrir(contexto);
         semeia.cadastrarEtiqueta("TAG-UI2", "", "Mesa da janela", agora);
-        semeia.marcarEntrada("TAG-UI2", OperacaoLocal.ZONA_SALAO, agora - 5 * MINUTO);
+        semeia.marcarEntrada("TAG-UI2", OperacaoLocal.ZONA_RECINTO, agora - 5 * MINUTO);
         assertEquals("a fixture abriu uma visita no arquivo", 1, contar("sessao WHERE saida_em IS NULL"));
         String idAntes = valor("SELECT id_local FROM sessao");
 

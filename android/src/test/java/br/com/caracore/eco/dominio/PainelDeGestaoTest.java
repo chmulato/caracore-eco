@@ -22,9 +22,9 @@ public class PainelDeGestaoTest {
     private static final long HORA = 60 * MIN;
     private static final long AGORA = 12 * HORA;
     private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
-    private static final ZonaConfig SALAO = ZonaConfig.padraoSalao("SALAO", "Salao");
-    private static final ZonaConfig BAR = ZonaConfig.padraoSalao("BAR", "Bar");
-    private static final ZonaConfig JARDIM = ZonaConfig.padraoSalao("JARDIM", "Jardim");
+    private static final ZonaConfig SALAO = ZonaConfig.padraoRecinto("SALAO", "Salao");
+    private static final ZonaConfig BAR = ZonaConfig.padraoRecinto("BAR", "Bar");
+    private static final ZonaConfig JARDIM = ZonaConfig.padraoRecinto("JARDIM", "Jardim");
     private static final List<ZonaConfig> ZONAS = Arrays.asList(SALAO, BAR, JARDIM);
 
     private static Sessao aberta(String id, String zona, long entrada) {

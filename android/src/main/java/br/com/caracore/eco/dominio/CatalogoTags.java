@@ -10,21 +10,21 @@ import java.util.Map;
  * Quem e cada tag. Guarda apenas codigos de objeto fisico: numero da mesa,
  * numero da comanda, id do cartao. Nome de pessoa nao existe nesta tabela, e o
  * motivo pelo qual o app pode rodar sem aviso de consentimento individual no
- * salao (ver docs/05-privacidade-lgpd.md).
+ * recinto (ver docs/05-privacidade-lgpd.md).
  */
 public final class CatalogoTags {
 
     public static final class Registro {
         public final String codigoTag;
         public final UnidadeSessao unidade;
-        public final String codigoMesa;
+        public final String codigoObjeto;
         public final String rotulo;
         public final boolean ativo;
 
-        public Registro(String codigoTag, UnidadeSessao unidade, String codigoMesa, String rotulo, boolean ativo) {
+        public Registro(String codigoTag, UnidadeSessao unidade, String codigoObjeto, String rotulo, boolean ativo) {
             this.codigoTag = codigoTag;
             this.unidade = unidade;
-            this.codigoMesa = codigoMesa;
+            this.codigoObjeto = codigoObjeto;
             this.rotulo = rotulo;
             this.ativo = ativo;
         }
@@ -42,8 +42,8 @@ public final class CatalogoTags {
         porTag.put(chave(registro.codigoTag), registro);
     }
 
-    public void registrar(String codigoTag, UnidadeSessao unidade, String codigoMesa, String rotulo) {
-        registrar(new Registro(codigoTag, unidade, codigoMesa, rotulo, true));
+    public void registrar(String codigoTag, UnidadeSessao unidade, String codigoObjeto, String rotulo) {
+        registrar(new Registro(codigoTag, unidade, codigoObjeto, rotulo, true));
     }
 
     public void remover(String codigoTag) {
@@ -73,13 +73,13 @@ public final class CatalogoTags {
         return porTag.size();
     }
 
-    /** A mesa tambem da na tag, para o operador achar a sessao pelo rotulo. */
-    public String mesaDaTag(String codigoTag) {
+    /** O codigo da unidade tambem da na tag, para o operador achar a sessao pelo rotulo. */
+    public String unidadeDaTag(String codigoTag) {
         Registro r = buscar(codigoTag);
-        if (r == null || r.codigoMesa == null || r.codigoMesa.trim().isEmpty()) {
+        if (r == null || r.codigoObjeto == null || r.codigoObjeto.trim().isEmpty()) {
             return r == null ? null : r.codigoTag;
         }
-        return r.codigoMesa;
+        return r.codigoObjeto;
     }
 
     private static String chave(String codigoTag) {

@@ -129,7 +129,7 @@ public final class ConviteDaCasa {
      */
     public static List<String> oQueOEcoFaz() {
         List<String> linhas = new ArrayList<String>();
-        linhas.add("Le o fluxo e a presenca no salao sem depender de internet.");
+        linhas.add("Le o fluxo e a presenca no recinto sem depender de internet.");
         linhas.add("Compara o tempo de residencia de cada setor com o limite do turno.");
         linhas.add("Mostra o painel de quatro cores na propria tela de operacao.");
         return Collections.unmodifiableList(linhas);
@@ -170,7 +170,7 @@ public final class ConviteDaCasa {
     public static List<String> painelDeCores() {
         List<String> linhas = new ArrayList<String>();
         linhas.add("Verde: fluxo e residencia abaixo de 80 % do limite do turno.");
-        linhas.add("Amarelo: pre-alarme entre 80 % e 100 % do limite. Girar mesa, abrir fila, "
+        linhas.add("Amarelo: pre-alarme entre 80 % e 100 % do limite. Liberar unidade, abrir fila, "
                 + "liberar saida lateral.");
         linhas.add("Vermelho: limite do turno excedido (100 % ou mais). Acima de 130 % e o mesmo "
                 + "vermelho, muito acima do limite.");

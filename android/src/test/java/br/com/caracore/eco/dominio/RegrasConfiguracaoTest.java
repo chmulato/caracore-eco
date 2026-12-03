@@ -24,8 +24,8 @@ public class RegrasConfiguracaoTest {
         assertEquals("Mesa 7", catalogo.buscar(" tag-1 ").rotulo);
         assertEquals(" tag-1 ", catalogo.buscar("TAG-1").codigoTag);
         assertNull(catalogo.buscarAtiva("tag-2"));
-        assertEquals("8", catalogo.mesaDaTag(" tag-2 "));
-        assertNull(catalogo.mesaDaTag("tag-3"));
+        assertEquals("8", catalogo.unidadeDaTag(" tag-2 "));
+        assertNull(catalogo.unidadeDaTag("tag-3"));
     }
 
     @Test
@@ -71,7 +71,7 @@ public class RegrasConfiguracaoTest {
 
     @Test
     public void zonaPadraoEClassificacaoRSSIRespeitamHisterese() {
-        ZonaConfig sala = ZonaConfig.padraoSalao("salao", "Salao");
+        ZonaConfig sala = ZonaConfig.padraoRecinto("salao", "Salao");
         assertEquals(-68, sala.rssiEntrada());
         assertEquals(-84, sala.rssiSaida());
         assertEquals(-95, sala.rssiPiso());

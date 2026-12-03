@@ -199,7 +199,7 @@ public final class RecomposerBanco {
         return regras;
     }
 
-    /** O espelho em memoria que a loja mantem; `codigo_objeto` e a mesa do registro. */
+    /** O espelho em memoria que a loja mantem; `codigo_objeto` e a unidade do registro. */
     public CatalogoTags carregarCatalogo() {
         List<Executor.Fila> linhas = exec.consultar("SELECT codigo, unidade, codigo_objeto, rotulo, ativa"
                 + " FROM tag ORDER BY id");
@@ -291,7 +291,7 @@ public final class RecomposerBanco {
     /**
      * As visitas que ainda pedem gente: EM_CURSO e AGUARDANDO_CONFIRMACAO.
      * Reconstruir uma destas e o que faz o app ligado no meio do turno mostrar
-     * a mesma mesa que a tela mostrava antes de reiniciar.
+     * a mesma unidade que a tela mostrava antes de reiniciar.
      *
      * A coluna `estado` escolhe as linhas; o objeto vem do replay. Se os dois
      * caminhos divergirem, quem acusa e a prova de ida e volta, nao este filtro.
@@ -329,7 +329,7 @@ public final class RecomposerBanco {
     /**
      * Auditoria de instante (secao 9.5): o que estava aberto em `instante`,
      * reconstruido so com o que o arquivo tem. E o que responde "que horas essa
-     * mesa estava no vermelho" sem depender da memoria de ninguem.
+     * unidade estava no vermelho" sem depender da memoria de ninguem.
      */
     public List<Sessao> sessoesAbertasEm(long instante) {
         List<Executor.Fila> linhas = exec.consultar(selSessao() + " WHERE entrada_em <= " + instante
@@ -442,7 +442,7 @@ public final class RecomposerBanco {
      * num ponto nao deixaria de cobrar o buraco da area onde ele se abriu.
      *
      * A saida e consumida por etiqueta, nao por zona: ao vivo, `fechadasRecentesPorTag`
-     * e uma chave por tag, entao o cliente que sai do salao e e reavistado na varanda
+     * e uma chave por tag, entao o cliente que sai da area e e reavistado em outro ponto
      * emenda a mesma visita e cobra o buraco do mesmo jeito. Exigir a mesma zona aqui
      * deixava esse segundo trecho de fora, e o replay cobrava menos do que a memoria.
      */

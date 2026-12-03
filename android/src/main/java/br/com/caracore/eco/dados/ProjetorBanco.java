@@ -161,7 +161,7 @@ public final class ProjetorBanco implements OuvidorDoMotor {
      * atualizada" em vez de adivinhar.
      *
      * Por que o teste de existencia e necessario: `tag.codigo` e UNIQUE, e a
-     * loja digita a mesma etiqueta mais de uma vez (retoque de rotulo, mesa que
+     * loja digita a mesma etiqueta mais de uma vez (retoque de rotulo, unidade que
      * voltou do conserto). Deixar o INSERT estourar jogaria no operador um erro
      * de banco por um gesto comum de balcao.
      */
@@ -209,7 +209,7 @@ public final class ProjetorBanco implements OuvidorDoMotor {
                 + " minuto_entrada, created_at, updated_at) VALUES ("
                 + EsquemaBanco.texto(s.idLocal()) + ", " + EsquemaBanco.texto(s.codigoTag()) + ", "
                 + EsquemaBanco.texto(s.codigoZona()) + ", " + EsquemaBanco.texto(s.unidade().name())
-                + ", " + EsquemaBanco.textoOpcional(s.codigoMesa()) + ", " + s.entradaEm() + ", "
+                + ", " + EsquemaBanco.textoOpcional(s.codigoObjeto()) + ", " + s.entradaEm() + ", "
                 + EsquemaBanco.texto(s.confiancaEntrada().name()) + ", "
                 + EsquemaBanco.textoOpcional(s.motivoEntrada()) + ", "
                 + EsquemaBanco.texto(s.estado().name()) + ", " + s.tempoCegoMs() + ", "

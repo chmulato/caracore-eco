@@ -35,8 +35,8 @@ códigos de falha padrão.
 | Comando | O que prova | Evidência registrada |
 | --- | --- | --- |
 | `ferramentas\compilar-e-rodar-bancada.bat` | o motor de histerese e a conta de tempo de residência, por replay escrito de trilha de RSSI (oscilação, silêncio, emenda, passante, duplicata, Little, disparos, equação 4.5, catálogo) | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` |
-| `ferramentas\rodar-testes-unitarios.bat` | JUnit 4 para domínio, dados, canal e comum; cada `*Test.java` é descoberto automaticamente. Veja a rastreabilidade entre regras e classes de teste em `docs/03-inventario-regras-negocio.md`. O runner é independente de Android SDK; também verifica retenção através de executor falso, sem alegar que substitui o SQLite real. | `OK (364 tests)` em 01/12/2026 → `PORTAO VERDE` (a contagem inclui os testes atuais de domínio, dados, canal e comum; varia conforme novos casos entram) |
-| `android\gradlew.bat unitTestCoverage` | executa `testDebugUnitTest` com JaCoCo e mede linhas e branches nas camadas de domínio, dados, atualização e comum. Só instrumenta a variante de teste `debug`, nunca o APK de produção. | Linha de base em 01/12/2026: **80,02% de linhas** (3.560/4.449) e **70,73% de branches** (1.771/2.504), com 359 testes. HTML em `android\build\reports\jacoco\debugUnitTest\html\index.html`; XML em `android\build\reports\jacoco\debugUnitTest\report.xml`. |
+| `ferramentas\rodar-testes-unitarios.bat` | JUnit 4 para domínio, dados, canal e comum; cada `*Test.java` é descoberto automaticamente. Veja a rastreabilidade entre regras e classes de teste em `docs/03-inventario-regras-negocio.md`. O runner é independente de Android SDK; também verifica retenção através de executor falso, sem alegar que substitui o SQLite real. | `OK (380 tests)` em 03/12/2026 (9,314 s) → `PORTAO VERDE` (a contagem inclui os testes atuais de domínio, dados, canal e comum; varia conforme novos casos entram) |
+| `android\gradlew.bat unitTestCoverage` | executa `testDebugUnitTest` com JaCoCo e mede linhas e branches nas camadas de domínio, dados, atualização e comum. Só instrumenta a variante de teste `debug`, nunca o APK de produção. | Medição em 03/12/2026, na árvore `52484ce`, com `--rerun-tasks`: **80,47% de linhas** (3.717/4.619) e **70,93% de branches** (1.847/2.604), com 380 testes. A corrida anterior, na mesma árvore e sem forçar reexecução, deu 71,01% (1.849/2.604): o numerador de branch oscila cerca de 2 entre execuções e o de linha não. Substitui a linha de base de 01/12/2026 (80,02% e 70,73%, com 359 testes). HTML em `android\build\reports\jacoco\debugUnitTest\html\index.html`; XML em `android\build\reports\jacoco\debugUnitTest\report.xml`. |
 | `ferramentas\validar-esquema.bat` | a ordem de organização do banco contra SQLite de verdade: 11 tabelas, 5 visões, índices, padrões, as guardas que barram entrada impossível e as contas que as telas fazem | `PORTAO VERDE - 26 provas no banco, zero falhas` |
 | `ferramentas\validar-camada-dados.bat` | ida e volta da camada de dados: escrever um turno inteiro, fechar, reabrir a partir do arquivo e conferir cada conta, mais as guardas do banco valendo para a escrita do app. A lista de fontes inclui `comum\` porque este portão compila `ferramentas\*.java` inteiro, e o instrumento do canal lê as palavras do cartão — quem prova o cartão é a sessão 11 do portão do canal, não este | **`verificacoes: 96 \| falhas: 0` → `PORTÃO VERDE`** (medido 29/11/2026 à tarde em `ferramentas\out\gate-k\t10-camada-depois.log`, com as 15 verificações novas da seção 13 do instrumento — duas emendas na mesma visita, área trocada, ponto visto com a visita fechada e o replay de cada uma; eram `81 | 0` de manhã, no `t3-camada.log`; reconfirmado `96 | 0` às 14:09 na árvore congelada, no `t11-camada.log`, e uma terceira vez às 14:38 na árvore da etapa de empacotamento, no `t12-camada.log`) — as 6 causas de 28/11, o buraco de emenda e os três defeitos do caminho do arquivo achados por esta seção estão fechados; a régua continua valendo: **nada deve ser empacotado enquanto isso estiver vermelho** |
 | `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem chave real: assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe; e a sessão 11, que compara as palavras do `ConviteDaCasa` com as da vitrine lida de `docs/index.html` da árvore — os dois endereços, os dois nomes longos, os dois rótulos, a data-alvo e a ausência dos vocabulários internos (12 asserções). O transporte em si não passa por aqui: ele é conferido na cartilha JUnit da linha acima | `verificacoes: 132 \| falhas: 0` → `PORTAO VERDE`, e `[ok] todo arquivo de aparelho\ compila contra o SDK` — o `[2/3]` hoje compila **cinco** arquivos (`EcoBanco`, `IntentDeInstalacao`, `FaixaDeAviso`, `CartaoDeConvite` e `CartaoDeCobertura`); é o ponto mais perto de um "build do APK" que existe sem projeto Gradle, e garante escrita, não pixel |
@@ -66,21 +66,35 @@ indisponível. Dados de sessões sem amostras Bluetooth não provam coleta e nã
 entram nessa distribuição.
 
 **Use somente um emulador ou aparelho de testes dedicado**: o `@Before` dessa
-classe apaga os dados de visitas e tags do aplicativo. A execução de
+classe apaga os dados de visitas e tags do aplicativo, mas isso não limpa
+resíduo de rodadas anteriores nem de outros instrumentos. A execução de
 `connectedDebugAndroidTest` pode atingir todos os aparelhos conectados; prefira
 selecionar explicitamente o dispositivo isolado. Compile os dois APKs com
 `android\gradlew.bat assembleDebug assembleDebugAndroidTest` e instale-os no
-dispositivo escolhido. Depois execute, substituindo `<serial-isolado>`:
+dispositivo escolhido. Antes de rodar a classe de tela, pare o processo e zere os
+dados do aplicativo. Depois execute, substituindo `<serial-isolado>`:
 
 ```powershell
 $serial = '<serial-isolado>'
 adb -s $serial install -r android\build\outputs\apk\debug\caracore-eco-debug.apk
 adb -s $serial install -r android\build\outputs\apk\androidTest\debug\caracore-eco-debug-androidTest.apk
+adb -s $serial shell am force-stop br.com.caracore.eco
+adb -s $serial shell pm clear br.com.caracore.eco
 adb -s $serial shell am instrument -w -r -e class br.com.caracore.eco.aparelho.TelaOperacaoLocalInstrumentadoTest br.com.caracore.eco.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Confira `OK` e a contagem no resultado da instrumentação: o código de saída
-do `adb` sozinho não comprova que os testes passaram.
+do `adb` sozinho não comprova que os testes passaram. Uma classe por vez, com
+`am force-stop` entre elas, para o resultado de cada arquivo sair separadamente.
+
+Reexecutado em **03/12/2026** no AVD isolado `eco-qa-33` (API 33), na árvore
+`52484ce`: `TelaOperacaoLocalInstrumentadoTest` `OK (14 tests)` em 111,9 s,
+`BancoSessoesCoberturaInstrumentadoTest` `OK (7 tests)`, `EcoBancoInstrumentadoTest`
+`OK (12 tests)` e `OperacaoLocalInstrumentadoTest` `OK (4 tests)` — 37 testes, zero
+falhas. A classe de cobertura agora usa `getTargetContext()`, o contexto do
+aplicativo: com `getContext()` o banco ia para o diretório do pacote de teste e a
+prova deixava de exercer o caminho que `OperacaoLocal` abre no aparelho. O emulador
+da rodada foi encerrado depois da execução.
 
 Reexecutado em **29/11/2026, 13:15–13:16 local**, na árvore que fecha a regra D6 do buraco de emenda
 ([docs/00, seção 13.21](docs/00-alinhamento-produto-e-arquitetura.md)): camada `81 | 0`, esquema
@@ -625,14 +639,14 @@ PATH (`java version "21.0.9"`). Ou seja: **o bloqueio é o projeto ausente, não
    **Escrito em 29/11/2026** em `android/src/main/java/br/com/caracore/eco/aparelho/OperacaoLocal.java`
    (semear quando o arquivo está vazio → `motorRecomposto` → projetor como ouvinte →
    `purgarVencidas` na abertura). A *prova* nomeada aqui **continua em dívida**: o 96/0 foi
-   reexecutado contra o `ExecutorSqlite3` de mesa, e o `EcoBanco` só foi conferido **compilando**
+   reexecutado contra o `ExecutorSqlite3` de bancada, e o `EcoBanco` só foi conferido **compilando**
    (passo `[2/3]`). Corrigindo o registro anterior: o APK de bancada não foi instalado em aparelho.
    Teste instrumentado (`androidTest/`) não existe nesta casa; a validação em aparelho continua
    pendente a partir do V-58 na tabela de `docs/00`.
    **Estas três frases foram vencidas em 30/11/2026** (seção 10.13): o teste instrumentado
    existe -- `android/src/androidTest/java/br/com/caracore/eco/aparelho/EcoBancoInstrumentadoTest.java`,
    9 casos -- o APK de bancada **foi** instalado e aberto num emulador API 33, e a prova nomeada
-   foi paga no `EcoBanco` do aparelho, não só contra o `ExecutorSqlite3` de mesa. O que a frase
+   foi paga no `EcoBanco` do aparelho, não só contra o `ExecutorSqlite3` de bancada. O que a frase
    ainda deixa em aberto é verdadeiro: a validação em **aparelho físico** segue pendente.
 5. **Chave do canal**: par Ed25519 gerado offline, pública embutida em `ChaveDoCanal.java:38`, privada
    em custódia do dono. Dono: dono + Release Builder. *Prova:* sessão 9 com a pública real e a primeira
@@ -1279,7 +1293,7 @@ antes): `& $A uninstall br.com.caracore.eco`.
 
 **O que este roteiro prova que a bancada não prova.** Pixel real do ícone no lançador e o
 recorte da máscara do sistema (V-22/V-23 nunca medidos), a instalação física sobre o pacote
-(`V-58`), o SQLite do Android escrevendo o que o `ExecutorSqlite3` de mesa escreve, e o
+(`V-58`), o SQLite do Android escrevendo o que o `ExecutorSqlite3` de bancada escreve, e o
 `run-as` -- que hoje é **roteiro proposto, ainda não validado** (BUILD.md, P-5). **O que ele não
 prova:** nada de BLE (a casca não tem leitor), nada de canal de atualização (sem `INTERNET` e sem
 chave), e nada de release: o pacote é assinado com a chave de **debug** do `Android SDK`.

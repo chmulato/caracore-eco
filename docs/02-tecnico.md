@@ -160,7 +160,7 @@ A divisao de trabalho e rigida:
   `java.time`, sem `var`, sem record.
 - `dados/` — escreve e recompoem no banco, por uma interface `Executor`
   ([`dados/Executor.java`](../android/src/main/java/br/com/caracore/eco/dados/Executor.java))
-  implementada duas vezes: `ExecutorSqlite3` na bancada de mesa e `EcoBanco` no
+  implementada duas vezes: `ExecutorSqlite3` na bancada e `EcoBanco` no
   celular. Mesmo byte-code dos projetores nos dois lados.
 - `atualizacao/` — o canal. Decide, assina, confere, e desde 28/11 **abre exatamente um
   soquete**: o de [`ClienteDeCanal.java`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java),
@@ -288,7 +288,7 @@ O que a secao **nao** pode afirmar hoje: o pixel. Desde 29/11 **ha** `AndroidMan
 (`BUILD.md` secao 10.5). `ui/` segue com 0 arquivos, e nada do que esta acima foi
 executado em celular. `FaixaDeAviso` e conferido **somente compilando** contra
 `android.jar`, no passo `[2/3]` de `ferramentas\validar-canal-atualizacao.bat`;
-as classes do `android.jar` de plataforma sao stubs, entao nenhuma bancada de mesa
+as classes do `android.jar` de plataforma sao stubs, entao nenhuma bancada
 executa widget. Ligar a faixa a uma tela de verdade e a onda 5 (e o `latest.json`
 publicado e a decisao D-2 do dono).
 
@@ -341,7 +341,7 @@ cabecalho (`:13-25`):
 1. **janela de voto** — so amostras dos ultimos `janelaVotoMs` contam (20 s no
    padrao); amostra velha nao vota;
 2. **confirmacao de entrada** — exige N amostras `DENTRO` **e** corrida com tempo
-   minimo, para quem so atravessa o salao nao abrir sessao;
+   minimo, para quem so atravessa o recinto nao abrir sessao;
 3. **confirmacao de saida** — exige M amostras `FORA` **e** ausencia de sinal
    forte por um tempo; e o degrau que impede a saida falsa por oscilacao;
 4. **deriva e perda** — a deriva fecha uma sessao que so mostra sinal fraco ha
@@ -349,7 +349,7 @@ cabecalho (`:13-25`):
 
 Dois relogios fisicos diferentes, separados de proposito **[codigo]**
 [`Leitura.java:8-11`](../android/src/main/java/br/com/caracore/eco/dominio/Leitura.java):
-`instanteCaptura` (o que aconteceu no salao) governa as janelas de voto, e
+`instanteCaptura` (o que aconteceu no recinto) governa as janelas de voto, e
 `instanteRecebimento` (ate quando estivemos cegos) governa a perda. A varredura em
 lote do Android entrega amostras com atraso, e medir silencio pelo relogio errado
 fabricaria perdas que nao existiram.
@@ -373,7 +373,7 @@ Os limites fisicos tambem estao no codigo: `Leitura` recusa RSSI fora de
 e o mesmo trio virou `CHECK` no DDL (secao 3.2). Regra repetida nos dois lados de
 proposito: a tela de cadastro nao pode salvar o que o motor recusaria.
 
-Padrao de salao medido e gravado **[codigo]**
+Padrao de recinto medido e gravado **[codigo]**
 [`ZonaConfig.java:92-95`](../android/src/main/java/br/com/caracore/eco/dominio/ZonaConfig.java):
 
 | Parametro | `SALAO` (AREA) | `BUFFET`/`CAIXA` (PONTO) |
@@ -410,7 +410,7 @@ limiar de saida no percentil 90 de saida, **exatamente como medido**. Menos de 5
 amostras em qualquer marcador recusa. Margem minima 6 dB, confortavel 12 dB
 (`:22-23`), e a saida nao e rebaixada para fabricar margem (`:71-75`, comentario
 no codigo). `relatorioDeTrilha` (`:112`) simula uma trilha real de RSSI antes de
-montar a mesa no salao.
+posicionar a unidade no recinto.
 
 ### 4.4 BLE: o que existe e o que e plano
 
@@ -583,7 +583,7 @@ E a pagina
 | Guarda | O que decide | Medido hoje |
 |---|---|---|
 | [`ScanThrottleGuard.planejar(radio, api, atividade, intervalo, escutaPassiva)`](../android/src/main/java/br/com/caracore/eco/dominio/ScanThrottleGuard.java) | devolve `Plano` com `intervaloEfetivoMs`, `varredurasPorJanela`, `janelaMs`, `gastaOrcamento`, `aprovado` e `motivo` nomeado. Sentinela `-1` (`SEM_LIMITE_PUBLICADO`) quando a pagina nao publicou numero: BLE sempre, Wi-Fi em primeiro plano nas API 26/27, e API abaixo de 26. A casa **nao inventa numero** onde a plataforma nao deu | 4/2 min em primeiro plano API 34 com pedido de 30 000 ms → `aprovado`; mesmo pedido com a tela fechada → `nao compra orcamento` + efetivo 1 800 000 ms |
-| [`ScanThrottleGuard.intervaloMaximoDeChegada(zona)` e `conflitoDeJanela(zona, plano)`](../android/src/main/java/br/com/caracore/eco/dominio/ScanThrottleGuard.java) | teto de atraso entre amostras com que a zona ainda confirma: `min(janelaEntrada/(votosEntrada-1), janelaSaida/(votosSaida-1))`; acima do teto, recusa com a zona nomeada | `padraoSalao` (3 votos em 6 s, 2 votos em 16 s) → **3 000 ms**; 8 000 ms de cadencia → conflito nomeado com "cinza por falta de leitura"; zona de 1 voto so → teto `MAX_VALUE`, cadencia nao trava nada |
+| [`ScanThrottleGuard.intervaloMaximoDeChegada(zona)` e `conflitoDeJanela(zona, plano)`](../android/src/main/java/br/com/caracore/eco/dominio/ScanThrottleGuard.java) | teto de atraso entre amostras com que a zona ainda confirma: `min(janelaEntrada/(votosEntrada-1), janelaSaida/(votosSaida-1))`; acima do teto, recusa com a zona nomeada | `padraoRecinto` (3 votos em 6 s, 2 votos em 16 s) → **3 000 ms**; 8 000 ms de cadencia → conflito nomeado com "cinza por falta de leitura"; zona de 1 voto so → teto `MAX_VALUE`, cadencia nao trava nada |
 | [`FiltroDeVarredura.porServicoProprio(uuid, catalogo)`](../android/src/main/java/br/com/caracore/eco/dominio/FiltroDeVarredura.java) | o unico criterio construivel e o servico proprio de 128 bits. Recusa com motivo: endereco de aparelho, UUID nulo, numero curto de 16 bits, forma fora de 8-4-4-4-12, catalogo ausente. `deveFicarMudo()` diz "sem tag ativa, nem escutar" | `dependeDeEnderecoFisico()` e `false` por construcao — o tipo nao tem campo de endereco; as 4 recusas estao travadas por assercao |
 
 O piso de 1 000 ms por amostra (`PISO_CASA_INTERVALO_MS`) nao e numero da plataforma: e o
@@ -647,7 +647,7 @@ medicao em aparelho: nesta arvore nao ha `sensor/` e nao ha celular na bancada. 
 (0 linhas `uses-permission`). Quando o leitor BLE nascer, a primeira tarefa dele e chamar
 `planejar()` com a API real do aparelho em que roda e gravar o `motivo` que a guarda
 devolver; se a plataforma mudar o orcamento, muda-se o numero em um arquivo e a cartilha
-aponta a divergencia — ela nao se descobre em campo, com o salao cheio.
+aponta a divergencia — ela nao se descobre em campo, com o recinto cheio.
 
 ## 5. Privacidade por design e limites do Android
 
@@ -670,7 +670,7 @@ nenhum; as chaves sao as do mundo fisico".
 Duas guardas que completam o desenho **[codigo]**:
 `abrirSomenteComCatalogo = true` ([`PoliticaSessao.java:41`](../android/src/main/java/br/com/caracore/eco/dominio/PoliticaSessao.java))
 significa que tag sem cadastro gera **leitura avulsa**, nao visita — uma pulseira
-solta no salao nao inventa cliente; e `Confianca` ([`Confianca.java:8-23`](../android/src/main/java/br/com/caracore/eco/dominio/Confianca.java))
+solta no recinto nao inventa cliente; e `Confianca` ([`Confianca.java:8-23`](../android/src/main/java/br/com/caracore/eco/dominio/Confianca.java))
 vai escrito no registro separando "o que eu vi" de "o que eu chutei", com
 `INFERIDA` **fora** da media do turno por construcao (`contaParaEstatistica()`).
 
@@ -1183,7 +1183,7 @@ planejado esta indicado.
   desligadas e a linha escreve `nada_colhendo` em vez de zero. A regra so aparecia na lista de
   vereditos da vitrine; desde a onda da secao 13.17 ela tambem esta na abertura da secao
   `#cobertura` (pagina atual, `docs/index.html:184`), porque ninguem vai procurar na lista de
-  estados para descobrir que o aparelho precisa estar no salao e escutando. **Vencido em parte pela
+  estados para descobrir que o aparelho precisa estar no recinto e escutando. **Vencido em parte pela
   reescrita comercial de 29/11/2026:** aquela lista nao tem mais os sete nomes de codigo — sao
   cinco rotulos de loja, e o espelho esta no ponto seguinte.
 - **Sete vereditos no codigo, cinco rotulos na vitrine: o espelho so existe aqui.**

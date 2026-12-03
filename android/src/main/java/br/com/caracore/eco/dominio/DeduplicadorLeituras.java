@@ -21,7 +21,7 @@ import java.util.Map;
  * Regra de duplicata: mesma (tag, zona, leitor) com captura a menos de
  * `janelaDuplicataMs` da anterior aceita e com RSSI nao pior que o piso =
  * duplicata, descarta. Leitor diferente conta como evidencia independente e e
- * preservado: dois celulares no balcao vendo a mesma mesa sao duas provas.
+ * preservado: dois celulares no balcao vendo a mesma unidade sao duas provas.
  */
 public final class DeduplicadorLeituras {
 

@@ -2,7 +2,7 @@ package br.com.caracore.eco.dominio;
 
 /**
  * Um disparo de alerta, com a conta que o gerou. Guarda o limite e o observado
- * em vez de so a fracao, porque a discussao depois e sempre "por que essa mesa
+ * em vez de so a fracao, porque a discussao depois e sempre "por que essa unidade
  * apitou", e a resposta tem de sair do banco, nao da memoria de alguem.
  */
 public final class Alerta {
@@ -56,7 +56,7 @@ public final class Alerta {
         reconhecidoPor = quem;
     }
 
-    /** A mesa virou, o operador fechou, o sinal voltou: o alerta morre aqui. */
+    /** A unidade foi liberada, o operador fechou, o sinal voltou: o alerta morre aqui. */
     public void resolver(long agora) {
         resolvidoEm = agora;
     }

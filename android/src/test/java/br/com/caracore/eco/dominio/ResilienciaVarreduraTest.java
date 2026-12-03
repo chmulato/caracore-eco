@@ -219,7 +219,7 @@ public class ResilienciaVarreduraTest {
             assertTrue(esperado.getMessage(), esperado.getMessage().contains("zona"));
         }
         try {
-            ScanThrottleGuard.conflitoDeJanela(ZonaConfig.padraoSalao("SALAO", "Salao"), null);
+            ScanThrottleGuard.conflitoDeJanela(ZonaConfig.padraoRecinto("SALAO", "Salao"), null);
             fail("plano vazio: sem o intervalo que o radio entrega nao ha conflito com o que conferir");
         } catch (IllegalArgumentException esperado) {
             assertTrue(esperado.getMessage(), esperado.getMessage().contains("plano"));
@@ -230,7 +230,7 @@ public class ResilienciaVarreduraTest {
 
     @Test
     public void tetoDeChegadaDaZonaDeSalaoETresSegundos() {
-        ZonaConfig salao = ZonaConfig.padraoSalao("SALAO", "Salao");
+        ZonaConfig salao = ZonaConfig.padraoRecinto("SALAO", "Salao");
 
         assertEquals(3_000L, ScanThrottleGuard.intervaloMaximoDeChegada(salao));
         assertEquals("o ponto pede 2 votos em 4 s e 1 voto na saida", 4_000L,
@@ -251,7 +251,7 @@ public class ResilienciaVarreduraTest {
 
     @Test
     public void cadenciaRealDaPlataformaConflitaComAZoneDeSalaoEmSegundoPlano() {
-        ZonaConfig salao = ZonaConfig.padraoSalao("SALAO", "Salao");
+        ZonaConfig salao = ZonaConfig.padraoRecinto("SALAO", "Salao");
         ScanThrottleGuard.Plano fundo = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.WIFI, 34,
                 ScanThrottleGuard.Atividade.SEGUNDO_PLANO_COM_SERVICO, 30_000L, false);
 
@@ -263,7 +263,7 @@ public class ResilienciaVarreduraTest {
 
     @Test
     public void zonaCompativelNaoGeraConflito() {
-        ZonaConfig salao = ZonaConfig.padraoSalao("SALAO", "Salao");
+        ZonaConfig salao = ZonaConfig.padraoRecinto("SALAO", "Salao");
         ScanThrottleGuard.Plano ble = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.BLE, 34,
                 ScanThrottleGuard.Atividade.SEGUNDO_PLANO_COM_SERVICO, 3_000L, false);
 
@@ -273,7 +273,7 @@ public class ResilienciaVarreduraTest {
 
     @Test
     public void passoLentoDentroDoPisoAindaConflitaComZonaDeSalao() {
-        ZonaConfig salao = ZonaConfig.padraoSalao("SALAO", "Salao");
+        ZonaConfig salao = ZonaConfig.padraoRecinto("SALAO", "Salao");
         ScanThrottleGuard.Plano bleLento = ScanThrottleGuard.planejar(ScanThrottleGuard.Radio.BLE, 34,
                 ScanThrottleGuard.Atividade.PRIMEIRO_PLANO, 8_000L, false);
 

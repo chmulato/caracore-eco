@@ -55,7 +55,7 @@ trabalhando, não para aparecer em propaganda.
 
 E a cor dele tem uma regra própria: **o Eco nunca muda de cor porque o aparelho
 está com problema técnico**. Falta de leitura aparece como cinza, com aviso para
-alguém olhar — nunca como vermelho culpando quem está na mesa. Assim, uma cor na
+alguém olhar — nunca como vermelho culpando quem está na unidade. Assim, uma cor na
 tela nunca faz alguém correr pelo motivo errado.
 
 ## Onde ele ajuda quem está em campo
@@ -71,7 +71,7 @@ tela nunca faz alguém correr pelo motivo errado.
   tempo combinado e a hora de liberar mesa, abrir a segunda fila ou antecipar a
   sobremesa.
 
-O número precisa chegar **enquanto ainda dá tempo de virar a mesa**. Depois do
+O número precisa chegar **enquanto ainda dá tempo de liberar a unidade**. Depois do
 fechamento, qualquer conta é prestação de contas; durante o serviço, é decisão.
 
 ## Os quatro sinais do dia a dia
@@ -82,7 +82,7 @@ vendo e o limite que a casa cadastrou para aquele turno ou setor.
 | Sinal | O que está dizendo | O que a casa costuma fazer |
 | --- | --- | --- |
 | **Verde** ● | Dentro do combinado. | Nada. A tela não insiste. |
-| **Amarelo** ▲ | Começando a apertar: algumas mesas perto do limite, ou o fluxo subindo na direção da capacidade. | Ação preventiva: liberar mesa, abrir fila, antecipar. |
+| **Amarelo** ▲ | Começando a apertar: algumas unidades perto do limite, ou o fluxo subindo na direção da capacidade. | Ação preventiva: liberar unidade, abrir fila, antecipar. |
 | **Vermelho** ■ | Passou do limite, ou a ocupação está acima do que foi cadastrado. | Resposta rápida — de conforto e de segurança. |
 | **Cinza** ◌ | Ainda faltam informações: o aparelho não está vendo o suficiente para afirmar. | Alguém olha. Falta de leitura **não** é sinal de tranquilidade. |
 

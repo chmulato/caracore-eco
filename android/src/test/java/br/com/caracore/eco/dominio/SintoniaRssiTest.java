@@ -59,7 +59,7 @@ public class SintoniaRssiTest {
     @Test
     public void sugestaoAprovadaPodeSerSalvaNaZonaSemEstourar() {
         SintoniaRssi.Sugestao s = SintoniaRssi.sugerir(DENTRO, FORA);
-        ZonaConfig zona = ZonaConfig.padraoSalao("SALAO", "Salao").comLimiares(s.rssiEntrada, s.rssiSaida);
+        ZonaConfig zona = ZonaConfig.padraoRecinto("SALAO", "Salao").comLimiares(s.rssiEntrada, s.rssiSaida);
 
         assertEquals(s.rssiEntrada, zona.rssiEntrada());
         assertEquals(s.rssiSaida, zona.rssiSaida());
@@ -70,7 +70,7 @@ public class SintoniaRssiTest {
     public void buracoCurtoDeSinalNaoGeraSaidaNaTrilha() {
         int[] trilha = { -58, -58, -58, -92, -58, -58, -58, -58, -92, -92, -58, -58, -58, -58 };
         String relatorio = SintoniaRssi.relatorioDeTrilha(trilha, 4_000,
-                ZonaConfig.padraoSalao("SALAO", "Salao"));
+                ZonaConfig.padraoRecinto("SALAO", "Salao"));
 
         assertEquals(0, ocorrencias(relatorio, "SAIDA"));
         assertEquals(1, ocorrencias(relatorio, "ENTRADA"));
@@ -80,7 +80,7 @@ public class SintoniaRssiTest {
     public void sumicoDeVerdadeGeraUmaUNicaSaidaNaTrilha() {
         int[] trilha = { -58, -58, -58, -92, -92, -92, -92, -92, -92, -92, -92, -92, -92, -92 };
         String relatorio = SintoniaRssi.relatorioDeTrilha(trilha, 4_000,
-                ZonaConfig.padraoSalao("SALAO", "Salao"));
+                ZonaConfig.padraoRecinto("SALAO", "Salao"));
 
         assertEquals(1, ocorrencias(relatorio, "ENTRADA"));
         assertEquals(1, ocorrencias(relatorio, "SAIDA"));

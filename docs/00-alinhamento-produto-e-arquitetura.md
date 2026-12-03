@@ -17,18 +17,18 @@ conversa entra aqui, datado, com o que ja foi medido separado do que ainda e int
 
 ## 1. O que o produto resolve, em linguagem de loja
 
-Existe uma conta que todo dono de salao, casa de show e organizador de evento faz de cabeca e
-nunca acerta: **quanto tempo cada mesa, cada pessoa, cada grupo fica em cada parte do local, e
-quantos estao la agora**. Com essa conta errada, o prejuizo aparece como mesa ocupada depois do
+Existe uma conta que todo dono de loja, casa de show e organizador de evento faz de cabeca e
+nunca acerta: **quanto tempo cada unidade, cada pessoa, cada grupo fica em cada parte do local, e
+quantos estao la agora**. Com essa conta errada, o prejuizo aparece como unidade ocupada depois do
 horario, fila no buffet, area estourada em capacidade e, no caso de evento, risco de seguranca.
 
 O CaraCore Eco faz a conta com instrumento em vez de achismo:
 
 - **entrada** e **saida** de cada objeto (mesa, comanda, cartao, pulseira credenciada) em cada
-  zona (salao, buffet, pista, camarote, caixa);
-- **tempo de residencia** individual, por mesa e por zona, com o **inventario instantaneo**
+  zona (a area de cobertura do recinto e os pontos dentro dela: bar, caixa, pista, camarote);
+- **tempo de residencia** individual, por unidade e por zona, com o **inventario instantaneo**
   ("quem esta aqui agora");
-- **alertas visuais** quando uma mesa ou uma area passa da faixa configurada para aquele
+- **alertas visuais** quando uma unidade ou uma area passa da faixa configurada para aquele
   periodo;
 - **exportacao e consulta local** (CSV e o proprio arquivo SQLite), para o gestor conferir o
   numero dele quando quiser.
@@ -44,7 +44,7 @@ participantes credenciados** sem mudar uma linha de dominio. O que muda e o cada
 |---|---|---|
 | Zona (SALAO, BUFFET, CAIXA) | Setor delimitado (pista, camarote, area de alimentacao) | `ZonaConfig` (AREA / PONTO) |
 | Turno (ALMOCO 11h-14h30, JANTAR 18h30-22h30) | Janela do evento (portaria, show 1, show 2, saida) | `PeriodoOperacao` (minuto_inicio/fim, limite, capacidade) |
-| Mesa / comanda | Pulseira, cartao ou credencial da bilheteria | `CatalogoTags.Registro` + `UnidadeSessao` |
+| Unidade (mesa, comanda, cartao, objeto) | Pulseira, cartao ou credencial da bilheteria | `CatalogoTags.Registro` + `UnidadeSessao` |
 | Capacidade de lugares | Densidade maxima aceita pelo Corpo de Bombeiros / alvara do setor | `PeriodoOperacao.capacidadeDeLugares()` |
 
 Premissas do modelo de evento, registradas porque definem o que o app **nao** faz:
@@ -68,7 +68,7 @@ Do TCC (`publications/livros/tcc.html`), o produto herda quatro ideias e um nume
 
 | Ideia do TCC | O que virou no app | Prova ja executada |
 |---|---|---|
-| `T_res = Σ termos de etapa` (equacao 4.5) | Cada zona de tipo PONTO fatia a residencia em segmentos; o salao tambem e termo | `somaDosSegmentosEExatamenteOTempoDeResidencia` (JUnit) + `equacao 4.5 fechada no SQL` (portao do esquema) |
+| `T_res = Σ termos de etapa` (equacao 4.5) | Cada zona de tipo PONTO fatia a residencia em segmentos; a area de cobertura tambem e termo | `somaDosSegmentosEExatamenteOTempoDeResidencia` (JUnit) + `equacao 4.5 fechada no SQL` (portao do esquema) |
 | Entrada/saida como **transicao** com instante de fato e instante de decisao | Tabela `transicao` append-only, com votos e RSSI | Replay de bancada, casos A, B, K |
 | **Inventario instantaneo** | `Inventario` + `v_ocupacao_atual` + amostragem periodica | casos C, H; `inventario_amostra` |
 | Permanencia por setor e por janela de tempo | `ResumoTurno` + `v_resumo_turno` (dia_local + turno) | portao do esquema (medias e exclusoes) |
@@ -184,7 +184,7 @@ Julgador por (tag, zona): Schmitt trigger de RSSI com votos em janela de tempo.
 
 | Parametro | Default da casa | O que protege |
 |---|---|---|
-| `rssi_entrada` / `rssi_saida` | -68 / -84 dBm (salao) | banda de 16 dB; **CHECK no banco exige margem ≥ 6 dB** e `rssi_saida < rssi_entrada` |
+| `rssi_entrada` / `rssi_saida` | -68 / -84 dBm (area de cobertura) | banda de 16 dB; **CHECK no banco exige margem ≥ 6 dB** e `rssi_saida < rssi_entrada` |
 | `rssi_piso` | -95 dBm | amostra abaixo disso vira RUIDO, nao voto FORA |
 | `votos_entrada` + `janela_entrada_ms` | 3 em 6 s | entrada rapida sem confirmar passante |
 | `votos_saida` + `janela_saida_ms` | 2 em 16 s | **oscilacao momentanea nao marca saida falsa** (caso A do replay) |
@@ -194,7 +194,7 @@ Julgador por (tag, zona): Schmitt trigger de RSSI com votos em janela de tempo.
 | `teto_sessao_ms` | 3 h | acima disso, revisao humana, nao fechamento automatico |
 | `tolerancia_emenda_ms` | 45 s | reentrada emenda a mesma visita, nao abre segunda (caso E) |
 | `atraso_maximo_aceito_de_amostra_ms` | (PoliticaSessao) | varredura em lote antiga nao corrompe a janela |
-| catalogo de tags | sem cadastro → **leitura avulsa**, nao vira visita | tag solta no salao nao inventa cliente (caso L) |
+| catalogo de tags | sem cadastro → **leitura avulsa**, nao vira visita | tag solta no recinto nao inventa cliente (caso L) |
 
 Dois relogios, sempre gravados: `instante_captura` (governa as janelas fisicas de voto) e
 `instante_recebimento` (governa perda de observacao, porque o Android entrega em lote).
@@ -202,7 +202,7 @@ Dois relogios, sempre gravados: `instante_captura` (governa as janelas fisicas d
 ## 6. Estrategia de deteccao BLE / Wi-Fi
 
 - **Tag BLE por objeto** (mesa, comanda, pulseira credenciada, cartao), servico UUID propio,
-  sem MAC de pessoa no caminho. A ancora de AREA e o que da o "estar no salao"; os PONTOS fatiam.
+  sem MAC de pessoa no caminho. A ancora de AREA e o que da o "estar no recinto"; os PONTOS fatiam.
 - **`DeduplicadorLeituras`** na porta de entrada: ordena por instante de captura e derruba eco
   por `(tag, zona, leitor)`; **leitores diferentes sao provas independentes e nao sao
   deduplicados** (caso G: 10 ecos caidos, dois leitores com 0 duplicatas).
@@ -257,6 +257,33 @@ O que segura as tres exigencias do dono, medido cartilha a cartilha (secao 13.15
 - **Alavanca como escolha**: ligar o Wi-Fi **nao** compra autoridade de sessao; o console escreve ao
   lado de cada alavanca o teto dela e de onde veio o estado. Desligar as duas com nenhuma amostra
   escrita e `NADA_COLHENDO`, nao ausencia: tela vazia nao e medida.
+
+### 6.2 Onde cada fonte de deteccao mora, em arquivo (03/12/2026)
+
+O recinto generico so e verdade se cada fonte tiver um dono nomeado no codigo. Esta secao nao
+introduz comportamento: ela aponta o que ja esta medido, para a generalizacao nao virar frase sem
+endereco.
+
+- **Bluetooth (fonte primaria).** `aparelho/ServicoLeituraBluetooth.java` e o unico dono do que se
+  escuta, e liga de proposito as duas leituras: o scan BLE (`SCAN_MODE_LOW_LATENCY` em `:177`,
+  `MATCH_MODE_AGGRESSIVE` em `:179`, `startScan` em `:182`) e a descoberta classica
+  (`startDiscovery` em `:218`, rearmada a cada 15 s por `:30`). As duas rodam juntas porque em
+  aparelho mais antigo o scanner BLE pode vir nulo (`:174`); nesse caso o proprio servico escreve
+  "Descoberta classica ativa; BLE indisponivel" (`:186`) e a leitura continua, marcada como vinda
+  de anuncio e nao de scan. Os demais degraus de compatibilidade tambem estao nomeados ali: aviso
+  de limitacao em segundo plano a partir da API 29 (`:191`) e receptor nao exportado na API 33
+  (`:205`).
+- **Wi-Fi da cobertura do recinto (fonte somada, nunca sozinha).** A unica porta de entrada e a
+  interface opcional `aparelho/FonteClientesWifi.java`, que devolve contagens agregadas de um
+  controlador/roteador autorizado. `OperacaoLocal` guarda a fonte em campo privado (`:137`,
+  injetada por `configurarFonteClientesWifi`, `:223`) e, **sem fonte, o relatorio sai com lista
+  vazia** (`:623-626`): nao existe caminho no app que fabrique cliente Wi-Fi a partir do que o
+  Bluetooth viu. `aparelho/EstadoWifiLocal.java` e outra coisa e se anuncia como tal -- estado do
+  radio *deste* aparelho, nao lista de vizinhos.
+- **O que ainda nao existe.** Nenhuma implementacao de `FonteClientesWifi` mora em `src/main`
+  (medido em 03/12/2026; as unicas fontes vivas estao na cartilha instrumentada
+  `TelaOperacaoLocalInstrumentadoTest:337/375/400`). O Wi-Fi da cobertura e hoje contrato pronto
+  e fonte ausente: ligar a alavanca sem adaptador injetado nao muda numero nenhum na tela.
 
 ## 7. Modelo de dados local (SQLite)
 
@@ -333,7 +360,7 @@ Contrato visual para implementacao (onda 5):
   `gaspar_alpha`), com o matiz escolhido para **contraste minimo 3:1 contra o fundo** no par
   icone/fundo (WCAG 1.4.11, componente nao-textual).
 - Vetor (`VectorDrawable`) em `res/drawable`, **sem bitmap**: a silhueta precisa continuar nitida
-  em tela de 5 polegadas de mesa de bar e num monitor de banca a 5 metros.
+  em tela de 5 polegadas de balcao e num monitor de banca a 5 metros.
 - Animacao: **maximo uma propriedade animada** (opacidade/deslocamento dos arcos), 1 ciclo lento,
   respeitando `movimento reduzido` (`PreferenceManager`/`Settings.Global.ANIMATOR_DURATION_SCALE`)
   e congelando em `modo_ultra_economia`.
@@ -379,7 +406,7 @@ cor nao inventa regra nova; ela pinta o veredito que o motor ja emite.**
 | Cor | Condicao medida | Significado operacional |
 |---|---|---|
 | **Verde** | `max(f_fluxo, f_ocup) < 0,80` | fluxo e residencia dentro da faixa esperada no setor |
-| **Amarelo** | `0,80 ≤ max(f_fluxo, f_ocup) < 1,00` (`NivelAlerta.AVISO`) | **pre-alarme**: aproximando do limite configurado. Acao preventiva (girar mesa, abrir fila, abrir saida lateral) para nao formar gargalo |
+| **Amarelo** | `0,80 ≤ max(f_fluxo, f_ocup) < 1,00` (`NivelAlerta.AVISO`) | **pre-alarme**: aproximando do limite configurado. Acao preventiva (liberar unidade, abrir fila, abrir saida lateral) para nao formar gargalo |
 | **Vermelho** | `max(f_fluxo, f_ocup) ≥ 1,00` (`CRITICO`); `≥ 1,30` (`EXTREMO`) e o mesmo vermelho, com a legenda "muito acima do limite" | **limiar critico** de lotacao ou residencia excedida. Apoia resposta rapida de seguranca e mitigacao de risco |
 | **Neutro de qualidade** | `NivelAlerta.REVISAO`, ou `radioConfiavel = false` | o numero nao esta pronto para ser lido: pedir confirmacao humana. **Nao e vermelho** |
 
@@ -407,7 +434,7 @@ Mudar cor a cada amostra seria o alarme estridente em forma visual. Regras:
 3. `silencioAposDisparoMs` por regra continua governando **som/vibracao**; a cor **jamais**
    depende de som, e som jamais e automatico pela cor (secao 10.5).
 4. Descida de nivel (vermelho → verde) segue o mesmo dwell: ninguem mereceria um "resolveu" que
-   o ruido do salao ainda nao confirmou.
+   o ruido do recinto ainda nao confirmou.
 
 ### 9.4 Granularidade
 
@@ -450,13 +477,13 @@ consulta, nao um programa.
    nunca mostra "tudo verde" quando na verdade nao esta medindo.
 5. **Baixo ruido, por construcao.** A cor e muda; o som e por regra e por escolha
    (`som_alertas_ligado`, `RegraAlerta.som`), com silencio apos disparo. Uma area critica
-   silenciosa permite conversa no salao — que em evento e condicao de seguranca, nao conforto.
+   silenciosa permite conversa no recinto — que em evento e condicao de seguranca, nao conforto.
 6 **Latencia declarada.** A cor atrasa ate 1 ciclo de amostragem (~30 s; dwell ate ~60 s). Isso e
    dito na tela, nao escondido, porque um vermelho que chega "na hora exata" seria uma promessa
    que o radio Android nao cumpre.
 7. **Sem culpa, sem vigilancia de pessoa.** O vermelho nao aponta para alguem: aponta para um
    setor e para uma faixa de tempo. Mesa/comanda/pulseira viram numero de objeto. O discurso da
-   ferramenta para a equipe e "girar a mesa / abrir saida", nunca "fulano esta ha muito tempo".
+   ferramenta para a equipe e "liberar a unidade / abrir saida", nunca "fulano esta ha muito tempo".
 
 ## 11. Privacidade e LGPD por design (recorte do produto)
 
@@ -1099,7 +1126,7 @@ repeticao do caminho critico e deu a cada palavra um dono:
   medida de que a Central de downloads da casa ainda nao lista o Eco continuam na pagina, agora dentro
   de `#distribuicao`.
 - **`dist/README.md`** passou a declarar as duas portas e a ficha, com a regra da ancora e o motivo
-  de haver **uma** chave de liberacao por linha (e ela que faz instalar por cima manter as mesas do
+  de haver **uma** chave de liberacao por linha (e ela que faz instalar por cima manter as unidades do
   lojista).
 
 Como a onda mexeu no que a pagina **promete**, a promessa virou assercao lida da arvore: a sessao 10
@@ -1543,7 +1570,7 @@ Se um dia a agenda de transacoes for decidida, ela entra como **12a tabela** (`a
 `tipo` restrito por `CHECK`, `instante_alvo` em epoch ms **mais** `dia_local` e `minuto_local`
 gravados junto do fato (e a regra 4 do cabecalho de `EsquemaBanco`: o fuso decide em que dia a conta
 cai, e o fuso muda com horario de verao), chave estrangeira para `tag` e `zona` quando o agendamento
-apontar para uma mesa, e um unico leitor em `dominio/` — o mesmo desenho de sempre: decisao em Java
+apontar para uma unidade, e um unico leitor em `dominio/` — o mesmo desenho de sempre: decisao em Java
 puro, prova em JUnit, widget so na onda 5. Consequencias ja medidas do que quebra junto:
 
 - `ferramentas/prova-esquema.sql:16` e `:22` **fixam 11 e 5 por extenso**, e `:26` fixa `>= 14`
@@ -1576,7 +1603,7 @@ O que esta onda **nao** fecha:
   mesma ordem de servico do dono; a prova do que ficou no ar (`eco.caracore.com.br` sem o Gaspar) e
   medida **depois** do push e registrada em sequencia, porque nenhum commit pode escrever o proprio
   hash.
-- **O placar do tronco enviado e outro, e isso vai para a mesa antes de alguem conferir.** A corrida
+- **O placar do tronco enviado e outro, e isso vai para a bancada antes de alguem conferir.** A corrida
   local, com os pacotes que ainda so estao no disco, marca **161**. A arvore que fica no GitHub — o
   conteudo versionado mais os dois arquivos desta onda, compilados pelo `.bat` **versionado**, que
   varre so `dominio/` — marca **`OK (60 tests)`** em 0,351 s: `13 + 20 + 8` do que ja esta
@@ -1632,7 +1659,7 @@ resposta.
    partir de RSSI recebe uma recusa com nome, nao um chute arredondado. E o mesmo criterio que fechou
    a margem de 6 dB fabricada da sintonia (secao 4).
 2. **O Wi-Fi corrobora, nunca firma.** O teto dele e travado por construcao, e a frase da recusa diz o
-   que ele faz ("contagem agregada") e o que ele nao faz ("abrir ou fechar sessao de mesa"). A
+   que ele faz ("contagem agregada") e o que ele nao faz ("abrir ou fechar sessao"). A
    contagem de estacoes entra como `CORROBORADA` e continua `ehIncerto() == true`.
 3. **Ambiguo e fora-do-raio viram estado, nao saida.** `RaioDeAcao.exigeEstadoIncerto` e verdadeiro
    para as quatro compatibilidades que nao sao `DENTRO_DO_RAIO`, e `LinhaDeCobertura.ehIncerto()` e
@@ -2087,7 +2114,7 @@ nomeado.
 | V-60 | Loja e gateway nao podem apontar para arquivos diferentes | sessao 10, medida 28/11/2026: a string que o codigo monta (`FichaDaLoja.urlOficial("1.1.0")`) e a que o instrumento escreve a mao sao comparadas, nao copiadas uma da outra; tres anuncios recusados com o campo `apkUrl` na frase (outro nome no mesmo host da loja, host certo fora do caminho `/eco/`, `versionName` 2.0.0 apontando para o pacote da 1.1.0); e o ativo de release no repositorio **continua aceito**, porque a ancora e da loja e nao de todo host permitido |
 | V-61 | `versionName` nao vira nome de caminho | sessao 10: cinco entradas recusadas por `FichaDaLoja.nomeDoPacote` com o campo `versionName` na frase — barra, `..`, espaco, vazio e 41 caracteres (o limite medido no codigo e 40). O nome do baixavel e escrito no servidor a partir deste campo, entao a guarda dele e a mesma que a linha de somas ja tem |
 | V-63 | Orcamento de varredura: a cadencia que a plataforma adia e recusada, nao aceita em silencio | `ScanThrottleGuard.planejar(WIFI, 34, PRIMEIRO_PLANO, 10_000)` devolve `aprovado = false` com `intervaloEfetivoMs = 30_000` (o teto publicado e 4 varreduras por janela de 2 min), e o mesmo pedido em `SEGUNDO_PLANO_COM_SERVICO` cobra minimo 1_800_000 ms porque servico em primeiro plano **nao** compra orcamento de primeiro plano. Medido 28/11/2026 em `rodar-testes-unitarios.bat` → `OK (66 tests)`, sendo 22 casos da cartilha `ResilienciaVarreduraTest` — entre eles o ramo do Android 8.0/8.1 em segundo plano (`segundoPlanoNoAndroid80E81DaNumeroPorApp`), que e o unico lugar onde a distincao "1 por 30 minutos **por app**" versus "1 por 30 minutos **somado entre apps**" existe fora do texto do motivo. **Nota de superacao da contagem:** o `OK (66 tests)` e o placar da rodada em que ele foi escrito; a corrida passou a `OK (98 tests)` as 14:53 do mesmo dia, com a onda da faixa — os 22 casos desta cartilha e as duas assercoes acima nao mudaram |
-| V-64 | Limite cadastrado que o radio nao alcanca morre antes de salvar, nao vira painel cinza | `conflitoDeJanela(padraoSalao("SALAO"), plano de 8_000 ms)` nomeia `SALAO`, o passo `8000` e o teto `3000` (3 votos jamais cabem na janela de 6 s), e a frase diz que o painel apareceria **cinza por falta de leitura, nao por lotacao**; zona de ponto com 1 voto so devolve `null` porque `intervaloMaximoDeChegada` e `Long.MAX_VALUE`. Cartilha: `tetoDeChegadaDaZonaDeSalaoETresSegundos`, `passoLentoDentroDoPisoAindaConflitaComZonaDeSalao`, `umaAmostraSoNaoTravaCadencia`, `cadenciaRealDaPlataformaConflitaComAZoneDeSalaoEmSegundoPlano` |
+| V-64 | Limite cadastrado que o radio nao alcanca morre antes de salvar, nao vira painel cinza | `conflitoDeJanela(padraoRecinto("SALAO"), plano de 8_000 ms)` nomeia `SALAO`, o passo `8000` e o teto `3000` (3 votos jamais cabem na janela de 6 s), e a frase diz que o painel apareceria **cinza por falta de leitura, nao por lotacao**; zona de ponto com 1 voto so devolve `null` porque `intervaloMaximoDeChegada` e `Long.MAX_VALUE`. Cartilha: `tetoDeChegadaDaZonaDeSalaoETresSegundos`, `passoLentoDentroDoPisoAindaConflitaComZonaDeSalao`, `umaAmostraSoNaoTravaCadencia`, `cadenciaRealDaPlataformaConflitaComAZoneDeSalaoEmSegundoPlano` |
 | V-65 | O filtro de varredura nao expressa endereco fisico de nada | `FiltroDeVarredura.porServicoProprio` so aceita o UUID de 128 bits do servico da casa (formato `8-4-4-4-12`, entrada minuscula saida maiuscula) e recusa as tres formas de endereco (`AA:BB:CC:DD:EE:FF` e as variants) com a palavra **rotaciona** na frase, alem do numero curto de 16 bits, do UUID nulo e da escuta geral sem servico. `dependeDeEnderecoFisico()` e `false` por construcao, `criterios()` e lista imutavel, e sem tag ativa o filtro declara **mudo de proposito**. Sem catalogo nulo o construtor recusa |
 | V-66 | As duas guardas de campo sao dominio puro, e nada fora da cartilha as chama | comando 6 da secao 8 de `docs/02-tecnico.md`: `grep -c "^import android"` em `ScanThrottleGuard.java` e `FiltroDeVarredura.java` = **0 / 0**, e `grep -rl "ScanThrottleGuard\|FiltroDeVarredura" android/src` devolve exatamente **3** nomes (as duas guardas + a cartilha). Quem chama a guarda na tela e no leitor de radio e onda 4/5, e esta escrito na secao 9 |
 | V-69 | O canal tem dono de transporte, e o local-first dele e medido com soquete real | cartilha `ClienteDeCanalTest` (23 casos), medida 28/11/2026 dentro de `rodar-testes-unitarios.bat` → `OK (66 tests)` em 8,238 s, com um `HttpServer` real em 127.0.0.1 (sem duble de transporte no repo, e sem chamada a `api.caracore.com.br`). O que sai provado, por caso nomeado: os dois prazos (4 s conexao / 6 s leitura) com o `SocketTimeoutException` **nomeado** na frase e o `tempoDeRespostaMs()` abaixo do prazo; conexao recusada vira estado, nao excecao; 404/410 viram `CANAL_NAO_PUBLICADO` com `not_found`/`no_release` lidos do corpo de erro; HTML de portal cativo vira `RESPOSTA_INVALIDA` com `NAO_CONFERIDA` (e o cache nao e tocado); corpo acima do teto de 64 KiB vira recusa com o teto na frase; **ausencia de anuncio deixa a memoria conferida assumir a frase, recusa de anuncio nunca e engolida pela memoria** (o caso da chave estrangeira e o do arquivo de cache trocado a mao); o pedido que chega ao servidor e `GET` sem consulta, com `User-Agent` fixo `CaraCore Eco`, sem `Cookie`/`Authorization` e sem nenhum cabecalho que carregue nome de maquina; e o portao de endereco recusa http fora de volta-para-si-mesmo, `?`, `#`, usuario na URL, esquema estranho, relativo, vazio e nulo **antes** de abrir soquete. **Nota de superacao da contagem:** o `OK (66 tests)` e o placar da rodada das 14:25; na mesma data, as 14:53, a onda da faixa levou a corrida a `OK (98 tests)` com estes mesmos 23 casos dentro — ver V-70 e secao 13.11 |
@@ -2267,7 +2294,7 @@ da lista numerada do cabecalho de `dados/EsquemaBanco.java`. As duas citacoes qu
 
 **A regra.** Os segundos entre a saida que a maquina retractou e a reafirmacao que reabriu a visita
 sao **tempo cego da visita** — nem termo de zona, nem tempo observado. O motivo e um so: naquele
-trecho nenhum sinal afirmou presenca na area; a mesa estava marcada como fora e voltou.
+trecho nenhum sinal afirmou presenca na area; a unidade estava marcada como fora e voltou.
 
 1. A conta vive em `dominio/Sessao.contarBuracoDeEmenda(saidaRetractada, reafirmacao)`: soma em
    `tempoCegoMs` e espelha em `tempoEmendaCegoMs`, para a tela de sintonia poder dizer quanto do
@@ -2306,7 +2333,7 @@ o portao da camada ganhou quinze verificacoes e passou a `verificacoes: 96 | fal
 linhas acima continua sendo a emenda de uma zona so, que e o caso que aquela rodada mediu.
 
 **Onde isso aparece na tela.** `duracaoObservadaMs` continua `duracaoMs - tempoCegoMs`, entao o numero
-que o gestor compara com a media do salao ja nao conta o buraco como presenca. No `S1` da prova, 122 s
+que o gestor compara com a media do recinto ja nao conta o buraco como presenca. No `S1` da prova, 122 s
 de cego em 138 s de residencia sao 88% do tempo — acima dos 30% que `Sessao.estaSuspeita` usa —, entao
 a visita cai na tela de sintonia, que e o lugar onde a maquina diz em voz alta que mudou de ideia.
 Declarado como o que e: os 88% sao aritmetica dos dois numeros medidos acima, e `estaSuspeita` nao e
@@ -2350,7 +2377,7 @@ casa continuam no inventario de `docs/02`.
 ### 13.22 Bancada composta: duas areas, ponto no meio do caminho e o replay que cobrava de menos (29/11/2026)
 
 A rodada nao inventou regra nenhuma. Ela fez o que a loja faz num dia cheio -- cliente que e visto
-duas vezes na mesma visita, cliente que sai do salao e e reavistado na varanda, ponto que aparece
+duas vezes na mesma visita, cliente que sai da area e e reavistado em outro ponto, ponto que aparece
 quando a visita ja estava fechada, radio que emudece de verdade -- e cobrou a conta pelos tres
 caminhos que a casa tem: a memoria do motor, a recomposicao do arquivo (`RecomposerBanco`) e o SQL
 que so le as decisoes gravadas. **Tres defeitos apareceram, e os tres estavam no caminho do arquivo,
@@ -2371,7 +2398,7 @@ caminho do arquivo.
 verde `t10-camada-depois.log`):
 
 1. **`RecomposerBanco.replaySilencios` pareava saida e entrada so dentro da mesma zona.** Cobrava
-   `36 s` onde a memoria cobrava `56 s` -- sumia o trecho retractado do cliente que saiu do salao e
+   `36 s` onde a memoria cobrava `56 s` -- sumia o trecho retractado do cliente que saiu da area e
    foi reavistado na varanda. Ao vivo a chave da emenda e a **etiqueta** (`fechadasRecentesPorTag`),
    nunca a zona; o replay passou a consumir a saida retractada do mesmo jeito.
 2. **`ProjetorBanco.sessaoRetomada` gravava a `RECUPERACAO` sem amarrar a visita**, enquanto
@@ -2530,7 +2557,7 @@ vontade.
 
 **A ligacao que o item 4 da secao 15 pedia.** `OperacaoLocal.abrir(contexto)` e o fio: `EcoBanco` ->
 `ProjetorBanco` -> `RecomposerBanco` -> `recomposer.motorRecomposto(agora, projetor)`. A semeadura
-(fuso, politica, `padraoSalao`, `padraoPonto`) so roda quando `recomposer.carregarZonas()` devolve
+(fuso, politica, `padraoRecinto`, `padraoPonto`) so roda quando `recomposer.carregarZonas()` devolve
 lista vazia; o comportamento no aparelho ainda nao foi medido. A entrada marcada na
 tela passa por `MotorResidencia.marcarEntradaManual` e o que a linha mostra vem do proprio `Sessao`:
 `contadorEmendas()` e `tempoEmendaCegoMs()`. Isso importa para a **Decisao 6** (secao 13.21): o buraco
@@ -2766,7 +2793,7 @@ using SQLiteDatabase query or rawQuery methods only.
     at br.com.caracore.eco.aparelho.EcoAplicacao.onCreate(EcoAplicacao.java:43)
 ```
 
-Nenhum portao de mesa viu isso: o `PRAGMA busy_timeout = 5000` que derrubava a abertura e
+Nenhum portao de bancada viu isso: o `PRAGMA busy_timeout = 5000` que derrubava a abertura e
 valido no SQLite de bancada, e o `EcoBanco` importa `android.*`, entao a casa nao o executava
 em lugar nenhum.
 
@@ -2838,7 +2865,7 @@ criado pelo app foi puxado com `run-as` e lido fora do aparelho
 (`ferramentas/out/eco-qa-33-banco-lido.log`): `user_version = [(1,)]`, `journal_mode = wal`,
 **12** nomes de tabela (as 11 do esquema + `android_metadata`), 5 visoes, 1 gatilho, e os padroes
 semeados (3 zonas, 2 periodos, 11 chaves de config, 5 regras). Detalhe honesto: nessa leitura de
-mesa o `PRAGMA foreign_keys` da conexao do Python responde **0** -- e exatamente o efeito
+bancada o `PRAGMA foreign_keys` da conexao do Python responde **0** -- e exatamente o efeito
 por-conexao descrito acima, e nao o estado do app.
 
 **Placar da rodada.** Os cinco portoes de bancada reexecutados na arvore congelada desta onda
@@ -2950,7 +2977,7 @@ publicacao abaixo continuam atos do dono.
    `MATCH_NUM_FOUND`, entrega em lote), `ServicoLeitura` em primeiro plano, `FonteManual` e o
    encaixe do `DeduplicadorLeituras`. *Prova:* compilacao + `aapt2 dump` do manifesto + teste com
    tag fisica na bancada.
-5. **Telas** (`ui/`): painel de ocupacao com Eco por setor, detalhe da mesa, resumo do turno/
+5. **Telas** (`ui/`): painel de ocupacao com Eco por setor, detalhe da unidade, resumo do turno/
    janela do evento, alertas com "reconhecer", cadastro de zonas/tags (pareamento), limites por
    periodo, sintonia RSSI ao vivo, historico/exportacao. *Prova:* roteiro V-22 e V-23.
 6. **Gradle e empacotamento**: `build.gradle`/`settings.gradle`/wrapper, `minSdk 24`,

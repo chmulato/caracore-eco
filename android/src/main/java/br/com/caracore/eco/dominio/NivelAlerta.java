@@ -8,11 +8,11 @@ package br.com.caracore.eco.dominio;
 public enum NivelAlerta {
     /** Dentro do esperado. */
     OK(0.0, "normal", false),
-    /** 80 % do limite: da tempo de virar a mesa sem constrangimento. */
+    /** 80 % do limite: da tempo de liberar a unidade sem constrangimento. */
     AVISO(0.80, "aviso", false),
     /** 100 % do limite: passou do combinado. Som e vibracao ligados por padrao. */
     CRITICO(1.00, "excedido", true),
-    /** 130 % do limite: algo esta errado (mesa esquecida, tag em outro lugar). */
+    /** 130 % do limite: algo esta errado (unidade esquecida, tag em outro lugar). */
     EXTREMO(1.30, "muito acima", true),
     /**
      * O detector parou de ver e a sessao esta aberta por decisao pendente. Nao e

@@ -123,7 +123,7 @@ public class OperacaoLocalInstrumentadoTest {
 
         assertEquals("casa nova nao tem etiqueta", 0, contar("tag"));
 
-        String recusa = operacao.marcarEntrada("TAG-QA1", OperacaoLocal.ZONA_SALAO, agora);
+        String recusa = operacao.marcarEntrada("TAG-QA1", OperacaoLocal.ZONA_RECINTO, agora);
         assertTrue("a recusa tem de nomear o motivo: " + recusa,
                 recusa.contains("sem cadastro ativo no catalogo"));
         assertTrue("e o remedio, que e a tecla de cadastro: " + recusa, recusa.contains("CADASTRAR"));
@@ -139,9 +139,9 @@ public class OperacaoLocalInstrumentadoTest {
         assertEquals("sem objeto digitado, a etiqueta e o proprio objeto", "TAG-QA1",
                 valor("SELECT codigo_objeto FROM tag WHERE codigo = 'TAG-QA1'"));
 
-        String entrada = operacao.marcarEntrada("TAG-QA1", OperacaoLocal.ZONA_SALAO, agora);
+        String entrada = operacao.marcarEntrada("TAG-QA1", OperacaoLocal.ZONA_RECINTO, agora);
         assertTrue("a entrada depois do cadastro mostra a visita: " + entrada,
-                entrada.contains("TAG-QA1 em " + OperacaoLocal.ZONA_SALAO + " ha 0min"));
+                entrada.contains("TAG-QA1 em " + OperacaoLocal.ZONA_RECINTO + " ha 0min"));
         assertEquals("uma visita aberta no arquivo", 1, contar("sessao"));
         assertEquals("da etiqueta certa", "TAG-QA1", valor("SELECT codigo_tag FROM sessao"));
         assertEquals("com a transicao vinculada a ela", 1, contar("transicao WHERE sessao_id IS NOT NULL"));
@@ -167,7 +167,7 @@ public class OperacaoLocalInstrumentadoTest {
 
         operacao.cadastrarEtiqueta("TAG-QA2", "", "", agora);
         long entradaEm = agora - 4 * HORA;
-        operacao.marcarEntrada("TAG-QA2", OperacaoLocal.ZONA_SALAO, entradaEm);
+        operacao.marcarEntrada("TAG-QA2", OperacaoLocal.ZONA_RECINTO, entradaEm);
         assertEquals("a visita abriu", 1, contar("sessao"));
         assertEquals("recem-entrada nao viola regra de tempo", 0, contar("alerta"));
 
@@ -217,7 +217,7 @@ public class OperacaoLocalInstrumentadoTest {
         abrirLeitura();
 
         operacao.cadastrarEtiqueta("TAG-QA3", "", "", agora);
-        operacao.marcarEntrada("TAG-QA3", OperacaoLocal.ZONA_SALAO, entradaEm);
+        operacao.marcarEntrada("TAG-QA3", OperacaoLocal.ZONA_RECINTO, entradaEm);
         assertEquals(1, contar("sessao WHERE saida_em IS NULL"));
         assertEquals(3, operacao.avaliarAlertas(agora));
         assertEquals(3, contar("alerta WHERE resolvido_em IS NULL"));

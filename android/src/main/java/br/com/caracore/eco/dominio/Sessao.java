@@ -20,7 +20,7 @@ public final class Sessao {
     private final String codigoTag;
     private final String codigoZona;
     private final UnidadeSessao unidade;
-    private final String codigoMesa;
+    private final String codigoObjeto;
 
     private final long entradaEm;
     private final Confianca confiancaEntrada;
@@ -41,13 +41,13 @@ public final class Sessao {
     private int contadorEmendas;
     private String observacao;
 
-    public Sessao(String idLocal, String codigoTag, String codigoZona, UnidadeSessao unidade, String codigoMesa,
+    public Sessao(String idLocal, String codigoTag, String codigoZona, UnidadeSessao unidade, String codigoObjeto,
             long entradaEm, Confianca confiancaEntrada, String motivoEntrada) {
         this.idLocal = idLocal;
         this.codigoTag = codigoTag;
         this.codigoZona = codigoZona;
         this.unidade = unidade;
-        this.codigoMesa = codigoMesa;
+        this.codigoObjeto = codigoObjeto;
         this.entradaEm = entradaEm;
         this.confiancaEntrada = confiancaEntrada;
         this.motivoEntrada = motivoEntrada;
@@ -188,8 +188,8 @@ public final class Sessao {
     }
 
     /**
-     * Fecho do trecho atual sem fechar a sessao: a mesa saiu do buffet e seguiu
-     * no salao. Chamar com a sessao ja fechada nao faz nada.
+     * Fecho do trecho atual sem fechar a sessao: a unidade saiu de um ponto e seguiu
+     * no recinto. Chamar com a sessao ja fechada nao faz nada.
      */
     public void fecharSegmentoAtualEm(long instante) {
         SegmentoResidencia aberto = segmentoAberto();
@@ -289,8 +289,8 @@ public final class Sessao {
         return unidade;
     }
 
-    public String codigoMesa() {
-        return codigoMesa;
+    public String codigoObjeto() {
+        return codigoObjeto;
     }
 
     public long entradaEm() {

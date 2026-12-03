@@ -26,7 +26,7 @@ public final class AgendaPeriodos {
                 .adicionar(PeriodoOperacao.jantarPadrao());
     }
 
-    /** Periodo vigente no instante, ou null quando o salao esta fora de turno. */
+    /** Periodo vigente no instante, ou null quando o recinto esta fora de turno. */
     public PeriodoOperacao vigenteEm(long instante) {
         return vigenteEm(instante, null);
     }

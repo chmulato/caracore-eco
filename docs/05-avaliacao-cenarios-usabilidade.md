@@ -121,7 +121,8 @@ Se faltarem dados, solicite-os em vez de preencher lacunas.
 ## Evidencia disponivel e proximos passos
 
 A classe [TelaOperacaoLocalInstrumentadoTest](../android/src/androidTest/java/br/com/caracore/eco/aparelho/TelaOperacaoLocalInstrumentadoTest.java)
-passou com 13 testes em emulador API 33. Jornadas usam Espresso e
+passou com 14 testes em emulador API 33, medido em 03/12/2026 com o aplicativo
+zerado antes da classe (`am force-stop` e `pm clear`). Jornadas usam Espresso e
 Accessibility Test Framework nos controles acionados. Os testes existentes
 verificam partes de UX-01, UX-02, UX-04, UX-05 e UX-06; isso nao mede numero
 de passos nem demonstra compreensao humana. A classe tambem testa estados

@@ -206,7 +206,7 @@ public final class ScanThrottleGuard {
             return new Plano(Radio.WIFI, api, atividade, pedido, pedido, SEM_LIMITE_PUBLICADO,
                     SEM_JANELA_PUBLICADA, true, true,
                     "sem limite publicado para a API informada (" + api + "); a casa planeja como se"
-                            + " o aparelho fosse dos que tem restricao, porque um celular velho no salao"
+                            + " o aparelho fosse dos que tem restricao, porque um celular velho no recinto"
                             + " nao pode virar dependencia de comportamento");
         }
 

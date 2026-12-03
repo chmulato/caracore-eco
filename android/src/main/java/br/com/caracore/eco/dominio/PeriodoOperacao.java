@@ -3,7 +3,7 @@ package br.com.caracore.eco.dominio;
 /**
  * Um periodo de operacao (almoco, jantar) com o limite de residencia dele.
  *
- * O limite mora aqui, e nao na zona, porque a mesma mesa no mesmo salao tem
+ * O limite mora aqui, e nao na zona, porque a mesma unidade no mesmo recinto tem
  * expectativa diferente as 12h e as 20h: o TCC modela tempo de refeicao como
  * distribuicao por contexto, e o alerta precisa acompanhar o contexto.
  *
@@ -43,12 +43,12 @@ public final class PeriodoOperacao {
         this.ativo = ativo;
     }
 
-    /** Almoco classico: 11:00 as 14:30, 45 min de teto de mesa no salao. */
+    /** Almoco classico: 11:00 as 14:30, 45 min de teto por unidade no recinto. */
     public static PeriodoOperacao almocoPadrao() {
         return new PeriodoOperacao("ALMOCO", "Almoco", 11 * 60, 14 * 60 + 30, 45 * 60_000L, null, 60, true);
     }
 
-    /** Jantar: 18:30 as 22:30, 75 min. Mesa de jantar segura mais tempo por projeto. */
+    /** Jantar: 18:30 as 22:30, 75 min. O turno da noite segura mais tempo por projeto. */
     public static PeriodoOperacao jantarPadrao() {
         return new PeriodoOperacao("JANTAR", "Jantar", 18 * 60 + 30, 22 * 60 + 30, 75 * 60_000L, null, 60, true);
     }

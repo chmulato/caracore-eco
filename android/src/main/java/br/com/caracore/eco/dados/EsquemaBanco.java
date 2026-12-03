@@ -23,8 +23,8 @@ import java.util.List;
  *    ocupa espaco, nao conta historia: depois de virar transicao ela nao faz
  *    falta. A retencao e um parametro, nunca um DELETE escondido.
  * 3. Nada de nome de pessoa em lugar nenhum. As chaves sao as do mundo fisico:
- *    tag, mesa, comanda, cartao. Quem escreve a `observacao` ve o aviso no
- *    proprio DDL.
+ *    tag e o codigo da unidade (mesa, comanda, cartao, objeto). Quem escreve a
+ *    `observacao` ve o aviso no proprio DDL.
  * 4. Dia e turno gravados como texto na sessao, e nao derivados por
  *    strftime no momento da consulta. O fuso do celular e decide em que dia a
  *    conta cai, e o fuso muda com horario de verao. Gravar o criterio junto do
@@ -362,14 +362,14 @@ public final class EsquemaBanco {
     // ------------------------------------------------------------------ primeira abertura
 
     /**
-     * O que a loja encontra no primeiro dia: as tres zonas de um salao de
-     * almoco, os dois turnos, as cinco regras de alerta e os padroes de
-     * politica. Nada disso e opinion de programador escondida em codigo: tudo
+     * O que a loja encontra no primeiro dia: as tres zonas de abertura (a area
+     * de cobertura e dois pontos), os dois turnos, as cinco regras de alerta e
+     * os padroes de politica. Nada disso e opinion de programador escondida em codigo: tudo
      * vira linha editavel na tela de configuracao, e a loja muda sem a gente.
      */
     public static String[] popularPadroes(long agoraMs) {
         List<String> ordens = new ArrayList<String>();
-        ordens.add(insertZona(ZonaConfig.padraoSalao("SALAO", "Salao"), agoraMs));
+        ordens.add(insertZona(ZonaConfig.padraoRecinto("SALAO", "Recinto"), agoraMs));
         ordens.add(insertZona(ZonaConfig.padraoPonto("BUFFET", "Buffet"), agoraMs));
         ordens.add(insertZona(ZonaConfig.padraoPonto("CAIXA", "Caixa"), agoraMs));
 
@@ -444,8 +444,8 @@ public final class EsquemaBanco {
     /**
      * Re-cadastro da mesma etiqueta. `cadastrada_em` fica onde estava -- inicio de
      * cadastro e fato, e reescreve-lo a cada retoque seria apagar a data em que a
-     * mesa entrou na loja. `ativa = 1` e deliberado: quem aperta a tecla de
-     * cadastro numa mesa que estava desligada esta mandando ativa-la de novo, e a
+     * unidade entrou na loja. `ativa = 1` e deliberado: quem aperta a tecla de
+     * cadastro numa unidade que estava desligada esta mandando ativa-la de novo, e a
      * linha devolvida pelo projector diz que a linha ja existia.
      */
     public static String atualizarTag(String codigo, String unidade, String codigoObjeto, String rotulo) {
@@ -463,7 +463,7 @@ public final class EsquemaBanco {
     public static String[] popularTags(CatalogoTags catalogo, long agoraMs) {
         List<String> ordens = new ArrayList<String>();
         for (CatalogoTags.Registro r : catalogo.listar()) {
-            ordens.add(insertTag(r.codigoTag, r.unidade.name(), r.codigoMesa, r.rotulo, agoraMs));
+            ordens.add(insertTag(r.codigoTag, r.unidade.name(), r.codigoObjeto, r.rotulo, agoraMs));
         }
         return ordens.toArray(new String[ordens.size()]);
     }
