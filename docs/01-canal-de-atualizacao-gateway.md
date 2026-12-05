@@ -721,3 +721,119 @@ Acrescidos na onda do aviso de novidade (28/11/2026, rodada das 14:41 as 14:56),
   byte (`grep -nP '[\x80-\xFF]'`) e conferido contra o blob do `HEAD`: o conjunto de bytes nao-ASCII
   do arquivo reescrito e identico ao do arquivo versionado. Vale para os quatro documentos tocados
   nesta onda.
+
+## 15. Checagem de versao nova com o APK hospedado no GitHub — mapa e desenho (05/12/2026, 10:40--11:05 local)
+
+Onda de mapeamento. Nenhum arquivo de codigo, recurso ou esquema foi tocado: `git diff --name-only`
+desta passada devolve so Markdown, e `EsquemaBanco.VERSAO` segue `1` (`dados/EsquemaBanco.java:42`).
+O que segue e o estado medido do app mais o desenho enxuto para ele descobrir versao nova numa release
+do GitHub sem quebrar o uso offline.
+
+### 15.1 O que ja existe (medido, com endereco)
+
+| Camada | Onde | O que faz hoje |
+|---|---|---|
+| Versao instalada | — | **Ninguem le.** `getPackageInfo` ocorre 0 vezes em `android/src/main` e 0 nas duas suites de teste. As 13 ocorrencias de `PackageManager` sao de permissao (`PERMISSION_GRANTED`) e de `canRequestPackageInstalls()` (`aparelho/IntentDeInstalacao.java:97`). Todo metodo do canal recebe `versionCodeLocal` **por parametro**, de um chamado que ainda nao existe |
+| Endereco do anuncio | `atualizacao/PlanejadorDeCanal.java:66` | `https://api.caracore.com.br/releases/eco/latest.json`, string fixa |
+| Cadencia | `PlanejadorDeCanal.java:37-54` | piso 60 s entre chamadas, 15 min de atraso inicial, teto 24 h, teto de 1 h em falha. **Nada agenda**: 0 ocorrencias de `WorkManager`, `AlarmManager` ou `JobScheduler` em `android/src/main` |
+| Formato do anuncio | `atualizacao/ManifestoEco.java:78-95` | `appId`, `canal`, `versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `publicadoEm`, `minVersionCode`, `releaseNotes` |
+| Comparacao | `ManifestoEco.eMaisNovaQue(...)`, usada em `ClienteDeCanal.java:201` e `:275` | decisao estrita de novidade; `ResultadoDaConferencia.Estado` tem `NOVIDADE`, `JA_ATUALIZADO`, `SEM_REDE`, `CANAL_NAO_PUBLICADO`, `RESPOSTA_INVALIDA` |
+| Confianca | `VerificadorDeCanal.java` + `ChaveDoCanal.java:37` | envelope Ed25519 (`payload` + `signature`). **A chave publica embutida esta vazia** (`CHAVE_PUBLICA_BASE64 = ""`), e `chavePublicaDoApp()` recusa com nome proprio (`:55-60`). Enquanto ela nao for criada e embutida, nenhum caminho — gateway ou GitHub — entrega novidade |
+| Hosts do pacote | `ManifestoEco.java:68-72` | `download.caracore.com.br`, `api.caracore.com.br`, `github.com`, `objects.githubusercontent.com`; https obrigatorio, sem `?` nem `#` |
+| Ancora do nome | `FichaDaLoja.ancorarNaLoja` | so o host da loja e obrigado ao arquivo canonico; os demais passam (e a decisao D-3, secao 8) |
+| Rede | `ClienteDeCanal.java:1-10,145,281-285,68-71` | `HttpURLConnection` proprio, sem biblioteca; 4 s de conexao e 6 s de leitura; `IOException` vira `SEM_REDE` (`:174-175`), 404 vira `CANAL_NAO_PUBLICADO` (`:150`), corpo grande demais e recusa nomeada (`:161`). Nenhum `Log.` no caminho |
+| Baixar e conferir | `ConferenciaDePacote.java`, `PacoteValidado.java`, `OrdemDeInstalacao.java`, `IntentDeInstalacao.java` | SHA-256 do arquivo conferido contra o manifesto; o intent de instalacao existe, mas o manifest **nao** tem `FileProvider` nem `REQUEST_INSTALL_PACKAGES` (item 3 da fila, secao 13) |
+| Tela | `AvisoDeNovidade.java:61-69`, `aparelho/FaixaDeAviso.java` | tres tipos (`NADA`, `NOVIDADE`, `NOVIDADE_ACIMA_DO_MINIMO`) e a faixa ja compilada. Hoje `FaixaDeAviso` e chamada so para `aplicarMarca` em `TelaOperacaoLocal.java:610` — o aviso em si nunca e invocado |
+| Cache | `CacheDoCanal.java:33-61` | ultimo corpo guardado como arquivo na pasta privada, relido pelo verificador (a assinatura pega aqueles bytes) |
+| Banca | `android/src/test/.../atualizacao/` | 5 arquivos, **78** casos `@Test`, sem soquete |
+
+Retrato de uma frase: a maquina inteira de decidir e avisar esta construida e testada, falta ligar
+duas fichas — **onde o app le a propria versao** e **quem chama a consulta**.
+
+### 15.2 O que o GitHub entrega hoje (medido em 05/12/2026, sem token)
+
+- `https://api.github.com/repos/chmulato/caracore-eco/releases/latest` devolve **200**, 13.895 bytes,
+  `tag_name` `v1.0.1`, `draft` falso, 3 ativos. O ativo do APK traz
+  `digest: sha256:9aded61768708183dc1b8c087036e0a7370617fccebd00da8b183248e930ddfa`, **igual** a linha
+  de `dist/SHA256SUMS.txt` e ao hash do arquivo no disco: o GitHub ja calcula a mesma soma da casa.
+- Limite sem autenticacao: **60 requisicoes por hora por IP** (medido: `remaining 58`).
+- `https://github.com/chmulato/caracore-eco/releases/latest/download/caracore-eco-1.0.1.apk` devolve
+  **200 em 2 redirecionamentos**; o primeiro salto (302) vai para `release-assets.githubusercontent.com`,
+  **nao** para `objects.githubusercontent.com` como dizia a D-3. Frase vencida nesta data; o texto
+  antigo fica na secao 8 por valor historico.
+- `.../releases/latest/download/latest.json` devolve **404** porque o arquivo ainda nao existe, mas o
+  redirecionamento ja resolve para `.../releases/download/v1.0.1/latest.json`: o caminho estavel funciona
+  sem conhecer o numero da versao.
+
+### 15.3 Desenho proposto
+
+1. **Fonte: um `latest.json` anexado como ativo da release**, lido de
+   `https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json` — mesmo envelope
+   assinado de hoje, mesma ordem de campos. O app **nao** usa `api.github.com`: 60 requisicoes/h por IP
+   nao combina com uma loja com varios aparelhos atras do mesmo NAT, e o JSON da API e largo (13.895
+   bytes) para uma decisao de um numero. A mudanca no codigo e uma string em `PlanejadorDeCanal`;
+   `ManifestoEco`, `VerificadorDeCanal`, `ConferenciaDePacote` e `AvisoDeNovidade` ficam como estao.
+2. **Ficha 1 — `VersaoDoApp.ler(contexto)`**, unico ponto novo de leitura:
+   `contexto.getPackageManager().getPackageInfo(contexto.getPackageName(), 0)` e, sem AndroidX
+   (`android.useAndroidX=false`, `android/gradle.properties`), a diferenca de API se resolve com
+   `Build.VERSION.SDK_INT >= 28 ? longVersionCode : versionCode`. Devolve o par
+   `(versionCode, versionName)` uma vez por checagem e e o unico lugar do app que conhece a propria
+   versao. Falha (pacote proprio indisponivel) e tratada como `NADA`: sem aviso, sem ruido, sem
+   bloqueio — nunca Exception para a tela.
+3. **Ficha 2 — ligar a chamada ao agendamento que ja existe**: o servico que roda o turno
+   (`aparelho/ServicoTurnoLocal`, que ja tem `Handler`) pergunta ao `PlanejadorDeCanal` se a janela
+   chegou e invoca `conferir(VersaoDoApp.ler(ctx))`. Agendar **fora** do processo precisa de
+   `androidx.work`, que o modulo desligou de proposito — escolha do dono registrada como D-7 abaixo.
+4. **Comparacao objetiva:** `manifesto.eMaisNovaQue(versionCodeLocal)`. Se o `versionCode` remoto nao e
+   estritamente maior, o estado e `JA_ATUALIZADO` e nenhuma faixa aparece — o app nao oferece
+   "atualizar" para a versao que ja esta instalada, nem rebaixa. Se `minVersionCode` passou do local,
+   `NOVIDADE_ACIMA_DO_MINIMO`.
+5. **Confianca em duas camadas, com uma so raiz.** A raiz continua sendo a assinatura Ed25519 da casa
+   sobre o `latest.json`: hospedagem GitHub, TLS e CDN **nao** substituem a chave soberana (D-5 e item 4
+   da fila). O `digest` que o GitHub calcula vira **segunda opiniao na publicacao**: a ferramenta confere
+   `digest` do ativo == linha de `SHA256SUMS.txt` == hash medido no build, e recusa publicar se divergir.
+   Sem a chave embutida, o canal continua fechado seja qual for a fonte — comportamento correto, nao
+   bug.
+6. **Continuidade de assinatura e o ponto do Android.** Upgrade so acontece se a chave for a mesma:
+   medido em `BUILD.md` secao 10.18, os tres pacotes (1.0.0, 1.0.1, 1.0.2) carregam a impressao
+   `5d9d9d24...f411f51c`. A forca bruta dessa regra e do sistema (instalacao com chave diferente e
+   recusada pelo gerenciador de pacotes), entao o app nao precisa duplicar a checagem — a ferramenta de
+   release e que **nunca** deve assinar com outra chave, e a certidao publicada
+   (`CERT-FINGERPRINT-<versao>.txt`) e a prova conferivel.
+7. **Ancora estendida ao caminho do GitHub (decisao nova: D-6).** Passar a exigir, para host de GitHub,
+   o formato `https://github.com/chmulato/caracore-eco/releases/download/<etiqueta>/caracore-eco-<versionName>.apk`:
+   repositorio fixo, tag visivel e nome canonico. Medido: os ativos publicados hoje ja seguem exatamente
+   esse nome, entao a regra nao quebra o que esta no ar e fecha o buraco apontado na D-3 (um `apkUrl`
+   de github aceito com qualquer nome). A lista `HOSTS_DO_PACOTE` **nao** precisa ganhar
+   `release-assets.githubusercontent.com`, porque o que se valida e a string anunciada, e o
+   `HttpURLConnection` segue o redirecionamento sozinho.
+8. **Offline e falha, sem mudanca de contrato.** Sem rede, 404, corpo acima do teto ou JSON torto:
+   o aparelho continua usando o que tem, nenhuma leitura local para, nenhum toque interrompido, nenhum
+   erro assustador na tela — e o que os estados `SEM_REDE`, `CANAL_NAO_PUBLICADO` e `RESPOSTA_INVALIDA`
+   ja significam, com 4 s / 6 s de prazo e o cache do ultimo corpo conferido. O desenho nao acrescenta
+   tela nova de erro.
+9. **Passo a passo do que muda quando a onda executar:** (a) `VersaoDoApp` (arquivo novo, ~40 linhas,
+   so leitura de `PackageManager`); (b) uma string de endereco e, se o dono quiser, um seletor de fonte
+   em `PlanejadorDeCanal`; (c) chamada agendada no servico de turno; (d) regra de ancora por host em
+   `FichaDaLoja`; (e) campos extras opcionais no manifesto (`repo`, `tag`, `certFingerprint`) **somente**
+   se a D-6 pedir. Nada de banco, nada de permissao nova alem de `REQUEST_INSTALL_PACKAGES` e
+   `FileProvider`, que a fila ja cobra do item 3.
+
+### 15.4 Decisoes novas nomeadas (peso de cada uma)
+
+- **D-6 — ancorar o caminho do GitHub.** Custo: quase zero para publicar (o nome ja bate); beneficio:
+  o manifesto deixa de poder apontar para qualquer repositorio dos dois hosts. Sem decisao, a superficie
+  da D-3 continua aberta.
+- **D-7 — agendar dentro ou fora do processo.** Dentro (o `Handler` do turno) nao pede AndroidX e para de
+  checar com a tela fechada; fora (`androidx.work`) acorda com o app morto, mas implica religar o
+  AndroidX do modulo. O desenho acima funciona nos dois casos; a escolha e do dono.
+- **D-2 e D-3 continuam vivas**, agora com um dado novo: o GitHub serve o pacote e o `latest.json` sem
+  infraestrutura da casa, entao a pergunta real deixou de ser "onde mora o arquivo" e passou a ser
+  "quem assina o arquivo e o que acontece quando o redirecionamento muda de host".
+
+### 15.5 O que esta passada nao fez
+
+Nenhum arquivo de codigo, recurso, layout ou esquema alterado; nenhum build; nenhum `git push`, etiqueta
+ou release; nenhuma consulta a `E:` ou `E:\CC_KEYS`; nenhum aparelho ou emulador enderecado. As
+medicoes de GitHub foram leituras publicas de HTTP (duas URLs de API e duas de ativo), sem token e sem
+escrita. Documento tocado: este `docs/01` e `docs/04-status-e-continuidade.md`.

@@ -169,6 +169,31 @@ historicas onde descrevem a jornada anterior.
   para distribuicao depois de copiado como `dist/caracore-eco-1.0.2.apk`, copia byte a byte que nao
   muda o hash. A regua completa esta no `BUILD.md`, secao 10.18. Nada foi empurrado ao remoto, nenhuma
   etiqueta ou release criada, nenhum `E:`/`CC_KEYS` consultado e nenhum `emulator-5556` enderecado.
+- **Mapa e desenho da checagem de versao nova com APK no GitHub em 05/12/2026, 10:40-11:05
+  local**, sem alterar codigo: diagnostico medido e passo a passo estao na secao 15 de
+  `docs/01-canal-de-atualizacao-gateway.md`. O estado atual e mais pronto do que parecia: a
+  maquina de aviso existe inteira em `android/src/main/java/br/com/caracore/eco/atualizacao/` (15
+  arquivos, 2.955 linhas, 78 casos de teste), com cliente de teto de corpo, estados `SEM_REDE` e
+  `CANAL_NAO_PUBLICADO`, cadencia no `PlanejadorDeCanal` e ancora de nome no `FichaDaLoja`. O
+  buraco medido e outro: **nada hoje le o `versionCode`/`versionName` instalado** --
+  `getPackageInfo` aparece 0 vezes no codigo de produto e 0 nos testes, e os 13 usos de
+  `PackageManager` sao so de permissao. Somado a isso o canal esta fechado por constructo:
+  `ChaveDoCanal.CHAVE_PUBLICA_BASE64` e string vazia. O desenho proposto troca a fonte, nao a
+  maquina: `latest.json` como ativo anexado a release lido de
+  `github.com/chmulato/caracore-eco/releases/latest/download/latest.json` (nunca raspagem de HTML,
+  e nunca `api.github.com` do celular pelo limite medido de 60 pedidos por hora por IP), leitura
+  local com `getPackageInfo` e o desvio de `longVersionCode` por `SDK_INT` porque
+  `useAndroidX=false` deixa `PackageInfoCompat` fora, comparacao estrita `eMaisNovaQue` com saida
+  `JA_ATUALIZADO` quando o remoto nao sobe e `NOVIDADE_ACIMA_DO_MINIMO` quando passa a barra,
+  Ed25519 como unica raiz de confianca com o `digest` do GitHub como segunda opiniao de
+  publicacao, e a mesma assinatura soberana `5d9d9d24...f411f51c` como condicao de upgrade sem
+  desinstalar. O contrato offline esta preservado: sem rede, falha silenciosa e nao bloqueante,
+  com o uso local do Eco intacto. Duas decisoes novas vao para o dono, D-6 (estender a ancora de
+  nome ao caminho de download do GitHub -- os ativos ja publicados bateram na medida) e D-7
+  (agendar dentro do processo ou com `androidx.work`), ao lado das D-2/D-3 vivas. Nada foi
+  empurrado ao remoto, nenhuma etiqueta ou release criada, nenhum codigo ou esquema alterado
+  (`EsquemaBanco.VERSAO` segue 1), nenhum `E:`/`CC_KEYS` consultado e nenhum `emulator-5556`
+  enderecado.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos
