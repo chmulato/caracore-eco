@@ -173,10 +173,11 @@ historicas onde descrevem a jornada anterior.
   local**, sem alterar codigo: diagnostico medido e passo a passo estao na secao 15 de
   `docs/01-canal-de-atualizacao-gateway.md`. O estado atual e mais pronto do que parecia: a
   maquina de aviso existe inteira em `android/src/main/java/br/com/caracore/eco/atualizacao/` (15
-  arquivos, 2.955 linhas, 78 casos de teste), com cliente de teto de corpo, estados `SEM_REDE` e
-  `CANAL_NAO_PUBLICADO`, cadencia no `PlanejadorDeCanal` e ancora de nome no `FichaDaLoja`. O
-  buraco medido e outro: **nada hoje le o `versionCode`/`versionName` instalado** --
-  `getPackageInfo` aparece 0 vezes no codigo de produto e 0 nos testes, e os 13 usos de
+  arquivos, 2.955 linhas, 78 casos de teste -- re-medido na onda seguinte: 16 arquivos, 3.104
+  linhas e 91 casos, porque a Ficha 1 foi escrita), com cliente de teto de corpo, estados
+  `SEM_REDE` e `CANAL_NAO_PUBLICADO`, cadencia no `PlanejadorDeCanal` e ancora de nome no
+  `FichaDaLoja`. O buraco medido e outro: **nada hoje le o `versionCode`/`versionName` instalado**
+  -- `getPackageInfo` aparece 0 vezes no codigo de produto e 0 nos testes, e os 13 usos de
   `PackageManager` sao so de permissao. Somado a isso o canal esta fechado por constructo:
   `ChaveDoCanal.CHAVE_PUBLICA_BASE64` e string vazia. O desenho proposto troca a fonte, nao a
   maquina: `latest.json` como ativo anexado a release lido de
@@ -194,6 +195,27 @@ historicas onde descrevem a jornada anterior.
   empurrado ao remoto, nenhuma etiqueta ou release criada, nenhum codigo ou esquema alterado
   (`EsquemaBanco.VERSAO` segue 1), nenhum `E:`/`CC_KEYS` consultado e nenhum `emulator-5556`
   enderecado.
+- **Ficha 1 do desenho ligada em 05/12/2026, 11:38-11:43 local, com o portao medido**: tres
+  arquivos novos e nada mais. `atualizacao/VersaoDoApp.java` (149 linhas, zero import do Android)
+  guarda a decisao: `NADA` como resultado seguro, o par bruto `(versionCode, longVersionCode,
+  versionName)` e a regra de qual numero vale. `aparelho/FonteDeVersaoDoAparelho.java` (89 linhas)
+  e a ponte, e ali moram as unicas chamadas de `getPackageInfo` do app, com os dois desvios
+  pedidos: `SDK_INT >= TIRAMISU` usa `PackageInfoFlags.of(0L)` e abaixo disso o `int` de sempre, e
+  `SDK_INT >= P` le `getLongVersionCode()` porque abaixo do 28 o campo nao existe. A separacao nao
+  foi escolha de estilo: o portao `ferramentas/rodar-testes-unitarios.bat` compila `dominio`,
+  `dados`, `atualizacao` e `comum` com `javac --release 8` sem `android.jar` no caminho, e antes
+  da onda esses quatro pacotes importavam zero classes do Android -- so `aparelho` importa.
+  `test/.../VersaoDoAppTest.java` traz 13 casos que provam, sem SDK, que fonte que lanca excecao,
+  fonte que devolve nulo, fonte ausente e falha de execucao viram todos `NADA` sem subir para a
+  tela, que o codigo longo ganha quando veio, que nome nulo nao invalida leitura boa e que zero ou
+  negativo nao sao versao. Placar: **380 testes** na arvore limpa de `306012f` (base, 7,5 s) e
+  **393 testes, OK, 7,7 s** depois -- delta 13, exatamente os casos novos, nenhum perdido. A ponte
+  foi compilada em separado contra o `android.jar` do API 35 (sonda fora do repositorio): exit 0,
+  quatro `.class`, e um unico aviso de depreciacao na linha do campo de 32 bits do braco antigo.
+  Nada de rede foi agendado: a Ficha 2 (quem chama) nao existe ainda, `EsquemaBanco.VERSAO` segue
+  1, nenhuma permissao nova no manifesto, nenhum build Gradle e nenhum `lint` rodado (H2 continua
+  aberta). Nada foi empurrado ao remoto, nenhuma etiqueta ou release criada, nenhum `E:`/`CC_KEYS`
+  consultado e nenhum `emulator-5556` enderecado.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos

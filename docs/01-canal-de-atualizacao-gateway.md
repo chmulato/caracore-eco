@@ -733,7 +733,7 @@ do GitHub sem quebrar o uso offline.
 
 | Camada | Onde | O que faz hoje |
 |---|---|---|
-| Versao instalada | — | **Ninguem le.** `getPackageInfo` ocorre 0 vezes em `android/src/main` e 0 nas duas suites de teste. As 13 ocorrencias de `PackageManager` sao de permissao (`PERMISSION_GRANTED`) e de `canRequestPackageInstalls()` (`aparelho/IntentDeInstalacao.java:97`). Todo metodo do canal recebe `versionCodeLocal` **por parametro**, de um chamado que ainda nao existe |
+| Versao instalada | — | **Ninguem le.** `getPackageInfo` ocorre 0 vezes em `android/src/main` e 0 nas duas suites de teste. As 13 ocorrencias de `PackageManager` sao de permissao (`PERMISSION_GRANTED`) e de `canRequestPackageInstalls()` (`aparelho/IntentDeInstalacao.java:97`). Todo metodo do canal recebe `versionCodeLocal` **por parametro**, de um chamado que ainda nao existe. **(Vencido em 05/12/2026, 11:38--11:43 local, pela Ficha 1 — secao 15.6)** |
 | Endereco do anuncio | `atualizacao/PlanejadorDeCanal.java:66` | `https://api.caracore.com.br/releases/eco/latest.json`, string fixa |
 | Cadencia | `PlanejadorDeCanal.java:37-54` | piso 60 s entre chamadas, 15 min de atraso inicial, teto 24 h, teto de 1 h em falha. **Nada agenda**: 0 ocorrencias de `WorkManager`, `AlarmManager` ou `JobScheduler` em `android/src/main` |
 | Formato do anuncio | `atualizacao/ManifestoEco.java:78-95` | `appId`, `canal`, `versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `publicadoEm`, `minVersionCode`, `releaseNotes` |
@@ -745,10 +745,11 @@ do GitHub sem quebrar o uso offline.
 | Baixar e conferir | `ConferenciaDePacote.java`, `PacoteValidado.java`, `OrdemDeInstalacao.java`, `IntentDeInstalacao.java` | SHA-256 do arquivo conferido contra o manifesto; o intent de instalacao existe, mas o manifest **nao** tem `FileProvider` nem `REQUEST_INSTALL_PACKAGES` (item 3 da fila, secao 13) |
 | Tela | `AvisoDeNovidade.java:61-69`, `aparelho/FaixaDeAviso.java` | tres tipos (`NADA`, `NOVIDADE`, `NOVIDADE_ACIMA_DO_MINIMO`) e a faixa ja compilada. Hoje `FaixaDeAviso` e chamada so para `aplicarMarca` em `TelaOperacaoLocal.java:610` — o aviso em si nunca e invocado |
 | Cache | `CacheDoCanal.java:33-61` | ultimo corpo guardado como arquivo na pasta privada, relido pelo verificador (a assinatura pega aqueles bytes) |
-| Banca | `android/src/test/.../atualizacao/` | 5 arquivos, **78** casos `@Test`, sem soquete |
+| Banca | `android/src/test/.../atualizacao/` | 6 arquivos, **91** casos `@Test`, sem soquete (na onda do mapa eram 5 arquivos e 78 casos — secao 15.6) |
 
 Retrato de uma frase: a maquina inteira de decidir e avisar esta construida e testada, falta ligar
-duas fichas — **onde o app le a propria versao** e **quem chama a consulta**.
+duas fichas — **onde o app le a propria versao** e **quem chama a consulta**. A primeira foi ligada
+em 05/12/2026 (secao 15.6); a segunda, que e o que botaria rede no caminho, segue nao existindo.
 
 ### 15.2 O que o GitHub entrega hoje (medido em 05/12/2026, sem token)
 
@@ -780,6 +781,9 @@ duas fichas — **onde o app le a propria versao** e **quem chama a consulta**.
    `(versionCode, versionName)` uma vez por checagem e e o unico lugar do app que conhece a propria
    versao. Falha (pacote proprio indisponivel) e tratada como `NADA`: sem aviso, sem ruido, sem
    bloqueio — nunca Exception para a tela.
+   **(Na implementacao de 05/12/2026 a assinatura virou `VersaoDoApp.ler(fonte)`, e a linha do
+   `Contexto` foi morar em `aparelho/FonteDeVersaoDoAparelho.ler(contexto)`. O motivo, os dois
+   desvios de API e a medida do portao estao na secao 15.6.)**
 3. **Ficha 2 — ligar a chamada ao agendamento que ja existe**: o servico que roda o turno
    (`aparelho/ServicoTurnoLocal`, que ja tem `Handler`) pergunta ao `PlanejadorDeCanal` se a janela
    chegou e invoca `conferir(VersaoDoApp.ler(ctx))`. Agendar **fora** do processo precisa de
@@ -837,3 +841,52 @@ Nenhum arquivo de codigo, recurso, layout ou esquema alterado; nenhum build; nen
 ou release; nenhuma consulta a `E:` ou `E:\CC_KEYS`; nenhum aparelho ou emulador enderecado. As
 medicoes de GitHub foram leituras publicas de HTTP (duas URLs de API e duas de ativo), sem token e sem
 escrita. Documento tocado: este `docs/01` e `docs/04-status-e-continuidade.md`.
+
+### 15.6 Ficha 1 ligada — a leitura da versao instalada (05/12/2026, 11:38--11:43 local)
+
+Onda de codigo enxuta. Tres arquivos novos, nenhum deles abrindo soquete, agendando, pedindo permissao
+ou tocando banco.
+
+| Arquivo | O que e | Medido |
+|---|---|---|
+| `atualizacao/VersaoDoApp.java` | a decisao pura: `NADA`, o par bruto, a regra de qual codigo vale | 149 linhas, zero import do Android |
+| `aparelho/FonteDeVersaoDoAparelho.java` | a ponte: `Context` -> `PackageInfo` -> `Bruto` | 89 linhas, as unicas chamadas de `getPackageInfo` do app |
+| `test/.../atualizacao/VersaoDoAppTest.java` | a cartilha das quatro regras, sem SDK | 126 linhas, 13 casos `@Test` |
+
+**Por que dois arquivos em vez de um.** O desenho desta secao dizia `VersaoDoApp.ler(contexto)` dentro de
+`atualizacao`. Isso quebraria o portao da casa: `ferramentas/rodar-testes-unitarios.bat` compila os
+quatro pacotes puros com `javac --release 8` e **sem `android.jar` no caminho** -- a cabeca do proprio
+script registra que ele existe para rodar sem SDK. Medido antes da onda: zero importa `android.*` em
+`dominio`, `dados`, `atualizacao` e `comum`; os 14 arquivos de `aparelho` eram os unicos que importam.
+Entao a regra ficou onde pode ser provada (bancada) e o contato com o sistema ficou onde sempre esteve
+(`aparelho`), do mesmo jeito que `IntentDeInstalacao` faz com o `FileProvider`.
+
+**Os dois desvios de API, pelos numeros do modulo** (`android/build.gradle`: `minSdk 24`,
+`compileSdk 35`):
+
+- `SDK_INT >= TIRAMISU` (33) -> `getPackageInfo(pacote, PackageInfoFlags.of(0L))`; abaixo disso ->
+  `getPackageInfo(pacote, 0)`. Os dois bracos existem porque nenhum funciona no outro, e chamar a rota
+  nova em aparelho velho daria `NoSuchMethodError`;
+- `SDK_INT >= P` (28) -> `getLongVersionCode()`; abaixo disso o campo de 32 bits e o unico lido, e o
+  longo vai como `SEM_CODIGO_LONGO` (`-1`). O campo `PackageInfo.versionCode`, depreciado desde o 28, e
+  tocado so no braco em que ele e a unica opcao -- por constructo, nao por descuido.
+
+**O que a cartilha prova** (13 casos): leitura completa devolve numero e nome; com o codigo longo
+presente ele ganha do curto (2 contra 5 -> 5); sem ele vale o de 32 bits; longo negativo nao e conta como
+numero; `Integer.MAX_VALUE` nao estoura; fonte que lanca excecao, fonte que devolve `null`, fonte ausente
+e falha de execucao viram todos o mesmo `NADA`, sem subir nada para a tela; nome nulo nao invalida um
+codigo valido (vira string vazia); zero e negativo nao sao leitura; e `NADA` nao inventa numero, nome ou
+texto.
+
+**Portao medido**: `rodar-testes-unitarios.bat` deu **380 testes** na arvore limpa de `306012f` (base,
+7,5 s) e **393 testes, `OK`, 7,7 s** com a onda. O delta e 13 -- exatamente os casos novos, nenhum teste
+da casa perdido. A sonda de compilacao do lado Android, roda fora do repositorio com
+`javac -source 8 -target 8 -bootclasspath <sdk>/platforms/android-35/android.jar`, passou com exit 0 e
+os quatro `.class` esperados; sobrou um unico aviso de depreciacao, na linha do campo de 32 bits do
+braco antigo.
+
+**O que esta onda nao fez**: nenhum build Gradle, nenhum `lint` (a abertura H2 segue aberta), nenhum
+aparelho ou emulador; `EsquemaBanco.VERSAO` continua 1; nenhuma permissao nova no
+`AndroidManifest.xml`; e a Ficha 2 (o chamador) nao foi escrita -- **nada agenda rede**, e nenhuma linha
+de produto chama `FonteDeVersaoDoAparelho` ainda. Fica registrada uma conta para quem escrever a Ficha 2:
+o `ManifestoEco` compara em `int` (`ManifestoEco.java:80` e `:153`) e o numero instalado agora e `long`.
