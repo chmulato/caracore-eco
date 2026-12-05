@@ -25,30 +25,34 @@ Os relatorios recortam sessoes abertas e longas pelo periodo e marco ativo.
 Zerar empilha um marco restauravel sem apagar sessoes, mas nao cria copia
 externa. O banco separado tem a prova escrita para abrir no diretorio do
 aplicativo (`getTargetContext()`), com checkpoint transacional, migracao ate a
-versao 3 e remocao da linha de presenca quando a sessao encerra. Depois da
-correcao do contexto, ainda nao houve reexecucao dessa prova em emulador
-isolado; o que se mediu foi a falha anterior - 5 casos, 5 falhas, gravados no
-diretorio do pacote de teste (ressalva `R1`, em `Verificacoes mais recentes`).
+versao 3 e remocao da linha de presenca quando a sessao encerra. Essa prova foi
+executada e passou em 05/12/2026 no emulador isolado `eco-qa-33` (API 33):
+`OK (7 tests)`, com `caracore_eco.db` na versao 1 e `eco_cobertura.db` na versao
+3 no mesmo diretorio do aplicativo. A ressalva `R1`, que registrava a ausencia
+dessa execucao, esta fechada; o que ela descrevia era a falha anterior - 5 casos,
+5 falhas, gravados no diretorio do pacote de teste.
 Faltam a precisao em campo e a morte real do processo, representada na
 prova por reabrir banco e observador com alavancas novas. As secoes abaixo sao
 historicas onde descrevem a jornada anterior.
 
 ## Estado atual
 
-- Branch de trabalho: `master`. Acima de `origin/master` (em `403c069`, medido em
-  03/12/2026) estao o lote `d4e9f7d` e um registro so de documentacao que veio depois
-  dele, todos locais e nenhum enviado. A contagem de commits acima do remoto e intencional
-  aqui: ela se le com `git status -sb` e nao se escreve neste documento, porque cada
-  commit de docs envelhece a frase no instante em que nasce.
-- O ultimo commit de codigo, medido em 03/12/2026, e `d4e9f7d` (hash completo
-  `d4e9f7d5900cb3ba98d837a55726534574585720`): o lote do recinto generico, das fontes
+- Branch de trabalho: `master`. Medido em 05/12/2026, `master` e `origin/master` apontavam
+  para o mesmo commit `8ae1c91` (0 a frente, 0 atras), entao o lote de codigo `d4e9f7d` e os
+  registros de documentacao acima dele ja estavam no remoto naquela hora. Apos este registro,
+  a ponta local passa a ter um commit a mais que o remoto: a distancia se confere com
+  `git status -sb` e `git rev-list --left-right --count origin/master...HEAD`, e nao se escreve
+  aqui, porque cada commit de docs envelhece a frase no instante em que nasce.
+- O ultimo commit de codigo e `d4e9f7d` (hash completo
+  `d4e9f7d5900cb3ba98d837a55726534574585720`, medido de novo em 05/12/2026 com
+  `git log -n 1 --format=%H -- ':!**/*.md'`): o lote do recinto generico, das fontes
   de deteccao e da prova instrumentada corrigida, com 53 arquivos, 620 linhas somadas
-  e 296 removidas. O pai de `d4e9f7d` e `403c069` (== `origin/master`), o commit da
-  vitrine que troca "salao de festa/mesa" por recinto. O codigo abaixo de `403c069` nao
-  mudou: a arvore de `403c069` so difere de `52484ce` em `docs/index.html` (28 linhas
-  somadas, 27 removidas). Sobre `d4e9f7d` esta o registro so de documentacao que ponta a
-  `master` local; o hash desse registro se le com `git rev-parse HEAD`, porque este
-  documento nao pode registrar o proprio hash.
+  e 296 removidas. O pai de `d4e9f7d` e `403c069`, o commit da vitrine que troca "salao de
+  festa/mesa" por recinto. O codigo abaixo de `403c069` nao mudou: a arvore de `403c069` so
+  difere de `52484ce` em `docs/index.html` (28 linhas somadas, 27 removidas). Desde `d4e9f7d`
+  os unicos commits na `master` sao de documentacao, o que se confere com
+  `git log -n 1 --format=%H -- ':!**/*.md'`; o hash da ponta se le com `git rev-parse HEAD`,
+  porque este documento nao pode registrar o proprio hash.
 - A base de cobertura e documentacao da jornada nova foi registrada no commit
   `52484ce` e o registro anterior de status e matriz de regras ficou em `364a872`, os
   dois abaixo do lote de codigo. A distancia de cada um ate a ponta se le com
@@ -70,9 +74,9 @@ historicas onde descrevem a jornada anterior.
   deve permanecer `1`: e o numero do arquivo da jornada anterior,
   `caracore_eco.db`. A jornada nova nao mexe nele; usa `eco_cobertura.db`,
   aberto por `BancoSessoesCobertura` com versao 3 do `SQLiteOpenHelper`. Os dois
-  arquivos coexistem no mesmo diretorio de banco do aplicativo, medido no
-  aparelho: `caracore_eco.db` com `PRAGMA user_version` 1 e `eco_cobertura.db`
-  com `PRAGMA user_version` 3. `docs/index.html` ficou fora do escopo e nao deve
+  arquivos coexistem no mesmo diretorio de banco do aplicativo, medido no emulador isolado
+  em 05/12/2026 com `run-as br.com.caracore.eco`: `caracore_eco.db` com `PRAGMA user_version`
+  1 e `eco_cobertura.db` com `PRAGMA user_version` 3. `docs/index.html` ficou fora do escopo e nao deve
   ser alterado para esta continuidade.
 
 ## Interface e relatorios
@@ -100,11 +104,12 @@ historicas onde descrevem a jornada anterior.
 ## Verificacoes mais recentes
 
 Medidas em 03/12/2026 na arvore congelada dos 53 arquivos do lote, versionada no commit
-local `d4e9f7d` (ponta da `master` ate este registro so de documentacao). A correcao da
-prova instrumentada ja esta nesse commit, e o placar abaixo e do codigo daquela arvore.
-O que continua pendente e a reexecucao da parte instrumentada em emulador isolado ou
-aparelho proprio, quando houver dispositivo disponivel: serial dedicado e explicito,
-nunca `emulator-5556`.
+`d4e9f7d`. A correcao da prova instrumentada ja esta nesse commit, e o placar de JVM,
+cobertura e lint abaixo e do codigo daquela arvore, que nao mudou desde entao (os registros
+posteriores sao so de documentacao). A parte instrumentada, que estava pendente, foi
+executada em 05/12/2026 no emulador isolado `eco-qa-33` (API 33): as quatro classes
+instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito, nunca
+`emulator-5556`. O que continua pendente e a morte real do processo e a precisao em campo.
 
 - Runner JVM da bancada (`ferramentas\rodar-testes-unitarios.bat`):
   **`OK (380 tests)`** em 9,314 s, com `PORTAO VERDE`.
@@ -122,31 +127,48 @@ nunca `emulator-5556`.
 - `assembleDebugAndroidTest` e `gradlew lint`: passaram. Lint na variante
   `debug`: **0 erros, 87 avisos**; na `release`: **0 erros, 18 avisos**. Os dois
   APKs foram regerados nesta rodada (versao `1.0.2`, codigo `3`).
-- A parte instrumentada desta rodada **nao tem execucao em dispositivo**. Ressalva
-  `R1`, com a historia conferida no `git`: o veredito **`OK (7 tests)`** de
-  `BancoSessoesCoberturaInstrumentadoTest` foi **registrado por engano no commit
-  `d4e9f7d`** e **retirado no registro so de documentacao que veio depois dele**, sem
-  suporte de nenhuma execucao anterior em emulador ou aparelho. As tres provas, medidas hoje: (1) os blobs de `docs/04` em
-  `52484ce` e `403c069` tem **0** ocorrencias de `OK (7 tests)` e a frase inteira entra
-  marcada como `+` no diff de `d4e9f7d`, entao nao foi herdada de ninguem; (2) a unica
-  execucao de dispositivo dessa classe registrada em disco e a rodada de validacao de
-  03/12/2026 na arvore `52484ce`, que deu **`Tests run: 5, Failures: 5`**
-  (`%TEMP%\eco-valid-52484ce\v6-instru-cobertura.log` e os cinco `v6-cobertura-*.log`,
-  cada um com o mesmo `Tests run: 5, Failures: 5`, enquanto a pasta temporaria nao for
-  limpa)
-  porque o arquivo nascia em `br.com.caracore.eco.test/databases`, nao no diretorio do
-  aplicativo; (3) a classe tinha **5** casos em `52484ce` e passou a **7** em `d4e9f7d`,
-  entao o `7` era contagem de metodo no arquivo, nunca veredito de execucao. Corrigido o
-  contexto (`getTargetContext()`), a classe segue **AGUARDANDO DISPOSITIVO**: falta ver
-  passar o checkpoint visivel depois de reabrir banco e observador, a migracao ate
-  `user_version` 3, a remocao da linha de presenca quando a sessao encerra e a ausencia
-  do identificador cru nos bytes do arquivo. Execucao so em emulador isolado proprio
-  (AVD `eco-qa-33`, API 33; roteiro em [BUILD.md](../BUILD.md)) ou aparelho dedicado,
-  com serial explicito, `OK (N tests)` lido na saida e nunca
-  `emulator-5556`.
-- Os vereditos `OK (14 tests)`, `OK (12 tests)` e `OK (4 tests)` das outras tres classes
-  seguem **memoria de sessao**: nenhuma execucao gravada em disco registrou esses tres
-  numeros. A varredura de 03/12/2026 achou, fora da arvore, duas execucoes de dispositivo
+- Ressalva `R1` **fechada em 05/12/2026**: `BancoSessoesCoberturaInstrumentadoTest` foi
+  executada no emulador isolado proprio (AVD `eco-qa-33`, API 33, serial `emulator-5554`,
+  nome conferido com `adb emu avd name`) na arvore `8ae1c91` (codigo `d4e9f7d`, intacto desde
+  a rodada anterior): **`OK (7 tests)`** em **2,327 s**, com
+  a saida de cada classe em `%TEMP%\eco-r1-instrumentado.log` (cobertura),
+  `%TEMP%\eco-r1-EcoBancoInstrumentadoTest.log`, `%TEMP%\eco-r1-OperacaoLocalInstrumentadoTest.log`
+  e `%TEMP%\eco-r1-TelaOperacaoLocalInstrumentadoTest.log` (valem enquanto a pasta temporaria
+  nao for limpa). Antes da
+  execucao, `am force-stop` e `pm clear br.com.caracore.eco`. Antes de subir o emulador, o
+  ambiente medido: **7,32 GB livres** de 23,87 GB, 3 processos `java` ociosos do daemon do
+  Gradle (956 MB somados) e nenhum emulador ou `adb` ativo; o AVD foi ligado sem janela. O estado provado no diretorio do
+  aplicativo, lido com `run-as br.com.caracore.eco`: `caracore_eco.db` com `PRAGMA
+  user_version` **1** e `eco_cobertura.db` com **3**, os dois no mesmo caminho, e **0**
+  arquivos `eco-teste-*.db` sobrando depois da corrida. O que a ressalva descrevia era a falha
+  anterior, nao esta execucao: o veredito **`OK (7 tests)`** tinha sido **gravado por engano
+  no commit `d4e9f7d`** e **retirado no registro so de documentacao que veio depois dele**,
+  sem suporte de execucao alguma. As tres provas daquele engano, medidas em 03/12/2026 e
+  preservadas aqui como historico: (1) os blobs de `docs/04` em `52484ce` e `403c069` tem **0**
+  ocorrencias de `OK (7 tests)` e a frase inteira entra marcada como `+` no diff de `d4e9f7d`,
+  entao nao foi herdada de ninguem; (2) a unica execucao dessa classe gravada em disco ate
+  entao era a rodada de 03/12/2026 na arvore `52484ce`, que deu **`Tests run: 5, Failures: 5`**
+  (`%TEMP%\eco-valid-52484ce\v6-instru-cobertura.log` e os cinco `v6-cobertura-*.log`) porque
+  o arquivo nascia em `br.com.caracore.eco.test/databases`, nao no diretorio do aplicativo;
+  (3) a classe tinha **5** casos em `52484ce` e passou a **7** em `d4e9f7d`, entao o `7` era
+  contagem de metodo no arquivo, nunca veredito de execucao. As outras tres classes foram
+  reexecutadas na mesma arvore, uma por vez, com `am force-stop` entre elas:
+  `EcoBancoInstrumentadoTest` **`OK (12 tests)`** em 1,889 s, `OperacaoLocalInstrumentadoTest`
+  **`OK (4 tests)`** em 1,324 s, `TelaOperacaoLocalInstrumentadoTest` **`OK (14 tests)`** em
+  92,526 s - **37 testes, zero falhas**. Instalados nesta passada: APK `debug` sha256
+  `8c7a8df0fe4d1c254f962246f9511b2e333679d6fb87b640a654bce8e1f75ff1` (455.825 B) e APK de
+  teste sha256 `e0552708590a3c3375a3f23c0c73ebd70defcdd7363dd863aba3623f60e81a0b`
+  (5.481.246 B), `versionName` instalado `1.0.2`. O APK de teste e o mesmo binario da rodada
+  de 03/12/2026 (o Gradle marcou `assembleDebugAndroidTest` como atualizada pelo hash das
+  entradas); o `debug` foi regerado as 07:44 de 05/12/2026. O `mtime` do arquivo se provou
+  enganoso nesse ponto e nao decide qual binario esta no aparelho - decidem os sha256 acima.
+  O emulador foi encerrado (`adb emu kill`) e
+  o servidor `adb` derrubado (`adb kill-server`) ao final. **Continua em aberto**: a
+  interrupcao abrupta real do processo (morte ou queda de energia), que o teste nao exercita,
+  e a precisao de campo.
+- Ate 04/12/2026 os vereditos `OK (14 tests)`, `OK (12 tests)` e `OK (4 tests)` das outras
+  tres classes eram **memoria de sessao**: nenhuma execucao gravada em disco registrou esses
+  tres numeros. A varredura de 03/12/2026 achou, fora da arvore, duas execucoes de dispositivo
   de 30/11/2026 em pasta temporaria (valem enquanto ela nao for limpa), com outros recortes:
   `%TEMP%\cc-eco-validacao\instrumentado.txt` (17:22), `am instrument` com
   `EcoBancoInstrumentadoTest` (9 casos) e `OperacaoLocalInstrumentadoTest` (3 casos) na
@@ -163,12 +185,12 @@ nunca `emulator-5556`.
   arvore anterior) e segue **vermelho** no conjunto - somario de 23 testes com 5 falhas, e
   `TelaOperacaoLocalInstrumentadoTest` com 7 testes e 5 falhas.
 - **Nenhum dos tres artefatos menciona `BancoSessoesCoberturaInstrumentadoTest`** (0
-  ocorrencias em cada arquivo, medido em 03/12/2026), entao a ressalva `R1` nao se move: a
-  prova de cobertura em banco continua **AGUARDANDO DISPOSITIVO** ate execucao em emulador
-  isolado proprio ou aparelho dedicado, com serial explicito e nunca `emulator-5556`.
-  Nenhuma das quatro classes instrumentadas foi reexecutada na arvore desta rodada, entao o
-  bloco instrumentado inteiro esta **AGUARDANDO DISPOSITIVO**, e o que continua valendo como
-  prova e a bancada JVM (380 testes) e os quatro scripts de portao. As jornadas de tela usam
+  ocorrencias em cada arquivo, medido em 03/12/2026). Eles registram as rodadas antigas e
+  ficam como historico: a prova que fecha `R1` nao veio deles, e sim da execucao de
+  05/12/2026 do item acima, gravada fora da arvore (`%TEMP%\eco-r1-instrumentado.log`). As
+  quatro classes instrumentadas foram reexecutadas na arvore desta rodada e passaram, entao
+  o bloco instrumentado **nao** esta mais **AGUARDANDO DISPOSITIVO**; continuam valendo como
+  prova a bancada JVM (380 testes) e os quatro scripts de portao. As jornadas de tela usam
   Espresso e Accessibility Test Framework nos controles acionados e conferem contraste e
   estados da navegacao no tema claro. Isso nao prova usabilidade percebida por pessoas
   leigas, nem substitui aparelho fisico.
@@ -180,12 +202,10 @@ nunca `emulator-5556`.
   de processo confere, no mesmo diretorio de banco do app, o `PRAGMA
   user_version` 3 apos migrar de v2, o checkpoint visivel depois de reabrir banco
   e observador, a remocao da linha de presenca quando a sessao encerra e a
-  ausencia do identificador cru nos bytes do arquivo. Essa e a assercao escrita no
-  teste; quem ainda nao a viu passar em dispositivo e a ressalva `R1` do item anterior.
-  Um teste nao
-  mata o proprio
-  processo: reabrir com alavancas novas e o equivalente executavel dessa morte, e
-  a morte real continua por provar em aparelho.
+  ausencia do identificador cru nos bytes do arquivo. Essa e a assercao escrita no teste, e
+  ela passou no emulador isolado em 05/12/2026 (`OK (7 tests)`, item `R1` acima). Um teste nao
+  mata o proprio processo: reabrir com alavancas novas e o equivalente executavel dessa morte,
+  e a morte real continua por provar em aparelho.
 - A verificacao de texto encontrou **0 U+FFFD** em `android/src`.
 
 Comandos de regressao JVM e cobertura/lint estao documentados em

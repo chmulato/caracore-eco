@@ -13,10 +13,14 @@ quando indisponivel. A jornada principal local agora usa sessoes por janela
 de silencio; a operacao anterior e seus dados estao preservados. Permanecem
 pendentes a validacao de campo e a interrupcao abrupta real do processo (kill
 ou queda de energia). A prova do banco, da migracao ate a versao 3 e da
-interface ja foi executada em aparelho isolado, em 03/12/2026, num emulador
-API 33: checkpoint visivel depois de reabrir banco e observador, linha de
+interface foi executada em aparelho isolado em 05/12/2026, no emulador `eco-qa-33`
+(API 33): checkpoint visivel depois de reabrir banco e observador, linha de
 presenca removida quando a sessao encerra, identificador cru ausente do
-arquivo e 14 testes de tela. A retomada provada e a de alavancas reabertas
+arquivo e 14 testes de tela. O registro anterior, de 03/12/2026, nao tinha artefato de
+execucao por tras da classe de cobertura: o `OK (7 tests)` ali escrito era contagem de metodo
+no arquivo, e a unica corrida dessa classe gravada em disco naquela arvore deu `Tests run: 5,
+Failures: 5`. A historia e as saidas da execucao de 05/12/2026 estao na ressalva `R1` de
+[04-status-e-continuidade.md](04-status-e-continuidade.md). A retomada provada e a de alavancas reabertas
 pelo proprio teste, que ainda nao e a morte real do processo. Checkpoints
 periodicos reduzem a janela de perda, mas o ultimo sinal
 salvo pode estar ate um ciclo de amostragem atrasado. Marcos restauraveis de
@@ -34,16 +38,20 @@ Consulte a secao inicial do [inventario](03-inventario-regras-negocio.md).
   em desenvolvimento e `1.0.2`, codigo `3`; nao ha release 1.0.2 publicada.
 - Existem 110 regras com um cenario canonico por regra. A associacao por metodo
   e a prova de todos esses cenarios ainda nao foram estabelecidas.
-- Ultimas evidencias registradas (03/12/2026, arvore `52484ce` == `origin/master`):
-  380 testes JVM nos dois instrumentos (bancada `OK (380 tests)` e Gradle na
-  variante `debug`, 26 suites, zero falha) e 37 testes instrumentados aprovados
-  em emulador isolado API 33 -- 14 na classe de interface, 7 na de cobertura, 12
-  no `EcoBanco` e 4 na `OperacaoLocal`. Lint aprovado (0 erros; 87 avisos no
+- Ultimas evidencias registradas: o placar de JVM, lint e cobertura e de 03/12/2026, medido na
+  arvore do lote de codigo versionada depois em `d4e9f7d` (o `android/build/reports/jacoco/
+  debugUnitTest/report.xml` tem data 03/12/2026 03:50 local e o commit e de 06:00, entao a
+  execucao usou o conteudo que virou esse commit; o rotulo antigo `52484ce` se referia a `HEAD`
+  daquele momento, nao ao codigo medido). Sao 380 testes JVM nos dois instrumentos (bancada
+  `OK (380 tests)` e Gradle na
+  variante `debug`, 26 suites, zero falha). Lint aprovado (0 erros; 87 avisos no
   debug, 18 no release). Cobertura medida na mesma arvore: 80,47% de linhas e
   70,93% de branches, com `--rerun-tasks`; a corrida anterior, sem forcar
   reexecucao, deu 71,01% (oscilacao de mais ou menos 2 branches no numerador).
   Os 80,02% e 70,73% de 01/12/2026, medidos com 359 testes, seguem como
-  referencia historica.
+  referencia historica. Os 37 testes instrumentados foram aprovados em 05/12/2026, no emulador
+  isolado `eco-qa-33` (API 33) -- 14 na classe de interface, 7 na de cobertura, 12
+  no `EcoBanco` e 4 na `OperacaoLocal`.
 - O inicio e as estatisticas possuem navegacao fixa e tema claro inspirado no
   mascote. A distribuicao estatistica representa contagens por faixa, conforme
   explicado no status e no [BUILD.md](../BUILD.md). Ela nao demonstra coleta

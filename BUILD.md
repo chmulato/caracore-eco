@@ -87,14 +87,27 @@ Confira `OK` e a contagem no resultado da instrumentação: o código de saída
 do `adb` sozinho não comprova que os testes passaram. Uma classe por vez, com
 `am force-stop` entre elas, para o resultado de cada arquivo sair separadamente.
 
-Reexecutado em **03/12/2026** no AVD isolado `eco-qa-33` (API 33), na árvore
-`52484ce`: `TelaOperacaoLocalInstrumentadoTest` `OK (14 tests)` em 111,9 s,
-`BancoSessoesCoberturaInstrumentadoTest` `OK (7 tests)`, `EcoBancoInstrumentadoTest`
-`OK (12 tests)` e `OperacaoLocalInstrumentadoTest` `OK (4 tests)` — 37 testes, zero
-falhas. A classe de cobertura agora usa `getTargetContext()`, o contexto do
-aplicativo: com `getContext()` o banco ia para o diretório do pacote de teste e a
-prova deixava de exercer o caminho que `OperacaoLocal` abre no aparelho. O emulador
-da rodada foi encerrado depois da execução.
+Reexecutado em **05/12/2026** no AVD isolado `eco-qa-33` (API 33, serial `emulator-5554`,
+nome conferido com `adb emu avd name`), na árvore `8ae1c91` (código `d4e9f7d`, intacto):
+`BancoSessoesCoberturaInstrumentadoTest` `OK (7 tests)` em 2,327 s,
+`EcoBancoInstrumentadoTest` `OK (12 tests)` em 1,889 s, `OperacaoLocalInstrumentadoTest`
+`OK (4 tests)` em 1,324 s e `TelaOperacaoLocalInstrumentadoTest` `OK (14 tests)` em 92,526 s
+— 37 testes, zero falhas. Uma classe por vez, com `am force-stop` entre elas e `pm clear`
+antes da classe de tela. Saídas em `%TEMP%\eco-r1-instrumentado.log` e nos três logs
+`%TEMP%\eco-r1-<classe>.log`. No diretório do aplicativo, lido com `run-as
+br.com.caracore.eco`, ficaram `caracore_eco.db` (`PRAGMA user_version` 1) e
+`eco_cobertura.db` (`PRAGMA user_version` 3), sem nenhum `eco-teste-*.db` sobrando. O
+emulador foi encerrado (`adb emu kill`) e o servidor `adb` derrubado (`adb kill-server`).
+
+A nota anterior, datada de **03/12/2026** na árvore `52484ce`, ficou sem artefato para a
+classe de cobertura: a única execução dela gravada em disco até então deu `Tests run: 5,
+Failures: 5` (`%TEMP%\eco-valid-52484ce\v6-instru-cobertura.log`) porque o banco nascia no
+diretório do pacote de teste, e o `7` de `OK (7 tests)` era contagem de método no arquivo, não
+veredito de execução. O registro dessa correção está na ressalva `R1` de
+[docs/04-status-e-continuidade.md](docs/04-status-e-continuidade.md). A classe de cobertura
+agora usa `getTargetContext()`, o contexto do aplicativo: com `getContext()` o banco ia para o
+diretório do pacote de teste e a prova deixava de exercer o caminho que `OperacaoLocal` abre no
+aparelho.
 
 Reexecutado em **29/11/2026, 13:15–13:16 local**, na árvore que fecha a regra D6 do buraco de emenda
 ([docs/00, seção 13.21](docs/00-alinhamento-produto-e-arquitetura.md)): camada `81 | 0`, esquema
