@@ -171,6 +171,22 @@ public final class ResultadoDaConferencia {
         return manifesto != null && manifesto.eMaisNovaQue(versionCodeLocal);
     }
 
+    /**
+     * As duas perguntas acima faladas com a leitura instalada, em vez de um numero
+     * solto. A regra mora no {@link ManifestoEco}; aqui e so a porta, para que a
+     * tela e o agendamento possam perguntar sem converter {@code long} em
+     * {@code int}. {@link VersaoDoApp#NADA} responde {@code false} nos dois casos:
+     * sem saber o que esta instalado, nada aqui vira faixa nem alarme.
+     */
+    public boolean anuncioMaisNovoQue(VersaoDoApp instalada) {
+        return manifesto != null && manifesto.eMaisNovaQue(instalada);
+    }
+
+    /** true quando a leitura instalada ficou abaixo do minimo assinado; sem leitura, false. */
+    public boolean exigeAtualizacaoAcimaDoMinimo(VersaoDoApp instalada) {
+        return manifesto != null && manifesto.estaAbaixoDoMinimo(instalada);
+    }
+
     /** Uma linha, para a tela e para o log do aparelho. Nenhum endereco de arquivo aparece aqui. */
     public String paraExibir() {
         if (estado == Estado.NOVIDADE) {

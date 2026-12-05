@@ -390,7 +390,147 @@ public class AvisoDeNovidadeTest {
                 AvisoDeNovidade.fraseDoPacote(pacote(SHA_A, 8L * 1024L * 1024L, NOME_NOVO), r));
     }
 
+    // ------------------------------------- comparacao pela leitura da versao instalada
+
+    /**
+     * Os casos da porta que fala com {@link VersaoDoApp}. O que se prova aqui e a
+     * estrita: mais nova avanca, igual e menor calam a faixa, e a leitura que nao
+     * aconteceu ({@code NADA}, {@code null}, dados incompletos) nao vira oferta de
+     * upgrade nem alarme de minimo. O numero de {@code int} que as outras provas
+     * usam e o outro lado da mesma moeda: ele pressupoe uma leitura que ja houve.
+     */
+    @Test
+    public void leituraMaisAntigaQueOAnuncioAbreFaixaPelaPortaDaLeitura() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, 1, null), false, "anuncio assinado lido do gateway");
+        AvisoDeNovidade aviso = new AvisoDeNovidade(r, instalada(CODE_LOCAL));
+        assertEquals(AvisoDeNovidade.Tipo.NOVIDADE, aviso.tipo());
+        assertTrue("a faixa entra na tela pela leitura, nao por um numero solto", aviso.mostraFaixa());
+        assertEquals("Novo CaraCore Eco 1.1.0 disponivel", aviso.titulo());
+    }
+
+    @Test
+    public void leituraIgualAoAnuncioNaoAbreFaixa() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, 1, null), false, "anuncio assinado lido do gateway");
+        assertEquals("a mesma versao nao e novidade", AvisoDeNovidade.Tipo.NADA,
+                new AvisoDeNovidade(r, instalada(CODE_NOVO)).tipo());
+    }
+
+    @Test
+    public void leituraMaisNovaQueOAnuncioNaoOfereceDowngrade() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, 1, null), false, "anuncio assinado lido do gateway");
+        AvisoDeNovidade aviso = new AvisoDeNovidade(r, instalada(CODE_NOVO + 1));
+        assertEquals("anuncio mais velho que o aparelho nao e oferta",
+                AvisoDeNovidade.Tipo.NADA, aviso.tipo());
+        assertFalse("sem faixa nao ha botao", aviso.ofereceAcao());
+    }
+
+    @Test
+    public void leituraAusenteNadaNaoAbreFaixaNemOFiltroDeMinimo() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, CODE_NOVO, null), false,
+                "anuncio assinado lido do gateway");
+        AvisoDeNovidade aviso = new AvisoDeNovidade(r, VersaoDoApp.NADA);
+        assertEquals("zero de leitura nao e versao antiga", AvisoDeNovidade.Tipo.NADA, aviso.tipo());
+        assertFalse("a faixa fica calada", aviso.mostraFaixa());
+        assertFalse("e o alarme de minimo tambem fica calado",
+                r.exigeAtualizacaoAcimaDoMinimo(VersaoDoApp.NADA));
+    }
+
+    @Test
+    public void leituraValidaNulaTambemFicaCalada() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, CODE_NOVO, null), false, "anuncio assinado lido do gateway");
+        assertEquals("uma leitura que nunca foi feita nao virou oferta", AvisoDeNovidade.Tipo.NADA,
+                new AvisoDeNovidade(r, (VersaoDoApp) null).tipo());
+    }
+
+    @Test
+    public void memoriaConferidaContraVersaoMaisAntigaNaoReabreFaixa() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, 1, null), true,
+                "o ultimo anuncio guardado, conferido agora");
+        assertEquals("o aparelho ja foi atualizado depois daquele guardado", AvisoDeNovidade.Tipo.NADA,
+                new AvisoDeNovidade(r, instalada(CODE_NOVO)).tipo());
+    }
+
+    @Test
+    public void leituraAbaixoDoMinimoAvancaParaAcimaDoMinimo() {
+        ResultadoDaConferencia r = viva(ResultadoDaConferencia.Estado.NOVIDADE,
+                ResultadoDaConferencia.Assinatura.CONFERIDA,
+                manifesto(CODE_NOVO, NOME_NOVO, CODE_LOCAL, null), false,
+                "anuncio assinado lido do gateway");
+        AvisoDeNovidade aviso = new AvisoDeNovidade(r, instalada(CODE_LOCAL - 1));
+        assertEquals(AvisoDeNovidade.Tipo.NOVIDADE_ACIMA_DO_MINIMO, aviso.tipo());
+        assertEquals("CaraCore Eco 1.1.0 precisa ser instalado", aviso.titulo());
+        assertFalse("nem a obrigatoria toma o toque", aviso.eModal());
+    }
+
+    @Test
+    public void avisoSemResultadoComLeituraRecusaNomeandoADependencia() {
+        try {
+            new AvisoDeNovidade(null, VersaoDoApp.NADA);
+            fail("o aviso aceitou nascer sem consulta nenhuma");
+        } catch (RecusaCanal e) {
+            assertEquals("resultado", e.campo());
+        }
+    }
+
+    // --------------------------------------------------------------- espaco do long
+
+    @Test
+    public void codigoInstaladoAcimaDoLimiteDoIntNaoEsmagadoParaCabirNoManifesto() {
+        ManifestoEco m = manifesto(Integer.MAX_VALUE, NOME_NOVO, 1, null);
+        assertFalse("se o codigo instalado virasse int daria negativo e a faixa mentiria",
+                m.eMaisNovaQue(instaladaLonga((long) Integer.MAX_VALUE + 1L)));
+        assertTrue("um a menos, e o anuncio ainda e o mais novo",
+                m.eMaisNovaQue(instaladaLonga((long) Integer.MAX_VALUE - 1L)));
+    }
+
+    @Test
+    public void comparacaoEstritaRespondeSemRedeESemAparelho() {
+        ManifestoEco m = manifesto(CODE_NOVO, NOME_NOVO, CODE_LOCAL, null);
+        assertTrue("remoto maior avanca na avaliacao", m.eMaisNovaQue(instalada(CODE_LOCAL)));
+        assertFalse("remoto igual nao", m.eMaisNovaQue(instalada(CODE_NOVO)));
+        assertFalse("remoto menor nunca", m.eMaisNovaQue(instalada(CODE_NOVO + 1)));
+        assertTrue("a leitura ficou abaixo do minimo assinado",
+                m.estaAbaixoDoMinimo(instalada(CODE_LOCAL - 1)));
+        assertFalse("com a leitura em dia, nenhum alarme", m.estaAbaixoDoMinimo(instalada(CODE_NOVO)));
+    }
+
+    @Test
+    public void asPortasDeLeituraDoResultadoNaoInventamNadaComOManifestoAusente() {
+        ResultadoDaConferencia semAnuncio = viva(ResultadoDaConferencia.Estado.CANAL_NAO_PUBLICADO,
+                ResultadoDaConferencia.Assinatura.CONFERIDA, null, false, "o canal ainda nao publicou");
+        assertFalse("sem manifesto nao ha o que comparar",
+                semAnuncio.anuncioMaisNovoQue(instalada(CODE_LOCAL)));
+        assertFalse("e nao ha minimo que alarme",
+                semAnuncio.exigeAtualizacaoAcimaDoMinimo(instalada(CODE_LOCAL)));
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * A leitura do aparelho como o API 28+ entrega: um {@code longVersionCode} de
+     * 64 bits e o nome do pacote. O {@code codigoCurto} fica em zero porque o
+     * caminho dele nao e lido quando o longo existe.
+     */
+    private static VersaoDoApp instaladaLonga(long codigo) {
+        return VersaoDoApp.de(new VersaoDoApp.Bruto(0, codigo, NOME_LOCAL));
+    }
+
+    /** A leitura como o aparelho anterior ao API 28 entrega: so o codigo de 32 bits. */
+    private static VersaoDoApp instalada(int codigo) {
+        return VersaoDoApp.de(new VersaoDoApp.Bruto(codigo, VersaoDoApp.SEM_CODIGO_LONGO, NOME_LOCAL));
+    }
 
     /** O resultado como o {@code ClienteDeCanal} o monta: construtor do pacote, tempo fixo. */
     private static ResultadoDaConferencia viva(ResultadoDaConferencia.Estado estado,

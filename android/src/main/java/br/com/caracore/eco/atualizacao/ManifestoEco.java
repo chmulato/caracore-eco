@@ -155,12 +155,31 @@ public final class ManifestoEco {
     }
 
     /**
+     * A mesma novidade, agora falada com a leitura do aparelho em vez de um
+     * numero solto. A comparacao acontece no espaco do {@code long}: o codigo
+     * instalado de 64 bits nao se esmaga para caber no {@code int} do manifesto,
+     * porque esmagado ele viraria um numero menor e a faixa mentiria.
+     *
+     * Sem leitura ({@link VersaoDoApp#NADA}) a resposta e {@code false}. Um zero
+     * que significa "nao consegui ler" nao e uma versao antiga: trata-lo como tal
+     * ofereceria atualizacao justamente quando o aparelho nao sabe o que tem.
+     */
+    public boolean eMaisNovaQue(VersaoDoApp instalada) {
+        return instalada != null && instalada.estaPresente() && instalada.codigo() < versionCode;
+    }
+
+    /**
      * O bloqueio de downgrade: abaixo de {@code minVersionCode} o aparelho nao
      * deve continuar na versao antiga. Note que isto nunca e "instalo sozinho":
      * quem decide o instalar e o dono do aparelho, na tela.
      */
     public boolean estaAbaixoDoMinimo(int versionCodeLocal) {
         return versionCodeLocal < minVersionCode;
+    }
+
+    /** O mesmo bloqueio, com a leitura instalada por objeto: sem leitura, nenhum alarme. */
+    public boolean estaAbaixoDoMinimo(VersaoDoApp instalada) {
+        return instalada != null && instalada.estaPresente() && instalada.codigo() < minVersionCode;
     }
 
     /** Mesma versao anunciada: nada a fazer, e a tela diz isso em vez de sumir. */

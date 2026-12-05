@@ -792,6 +792,9 @@ em 05/12/2026 (secao 15.6); a segunda, que e o que botaria rede no caminho, segu
    estritamente maior, o estado e `JA_ATUALIZADO` e nenhuma faixa aparece — o app nao oferece
    "atualizar" para a versao que ja esta instalada, nem rebaixa. Se `minVersionCode` passou do local,
    `NOVIDADE_ACIMA_DO_MINIMO`.
+   **(Complementado em 05/12/2026 pela secao 15.7: a frase vale, mas o argumento deixou de ser um
+   numero solto -- `eMaisNovaQue` agora tambem aceita a leitura `VersaoDoApp`, compara em `long` e
+   trata a ausencia de leitura como "nenhuma faixa", inclusive no caminho do minimo.)**
 5. **Confianca em duas camadas, com uma so raiz.** A raiz continua sendo a assinatura Ed25519 da casa
    sobre o `latest.json`: hospedagem GitHub, TLS e CDN **nao** substituem a chave soberana (D-5 e item 4
    da fila). O `digest` que o GitHub calcula vira **segunda opiniao na publicacao**: a ferramenta confere
@@ -890,3 +893,53 @@ aparelho ou emulador; `EsquemaBanco.VERSAO` continua 1; nenhuma permissao nova n
 `AndroidManifest.xml`; e a Ficha 2 (o chamador) nao foi escrita -- **nada agenda rede**, e nenhuma linha
 de produto chama `FonteDeVersaoDoAparelho` ainda. Fica registrada uma conta para quem escrever a Ficha 2:
 o `ManifestoEco` compara em `int` (`ManifestoEco.java:80` e `:153`) e o numero instalado agora e `long`.
+Nota (05/12/2026, 12:10--12:35 local): essa conta foi fechada pela secao 15.7 -- as portas de
+`VersaoDoApp` existem, comparam em `long` e calam o `NADA`. O que continua valendo ai em cima e
+so o resto da frase: nenhuma linha de produto chama nenhuma das duas.
+
+### 15.7 A conta em `long` — novidade apoiada no `VersaoDoApp` (05/12/2026, 12:10--12:35 local)
+
+A passada deixou a leitura instalada pronta e a decisao ainda falando `int`. Este bloco abre a
+porta de `VersaoDoApp` nas tres classes que decidem a faixa, sem fechar a porta de `int` que a
+cartilha ja usa: **+210/-3** em 4 arquivos de codigo, nenhum arquivo novo.
+
+- `ManifestoEco.java:167` — `eMaisNovaQue(VersaoDoApp)`: `instalada.codigo() < versionCode`, com a
+  leitura ausente respondendo `false`. O numero instalado anda em `long` de ponta a ponta;
+  esmagado para `int`, um aparelho acima de 2.147.483.647 pareceria mais velho do que e, e a faixa
+  mentiria.
+- `ManifestoEco.java:181` — `estaAbaixoDoMinimo(VersaoDoApp)`: o mesmo guarda. Era aqui a
+  armadilha: pela porta antiga, um zero de "nao consegui ler" batia `0 < minVersionCode` e virava
+  `NOVIDADE_ACIMA_DO_MINIMO` -- a faixa mais alta da casa, levantada por uma leitura que nao
+  aconteceu.
+- `ResultadoDaConferencia.java:181` e `:186` — as duas perguntas que a tela faz, agora com a
+  leitura por objeto. Sao delegacao pura: a regra mora uma so vez no manifesto, e a segunda copia
+  da mesma conta e o jeito de as duas portas divergirem na proxima onda sem que nenhuma cartilha
+  acuse.
+- `AvisoDeNovidade.java:91` — o construtor que recebe `VersaoDoApp`; `:113` e o `decidir` que
+  reconfere a estrita contra o aparelho de agora. Um `NOVIDADE` vindo da memoria pode ter sido
+  conferido contra uma versao mais antiga, e sem esse reconfere a faixa reabria sozinha depois de
+  uma atualizacao feita a mao.
+
+**Por que nao uma classe nova**: a comparacao ja tinha dona (`ManifestoEco`) e a faixa tambem
+(`AvisoDeNovidade.decidir`). Um arquivo extra repetindo a conta passaria verde hoje e divergiria
+amanha. O que faltava era uma porta, nao um segundo arbitro.
+
+**O que a cartilha prova**: **11** casos novos em `AvisoDeNovidadeTest.java` (**32 → 43**). Remoto
+maior avanca; igual nao abre faixa; menor nao oferece rebaixamento; `VersaoDoApp.NADA` nao abre
+faixa nem alarme de minimo; `null` no lugar da leitura tambem fica calado; a memoria conferida
+contra versao mais antiga nao reabre; o codigo instalado acima de `Integer.MAX_VALUE` nao se
+esmaga; e as duas portas do resultado sem manifesto respondem `false`. As **393** provas que ja
+existiam passaram como estavam — nenhuma assinatura antiga mudou de sentido, e o unico corpo
+reescrito foi o `decidir(r, int)`, que passou a chamar o mesmo `semFaixa(r)` da porta nova, sem
+alteracao de comportamento.
+
+**Portao medido nesta arvore**: `rodar-testes-unitarios.bat` devolveu `OK (404 tests)` em `Time:
+7,323`, exit **0**, com os cinco arquivos congelados por `sha256sum` antes da corrida e `sha256sum
+-c` dando **5 OK** depois — o placar e destes bytes, nao de uma memoria.
+
+**O que esta onda nao fez**: nenhuma linha de produto chama as portas novas, porque a Ficha 2 (o
+chamador e o agendamento) continua por escrever — **nada agenda rede**; o `ClienteDeCanal` segue
+classificando pelo `int` que recebe, entao as duas portas vao conviver ate a Ficha 2 escolher por
+onde o turno anda; nenhum `gradle`, nenhum `lint` (H2 aberta), nenhum aparelho ou emulador;
+`EsquemaBanco.VERSAO` continua **1**; nenhuma permissao nova no `AndroidManifest.xml`;
+`emulator-5556` nao foi enderecado e nenhuma consulta a `E:`/`CC_KEYS` foi feita.

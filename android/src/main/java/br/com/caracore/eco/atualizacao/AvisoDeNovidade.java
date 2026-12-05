@@ -82,14 +82,46 @@ public final class AvisoDeNovidade {
         this.tipo = decidir(resultado, versionCodeLocal);
     }
 
-    private static Tipo decidir(ResultadoDaConferencia r, int versionCodeLocal) {
-        if (r.estado() != ResultadoDaConferencia.Estado.NOVIDADE) {
-            return Tipo.NADA;
+    /**
+     * A mesma faixa, montada a partir da leitura da versao instalada.
+     *
+     * @param resultado o que a consulta devolveu, viva ou vinda da memoria conferida
+     * @param instalada o que {@link VersaoDoApp} leu do APK; {@link VersaoDoApp#NADA} cala a faixa
+     */
+    public AvisoDeNovidade(ResultadoDaConferencia resultado, VersaoDoApp instalada) {
+        if (resultado == null) {
+            throw new RecusaCanal("aviso montado sem resultado da conferencia", "resultado");
         }
-        if (r.statusDaAssinatura() != ResultadoDaConferencia.Assinatura.CONFERIDA || !r.temAnuncio()) {
+        this.resultado = resultado;
+        this.tipo = decidir(resultado, instalada);
+    }
+
+    private static Tipo decidir(ResultadoDaConferencia r, int versionCodeLocal) {
+        if (semFaixa(r)) {
             return Tipo.NADA;
         }
         return r.exigeAtualizacaoAcimaDoMinimo(versionCodeLocal) ? Tipo.NOVIDADE_ACIMA_DO_MINIMO : Tipo.NOVIDADE;
+    }
+
+    /**
+     * Aqui a faixa se reconfere contra o que o aparelho tem agora. Um
+     * {@code NOVIDADE} vindo da memoria pode ter sido conferido contra uma versao
+     * mais antiga, e oferecer o pacote que ja esta instalado e o unico jeito deste
+     * codigo mentir para o dono da loja. Sem leitura, os dois caminhos abaixo
+     * respondem {@code false} e a faixa fica calada.
+     */
+    private static Tipo decidir(ResultadoDaConferencia r, VersaoDoApp instalada) {
+        if (semFaixa(r) || !r.anuncioMaisNovoQue(instalada)) {
+            return Tipo.NADA;
+        }
+        return r.exigeAtualizacaoAcimaDoMinimo(instalada) ? Tipo.NOVIDADE_ACIMA_DO_MINIMO : Tipo.NOVIDADE;
+    }
+
+    /** Os dois silencios que valem para qualquer porta: o estado da vez e a integridade do anuncio. */
+    private static boolean semFaixa(ResultadoDaConferencia r) {
+        return r.estado() != ResultadoDaConferencia.Estado.NOVIDADE
+                || r.statusDaAssinatura() != ResultadoDaConferencia.Assinatura.CONFERIDA
+                || !r.temAnuncio();
     }
 
     // ------------------------------------------------------------------ faixa

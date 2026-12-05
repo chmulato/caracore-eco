@@ -244,6 +244,42 @@ historicas onde descrevem a jornada anterior.
   aparelho, nenhum APK, nenhum `gradle`, nenhum `lint`, nenhuma chamada de rede; `emulator-5556` nao foi
   enderecado e nenhuma consulta a `E:`/`CC_KEYS` foi feita. Um commit local so-de-docs nesta passada,
   sem push, sem etiqueta, sem release, sem `reset --hard` nem `git clean -fd`.
+- **Comparacao de novidade apoiada na leitura instalada (05/12/2026, 12:10--12:35 local)**: a
+  ordem nomeava `f04dfa9` como base, e o HEAD ja era `4833441` -- um commit **so-de-docs** (+28/0
+  em `docs/04-status-e-continuidade.md`), com codigo byte-identico a `f04dfa9` (o `git diff
+  --numstat f04dfa9 4833441` devolve apenas o arquivo de doc). Nada foi rebobinado; o trabalho
+  subiu sobre a ponta real. Esta passada abriu a porta `VersaoDoApp` na comparacao estrita de
+  novidade, sem fechar a porta de `int` que a cartilha ja usa: **4 arquivos, +210/-3, nenhum
+  arquivo novo**. `ManifestoEco.java` ganha `eMaisNovaQue(VersaoDoApp)` (linha 167) e
+  `estaAbaixoDoMinimo(VersaoDoApp)` (linha 181); `ResultadoDaConferencia.java` ganha as duas
+  perguntas que a tela faz (linhas 181 e 186) como delegacao pura; `AvisoDeNovidade.java` ganha o
+  construtor que recebe a leitura (linha 91) e um `decidir` (linha 113) que reconfere a estrita
+  contra o aparelho de agora -- um `NOVIDADE` vindo da memoria pode ter sido conferido contra uma
+  versao mais antiga, e sem esse reconfere a faixa reabria sozinha depois de uma atualizacao feita
+  a mao. A armadilha nomeada na secao 15.6 ficou fechada aqui: pela porta antiga, um zero de "nao
+  consegui ler" batia `0 < minVersionCode` e virava `NOVIDADE_ACIMA_DO_MINIMO`, a faixa mais alta
+  da casa levantada por uma leitura que nao aconteceu. Com `VersaoDoApp.NADA`, `null` ou dados
+  incompletos as seis portas respondem `false`, e a faixa fica calada: sem oferta, sem alarme, sem
+  rede. A comparacao anda em `long` de ponta a ponta, e o caso `Integer.MAX_VALUE` do manifesto
+  contra 2.147.483.648 instalado prova que o numero nao se esmaga. O unico corpo reescrito foi o
+  `decidir(r, int)`, que passou a consultar o mesmo `semFaixa(r)` da porta nova, sem mudanca de
+  comportamento. Cartilha: **11 casos novos** em `AvisoDeNovidadeTest.java` (**32 → 43**),
+  cobrindo remoto mais novo (avanca), igual (nao abre faixa), menor (nao oferece rebaixamento),
+  `NADA` (nao abre faixa nem minimo), leitura `null`, minimo pela leitura, memoria conferida
+  contra versao mais antiga, o espaco do `long` e as portas sem manifesto. Portao medido na arvore
+  congelada: `ferramentas/rodar-testes-unitarios.bat` deu **`OK (404 tests)`** em `Time: 7,323`,
+  exit **0**, 26 classes, contra **`OK (393 tests)`** / `7,517` na base -- o delta e exatamente os
+  11 casos novos, nenhuma prova da casa perdida; `sha256sum -c` dos 5 arquivos (os 4 tocados +
+  `VersaoDoApp.java`, que nao mudou) devolveu **5 OK** depois da corrida. Nao medido, declarado:
+  nenhuma linha de produto chama as portas novas (a Ficha 2, o chamador e o agendamento, continua
+  por escrever -- **nada agenda rede**), o `ClienteDeCanal` segue classificando pelo `int` que
+  recebe, nenhum `gradle`, nenhum `lint` (H2 aberta), nenhum aparelho ou emulador;
+  `EsquemaBanco.VERSAO` continua **1** (linha 42) e nenhuma permissao nova no
+  `AndroidManifest.xml` (as mesmas **13** `uses-permission` das linhas 48-60, arquivo intacto),
+  `emulator-5556` nao foi enderecado e nenhuma consulta a
+  `E:`/`CC_KEYS` foi feita. Um commit local nesta passada, sem push, sem etiqueta, sem release,
+  sem `reset --hard` nem `git clean -fd`.
+
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos
