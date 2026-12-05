@@ -75,8 +75,11 @@ import br.com.caracore.eco.dominio.ZonaConfig;
  *
  * O que esta casca NAO faz, declarado em vez de escondido no comentario:
  *
- * - nao liga o canal de atualizacao (sem chave nem endpoint do canal --
- *   D-1/D-2 continuam decisoes do dono), entao a faixa de
+ * - nao liga o canal de atualizacao: quem da a batida e o relogio do
+ *   {@link ServicoTurnoLocal}, nao esta casca. A publica da casa esta embutida
+ *   desde 05/12/2026, mas o anuncio em si ainda nao foi publicado (o endereco que
+ *   o codigo monta devolve 404), e D-1 (minSdk x Ed25519) e D-2 (onde o manifesto
+ *   mora) continuam decisoes do dono. A faixa de
  *   {@link FaixaDeAviso} entra na tela vazia e so o rodape de marca e escrito;
  * - as teclas de entrada continuam criando transicoes {@code MANUAL}; a
  *   varredura BLE/classica agrega contagens sem gravar enderecos;

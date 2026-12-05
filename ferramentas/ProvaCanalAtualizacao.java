@@ -44,9 +44,12 @@ import java.util.Locale;
  *   em 28/11/2026, o ClienteDeCanal, cuja cartilha JUnit roda contra um
  *   servidor em 127.0.0.1. Este instrumento nao abre soquete: aqui o corpo do
  *   canal e um arquivo de texto na maquina;
- * - nada de chave real: o par Ed25519 desta prova e descartavel, gerado e
- *   apagado a cada execucao. A chave da casa ainda nao existe (BUILD secao 6),
- *   e a secao 9 prova que o app recusa o canal enquanto ela nao for embutida;
+ * - nada de chave da casa nesta maquina: o par Ed25519 desta prova e descartavel,
+ *   gerado e apagado a cada execucao. Desde 05/12/2026 a arvore traz a publica
+ *   oficial colada em ChaveDoCanal, e a privada correspondente nao existe aqui; a
+ *   secao 9 prova que a chave embutida abre a guarda e que o que ela nao assinou
+ *   continua de fora. Linha vazia e texto colado errado seguem conferidos por
+ *   variante, em ferramentas/chave/;
  * - nada de instalacao de verdade: a tela do instalador e do Android, e a
  *   troca de certificado com o app instalado so pode ser conferida num
  *   aparelho;
@@ -143,7 +146,7 @@ public final class ProvaCanalAtualizacao {
                 cadencia();
             }
         });
-        secao("9 a chave do Eco ainda nao existe, e o app recusa por isso", new Runnable() {
+        secao("9 a chave publica oficial da casa esta colada no app", new Runnable() {
             public void run() {
                 chaveEmbutida();
             }
@@ -558,30 +561,39 @@ public final class ProvaCanalAtualizacao {
     // ------------------------------------------------------------------ 9
 
     private static void chaveEmbutida() {
-        verificar("ainda nao ha chave publica embutida no app", !ChaveDoCanal.haChaveEmbutida(),
-                "CHAVE_PUBLICA_BASE64 = \"" + ChaveDoCanal.CHAVE_PUBLICA_BASE64 + "\"");
+        String oficial = "MCowBQYDK2VwAyEAv68HAImJisMxehn8H9phSPxXa9GZ1cfp0TfDkiqwXMY=";
+        verificar("a chave publica oficial da casa esta embutida no app",
+                ChaveDoCanal.haChaveEmbutida() && oficial.equals(ChaveDoCanal.CHAVE_PUBLICA_BASE64),
+                "base64 com " + ChaveDoCanal.CHAVE_PUBLICA_BASE64.length() + " caracteres");
+        PublicKey daCasa = null;
         String motivo = null;
         try {
-            ChaveDoCanal.chavePublicaDoApp();
+            daCasa = ChaveDoCanal.chavePublicaDoApp();
         } catch (RecusaCanal e) {
             motivo = e.getMessage();
         }
-        verificar("enquanto nao houver chave, o app recusa conferir o canal, com o motivo na frase",
-                motivo != null && motivo.indexOf("chave publica") >= 0 && motivo.indexOf("dono") >= 0, motivo);
+        verificar("com a linha preenchida, o app devolve a chave em vez de recusar",
+                daCasa != null && daCasa.getEncoded().length == 44
+                        && ("EdDSA".equals(daCasa.getAlgorithm())
+                                || "Ed25519".equals(daCasa.getAlgorithm())),
+                daCasa == null ? String.valueOf(motivo)
+                        : "algoritmo=" + daCasa.getAlgorithm()
+                                + " bytes=" + daCasa.getEncoded().length);
         String motivo2 = null;
         try {
             VerificadorDeCanal.doApp();
         } catch (RecusaCanal e) {
             motivo2 = e.getMessage();
         }
-        verificar("o verificador do aplicativo tambem se recusa a nascer sem chave", motivo2 != null, motivo2);
-        verificar("a recusa nao vira aprovacao por padrao: o corpo valido do canal seria recusado",
-                !podeConferirSemChave(), "");
+        verificar("o verificador do aplicativo nasce com a chave da casa", motivo2 == null,
+                String.valueOf(motivo2));
+        verificar("chave embutida nao e aprovacao por padrao: o que a casa nao assinou continua de fora",
+                !appAceitaCorpoDeOutraChave(), "");
 
-        // o formato que o dono vai colar na constante: publica em base64 (X.509 DER).
+        // o formato que estava colado na constante: publica em base64 (X.509 DER).
         String base64 = b64(par.getPublic().getEncoded());
         PublicKey deVolta = ChaveDoCanal.deBase64(base64);
-        verificar("a chave publica do formato que a casa vai embutir e lida de volta",
+        verificar("a chave publica do formato que a casa embutiu e lida de volta",
                 deVolta != null && java.util.Arrays.equals(deVolta.getEncoded(), par.getPublic().getEncoded()),
                 "algoritmo=" + deVolta.getAlgorithm() + " base64=" + base64.length() + " caracteres");
         verificar("a mesma chave lida de volta confere o manifesto do canal",
@@ -595,8 +607,10 @@ public final class ProvaCanalAtualizacao {
                 recusouBase64(base64.substring(0, base64.length() - 8)), "");
         verificar("texto que nao e base64 no lugar da chave e recusado com o motivo",
                 recusouBase64("nao e uma chave"), "");
-        nota("i", "a chave do Eco ainda nao existe e o codigo ja se recusa a funcionar sem ela: "
-                + "criar a chave e embutir a publica e o pedido do dono, nao uma decisao deste lote");
+        nota("i", "a publica oficial esta colada na arvore desde 05/12/2026, e a privada nao existe "
+                + "aqui: o que nao for assinado por ela fica de fora, medido na linha de cima. Os estados "
+                + "de linha vazia e de texto colado errado seguem conferidos por variante, em "
+                + "ferramentas/chave/, porque na arvore aquele caminho nao e mais alcancavel.");
     }
 
     // ------------------------------------------------------------------ 10
@@ -1056,8 +1070,12 @@ public final class ProvaCanalAtualizacao {
         }
     }
 
-    /** Prova de que a ausencia de chave nao vira "aceita tudo": o verificador do app nao nasce. */
-    private static boolean podeConferirSemChave() {
+    /**
+     * O corpo assinado pelo par descartavel desta bancada passaria pelo
+     * verificador do aplicativo? Com a publica oficial colada na arvore, a
+     * resposta tem de ser nao: a assinatura nao bate, e nada de anuncio sai disso.
+     */
+    private static boolean appAceitaCorpoDeOutraChave() {
         try {
             VerificadorDeCanal.doApp().verificarManifesto(bytes(envelope(payload("1.1.0", 2, 1, HEX_64,
                     2048576L, URL_BOA, PUBLICADO_BOA))));

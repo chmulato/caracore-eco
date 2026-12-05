@@ -22,12 +22,13 @@ import java.util.Base64;
  *
  * O que isto faz, em linguagem de loja: o celular so aceita um anuncio de versao
  * nova se a casa assinar esse anuncio com a chave que esta colada dentro do
- * aplicativo. Essa linha hoje esta vazia de proposito, entao o caminho "chave
- * configurada" nunca foi executado -- so o caminho equivalente, com a chave
- * passada por parametro nas provas. Esta ferramenta roda o codigo de sempre
- * contra uma copia do arquivo da chave em que a linha esta preenchida com uma
- * chave de exemplo gerada agora e jogada fora no fim. O repositorio nao e tocado:
- * uma das assercoes le o arquivo real e confere que a linha continua vazia.
+ * aplicativo. A arvore da casa ja tem a publica oficial colada (05/12/2026), entao o
+ * caminho "chave configurada" e o caminho de sempre. Esta ferramenta roda o codigo
+ * de sempre contra copias do arquivo da chave em que a linha tem outro valor -- uma
+ * chave de exemplo gerada agora, um texto colado errado, um base64 que nao e chave, e
+ * a linha zerada -- todas numa pasta temporaria, jogadas fora no fim. O repositorio
+ * nao e tocado: uma das assercoes le o arquivo real e confere que a linha traz a
+ * publica oficial.
  *
  * Quatro corridas, todas com este mesmo arquivo:
  *   valida -- chave de exemplo no lugar certo: o anuncio assinado entra, o que nao
@@ -36,29 +37,36 @@ import java.util.Base64;
  *            "nao ha chave", sem lancar, e a recusa diz o que esta errado;
  *   b64    -- base64 correto que nao e uma chave Ed25519: o mesmo fim, com outro
  *            motivo;
- *   vazia  -- o arquivo da arvore, sem variante: confere que o estado publicado
- *            continua exatamente como estava.
+ *   vazia  -- a linha zerada, como variante: o estado em que a casa ficou ate
+ *            04/12/2026, que ainda tem de recusar com nome e sem abrir soquete.
  *
  * O que esta prova NAO faz: nao abre soquete nenhum (nenhum caso chama
  * {@code conferir}, e o unico contato que existe nesta maquina e a leitura de um
- * arquivo da arvore); nao executa tela nem View; nao usa chave da casa, que ainda
- * nao existe; nao roda no celular; e nao confere o transporte -- a rota com
- * servidor em 127.0.0.1 pertence a cartilha JUnit de
+ * arquivo da arvore); nao executa tela nem View; nao usa chave privada da casa,
+ * que nao existe neste repositorio -- o que circula aqui e publica de exemplo e a
+ * publica oficial ja colada; nao roda no celular; e nao confere o transporte -- a
+ * rota com servidor em 127.0.0.1 pertence a cartilha JUnit de
  * {@code android/src/test/.../atualizacao/ClienteDeCanalTest.java}, que roda sob
  * Gradle, fora deste portao.
  *
  * A consequencia no relogio do turno e composta, e cada metade tem prova propria:
  * aqui fica que a guarda consultada a cada batida devolve falso sem lancar quando a
  * chave colada nao presta, e na prova da ponte (ferramentas/ponte) fica que com a
- * guarda falsa a batida nao cria fio nem toca na pasta privada.
+ * guarda fechada -- hoje pelo relogio ou pelo contato em voo, porque a linha da
+ * arvore esta preenchida -- a batida nao cria fio nem toca na pasta privada.
  */
 public final class ProvaChaveEmbutida {
 
     private static final String ARQUIVO_DA_CHAVE =
             "android/src/main/java/br/com/caracore/eco/atualizacao/ChaveDoCanal.java";
 
-    private static final String LINHA_VAZIA =
-            "public static final String CHAVE_PUBLICA_BASE64 = \"\";";
+    /** O comeco da linha da chave, lido sem assumir o valor que esta depois do "=". */
+    private static final String LINHA_DA_CHAVE =
+            "public static final String CHAVE_PUBLICA_BASE64 = ";
+
+    /** A publica oficial da casa, colada na arvore em 05/12/2026 por pedido do dono. */
+    private static final String CHAVE_OFICIAL =
+            "MCowBQYDK2VwAyEAv68HAImJisMxehn8H9phSPxXa9GZ1cfp0TfDkiqwXMY=";
 
     private static final String URL_BOA = FichaDaLoja.urlOficial("1.1.0");
     private static final String HEX_64 = repetido('a', 64);
@@ -77,7 +85,7 @@ public final class ProvaChaveEmbutida {
 
     public static void main(String[] args) {
         caso = args.length > 0 ? args[0] : "valida";
-        System.out.println("== CaraCore Eco - prova com a linha da chave preenchida (caso " + caso + ") ==");
+        System.out.println("== CaraCore Eco - prova da linha da chave em variante (caso " + caso + ") ==");
         try {
             parDaCasaDeExemplo = ParDeExemplo.par();
             parEstranho = KeyPairGenerator.getInstance(ChaveDoCanal.ALGORITMO).generateKeyPair();
@@ -119,8 +127,10 @@ public final class ProvaChaveEmbutida {
         secao("0 o que tem de ser verdade antes de qualquer caso");
         String doDisco = new String(Files.readAllBytes(new File(ARQUIVO_DA_CHAVE).toPath()),
                 StandardCharsets.UTF_8);
-        verificar("o arquivo da arvore continua com a linha da chave vazia",
-                conta(doDisco, LINHA_VAZIA) == 1, "uma ocorrencia em " + ARQUIVO_DA_CHAVE);
+        String naArvore = valorDaLinha(doDisco);
+        verificar("a linha da chave da arvore aparece uma vez so e traz a publica oficial",
+                conta(doDisco, LINHA_DA_CHAVE) == 1 && CHAVE_OFICIAL.equals(naArvore),
+                "tam=" + (naArvore == null ? "sem aspas" : naArvore.length()) + " em " + ARQUIVO_DA_CHAVE);
         String carregada = embutida();
         String esperada = esperadaDoCaso();
         verificar("a classe carregada nesta corrida e a variante pedida",
@@ -286,8 +296,8 @@ public final class ProvaChaveEmbutida {
     }
 
     private static void semChaveEmbutida() throws Exception {
-        secao("1 o estado publicado: nenhuma chave colada");
-        verificar("haChaveEmbutida() e falso", !ChaveDoCanal.haChaveEmbutida(), null);
+        secao("1 a variante de linha zerada: o estado em que a casa ficou ate 04/12/2026");
+        verificar("com a linha zerada, haChaveEmbutida() e falso", !ChaveDoCanal.haChaveEmbutida(), null);
         String recusa = recusaDaChave();
         verificar("a recusa diz que ainda nao ha chave e de quem e o pedido",
                 recusa.contains("ainda nao tem chave publica embutida")
@@ -302,9 +312,12 @@ public final class ProvaChaveEmbutida {
                 envelope(parDaCasaDeExemplo, PAYLOAD_BOA, ""));
         verificar("o par de exemplo assina e confere fora do aplicativo",
                 aceitoComAChaveCerta.startsWith("aceito"), aceitoComAChaveCerta);
-        verificar("nada do aplicativo depende desta corrida: a linha da arvore segue vazia",
-                ChaveDoCanal.CHAVE_PUBLICA_BASE64.length() == 0,
-                "tam=" + ChaveDoCanal.CHAVE_PUBLICA_BASE64.length());
+        String naArvore = valorDaLinha(new String(Files.readAllBytes(new File(ARQUIVO_DA_CHAVE).toPath()),
+                StandardCharsets.UTF_8));
+        verificar("a variante esta zerada e a arvore segue com a oficial: o repositorio nao foi tocado",
+                embutida().length() == 0 && CHAVE_OFICIAL.equals(naArvore),
+                "variante tam=" + embutida().length() + ", arvore tam="
+                        + (naArvore == null ? "sem aspas" : naArvore.length()));
     }
 
     // ------------------------------------------------------------------ interno
@@ -456,6 +469,17 @@ public final class ProvaChaveEmbutida {
             sb.append(c);
         }
         return sb.toString();
+    }
+
+    /** O valor entre aspas da linha da chave num texto de arquivo, ou null se a linha nao tem a forma. */
+    private static String valorDaLinha(String texto) {
+        int inicio = texto.indexOf(LINHA_DA_CHAVE);
+        if (inicio < 0) {
+            return null;
+        }
+        int abre = texto.indexOf('"', inicio + LINHA_DA_CHAVE.length());
+        int fecha = abre < 0 ? -1 : texto.indexOf('"', abre + 1);
+        return (abre < 0 || fecha < 0) ? null : texto.substring(abre + 1, fecha);
     }
 
     private static int conta(String texto, String agulha) {

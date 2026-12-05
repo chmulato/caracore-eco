@@ -39,7 +39,7 @@ códigos de falha padrão.
 | `android\gradlew.bat unitTestCoverage` | executa `testDebugUnitTest` com JaCoCo e mede linhas e branches nas camadas de domínio, dados, atualização e comum. Só instrumenta a variante de teste `debug`, nunca o APK de produção. | Medição em 03/12/2026, na árvore `52484ce`, com `--rerun-tasks`: **80,47% de linhas** (3.717/4.619) e **70,93% de branches** (1.847/2.604), com 380 testes. A corrida anterior, na mesma árvore e sem forçar reexecução, deu 71,01% (1.849/2.604): o numerador de branch oscila cerca de 2 entre execuções e o de linha não. Substitui a linha de base de 01/12/2026 (80,02% e 70,73%, com 359 testes). HTML em `android\build\reports\jacoco\debugUnitTest\html\index.html`; XML em `android\build\reports\jacoco\debugUnitTest\report.xml`. |
 | `ferramentas\validar-esquema.bat` | a ordem de organização do banco contra SQLite de verdade: 11 tabelas, 5 visões, índices, padrões, as guardas que barram entrada impossível e as contas que as telas fazem | `PORTAO VERDE - 26 provas no banco, zero falhas` |
 | `ferramentas\validar-camada-dados.bat` | ida e volta da camada de dados: escrever um turno inteiro, fechar, reabrir a partir do arquivo e conferir cada conta, mais as guardas do banco valendo para a escrita do app. A lista de fontes inclui `comum\` porque este portão compila `ferramentas\*.java` inteiro, e o instrumento do canal lê as palavras do cartão — quem prova o cartão é a sessão 11 do portão do canal, não este | **`verificacoes: 96 \| falhas: 0` → `PORTÃO VERDE`** (medido 29/11/2026 à tarde em `ferramentas\out\gate-k\t10-camada-depois.log`, com as 15 verificações novas da seção 13 do instrumento — duas emendas na mesma visita, área trocada, ponto visto com a visita fechada e o replay de cada uma; eram `81 | 0` de manhã, no `t3-camada.log`; reconfirmado `96 | 0` às 14:09 na árvore congelada, no `t11-camada.log`, e uma terceira vez às 14:38 na árvore da etapa de empacotamento, no `t12-camada.log`) — as 6 causas de 28/11, o buraco de emenda e os três defeitos do caminho do arquivo achados por esta seção estão fechados; a régua continua valendo: **nada deve ser empacotado enquanto isso estiver vermelho** |
-| `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem chave da casa: assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe; a sessão 11, que compara as palavras do `ConviteDaCasa` com as da vitrine lida de `docs/index.html` da árvore — os dois endereços, os dois nomes longos, os dois rótulos, a data-alvo e a ausência dos vocabulários internos (12 asserções); e, desde 05/12/2026, as quatro corridas com a linha da chave **preenchida** numa cópia temporária do arquivo da chave (`ferramentas\chave\`): a assinada por outra chave, o payload trocado por baixo da assinatura, a assinatura ausente ou virada e o `key_id` mentiroso continuam recusados, e a chave colada errado devolve "não dá para conferir" sem lançar. O transporte em si não passa por aqui: ele é conferido na cartilha JUnit da linha acima | `verificacoes: 30 \| falhas: 0` (ponte Android) + `verificacoes: 147 \| falhas: 0` (canal) + `verificacoes: 51 \| falhas: 0` (chave embutida, 25+8+9+9 nas quatro corridas) → `PORTAO VERDE`; medido 05/12/2026 na árvore congelada. Eram `132` em 03/12 (a contagem sobe com cada sessão nova). E `[ok] todo arquivo de aparelho\ compila contra o SDK` — o `[2/3]` hoje compila **16** arquivos de `aparelho\` (medido; a linha dizia cinco); é o ponto mais perto de um "build do APK" que existe sem projeto Gradle, e garante escrita, não pixel |
+| `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem a chave privada da casa (ela não existe nesta máquina): assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe; a sessão 11, que compara as palavras do `ConviteDaCasa` com as da vitrine lida de `docs/index.html` da árvore — os dois endereços, os dois nomes longos, os dois rótulos, a data-alvo e a ausência dos vocabulários internos (12 asserções); e, desde 05/12/2026, as quatro corridas com a linha da chave em **variante** (`ferramentas\chave\`): a de exemplo, o texto colado errado, o base64 que não é chave e a linha zerada, cada uma numa cópia temporária do arquivo da chave — a árvore já traz a pública oficial colada desde 05/12/2026, e a asserção de abertura de cada corrida lê o arquivo real para conferir isso; a assinada por outra chave, o payload trocado por baixo da assinatura, a assinatura ausente ou virada e o `key_id` mentiroso continuam recusados, e a chave colada errado devolve "não dá para conferir" sem lançar. O transporte em si não passa por aqui: ele é conferido na cartilha JUnit da linha acima | `verificacoes: 30 \| falhas: 0` (ponte Android) + `verificacoes: 147 \| falhas: 0` (canal) + `verificacoes: 51 \| falhas: 0` (chave embutida, 25+8+9+9 nas quatro corridas) → `PORTAO VERDE`; medido 05/12/2026 na árvore congelada. Eram `132` em 03/12 (a contagem sobe com cada sessão nova). E `[ok] todo arquivo de aparelho\ compila contra o SDK` — o `[2/3]` hoje compila **16** arquivos de `aparelho\` (medido; a linha dizia cinco); é o ponto mais perto de um "build do APK" que existe sem projeto Gradle, e garante escrita, não pixel |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | a soma SHA-256 dos baixáveis de `dist/`, no formato do `sha256sum -c` | somado contra arquivos reais: `[ok] 1 arquivo(s)`; contra `dist/` de hoje: `[NADA]` com saída 1 |
 
 ### Testes instrumentados de interface e acessibilidade
@@ -288,7 +288,9 @@ manifesto de atualização, publicar release e alimentar o catálogo de gateway 
 **Release Builder**, com autorização do dono. O Eco Builder não acessa chave privada Ed25519 —
 nem a do Eco nem a de outro produto — e não publica pacote nenhum. O que continua aqui dentro é o
 lado do aparelho: `ChaveDoCanal` só conhece a **chave pública** (`CHAVE_PUBLICA_BASE64` em
-`atualizacao/ChaveDoCanal.java:38`, hoje vazia, com a recusa nomeada em `:56`-`:59`), e
+`atualizacao/ChaveDoCanal.java:46`, hoje preenchida com a pública oficial da casa, colada em
+05/12/2026; a recusa nomeada para a linha zerada está em `:77`-`:82` — o "`:38`, hoje vazia" desta
+linha foi vencido nesta data), e
 `VerificadorDeCanal` confere a assinatura dos bytes recebidos. Medido nesta rodada: **0** ocorrências
 de material privado em `android/src/main/java` (varredura de `PKCS8`, `getPrivate`,
 `BEGIN .*PRIVATE`, `KeyPairGenerator`) e **0** arquivos de chave ou artefato versionados
@@ -606,6 +608,17 @@ empacotar, assinar e publicar continuam atos do **Release Builder**, com autoriz
 > caiu na rodada de publicação do mesmo dia: o lote está no remoto (`6c4f190` mais
 > `775af8d`), com etiqueta `v1.0.1` e release pública.
 
+> **Uma linha foi vencida em 05/12/2026 pela colagem da chave oficial.** A linha `atualizacao/`
+> abaixo diz `ChaveDoCanal.java:38` com `CHAVE_PUBLICA_BASE64 = ""` e estado "código pronto, chave em
+> falta". O campo está hoje na linha **46** e traz a pública oficial da casa — **60** caracteres
+> base64, **44** bytes DER, prefixo SPKI `302a300506032b6570032100`. A recusa nomeada da linha zerada
+> continua no arquivo (`:77`-`:82`) e passou a ser conferida por variante em `ferramentas/chave/`,
+> porque na arvore aquele caminho não é mais alcançável. O veredito "sem a pública o canal recusa com
+> nome" segue valendo para quem não cola nada; o que não vale é dizer que a árvore é esse alguém. Os
+> `132 verificações` da linha são da rodada de 29/11: hoje o portão do canal fecha **228** somando as
+> três sessões, com o total novo da sessão do meio já re-medido em 05/12 (`docs/01`, seções 15.11 e
+> 15.12).
+
 | Superfície | Medido em 29/11/2026 | Estado para empacotar |
 | --- | --- | --- |
 | `dominio/` | 37 arquivos; **140** casos JUnit (18+22+8+19+17+18+38, cada número por `grep -c @Test`) | **pronto** — a equação 4.5 e a regra D6 têm caso próprio e mordida provada por mutação |
@@ -673,7 +686,10 @@ PATH (`java version "21.0.9"`). Ou seja: **o bloqueio é o projeto ausente, não
 5. **Chave do canal**: par Ed25519 gerado offline, pública embutida no campo
    `CHAVE_PUBLICA_BASE64` de `ChaveDoCanal.java`, privada
    em custódia do dono. Dono: dono + Release Builder. *Prova:* sessão 9 com a pública real e a primeira
-   chamada medida (V-57).
+   chamada medida (V-57). **(metade feita em 05/12/2026, por ordem do dono: a pública oficial está
+   colada na árvore — `docs/01`, seção 15.12. Falta a primeira chamada medida num aparelho, que depende
+   do `latest.json` publicado no endereço pinado, hoje 404; a geração e a custódia da privada seguem do
+   Release Builder, e nada desta passada consultou `E:`/`CC_KEYS`.)**
 6. **Envio do lote verde**: commit e push, porque se empacota um SHA, não um disco. O `HEAD` de hoje não
    tem a regra D6 (medido na tabela acima). Dono autoriza.
 7. **Primeiro pacote** com `.apk` + `SHA256SUMS.txt` + `CERT-FINGERPRINT.txt` **juntos** (docs/01 seção
@@ -1455,6 +1471,9 @@ inferência: o caminho todo está provado por execução. Log:
    `No such file or directory`), `android/keystore.properties.example` é só o modelo, e
    `.gitignore:18-19,24` barram `*.jks`, `*.keystore` e `keystore.properties`. O `E:\CC_KEYS`
    **não foi aberto** nesta onda, e nenhum material privado foi lido.
+   **(não confundir com a chave do canal: a pública Ed25519 do canal está colada na árvore desde
+   05/12/2026 — `atualizacao/ChaveDoCanal.java:46`, seção 15.12 do `docs/01`. O que não existe é a
+   de assinatura de pacote, que é a deste item.)**
 2. **A chave da casa que a família tem é de outro produto** -- o `gaspar-release.jks` de
    11/11/2026 (custódia registrada na linha Gaspar). Assinar o Eco com a chave do Gaspar é
    decisão nova (dois produtos com o mesmo assinador), não atalho técnico, e é do dono.

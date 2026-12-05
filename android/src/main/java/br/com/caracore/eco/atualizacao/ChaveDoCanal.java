@@ -21,11 +21,12 @@ import java.security.spec.X509EncodedKeySpec;
  * ninguem leia. Compilada no codigo, a ausente da chave e uma falha de build
  * visivel, nao um arquivo que sumiu do APK.
  *
- * O que esta aqui hoje e o espaco vazio, preenchido de proposito: a chave de
- * liberacao do Eco ainda nao existe (BUILD.md, secao 6). Por isso
- * {@link #chavePublicaDoApp()} recusa com nome e sobra -- o aplicativo que
- * nascer sem esta linha nao baixa pacote nenhum, em vez de confiar em qualquer
- * endereco que apareca na rede.
+ * O que esta aqui hoje e a publica oficial da casa, colada em 05/12/2026 por
+ * pedido do dono. A outra forma de chegar a esta classe -- a linha vazia --
+ * continua com a porta fechada: {@link #chavePublicaDoApp()} recusa com nome e
+ * sobra, entao um pacote que nascer sem esta linha nao baixa nada, em vez de
+ * confiar em qualquer endereco que apareca na rede. E o que se confere na
+ * bancada com a variante {@code vazia} de ferramentas/chave/.
  *
  * Ha duas formas de nao ter chave, e elas tem de terminar no mesmo lugar: a
  * linha vazia e o texto colado que nao da para conferir (um caractere fora do
@@ -38,10 +39,11 @@ public final class ChaveDoCanal {
 
     /**
      * Chave publica Ed25519 no formato SubjectPublicKeyInfo (X.509), em base64,
-     * com ou sem as linhas PEM. Vazia ate a chave da casa existir; preencher
-     * este campo e pedido do dono, junto da primeira release.
+     * com ou sem as linhas PEM. E a publica oficial do Eco, colada em
+     * 05/12/2026; a privada correspondente nao existe neste repositorio nem
+     * nesta maquina, e trocar esta linha e pedido do dono.
      */
-    public static final String CHAVE_PUBLICA_BASE64 = "";
+    public static final String CHAVE_PUBLICA_BASE64 = "MCowBQYDK2VwAyEAv68HAImJisMxehn8H9phSPxXa9GZ1cfp0TfDkiqwXMY=";
 
     /** Algoritmo usado nas duas pontas (app e ferramenta que assina). */
     public static final String ALGORITMO = "Ed25519";

@@ -12,18 +12,19 @@ import java.security.NoSuchAlgorithmException;
  * Ferramenta de bancada: escreve variantes do arquivo da chave, fora do repositorio.
  *
  * O que isto faz, em linguagem de loja: o celular so confia no anuncio da casa
- * quando uma chave publica esta colada dentro do aplicativo. Essa chave ainda nao
- * existe, e a linha do codigo esta vazia de proposito. Para conseguir provar o
- * comportamento de um celular que JA tem a chave -- sem inventar segredo e sem
- * escrever nada no repositorio -- esta ferramenta copia o arquivo real para uma
- * pasta temporaria, troca apenas a linha da chave por uma chave de exemplo gerada
- * agora, e escreve ao lado um arquivo com o par correspondente. O que o produto
- * executa depois e o codigo de sempre, so que com a linha preenchida.
+ * quando uma chave publica esta colada dentro do aplicativo. A arvore ja tem a
+ * publica oficial da casa, colada em 05/12/2026, e a privada nao existe nesta
+ * maquina. Para conseguir provar os outros estados -- linha vazia, texto colado
+ * errado, base64 que nao e chave -- sem escrever nada no repositorio, esta ferramenta
+ * copia o arquivo real para uma pasta temporaria, troca apenas a linha da chave por
+ * um valor de exemplo, e escreve ao lado um arquivo com o par correspondente. O que
+ * o produto executa depois e o codigo de sempre, so que com a linha diferente.
  *
- * Tres variantes, todas a partir do MESMO arquivo da arvore:
- *   valida  -- chave Ed25519 de exemplo, colada direito;
+ * Quatro variantes, todas a partir do MESMO arquivo da arvore:
+ *   valida  -- chave Ed25519 de exemplo, colada direito (diferente da da casa);
  *   ruim    -- texto que nao e base64 (o que acontece quando alguem cola errado);
- *   b64     -- base64 correto que nao e uma chave Ed25519 (resto de outro arquivo).
+ *   b64     -- base64 correto que nao e uma chave Ed25519 (resto de outro arquivo);
+ *   vazia   -- linha zerada: o estado em que a casa ficou ate 04/12/2026.
  *
  * O que esta ferramenta NAO faz: nao toca em nenhum arquivo do repositorio (so le
  * o da chave), nao gera nem usa chave da casa, nao escreve chave privada em lugar
@@ -38,8 +39,18 @@ import java.security.NoSuchAlgorithmException;
  */
 public final class GerarVarianteChave {
 
-    /** A linha exata que a casa mantem vazia ate a chave de liberacao existir. */
-    private static final String MARCADOR = "public static final String CHAVE_PUBLICA_BASE64 = \"\";";
+    /**
+     * O comeco da linha da chave no arquivo da arvore. O valor depois do "=" nao e
+     * assumido: esta ferramenta le o que esta la, conta quantas caracteres tem, e
+     * troca so essa linha. Assim a prova continua de pe tanto com a linha vazia
+     * (como estava ate 04/12/2026) quanto com a publica oficial colada (depois de
+     * 05/12/2026).
+     */
+    private static final String LINHA_DA_CHAVE =
+            "public static final String CHAVE_PUBLICA_BASE64 = ";
+
+    /** O valor que a variante "vazia" escreve: a linha zerada, para o caso de recusa. */
+    private static final String LINHA_ZERADA = "";
 
     private static final String FONTE =
             "android/src/main/java/br/com/caracore/eco/atualizacao/ChaveDoCanal.java";
@@ -74,9 +85,14 @@ public final class GerarVarianteChave {
             System.exit(2);
             return;
         }
-        int ocorrencias = contagemDe(texto, MARCADOR);
-        confere(ocorrencias == 1, "o arquivo real esta no estado publicado: a linha da chave, vazia, uma vez so",
+        int ocorrencias = contagemDe(texto, LINHA_DA_CHAVE);
+        confere(ocorrencias == 1, "o arquivo real tem uma linha de chave sozinha, sem atalho",
                 "ocorrencias=" + ocorrencias + " em " + FONTE);
+        String naArvore = valorDaLinha(texto);
+        confere(naArvore != null, "a linha da chave da arvore e legivel como texto entre aspas",
+                "tam=" + (naArvore == null ? -1 : naArvore.length()));
+        System.out.println("        a arvore traz a linha da chave com " + naArvore.length()
+                + " caracteres (vazia = nenhum, 60 = a publica oficial da casa)");
 
         KeyPair par;
         try {
@@ -91,24 +107,23 @@ public final class GerarVarianteChave {
         String privada = base64(par.getPrivate().getEncoded());
         System.out.println("        par de exemplo gerado agora: publico " + par.getPublic().getEncoded().length
                 + " bytes, algoritmo " + par.getPublic().getAlgorithm() + " (jogado fora no fim)");
+        confere(!publica.equals(naArvore),
+                "a chave de exemplo nao e a chave da arvore: as variantes mudam o comportamento",
+                "exemplo=" + publica.length() + " caracteres, arvore=" + naArvore.length());
 
-        escreve(base, "valida", texto, texto.replace(MARCADOR,
-                "public static final String CHAVE_PUBLICA_BASE64 = \"" + publica + "\";"),
-                "chave de exemplo colada no lugar certo");
-        escreve(base, "ruim", texto, texto.replace(MARCADOR,
-                "public static final String CHAVE_PUBLICA_BASE64 = \"" + CHAVE_RUIM + "\";"),
-                "texto que nao e base64 (colagem errada)");
-        escreve(base, "b64", texto, texto.replace(MARCADOR,
-                "public static final String CHAVE_PUBLICA_BASE64 = \"" + CHAVE_B64_SEM_SER_CHAVE + "\";"),
-                "base64 que nao e uma chave Ed25519");
+        escreve(base, "valida", texto, publica, "chave de exemplo colada no lugar certo");
+        escreve(base, "ruim", texto, CHAVE_RUIM, "texto que nao e base64 (colagem errada)");
+        escreve(base, "b64", texto, CHAVE_B64_SEM_SER_CHAVE, "base64 que nao e uma chave Ed25519");
+        escreve(base, "vazia", texto, LINHA_ZERADA, "linha zerada: o estado anterior da casa");
 
         File parFile = new File(base, "ParDeExemplo.java");
         escreveArquivo(parFile,
                 "/**\n"
                 + " * Par Ed25519 de exemplo, escrito por GerarVarianteChave na pasta temporaria da\n"
-                + " * bancada. NAO e a chave da casa: a chave de liberacao do Eco ainda nao existe, e\n"
-                + " * nada aqui sai desta maquina. Serve so para a prova poder assinar um anuncio e\n"
-                + " * conferir o que o aplicativo faz quando a linha da chave esta preenchida.\n"
+                + " * bancada. NAO e a chave da casa: a da casa esta colada em ChaveDoCanal, e a\n"
+                + " * privada correspondente nao existe nesta maquina. Nada aqui sai daqui. Serve\n"
+                + " * so para a prova poder assinar um anuncio e conferir o que o aplicativo faz com\n"
+                + " * cada linha da chave.\n"
                 + " */\n"
                 + "final class ParDeExemplo {\n"
                 + "    static final String PUBLICA = \"" + publica + "\";\n"
@@ -144,16 +159,54 @@ public final class GerarVarianteChave {
         System.exit(falhas == 0 ? 0 : 1);
     }
 
-    private static void escreve(File base, String caso, String original, String texto, String descricao) {
+    /** Escreve uma variante com a linha da chave trocada, e nada mais no arquivo trocado. */
+    private static void escreve(File base, String caso, String original, String valor, String descricao) {
+        String variante = trocarLinha(original, valor);
         File destino = new File(new File(new File(base, "src-" + caso), PACOTE), "ChaveDoCanal.java");
-        escreveArquivo(destino, texto);
+        escreveArquivo(destino, variante);
         String gravado = lia(destino);
-        confere(destino.isFile() && contagemDe(gravado, MARCADOR) == 0,
+        confere(destino.isFile() && valor.equals(valorDaLinha(gravado)),
                 "variante " + caso + " tem a linha da chave trocada", descricao);
         confere(contagemDe(gravado, "\n") == contagemDe(original, "\n"),
                 "variante " + caso + " tem o mesmo numero de linhas do arquivo real",
                 "linhas=" + (contagemDe(gravado, "\n") + 1) + ", delta "
                         + (gravado.length() - original.length()) + " caracteres");
+        confere(trocarLinha(gravado, valorDaLinha(original)).equals(original),
+                "variante " + caso + " so difere do arquivo real pela linha da chave",
+                "tirando a linha da chave, os dois textos sao byte identicos");
+    }
+
+    /** O valor entre aspas da linha da chave, ou null se a linha nao tem a forma esperada. */
+    private static String valorDaLinha(String texto) {
+        int inicio = texto.indexOf(LINHA_DA_CHAVE);
+        if (inicio < 0) {
+            return null;
+        }
+        int abre = texto.indexOf('"', inicio + LINHA_DA_CHAVE.length());
+        int fecha = abre < 0 ? -1 : texto.indexOf('"', abre + 1);
+        if (abre < 0 || fecha < 0) {
+            return null;
+        }
+        return texto.substring(abre + 1, fecha);
+    }
+
+    /** Troca o valor da linha da chave, preservando ate a ultima linha do arquivo. */
+    private static String trocarLinha(String texto, String valor) {
+        int inicio = texto.indexOf(LINHA_DA_CHAVE);
+        if (inicio < 0) {
+            confere(false, "linha da chave encontrada para troca", "ausente");
+            return texto;
+        }
+        int quebra = texto.indexOf('\n', inicio);
+        int fim = quebra < 0 ? texto.length() : quebra;
+        String linha = texto.substring(inicio, fim);
+        int pontoEVirgula = linha.lastIndexOf(";");
+        if (pontoEVirgula < 0) {
+            confere(false, "linha da chave termina com ponto e virgula", linha);
+            return texto;
+        }
+        return texto.substring(0, inicio) + LINHA_DA_CHAVE + "\"" + valor + "\""
+                + linha.substring(pontoEVirgula) + texto.substring(fim);
     }
 
     private static String lia(File arquivo) {

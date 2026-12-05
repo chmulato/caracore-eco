@@ -385,7 +385,10 @@ historicas onde descrevem a jornada anterior.
   bancada porque os tres comportamentos ja tem prova de soquete real).
   Nao medido, declarado: nenhum `gradle` nem `lint` (H2 continua aberta); nenhum aparelho ou
   emulador; nenhuma faixa pintada; nenhum botao de procura manual; nenhuma chamada real de dentro do
-  app (a chave do canal segue vazia, entao o canal esta inerte por decisao); nenhum pacote anexado a
+  app (a chave do canal segue vazia, entao o canal esta inerte por decisao) **(vencido em 05/12/2026
+  pela publica oficial colada — item da chave abaixo: o campo nao esta mais vazio; o canal segue
+  inerte, mas agora porque o anuncio do endereco pinado ainda e 404, nao por decisao de deixar a
+  linha em branco)**; nenhum pacote anexado a
   release -- o `latest.json` no endereco pinado ainda da **404**, e anexar e do Release Builder.
   `EsquemaBanco.VERSAO` continua **1** (`dados/EsquemaBanco.java:42`, arquivo nao tocado) e o
   `AndroidManifest.xml` nao foi aberto: as mesmas **13** `uses-permission` das linhas 48--60. Zero
@@ -633,13 +636,17 @@ instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito
   `ConferenciaDoCanal`, 17 verificacoes** -- construtor recusa contexto nulo com nome; com a chave
   vazia (premissa conferida no mesmo instrumento: `CHAVE_PUBLICA_BASE64=""` e
   `haChaveEmbutida()` falso) a batida nao cria fio `eco-canal` (censo por `Thread`), nao gasta
-  janela do relogio, nao deixa resultado pendurado e a linha de suporte nao expoe endereco; com
+  janela do relogio, nao deixa resultado pendurado e a linha de suporte nao expoe endereco
+  **(vencido em 05/12/2026, no item da chave abaixo: com a publica oficial colada, quem fecha a
+  batida e o relogio do `PlanejadorDeCanal`, o bloco virou `batidaComJanelaNegada`, e o caminho da
+  linha zerada passou a ser conferido por variante)**; com
   uma janela declarada em voo a tela diz `canal: contato em voo` e nenhuma batida abre segundo
   contato; o `PlanejadorDeCanal` da propria instancia e o da cartilha, e uma tentativa sem resposta
   move a instancia para 900.000 ms; e o transporte que falha nao solta `RuntimeException`, devolve
   a janela em voo no `finally`, nao registra resultado e nao deixa fio de pe. **(d) Reflexao,
   declarada**: `emVoo`, `planejador` e `conferir(long)` sao alcancaveis so por reflexao enquanto a
-  chave publica estiver vazia -- que e o estado escolhido pelo dono. Como limitacao honesta, a
+  chave publica estiver vazia -- que e o estado escolhido pelo dono **(vencido em 05/12/2026: o dono
+  escolheu colar a publica oficial, e o estado vazio so existe hoje em variante)**. Como limitacao honesta, a
   ordem das duas guardas de `bater()` (chave, depois fio em voo) nao e visivel de fora nesse
   estado: a prova registra o efeito de estar bloqueado, nao a prioridade entre elas. Nenhum
   arquivo de produto foi alterado nesta passada. **(e) Tres controles de mutacao**, em copia na
@@ -658,9 +665,13 @@ instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito
   37 casos) continua a unica prova do `getPackageInfo` no sistema real; nenhuma consulta a
   `E:`/`CC_KEYS`, nem de existencia. `EsquemaBanco.VERSAO` continua **1**
   (`dados/EsquemaBanco.java:42`), `ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`
-  (o campo, que estava na linha 37 de `atualizacao/ChaveDoCanal.java`, esta hoje na 44 -- movido pela
-  onda da chave de 05/12, conteudo do campo intacto) e o `AndroidManifest.xml` nao foi tocado (as mesmas **13**
-  `uses-permission` das linhas 48-60). Um commit local nesta passada, sem push, sem etiqueta, sem
+  **(vencido em 05/12/2026 pela colagem da publica oficial — item da chave abaixo)**
+  (o campo, que estava na linha 37 de `atualizacao/ChaveDoCanal.java`, esta hoje na **46** -- movido
+  pelas ondas da chave de 05/12, que somaram duas linhas de comentario; o conteudo deixou de ser
+  `""` na segunda delas) e o `AndroidManifest.xml` nao foi tocado (as mesmas **13**
+  `uses-permission` das linhas 48-60). Um commit local nesta passada, ~~sem push~~ **(enviado: a
+  passada que sincronizou o lote com `origin/master` levou `b816dd1`, por ordem do dono)**, sem
+  etiqueta, sem
   release, sem `reset --hard` nem `git clean -fd`; repositorios vizinhos intocados. A conta para
   quem escrever a faixa segue valendo: `ManifestoEco` compara em `int` (`:80` e `:153`) e o numero
   instalado e `long`.
@@ -708,10 +719,65 @@ instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito
   com a guarda falsa a batida nao cria fio nem toca a pasta privada. **(h) O que vence com a chave
   real**: o caso `clienteDoAppRecusaNomeandoAChaveEnquantoNaoHaChaveEmbutida` de `ClienteDeCanalTest`
   e a assercao "ainda nao ha chave publica embutida no app" de `ProvaCanalAtualizacao` afirmam o estado
-  de hoje no nome e tem de ser reescritos na onda em que o dono colar a chave, nao antes.
-  `EsquemaBanco.VERSAO` continua **1**, `ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`, o
-  `AndroidManifest.xml` nao foi tocado; um commit local na `master`, sem push, sem etiqueta, sem
+  de hoje no nome e tem de ser reescritos na onda em que o dono colar a chave, nao antes. **(este era
+  o dia: os dois foram reescritos no item da chave abaixo, na mesma passada da colagem.)**
+  `EsquemaBanco.VERSAO` continua **1**, `ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`
+  **(vencido em 05/12/2026 pela publica oficial colada — item abaixo)**, o
+  `AndroidManifest.xml` nao foi tocado; um commit local na `master`, ~~sem push~~ **(enviado na
+  passada da sincronizacao com `origin/master`, que levou `b816dd1`)**, sem etiqueta, sem
   release, sem `reset --hard` nem `git clean -fd`; repositorios vizinhos intocados.
+
+- **Chave publica oficial embutida, e os quatro estados virados em variante (05/12/2026, a partir do
+  HEAD `b816dd1`, ponta de `origin/master`)**: `atualizacao/ChaveDoCanal.java` (+10/-8) passou a trazer
+  a publica Ed25519 da casa colada -- **60** caracteres base64, **44** bytes DER, prefixo SPKI
+  `302a300506032b6570032100`, medidos no `base64` da maquina. O campo sai da linha 44 e vai para a
+  **46** porque o comentario de classe cresceu duas linhas; o conteudo da linha e a unica mudanca de
+  comportamento nesta passada. A privada correspondente nao existe no repositorio nem nesta maquina.
+  **(a) O que o app faz com a linha preenchida**: `haChaveEmbutida()` devolve verdadeiro sem lancar e
+  `chavePublicaDoApp()` devolve a chave de 44 bytes (o rotulo do algoritmo neste JDK e `EdDSA`, nome
+  do provedor, nao escolha da casa; a assercao aceita `EdDSA` ou `Ed25519`). O contato continua sem
+  utilidade pratico: o `latest.json` do endereco pinado devolve **404** com **9** bytes de corpo
+  (medido com `curl -L` nesta passada), entao o estado do canal e `CANAL_NAO_PUBLICADO`, sem faixa,
+  sem janela de erro e sem trafego alem de um pedido por janela. Offline e assinatura invalida terminam
+  do mesmo jeito, e esses tres estados ja tem prova em `ClienteDeCanalTest` (quatro casos servem `404`
+  no servidor local) e na ponte.
+  **(b) O que teve de mudar de forma**: com a linha preenchida, os estados de linha zerada, texto
+  colado errado e base64 que nao e chave deixaram de ser alcancaveis pelo codigo da arvore.
+  `ferramentas/chave/GerarVarianteChave.java` (+82/-29) localiza a linha pelo comeco do anuncio, nao
+  por um marcador fixo, e escreve **quatro** variantes (`valida`, `ruim`, `b64` e a nova `vazia`);
+  `ferramentas/chave/ProvaChaveEmbutida.java` (+46/-22) confere na abertura que o arquivo da arvore traz
+  a oficial, roda a `vazia` contra a variante compilada e fecha com a assercao dupla "a variante esta
+  zerada **e** a arvore segue com a oficial"; `ferramentas/validar-canal-atualizacao.bat` (+20/-20)
+  compila as quatro e roda as quatro com o mesmo classpath, sem o ramo que usava a classe da arvore.
+  **(c) Ponte**: a secao 3 virou `batidaComJanelaNegada` -- gasta a janela com
+  `registrarTentativaSemResposta(agora)` antes do `bater()`, porque com a chave colada a guarda da chave
+  nao fecha mais nada e abrir a janela significaria falar com o endereco publicado da casa a partir de
+  uma bancada que promete nao abrir soquete. A assercao do relogio foi reescrita para o que e medivel
+  (`faltaParaConferirMs` identico antes e depois, `tentativasSemNovidade()` em `0`,
+  `horaDeConferir(agora)` em `false`); o disparo de janela e um `nota()`, nao uma verificacao, entao a
+  sessao fecha os mesmos `30`. As premissas conferem a chave carregada por reflexao. **(d) Canal**: a
+  secao 9 de `ferramentas/ProvaCanalAtualizacao.java` (+36/-18) mudou de titulo ("a chave publica
+  oficial da casa esta colada no app") e reescreveu quatro assercoes, e o utilitario `podeConferirSemChave`
+  passou a `appAceitaCorpoDeOutraChave` -- o que ele mede e que a chave colada nao aprova por padrao:
+  corpo assinado por outra chave continua recusando com o campo `signature`. Sessao fecha `147`.
+  **(e) Cartilha JVM**: `clienteDoAppRecusaNomeandoAChaveEnquantoNaoHaChaveEmbutida` virou
+  `clienteDoAppNasceComAChaveDaCasaSemAbrirSoquete` (+10/-8); um metodo sai, outro entra, e a contagem
+  segue **423**. Comentarios de `ConferenciaDoCanal` (+10/-7), `OperacaoLocal` (+5/-2),
+  `ClienteDeCanal` (+8/-3) e `DescodificadorBase64Test` (+2/-1) realinham o texto que dizia que a chave
+  nao existia. **(f) Portoes**: `rodar-testes-unitarios.bat` `OK (423 tests)`
+  saida 0; `validar-camada-dados.bat` `verificacoes: 101 | falhas: 0` saida 0;
+  `validar-canal-atualizacao.bat` `30 | 0`, `147 | 0` e `25 | 0` / `8 | 0` / `9 | 0` / `9 | 0`, saida 0
+  -- **228** verificacoes, os mesmos totais da passada anterior. Os **11** arquivos de codigo (`.java`
+  e `.bat`) foram congelados por `sha256` as 19:22:24Z UTC antes do disparo e reconfere `OK` nos 11
+  depois, entao nada do que os instrumentos executam mudou entre o congelamento e o resultado; as
+  edicoes seguintes sao de documento (`BUILD.md` e os `.md` desta lista de registro), que nenhum
+  instrumento executa. **(g) Nao medido, declarado**: o
+  anuncio assinado por esta chave ainda nao existe, entao nenhum aviso de novidade foi conferido de
+  ponta a ponta; a faixa de tela segue pedido do dono; nenhum `gradle` nem `lint`; nenhum aparelho ou
+  emulador -- `emulator-5556` nao foi enderecado; nenhuma consulta a `E:`/`CC_KEYS`, nem de existencia.
+  `EsquemaBanco.VERSAO` continua **1** e o `AndroidManifest.xml` nao foi aberto (mesmas **13**
+  `uses-permission`). Um commit local na `master`, sem push, sem etiqueta, sem release, sem
+  `reset --hard` nem `git clean -fd`; repositorios vizinhos intocados.
 
 Comandos de regressao JVM e cobertura/lint estao documentados em
 [BUILD.md](../BUILD.md). Execute tarefas Gradle em sequencia, sem sobrepor

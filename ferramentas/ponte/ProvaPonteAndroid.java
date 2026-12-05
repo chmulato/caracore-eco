@@ -45,27 +45,34 @@ import java.util.List;
  * pergunta. Nos dois sentidos, inclusive: no caso de API 27 o accessor de 64 bits
  * lancar{@code NoSuchMethodError} se a ponte chamalo, e isso conta como falha.
  *
- * Uma coisa desta passada precisa ser dita sem rodeio: enquanto
- * {@code ChaveDoCanal.CHAVE_PUBLICA_BASE64} estiver vazio -- que e o estado de
- * hoje, e a ordem do dono e deixar assim -- a primeira guarda de
- * {@code ConferenciaDoCanal.bater()} trava tudo, e o que existe depois dela na
- * classe nao e alcancavel por chamada publica. Os tres ultimos casos usam
- * reflexao para entrar em {@code conferir(long)}, {@code emVoo} e
- * {@code planejador} exatamente por isso. Reflexao aqui e lente de bancada, nao
- * caminho do produto: nenhum codigo do Eco usa {@code java.lang.reflect}. Quando a
- * chave for embutida, estes mesmos casos passam a ser dirigidos pela porta da
- * frente.
+ * Uma coisa desta passada precisa ser dita sem rodeio: desde 05/12/2026 a arvore
+ * carrega a publica oficial em
+ * {@code ChaveDoCanal.CHAVE_PUBLICA_BASE64}, entao a guarda da chave de
+ * {@code ConferenciaDoCanal.bater()} esta aberta, e o que segura a batida aqui e o
+ * relogio (a janela ja gasta) e o contato em voo. A batida nunca e chamada nesta
+ * bancada com a janela aberta: abriria um fio de verdade, e esta prova nao abre
+ * soquete. O ramo da chave colada que nao presta nao e alcancavel pela porta da
+ * frente neste estado da arvore -- ele e conferido por variante, em
+ * ferramentas/chave/, e o que se compoe aqui e o outro lado: com a guarda falsa,
+ * nada de fio. Os casos que precisam de {@code conferir(long)}, {@code emVoo} e
+ * {@code planejador} seguem usando reflexao, que e lente de bancada, nao caminho do
+ * produto: nenhum codigo do Eco usa {@code java.lang.reflect}.
  *
- * O que esta prova **nao** faz: abre soquete (o unico que chama rede morre antes,
- * por construcao -- ver o caso da pasta nula), cria fio em caso de canal fechado,
- * toca em chave ou arquivo da loja, ou mexe em qualquer {@code .java} de
- * produto. Roda com o codigo de saida 0 no verde, 1 em qualquer FALHA.
+ * O que esta prova **nao** faz: abre soquete (o unico caminho que chama rede morre
+ * antes, por construcao -- ver o caso da pasta nula), cria fio com a janela negada
+ * ou com um contato em voo, toca em chave ou arquivo da loja, ou mexe em qualquer
+ * {@code .java} de produto. Roda com o codigo de saida 0 no verde, 1 em qualquer
+ * FALHA.
  */
 public final class ProvaPonteAndroid {
 
     private static int total;
     private static int falhas;
     private static final List<String> rodape = new ArrayList<String>();
+
+    /** A publica oficial da casa, colada na arvore em 05/12/2026. */
+    private static final String CHAVE_OFICIAL =
+            "MCowBQYDK2VwAyEAv68HAImJisMxehn8H9phSPxXa9GZ1cfp0TfDkiqwXMY=";
 
     public static void main(String[] args) throws Exception {
         secao("1 premissas medidas, nao presumidas", new Caso() {
@@ -80,7 +87,7 @@ public final class ProvaPonteAndroid {
         });
         secao("3 ConferenciaDoCanal: a batida que nao gasta nada", new Caso() {
             public void executar() throws Exception {
-                batidaSemChave();
+                batidaComJanelaNegada();
             }
         });
         secao("4 o relogio e a janela, na mesma instancia que bate", new Caso() {
@@ -106,15 +113,19 @@ public final class ProvaPonteAndroid {
 
     // ------------------------------------------------------------------ 1
 
-    private static void premissas() {
-        verificar("a chave publica do canal continua vazia: esta prova nao ligou nada",
-                "".equals(ChaveDoCanal.CHAVE_PUBLICA_BASE64) && !ChaveDoCanal.haChaveEmbutida(),
-                "CHAVE_PUBLICA_BASE64=\"" + ChaveDoCanal.CHAVE_PUBLICA_BASE64 + "\"");
+    private static void premissas() throws Exception {
+        String carregada = chaveCarregada();
+        verificar("a publica oficial da casa esta na classe carregada por esta prova",
+                CHAVE_OFICIAL.equals(carregada) && ChaveDoCanal.haChaveEmbutida(),
+                "base64 com " + carregada.length() + " caracteres, lido por reflexao");
         verificar("os dois bracos da ponte existem no bytecode", true,
                 "SDK_INT lido na hora (getstatic) -- virado 34 e 27 nos casos 2 e 3");
         nota("p", "esta bancada executa os mesmos .class que o passo do SDK compilou:"
                 + " se a ponte chamar um metodo do Android que os dubles nao tem, ela para aqui,"
                 + " e nao num celular da loja.");
+        nota("k", "a chave esta colada, entao o que segura a batida nesta maquina e o relogio e o"
+                + " contato em voo -- nunca a ausencia de chave. Provar o contrario exigiria abrir"
+                + " um fio de rede de verdade, e esta prova nao faz isso.");
     }
 
     // ------------------------------------------------------------------ 2
@@ -192,28 +203,34 @@ public final class ProvaPonteAndroid {
 
     // ------------------------------------------------------------------ 3
 
-    private static void batidaSemChave() throws Exception {
+    private static void batidaComJanelaNegada() throws Exception {
         long agora = System.currentTimeMillis();
         Context alvo = new Celular();
         ConferenciaDoCanal c = new ConferenciaDoCanal(alvo);
+        PlanejadorDeCanal relogio =
+                (PlanejadorDeCanal) campo(ConferenciaDoCanal.class, "planejador").get(c);
 
         verificar("contexto nulo no construtor recusa com nome, na hora",
                 recusouNuloNoConstrutor(), "");
 
+        // Com a publica da casa embutida, a guarda da chave esta aberta, e o que fecha a
+        // batida sem sair desta maquina e o relogio. A janela e gasta antes da chamada de
+        // proposito: chamar bater() com a janela aberta acordaria um fio que fala com o
+        // endereco publicado da casa, e esta bancada nao abre soquete.
+        relogio.registrarTentativaSemResposta(agora);
         int antes = fiosDoCanal();
+        long faltaAntes = relogio.faltaParaConferirMs(agora);
         c.bater(agora);
         int depois = fiosDoCanal();
-        PlanejadorDeCanal relogio =
-                (PlanejadorDeCanal) campo(ConferenciaDoCanal.class, "planejador").get(c);
-        verificar("com a chave vazia a batida nao cria fio nenhum", depois == 0 && antes == 0,
+        long faltaDepois = relogio.faltaParaConferirMs(agora);
+        verificar("com a janela ja gasta a batida nao cria fio nenhum", depois == 0 && antes == 0,
                 "fios eco-canal: " + depois);
-        verificar("com a chave vazia a batida nao gasta nenhuma janela do relogio",
-                relogio.horaDeConferir(agora) && relogio.faltaParaConferirMs(agora) == 0L
-                        && relogio.tentativasSemNovidade() == 0,
-                "hora=" + relogio.horaDeConferir(agora) + " falta="
-                        + relogio.faltaParaConferirMs(agora) + " tentativas="
-                        + relogio.tentativasSemNovidade());
-        verificar("com a chave vazia a batida nao deixa resultado pendurado", c.ultima() == null,
+        verificar("com a janela ja gasta a batida nao mexe no relogio",
+                faltaDepois == faltaAntes && relogio.tentativasSemNovidade() == 0
+                        && !relogio.horaDeConferir(agora),
+                "faltava=" + faltaAntes + " ms, falta=" + faltaDepois + " ms, tentativas="
+                        + relogio.tentativasSemNovidade() + ", hora=" + relogio.horaDeConferir(agora));
+        verificar("com a janela negada a batida nao deixa resultado pendurado", c.ultima() == null,
                 String.valueOf(c.ultima()));
         verificar("a linha da tela de suporte nao expoe endereco nenhum",
                 !c.paraExibir().contains("http") && c.paraExibir().length() > 0, c.paraExibir());
@@ -222,9 +239,8 @@ public final class ProvaPonteAndroid {
                         + ((Celular) alvo).contextosPedidos);
 
         // Guarda de concorrencia: com uma janela declarada em voo, a tela muda de
-        // discurso. O que esta prova pode dizer, com a chave vazia, e que a batida
-        // tambem nao abre fio nesse estado -- a ordem das duas guardas internas nao
-        // e visivel de fora, e isso esta escrito no rodape, nao escondido.
+        // discurso e a batida devolve na primeira guarda. E o mesmo efeito de antes --
+        // nada de fio, nada de dado da loja -- so que obtido por outra porta.
         Field voo = campo(ConferenciaDoCanal.class, "emVoo");
         voo.setBoolean(c, true);
         verificar("com uma janela em voo a tela diz contato em voo",
@@ -235,11 +251,11 @@ public final class ProvaPonteAndroid {
                 fiosDoCanal() == comVoo && fiosDoCanal() == 0, "fios: " + fiosDoCanal());
         voo.setBoolean(c, false);
 
-        nota("c", "canal fechado nao gasta bateria nem dados da loja: a batida devolve antes"
-                + " de criar fio, nao registra tentativa no relogio e nao guarda resultado."
-                + " Com a chave vazia, a batida esta bloqueada por duas guardas ao mesmo"
-                + " tempo (a da chave e a do fio em voo), e a ordem entre elas nao se ve de"
-                + " fora: o que se prova aqui e o efeito de estar bloqueado.");
+        nota("c", "canal parado nao gasta bateria nem dados da loja: a batida devolve antes"
+                + " de criar fio, nao registra tentativa no relogio e nao guarda resultado. Com a"
+                + " chave da casa embutida, os dois caminhos que fecham a batida sao o relogio e o"
+                + " contato em voo, conferidos acima; o caminho da chave vazia ou colada errado"
+                + " nao existe mais nesta arvore e e conferido por variante em ferramentas/chave/.");
     }
 
     // ------------------------------------------------------------------ 4
@@ -254,8 +270,9 @@ public final class ProvaPonteAndroid {
                 planejador != null && planejador.faltaParaConferirMs(agora)
                         == new PlanejadorDeCanal().faltaParaConferirMs(agora),
                 "falta=" + planejador.faltaParaConferirMs(agora));
-        verificar("relogio novo esta na janela, entao a batida depende so da chave",
-                planejador.horaDeConferir(agora) && c.faltaParaConferirMs(agora) == 0L,
+        verificar("relogio novo esta na janela, e com a chave colada a batida estaria liberada",
+                planejador.horaDeConferir(agora) && c.faltaParaConferirMs(agora) == 0L
+                        && ChaveDoCanal.haChaveEmbutida(),
                 String.valueOf(c.faltaParaConferirMs(agora)));
 
         planejador.registrarTentativaSemResposta(agora);
@@ -403,6 +420,16 @@ public final class ProvaPonteAndroid {
         Field alvo = classe.getDeclaredField(nome);
         alvo.setAccessible(true);
         return alvo;
+    }
+
+    /**
+     * O valor da linha da chave na classe carregada, lido por reflexao. Sem isso,
+     * o compilador colaria a string dentro deste .class, e a prova conferiria a si
+     * mesma em vez de conferir o arquivo da arvore.
+     */
+    private static String chaveCarregada() throws Exception {
+        Object valor = campo(ChaveDoCanal.class, "CHAVE_PUBLICA_BASE64").get(null);
+        return valor == null ? "" : String.valueOf(valor);
     }
 
     private static void secao(String titulo, Caso corpo) throws Exception {

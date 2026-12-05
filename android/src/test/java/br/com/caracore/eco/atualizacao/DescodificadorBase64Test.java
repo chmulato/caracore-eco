@@ -177,7 +177,8 @@ public class DescodificadorBase64Test {
     // ------------------------------------------------------------------ 3. o uso que o produto faz disto
 
     /**
-     * O que o dono vai colar em {@code ChaveDoCanal.CHAVE_PUBLICA_BASE64}: uma
+     * O que o dono cola em {@code ChaveDoCanal.CHAVE_PUBLICA_BASE64} -- a publica
+     * oficial entrou na arvore em 05/12/2026: uma
      * publica Ed25519 em X.509, com e sem as cercas do PEM. Se o base64 desta casa
      * nao ler de volta a chave que a casa embute, o canal nao abre em aparelho
      * nenhum -- e e isto que este caso segura.

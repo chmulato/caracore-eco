@@ -17,12 +17,14 @@ rem      ClienteDeCanal (android/.../atualizacao/), e a cartilha JUnit dele roda
 rem      contra um servidor em 127.0.0.1; aqui o corpo do canal e montado na
 rem      maquina e nao abre soquete nenhum;
 rem    - nada de chave da casa: o par Ed25519 desta prova e descartavel, gerado
-rem      na pasta temporaria e apagado no fim. A chave de liberacao do Eco ainda
-rem      nao existe (BUILD.md, secao 6). Uma parte da prova roda o codigo com a
-rem      linha da chave preenchida, numa copia do arquivo feita ali mesmo: o
-rem      repositorio nao e tocado, e uma das assercoes rele o arquivo real para
-rem      conferir que a linha continua vazia. A ultima secao confere que o app
-rem      recusa o canal enquanto a chave nao for embutida;
+rem      na pasta temporaria e apagado no fim. Desde 05/12/2026 a arvore traz a
+rem      publica oficial da casa colada em ChaveDoCanal, e a privada
+rem      correspondente nao existe neste repositorio nem nesta maquina. Os
+rem      estados que a arvore nao tem mais -- linha zerada, texto colado errado,
+rem      base64 que nao e uma chave -- rodam contra copias do arquivo da chave
+rem      feitas ali mesmo na pasta temporaria: o repositorio nao e tocado, e uma
+rem      das assercoes rele o arquivo real para conferir que a linha traz a
+rem      publica oficial;
 rem    - nada de instalacao de verdade: a tela do instalador e do Android, e a
 rem      troca de certificado com o app ja instalado so pode ser conferida num
 rem      aparelho;
@@ -166,12 +168,13 @@ java -Dfile.encoding=UTF-8 -cp "%OUT%" ProvaCanalAtualizacao
 set "CODIGO=%ERRORLEVEL%"
 
 echo.
-echo         conferindo o canal com a linha da chave preenchida (quatro casos)
-rem A linha da chave do codigo da casa fica vazia ate o dono criar a chave de
-rem liberacao, entao o caminho "chave configurada" nunca roda no aplicativo de
-rem hoje. Para executa-lo sem escrever nada no repositorio, GerarVarianteChave
-rem copia o arquivo da chave para a pasta temporaria e troca so essa linha; o
-rem resto do produto executado aqui o codigo de sempre, compilado da arvore.
+echo         conferindo o canal contra as quatro variantes da linha da chave
+rem A arvore traz a publica oficial da casa colada desde 05/12/2026, entao o
+rem caminho "chave configurada" e o caminho de sempre. Os estados que sobraram
+rem para conferir -- linha zerada, texto colado errado, base64 que nao e chave
+rem -- sao montados pelo GerarVarianteChave numa copia do arquivo da chave, na
+rem pasta temporaria; o resto do produto executado aqui e o codigo de sempre,
+rem compilado da arvore.
 if exist "%OUT%\chave" rmdir /s /q "%OUT%\chave"
 mkdir "%OUT%\chave"
 javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%OUT%" -d "%OUT%\chave" "%~dp0chave\GerarVarianteChave.java"
@@ -189,7 +192,7 @@ if errorlevel 1 (
     echo [FALHA] a prova da chave embutida nao compilou.
     exit /b 1
 )
-for %%c in (valida ruim b64) do (
+for %%c in (valida ruim b64 vazia) do (
     javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%OUT%;%OUT%\chave" -d "%OUT%\chave\%%c" "%OUT%\chave\src-%%c\br\com\caracore\eco\atualizacao\ChaveDoCanal.java"
     if errorlevel 1 (
         echo [FALHA] a variante %%c do arquivo da chave nao compilou.
@@ -199,11 +202,7 @@ for %%c in (valida ruim b64) do (
 set "CHAVE_FALHAS=0"
 for %%c in (valida ruim b64 vazia) do (
     echo.
-    if "%%c"=="vazia" (
-        java -Dfile.encoding=UTF-8 -cp "%OUT%\chave;%OUT%" ProvaChaveEmbutida %%c
-    ) else (
-        java -Dfile.encoding=UTF-8 -cp "%OUT%\chave\%%c;%OUT%\chave;%OUT%" ProvaChaveEmbutida %%c
-    )
+    java -Dfile.encoding=UTF-8 -cp "%OUT%\chave\%%c;%OUT%\chave;%OUT%" ProvaChaveEmbutida %%c
     if errorlevel 1 set /a CHAVE_FALHAS+=1
 )
 if not "%CHAVE_FALHAS%"=="0" (
@@ -217,8 +216,9 @@ if "%CODIGO%"=="0" (
     echo.
     echo [canal de atualizacao] pode seguir: o que o app aceita vem assinado pela casa,
     echo         o pacote e conferido byte a byte na pasta privada e o que nao confere e apagado.
-    echo         Com a linha da chave preenchida numa copia temporaria, o que nao confere
-    echo         continua de fora, e com a chave colada errada o relogio do turno segue vivo.
+    echo         A linha da arvore traz a publica oficial, e nas variantes de copia -- linha
+    echo         zerada, texto colado errado, base64 que nao e chave -- o que nao confere fica
+    echo         de fora e o relogio do turno segue vivo.
 ) else (
     echo.
     echo [canal de atualizacao] ha promessas quebradas na lista acima. Canal nenhum deve

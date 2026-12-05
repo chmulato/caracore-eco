@@ -123,9 +123,14 @@ public final class ClienteDeCanal {
 
     /**
      * O cliente do aplicativo: endereco fixo da casa, chave embutida no pacote e
-     * cache na pasta privada. Enquanto a chave de liberacao do Eco nao existir,
-     * isto recusa com nome **antes** de abrir soquete -- nao ha motivo para
-     * gastar dados da loja numa conversa que nao tem com quem falar.
+     * cache na pasta privada. Montar isto nao abre soquete nenhum: o contato so
+     * acontece em {@link #perguntar}, e a partir da batida do relogio do turno.
+     * Se a linha da chave estiver vazia ou colada de um jeito que nao da para
+     * conferir, isto recusa com nome **antes** de abrir soquete -- nao ha motivo
+     * para gastar dados da loja numa conversa que nao tem com quem falar. Desde
+     * 05/12/2026 a arvore da casa carrega a publica oficial, entao o caminho
+     * normal e nascer; o da recusa continua de pe e e conferido na bancada com a
+     * variante {@code vazia} de ferramentas/chave/.
      */
     public static ClienteDeCanal doApp(File pastaPrivada) {
         return new ClienteDeCanal(PlanejadorDeCanal.enderecoDoManifesto(), VerificadorDeCanal.doApp(),

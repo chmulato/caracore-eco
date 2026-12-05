@@ -708,15 +708,17 @@ public class ClienteDeCanalTest {
     }
 
     @Test
-    public void clienteDoAppRecusaNomeandoAChaveEnquantoNaoHaChaveEmbutida() {
+    public void clienteDoAppNasceComAChaveDaCasaSemAbrirSoquete() {
+        ClienteDeCanal cliente = ClienteDeCanal.doApp(pastaCache);
+        assertEquals("o cliente do aplicativo aponta para o endereco fixo da casa",
+                PlanejadorDeCanal.enderecoDoManifesto(), cliente.endereco());
+        assertFalse("montar o cliente nao gasta rede nem dados da loja", cache.haResposta());
         try {
-            ClienteDeCanal cliente = ClienteDeCanal.doApp(pastaCache);
-            fail("sem chave embutida nao existe cliente: " + cliente.endereco());
-        } catch (RecusaCanal e) {
-            assertTrue("a recusa diz o que falta e de quem e: " + e.getMessage(),
-                    e.getMessage().contains("chave publica"));
-            assertFalse("sem chave nao se abre soquete nenhum, nem para gastar dados da loja",
-                    cache.haResposta());
+            ChaveDoCanal.deBase64("");
+            fail("linha vazia tem de recusar com nome, nao virar chave qualquer");
+        } catch (RecusaCanal semChave) {
+            assertTrue("a recusa nomeia o campo: " + semChave.getMessage(),
+                    semChave.getMessage().contains("chave publica"));
         }
     }
 
