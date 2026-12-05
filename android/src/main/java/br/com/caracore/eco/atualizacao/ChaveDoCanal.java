@@ -26,6 +26,13 @@ import java.security.spec.X509EncodedKeySpec;
  * {@link #chavePublicaDoApp()} recusa com nome e sobra -- o aplicativo que
  * nascer sem esta linha nao baixa pacote nenhum, em vez de confiar em qualquer
  * endereco que apareca na rede.
+ *
+ * Ha duas formas de nao ter chave, e elas tem de terminar no mesmo lugar: a
+ * linha vazia e o texto colado que nao da para conferir (um caractere fora do
+ * base64, um resto de PEM, uma chave de outro algoritmo). A segunda nao e
+ * hipotetica: e o que acontece quando alguem cola a chave errada. Por isso
+ * {@link #haChaveEmbutida()} nunca lanca -- quem chama ela e o relogio do turno,
+ * na thread da tela, e uma excecao ali pararia a amostragem toda.
  */
 public final class ChaveDoCanal {
 
@@ -42,22 +49,47 @@ public final class ChaveDoCanal {
     private ChaveDoCanal() {
     }
 
-    /** Se ha chave embutida: sem isso, o resto do fluxo nem chega a comecar. */
+    /**
+     * Se ha chave embutida e com ela da para conferir: sem isso, o resto do fluxo
+     * nem chega a comecar. Devolve {@code false} tambem quando ha texto colado mas
+     * inutilizavel, e nunca lanca -- esta pergunta e feita a cada batida do relogio
+     * do turno, na thread da tela.
+     */
     public static boolean haChaveEmbutida() {
-        return normalizar(CHAVE_PUBLICA_BASE64).length() > 0;
+        try {
+            deBase64(CHAVE_PUBLICA_BASE64);
+            return true;
+        } catch (RecusaCanal naoDaParaConferir) {
+            return false;
+        }
     }
 
     /**
      * A chave do aplicativo. Recusa nomeada quando o campo esta vazio, para a
      * tela dizer "o canal ainda nao tem chave desta casa" em vez de um erro de
-     * cifragem solto.
+     * cifragem solto. Quando o campo tem texto que nao e uma chave, a recusa e a
+     * do passo que falhou ("chave publica nao e base64", "nao e uma chave
+     * Ed25519 valida"), que e um problema diferente de o dono ainda nao ter
+     * colado nada.
      */
     public static PublicKey chavePublicaDoApp() {
-        if (!haChaveEmbutida()) {
+        if (!haTextoColado()) {
             throw new RecusaCanal("o canal de atualizacao do Eco ainda nao tem chave publica embutida;"
                     + " criar a chave e publicar a publica e pedido do dono");
         }
         return deBase64(CHAVE_PUBLICA_BASE64);
+    }
+
+    /**
+     * Se existe algo colado, mesmo que seja um texto que nao vira chave. Serve
+     * so para nao chamar de "ainda nao tem chave" um erro de digitacao do dono.
+     */
+    private static boolean haTextoColado() {
+        try {
+            return normalizar(CHAVE_PUBLICA_BASE64).length() > 0;
+        } catch (RecusaCanal caractereForaDoBase64) {
+            return true;
+        }
     }
 
     /**

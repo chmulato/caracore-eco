@@ -16,9 +16,13 @@ rem    - nada de rede: quem busca o manifesto em api.caracore.com.br e o
 rem      ClienteDeCanal (android/.../atualizacao/), e a cartilha JUnit dele roda
 rem      contra um servidor em 127.0.0.1; aqui o corpo do canal e montado na
 rem      maquina e nao abre soquete nenhum;
-rem    - nada de chave real: o par Ed25519 desta prova e descartavel. A chave de
-rem      liberacao do Eco ainda nao existe (BUILD.md, secao 6), e a ultima secao
-rem      da prova confere que o app recusa o canal enquanto ela nao for embutida;
+rem    - nada de chave da casa: o par Ed25519 desta prova e descartavel, gerado
+rem      na pasta temporaria e apagado no fim. A chave de liberacao do Eco ainda
+rem      nao existe (BUILD.md, secao 6). Uma parte da prova roda o codigo com a
+rem      linha da chave preenchida, numa copia do arquivo feita ali mesmo: o
+rem      repositorio nao e tocado, e uma das assercoes rele o arquivo real para
+rem      conferir que a linha continua vazia. A ultima secao confere que o app
+rem      recusa o canal enquanto a chave nao for embutida;
 rem    - nada de instalacao de verdade: a tela do instalador e do Android, e a
 rem      troca de certificado com o app ja instalado so pode ser conferida num
 rem      aparelho;
@@ -161,10 +165,60 @@ echo [3/3] rodando a prova do canal, do pacote e da instalacao
 java -Dfile.encoding=UTF-8 -cp "%OUT%" ProvaCanalAtualizacao
 set "CODIGO=%ERRORLEVEL%"
 
+echo.
+echo         conferindo o canal com a linha da chave preenchida (quatro casos)
+rem A linha da chave do codigo da casa fica vazia ate o dono criar a chave de
+rem liberacao, entao o caminho "chave configurada" nunca roda no aplicativo de
+rem hoje. Para executa-lo sem escrever nada no repositorio, GerarVarianteChave
+rem copia o arquivo da chave para a pasta temporaria e troca so essa linha; o
+rem resto do produto executado aqui o codigo de sempre, compilado da arvore.
+if exist "%OUT%\chave" rmdir /s /q "%OUT%\chave"
+mkdir "%OUT%\chave"
+javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%OUT%" -d "%OUT%\chave" "%~dp0chave\GerarVarianteChave.java"
+if errorlevel 1 (
+    echo [FALHA] a ferramenta que monta as variantes da chave nao compilou.
+    exit /b 1
+)
+java -Dfile.encoding=UTF-8 -cp "%OUT%\chave;%OUT%" GerarVarianteChave "%OUT%\chave"
+if errorlevel 1 (
+    echo [FALHA] sem as variantes da chave nao ha o que conferir; a prova parou aqui.
+    exit /b 1
+)
+javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%OUT%" -d "%OUT%\chave" "%OUT%\chave\ParDeExemplo.java" "%~dp0chave\ProvaChaveEmbutida.java"
+if errorlevel 1 (
+    echo [FALHA] a prova da chave embutida nao compilou.
+    exit /b 1
+)
+for %%c in (valida ruim b64) do (
+    javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%OUT%;%OUT%\chave" -d "%OUT%\chave\%%c" "%OUT%\chave\src-%%c\br\com\caracore\eco\atualizacao\ChaveDoCanal.java"
+    if errorlevel 1 (
+        echo [FALHA] a variante %%c do arquivo da chave nao compilou.
+        exit /b 1
+    )
+)
+set "CHAVE_FALHAS=0"
+for %%c in (valida ruim b64 vazia) do (
+    echo.
+    if "%%c"=="vazia" (
+        java -Dfile.encoding=UTF-8 -cp "%OUT%\chave;%OUT%" ProvaChaveEmbutida %%c
+    ) else (
+        java -Dfile.encoding=UTF-8 -cp "%OUT%\chave\%%c;%OUT%\chave;%OUT%" ProvaChaveEmbutida %%c
+    )
+    if errorlevel 1 set /a CHAVE_FALHAS+=1
+)
+if not "%CHAVE_FALHAS%"=="0" (
+    echo.
+    echo [FALHA] ha casos da prova de chave embutida que nao passaram, na lista acima.
+    set "CODIGO=1"
+)
+rmdir /s /q "%OUT%\chave"
+
 if "%CODIGO%"=="0" (
     echo.
     echo [canal de atualizacao] pode seguir: o que o app aceita vem assinado pela casa,
     echo         o pacote e conferido byte a byte na pasta privada e o que nao confere e apagado.
+    echo         Com a linha da chave preenchida numa copia temporaria, o que nao confere
+    echo         continua de fora, e com a chave colada errada o relogio do turno segue vivo.
 ) else (
     echo.
     echo [canal de atualizacao] ha promessas quebradas na lista acima. Canal nenhum deve

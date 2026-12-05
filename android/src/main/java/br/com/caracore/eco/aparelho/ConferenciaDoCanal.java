@@ -29,10 +29,13 @@ import br.com.caracore.eco.atualizacao.ResultadoDaConferencia;
  *   existe para o caso em que o registro ainda nao aconteceu: duas batidas seguidas
  *   nao podem abrir dois soquetes para a mesma pergunta;
  * - **canal fechado nao gasta bateria.** Com {@link ChaveDoCanal#haChaveEmbutida()}
- *   falso -- o estado de hoje -- a batida devolve antes de criar fio. Sem essa
- *   linha, cada ciclo de 30 s acordaria um fio para levar uma recusa nomeada a
- *   parte nenhuma. A guarda nao e fonte de confianca: o que abre qualquer aviso e a
- *   assinatura conferida, e isso fica no {@code VerificadorDeCanal}.
+ *   falso -- o estado de hoje, e tambem o de uma chave colada que nao da para
+ *   conferir -- a batida devolve antes de criar fio, e devolve sem lancar: esta
+ *   pergunta acontece na thread da tela, no relogio de 30 s. Sem essa linha, cada
+ *   ciclo acordaria um fio para levar uma recusa nomeada a parte nenhuma, e um
+ *   caractere errado na chave pararia a amostragem inteira. A guarda nao e fonte de
+ *   confianca: o que abre qualquer aviso e a assinatura conferida, e isso fica no
+ *   {@code VerificadorDeCanal}.
  *
  * O que esta classe **nao** faz: nao pinta faixa nenhuma (nenhuma tela mostra o
  * resultado hoje, e a onda da faixa e pedido do dono), nao baixa pacote, nao

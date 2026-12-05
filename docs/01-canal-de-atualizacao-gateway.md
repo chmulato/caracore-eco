@@ -1218,7 +1218,85 @@ instrumentos rodam da raiz do repositorio.
 
 **O que esta passada nao fez**: nenhum `gradle`, nenhum `lint` (H2 segue aberta), nenhum emulator
 ou aparelho -- `emulator-5556` nao foi enderecado; nenhuma chave criada, lida ou embutida
-(`ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`, `android/.../ChaveDoCanal.java:37`); nenhum
+(`ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`; o campo, que na epoca desta passada estava na
+linha 37, esta hoje na 44 -- movido pela onda da secao 15.11, conteudo do campo intacto); nenhum
 arquivo de produto alterado, `EsquemaBanco.VERSAO` continua **1** (`dados/EsquemaBanco.java:42`) e
 nenhuma permissao nova no `AndroidManifest.xml`; `E:` / `E:\CC_KEYS` nao foram consultados nem para
 teste de existencia; nenhuma etiqueta, release ou `git push`.
+
+### 15.11 O canal com a linha da chave preenchida, executado na bancada (05/12/2026, a partir do tronco `d657359`)
+
+**O que esta onda fecha.** As secoes anteriores provaram o canal com a chave **passada por
+parametro** e com a linha da arvore **vazia**. O meio -- linha preenchida -- nunca tinha sido
+executado, e a leitura desta passada achou ai um defeito de verdade, nao de escrita.
+
+**O achado.** `ServicoTurnoLocal` chama `ConferenciaDoCanal.bater(agora)` numa linha anterior ao
+`postDelayed` da propria batida, sem `try`. A guarda chamava `ChaveDoCanal.haChaveEmbutida()`, que
+era `normalizar(CHAVE_PUBLICA_BASE64).length() > 0`. `normalizar` **lanca** ao achar caractere fora
+do base64. Entao, no dia em que alguem colasse a chave errado, a batida de 30 s lancaria na thread
+da tela: o `Handler` perdia a fila, o relogio do turno parava e o processo caia na frente do lojista.
+No outro caso -- texto que e base64 mas nao e chave -- a guarda devolvia verdadeiro, o fio
+`eco-canal` nascia so para receber uma recusa no construtor do verificador, e a contagem de
+tentativas sem resposta do `PlanejadorDeCanal` passava a martelar o mesmo erro ate o teto de uma
+hora. Nenhum dos dois estados dependia da rede: dependiam de uma linha de texto.
+
+**A correcao, em dois campos de `ChaveDoCanal`.** `haChaveEmbutida()` agora pergunta se **da para
+conferir** (`deBase64` dentro de `try`, recusa vira `false`) e nunca lanca -- quem a chama e o
+relogio, na thread da tela. A pergunta "existe alguma coisa colada" mudou de nome,
+`haTextoColado()`, e fica em `chavePublicaDoApp()`, para a tela continuar dizendo "ainda nao tem
+chave" quando a linha esta vazia e "a chave colada nao presta" quando alguem errou o colar. O
+estado publicado -- linha vazia -- nao mudou de comportamento em nada: a frase da recusa e a mesma,
+byte a byte, e a corrida `vazia` da prova confere exatamente essa frase.
+
+**O instrumento.** `ferramentas/chave/GerarVarianteChave.java` (212 linhas) le o arquivo real da
+chave, confere que a linha procurada aparece uma vez so, gera um par Ed25519 descartavel e escreve
+na pasta temporaria da bancada tres copias do mesmo arquivo com so essa linha trocada (`valida`,
+`ruim`, `b64`) mais `ParDeExemplo.java` com o par. `ferramentas/chave/ProvaChaveEmbutida.java` (483
+linhas) roda o produto de sempre contra a variante colocada **na frente** do classpath; cada uma
+das quatro corridas comeca lendo o arquivo da arvore e conferindo que a linha continua `""`. Nada
+de segredo entra no repositorio: o par existe enquanto a pasta temporaria existe, e o `.bat` apaga
+a pasta no fim. O passo esta dentro de `[3/3]` de `ferramentas/validar-canal-atualizacao.bat`
+(+57/-3), que continua com os tres rotulos de sempre porque cinco arquivos e o BUILD.md pinam esses
+rotulos.
+
+**Os quatro casos e o que cada um prova.** `valida` -- 25 verificacoes: a guarda abre; a chave
+embutida e a do par de exemplo byte a byte; o corpo assinado vira manifesto com os campos do payload
+(`code=2`, `1.1.0`, `min=1`, tamanho); o que nao confere continua de fora -- assinado por **outra
+chave**, payload trocado por baixo de uma assinatura valida para outro texto, assinatura de
+placeholder, assinatura ausente, assinatura com um byte virado, `key_id` mentiroso -- todos recusados
+com o campo `signature`; o espelho aberto do envelope nao manda no que a tela mostra; e o mesmo
+corpo honesto continua aceito depois das mutacoes. `ruim` -- 8 verificacoes: a guarda devolve falso
+**sem lancar**, e a recusa diz "caractere que nao e base64", nao "ainda nao tem". `b64` -- 9: a
+guarda devolve falso sem lancar e a recusa nomeia a chave que nao e Ed25519; a de exemplo ainda
+confere quando passada por parametro, o que nao confere e a colada. `vazia` -- 9: o estado publicado
+esta intacto, frase incluida. Somando com as outras duas sessoes do mesmo portao, o instrumento
+fecha `verificacoes: 30` (ponte) + `147` (canal) + `51` (chave) = **228** verificacoes, `falhas: 0`.
+
+**Controles de mutacao.** Refazer a guarda velha (`normalizar(...).length() > 0`) numa copia
+temporaria e rodar os dois casos que a exercitam: `ruim` sai `verificacoes: 8 | falhas: 1` (a linha
+que falha e justamente "a guarda do relogio do turno devolve falso, sem lancar", com o
+`RecusaCanal` na mao) e `b64` sai `verificacoes: 9 | falhas: 1` (`embutida=true`), ambos com saida 1
+-- o instrumento enxerga o defeito que a onda corrigiu. A especificidade vem do proprio caso
+`valida`: com a linha preenchida por uma chave e o envelope assinado por **outra**, a recusa e
+`signature`; a chave colada nao e uma credencial que se escolhe pela mensagem.
+
+**O que fica por medida, declarado.** Nenhuma corrida abriu soquete: nenhum caso chama `conferir()`,
+e a rota com servidor em 127.0.0.1 pertence a cartilha JUnit de `ClienteDeCanalTest`, sob Gradle.
+Nenhuma View nem `Handler` executado: a consequencia no relogio do turno e uma prova **composta**, e
+cada metade tem instrumento proprio -- aqui, a guarda devolve falso sem lancar; em
+`ferramentas/ponte/`, com a guarda falsa a batida nao cria fio `eco-canal` nem toca a pasta privada.
+Nada rodou em aparelho nem emulador; `emulator-5556` nao foi enderecado; `E:` / `E:\CC_KEYS` nao
+foram consultados, nem para teste de existencia. A chave da casa continua inexistente, e a linha da
+arvore continua vazia -- provado dentro da propria corrida.
+
+**Dois pinos que vao vencer quando a chave existir.** Em `ClienteDeCanalTest`, o caso
+`clienteDoAppRecusaNomeandoAChaveEnquantoNaoHaChaveEmbutida`; em `ferramentas/ProvaCanalAtualizacao`,
+a assercao "ainda nao ha chave publica embutida no app". Os dois afirmam o estado de hoje no nome: no
+dia em que o dono colar a chave de liberacao, os dois passam a ser falsos e tem de ser reescritos na
+mesma onda -- nao antes.
+
+**Portoes desta passada** (arvore congelada, 05/12/2026): `rodar-testes-unitarios.bat`
+`OK (423 tests)` saida 0; `validar-camada-dados.bat` `verificacoes: 101 | falhas: 0` saida 0;
+`validar-canal-atualizacao.bat` ponte `30 | 0`, canal `147 | 0`, chave `51 | 0` nas quatro corridas,
+saida 0. `EsquemaBanco.VERSAO` continua **1**, `AndroidManifest.xml` nao foi tocado, um commit local
+na `master`, sem push, sem etiqueta, sem release.
