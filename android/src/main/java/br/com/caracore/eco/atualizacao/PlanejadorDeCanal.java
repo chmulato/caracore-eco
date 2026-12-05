@@ -9,7 +9,10 @@ package br.com.caracore.eco.atualizacao;
  * nunca abre soquete e nunca sabe se ha rede: quem conhece o estado da conectividade
  * e a camada de celular, porque so ela tem a permissao e o evento de mudanca.
  * Aqui entram o relogio e o historico de tentativas, e sai uma resposta curta:
- * `agora e a hora`, ou `ainda nao`.
+ * `agora e a hora`, ou `ainda nao`. O desfecho de um contato quem conta e o
+ * chamador, pela porta {@link #registrarResultado(long, ResultadoDaConferencia)}:
+ * ela so escolhe entre os registros que ja existiam, e nao faz esta classe saber
+ * se o celular tem antena.
  *
  * Tres regras mandam:
  *
@@ -58,12 +61,34 @@ public final class PlanejadorDeCanal {
     private int tentativasSemNovidade;
 
     /**
-     * endereco fixo do manifesto do Eco. Sem parametros de consulta e sem
-     * fragmento: o gateway ve o mesmo caminho que qualquer pessoa veria no
-     * navegador, e nada do aparelho viaja junto.
+     * Endereco fixo do manifesto do Eco: o ativo `latest.json` anexado na release
+     * mais recente, lido pelo caminho estavel de download. O caminho nao contem
+     * numero nem etiqueta de versao, entao continua valendo enquanto a casa
+     * publicar release, sem ninguem editar esta linha.
+     *
+     * Medido em 05/12/2026: este endereco devolve **404** com 9 bytes porque o
+     * ativo ainda nao foi anexado a release, e o redirecionamento ja resolve para
+     * `.../releases/download/v1.0.1/latest.json` -- o caminho estavel funciona sem
+     * conhecer a versao. Ate o ativo existir, o contato cai em
+     * {@link ResultadoDaConferencia.Estado#CANAL_NAO_PUBLICADO}, que e ausencia, nao erro.
+     *
+     * O app **nao** usa `api.github.com`, e este e o motivo medido: sem token o
+     * limite e de 60 requisicoes por hora por IP (uma loja com varios aparelhos
+     * atras do mesmo NAT esgota isso antes do segundo turno), e a resposta da API
+     * e um JSON de 13.895 bytes para uma decisao de um numero. Aqui desce o mesmo
+     * envelope assinado do gateway, em um arquivo estatico.
+     *
+     * Nota de historia (05/12/2026): ate esta onda a linha devolvia
+     * `https://api.caracore.com.br/releases/eco/latest.json`. A fonte passou a ser
+     * a release porque o pacote ja esta la (`docs/01`, secao 15.2 e 15.3); a
+     * confianca nao mudou de dono -- continua sendo a assinatura da casa, que e o
+     * que {@link VerificadorDeCanal} confere, seja qual for o endereco.
+     *
+     * Sem parametros de consulta e sem fragmento: quem serve ve o mesmo caminho que
+     * qualquer pessoa veria no navegador, e nada do aparelho viaja junto.
      */
     public static String enderecoDoManifesto() {
-        return "https://api.caracore.com.br/releases/" + ManifestoEco.APP_ID + "/latest.json";
+        return "https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json";
     }
 
     /** Caminho do pacote anunciado: o host ja foi validado por {@link ManifestoEco}. */
@@ -130,6 +155,36 @@ public final class PlanejadorDeCanal {
     public void registrarTentativaSemResposta(long agoraMs) {
         ultimaTentativaMs = agoraMs;
         atrasoMs = limita(atrasoMs <= 0 ? ATRASO_INICIAL_MS : atrasoMs * 2, ATRASO_MAXIMO_FALHA_MS);
+    }
+
+    /**
+     * Registra o desfecho de um contato com o canal, escolhendo qual das duas
+     * portas acima o resultado pede. Porta, nao criterio: nenhum teto novo nasce
+     * aqui, e a regra de cada um continua morando nos metodos de sempre.
+     *
+     * - {@link ResultadoDaConferencia.Estado#SEM_REDE}: nao respondeu nada, entao
+     *   vale o teto de uma hora;
+     * - {@link ResultadoDaConferencia.Estado#NOVIDADE} e as duas recusas
+     *   ({@code RESPOSTA_INVALIDA}, {@code ASSINATURA_RECUSADA}): existe um evento
+     *   para a casa enxergar rapido, entao o atraso volta ao curto;
+     * - {@code JA_ATUALIZADO} e {@code CANAL_NAO_PUBLICADO}: nao ha o que fazer, e
+     *   o atraso pode dobrar ate o dia.
+     *
+     * Resultado nulo e recusa nomeada, nao silencio: quem chama esta porta tem um
+     * resultado em maos ou nao tem contato nenhum para registrar.
+     */
+    public void registrarResultado(long agoraMs, ResultadoDaConferencia resultado) {
+        if (resultado == null) {
+            throw new RecusaCanal("nada ha o que registrar na cadencia sem um resultado de conferencia",
+                    "resultado");
+        }
+        ResultadoDaConferencia.Estado estado = resultado.estado();
+        if (estado == ResultadoDaConferencia.Estado.SEM_REDE) {
+            registrarTentativaSemResposta(agoraMs);
+            return;
+        }
+        registrarConferencia(agoraMs, estado != ResultadoDaConferencia.Estado.JA_ATUALIZADO
+                && estado != ResultadoDaConferencia.Estado.CANAL_NAO_PUBLICADO);
     }
 
     /**

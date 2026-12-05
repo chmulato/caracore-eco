@@ -110,7 +110,7 @@ que o repositorio carrega, nao o que a bancada deixa no disco.
 | `.../eco/comum/` | 3 | `MarcaCaraCore` (as palavras da marca num unico lugar), `RecusaConvite` e `ConviteDaCasa` (o que o cartao pode escrever sobre o Eco e sobre a linha CSO). Java puro: importa somente `java.util` — e **nao** importa `atualizacao`, `dados` nem `dominio`; ver secao 3.6 |
 | `android/src/main/res/` (values + as cinco pastas `mipmap-*`) | **11** | `values/strings.xml`, escrito na casca de 29/11 so com os dois rotulos que o manifesto le, mais os **10 PNG** do icone do lancador (`ic_launcher.png` e `ic_launcher_round.png` em `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}`), gerados do mascote da casa na onda de 29/11 17:32 -- `BUILD.md` secao 10.8. `layout/`, `xml/` e `mipmap-anydpi-v26/` seguem **vazios** (medido com `find android/src/main/res -type f` = `11` as 17:31 de 29/11; era `1` as 15:26 do mesmo dia) |
 | `android/src/test/java/.../dominio/` | 7 | cartilha JUnit 4 da conta (140 dos 251 testes da corrida, recontados as 17:24 de 29/11 no `ferramentas/out/v7b-unitarios.log`; a linha anterior dizia 135 de 234 e foi vencida pela entrada do `DescodificadorBase64Test`): o motor por replay, as guardas de campo, a sintonia de RSSI, `LinhaDeOperacaoTest` (Onda G) e as tres cartilhas da Onda H — `AlavancaDeAvaliacaoTest` (17), `RaioDeAcaoTest` (18) e `LinhaDeCoberturaTest` (38) |
-| `android/src/test/java/.../atualizacao/` | 3 | `ClienteDeCanalTest` (23 casos, servidor em 127.0.0.1), `AvisoDeNovidadeTest` (32 casos da faixa, sem soquete) — os dois **no tronco desde `7501f35`** — e `DescodificadorBase64Test` (12 casos do descodificador da casa, **no tronco desde `28712ec`** — a linha antiga dizia "no disco sem commit" e foi vencida pelo lote que empacotou a 1.0.0, `BUILD.md` secao 10.7) |
+| `android/src/test/java/.../atualizacao/` | 6 | `ClienteDeCanalTest` (34 casos, servidor em 127.0.0.1 -- recontado em 05/12/2026 com a secao 8 da porta `VersaoDoApp`; a linha dizia 23), `AvisoDeNovidadeTest` (43 casos da faixa, sem soquete; a linha dizia 32) -- os dois **no tronco desde `7501f35`** --, `PlanejadorDeCanalTest` (10 casos de cadencia e endereco, 5 deles abertos em 05/12/2026), `VersaoDoAppTest` (13), `ConferenciaDePacoteTest` (6) e `DescodificadorBase64Test` (12 casos do descodificador da casa, **no tronco desde `28712ec`** -- a linha antiga dizia "no disco sem commit" e foi vencida pelo lote que empacotou a 1.0.0, `BUILD.md` secao 10.7). Contagem dos 6 arquivos e dos casos por arquivo refeita no disco em 05/12/2026 (`grep -c @Test`) |
 | `android/src/test/java/.../comum/` | 1 | `ConviteDaCasaTest`, 44 casos do cartao, sem soquete e sem `View` — **no tronco desde `7501f35`** |
 | `ferramentas/` | 12 | os seis instrumentos e as provas de bancada |
 | `docs/` | 6 | os dois documentos de projeto, este arquivo, a vitrine, `CNAME`, `.nojekyll` |
@@ -219,7 +219,7 @@ O canal e governado por relogio, nunca por bloqueio **[codigo]**:
 
 | Constante | Valor | Onde |
 |---|---|---|
-| `PISO_ENTRE_CHAMADAS_MS` | 60 s | [`PlanejadorDeCanal.java:37`](../android/src/main/java/br/com/caracore/eco/atualizacao/PlanejadorDeCanal.java) |
+| `PISO_ENTRE_CHAMADAS_MS` | 60 s | [`PlanejadorDeCanal.java:40`](../android/src/main/java/br/com/caracore/eco/atualizacao/PlanejadorDeCanal.java) |
 | `ATRASO_INICIAL_MS` (sem novidade) | 15 min | `:40` |
 | `ATRASO_MAXIMO_MS` | 24 h | `:43` |
 | `ATRASO_MAXIMO_FALHA_MS` (sem resposta) | 1 h | `:54` |
@@ -746,17 +746,22 @@ versao minima para parecer fechado.
 
 | Porta | Endereco | Dono do endereco escrito |
 |---|---|---|
-| Loja da casa | `https://download.caracore.com.br/eco/caracore-eco-<versionName>.apk` | [`FichaDaLoja.java:28-48`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java) |
-| Gateway (aviso assinado) | `https://api.caracore.com.br/releases/eco/latest.json` | [`PlanejadorDeCanal.java:66`](../android/src/main/java/br/com/caracore/eco/atualizacao/PlanejadorDeCanal.java), montado a partir de `ManifestoEco.APP_ID` |
+| Loja da casa | `https://download.caracore.com.br/eco/caracore-eco-<versionName>.apk` | [`FichaDaLoja.java:30-50`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java) |
+| Canal (aviso assinado) | `https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json` | [`PlanejadorDeCanal.java:91`](../android/src/main/java/br/com/caracore/eco/atualizacao/PlanejadorDeCanal.java), string fixa. **(Trocado em 05/12/2026: ate as 13:05 locais a linha era a `:66` e devolvia `https://api.caracore.com.br/releases/eco/latest.json`; o porque e o que foi medido estao em `docs/01` secao 15.8. `ManifestoEco.APP_ID` nao entra mais nesse endereco.)** |
 
 Os dois enderecos acima estao em **codigo**, nao em documento de arquitetura. A
 vitrine (`index.html`) descreve o mesmo par e traz a etiqueta de estado
 `data-estado="pacote-publicado"` desde 30/11/2026; o contrato (`dist/README.md`)
 nao carrega etiqueta nenhuma — ele lista os arquivos da pasta e de onde sai cada
-numero da ficha.
+numero da ficha. **(Medido em 05/12/2026, secao 15.8 do `docs/01`: a vitrine nunca escreveu
+o caminho do manifesto. Ela tem 12 enderecos externos distintos (15 ocorrencias) em 8 hosts
+-- loja, Central do download, Wiki, CSO, transporte, pagina da release no GitHub, licenca
+`opensource.org` e o proprio `eco.caracore.com.br` -- e nenhum deles e o do `latest.json`,
+entao a troca da linha `PlanejadorDeCanal.java:91` nao deixou frase vencida ali. O que ficou
+vencido foi `dist/README.md`, superficie do Release Builder, declarado e nao editado.)**
 
 **A ancora** **[codigo]**
-[`FichaDaLoja.java:100-110`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java)
+[`FichaDaLoja.java:102-112`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java)
 → chamada por [`ManifestoEco.java:349`](../android/src/main/java/br/com/caracore/eco/atualizacao/ManifestoEco.java):
 se o host anunciado e a loja da casa, o `apkUrl` **tem** de ser o nome canonico
 (`caracore-eco-<versionName>.apk`) no caminho canonico (`/eco/`); diferenca gera
@@ -770,7 +775,7 @@ assinatura cobre o que quem assina escreveu, nao a identidade do nome do arquivo
 A ancora fecha essa fresta. O `versionName` que vira nome de arquivo e vigiado
 antes: limite de 40 caracteres e recusa de `/ \ : * ? < > |`, caractere de
 controle, espaco e `..`
-([`FichaDaLoja.java:59-80`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java)).
+([`FichaDaLoja.java:61-82`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java)).
 
 ### 6.2 O envelope assinado
 
@@ -839,7 +844,7 @@ A mesma conta que uma pessoa faz com `sha256sum -c` tem porta aqui:
 apontam para o mesmo pacote, os dois caminhos tem de bater.
 
 Os tres numeros publicados para cada pacote **[codigo]**
-[`FichaDaLoja.java:40-43`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java):
+[`FichaDaLoja.java:42-45`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java):
 
 | Onde | O que diz | Quem confere |
 |---|---|---|

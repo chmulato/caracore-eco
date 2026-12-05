@@ -37,6 +37,8 @@ public final class EcoAplicacao extends Application {
 
     private OperacaoLocal operacao;
 
+    private ConferenciaDoCanal conferenciaDoCanal;
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -49,5 +51,25 @@ public final class EcoAplicacao extends Application {
      */
     public OperacaoLocal operacao() {
         return operacao;
+    }
+
+    /**
+     * A cadencia do canal de atualizacao deste processo, criada na primeira
+     * batida que perguntar. Mora aqui, e nao no {@link ServicoTurnoLocal}, pelo
+     * mesmo motivo do banco: o servico morre e renasce conforme a tela vai e vem,
+     * e um relogio de cadencia que nasce a cada renascimento comeca sem historico
+     * -- e o piso de um minuto entre contato e contato deixaria de valer na
+     * terceira ida a frente do aparelho. Um arquivo, um abridor; uma cadencia, um
+     * dono.
+     *
+     * Criado sob demanda e nunca no {@code onCreate}: abrir o canal nao pode
+     * acrescentar um passo ao inicio do app, que e o unico momento em que o
+     * lojista espera.
+     */
+    public ConferenciaDoCanal conferenciaDoCanal() {
+        if (conferenciaDoCanal == null) {
+            conferenciaDoCanal = new ConferenciaDoCanal(this);
+        }
+        return conferenciaDoCanal;
     }
 }

@@ -6,10 +6,12 @@ package br.com.caracore.eco.atualizacao;
  * Esta classe existe porque o mesmo arquivo e oferecido por duas portas. A loja
  * (`download.caracore.com.br`, com a pagina do produto em `docs/index.html` e o
  * contrato de `dist/`) mostra o nome, o tamanho, a soma e a impressao digital.
- * O gateway (`api.caracore.com.br/releases/eco/latest.json`) assina a promessa
- * de que aquele arquivo e a versao nova. Se as duas portas escreverem o endereco
- * cada uma do seu jeito, a diferenca aparece na frente do cliente, num aparelho
- * que baixou uma coisa e conferiu outra. Entao o endereco mora aqui, uma vez.
+ * O gateway (`api.caracore.com.br/releases/eco/latest.json`; desde 05/12/2026 o
+ * ativo `latest.json` da release, ver `PlanejadorDeCanal.enderecoDoManifesto`)
+ * assina a promessa de que aquele arquivo e a versao nova. Se as duas portas
+ * escreverem o endereco cada uma do seu jeito, a diferenca aparece na frente do
+ * cliente, num aparelho que baixou uma coisa e conferiu outra. Entao o endereco
+ * mora aqui, uma vez.
  *
  * O que isto **nao** e: uma lista de hosts permitidos (isso e `ManifestoEco`),
  * nem um cliente de rede (nada aqui abre soquete), nem a donade do nome do

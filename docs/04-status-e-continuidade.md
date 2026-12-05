@@ -164,8 +164,8 @@ historicas onde descrevem a jornada anterior.
   entao a 1.0.2 nao promove codigo igual ou inferior. Dois achados de coerencia, registrados e nao
   corrigidos: (a) `ionic/android/app/build.gradle:25-26` declara o mesmo par
   `versionCode 3`/`versionName "1.0.2"` e e um segundo ponto de bump que o `BUILD.md` nao citava ate a
-  secao 10.18; (b) o build local escreve `caracore-eco-release.apk`, enquanto `FichaDaLoja.java:34`
-  exige `caracore-eco-<versionName>.apk` e recusa nome fora da ancora (`:104-108`) -- o pacote so vale
+  secao 10.18; (b) o build local escreve `caracore-eco-release.apk`, enquanto `FichaDaLoja.java:36`
+  exige `caracore-eco-<versionName>.apk` e recusa nome fora da ancora (`:106-109`) -- o pacote so vale
   para distribuicao depois de copiado como `dist/caracore-eco-1.0.2.apk`, copia byte a byte que nao
   muda o hash. A regua completa esta no `BUILD.md`, secao 10.18. Nada foi empurrado ao remoto, nenhuma
   etiqueta ou release criada, nenhum `E:`/`CC_KEYS` consultado e nenhum `emulator-5556` enderecado.
@@ -279,6 +279,57 @@ historicas onde descrevem a jornada anterior.
   `emulator-5556` nao foi enderecado e nenhuma consulta a
   `E:`/`CC_KEYS` foi feita. Um commit local nesta passada, sem push, sem etiqueta, sem release,
   sem `reset --hard` nem `git clean -fd`.
+
+- **Leitura do manifesto pelo ativo da release + Ficha 2 ligada ao `Handler` do turno (05/12/2026,
+  13:05--14:10 local, a partir do HEAD `578c9f1`)**: a onda executa os itens 1 e 3 do desenho de
+  `docs/01` secao 15.3. **(a) Endereco** -- `atualizacao/PlanejadorDeCanal.java:91` devolve agora
+  `https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json` no lugar de
+  `api.caracore.com.br/releases/eco/latest.json`: caminho estavel, sem versao escrita, sem
+  `api.github.com` (60 pedidos/h por IP e 13.895 bytes para responder um numero, medidos na secao 15.2).
+  Medido nesta passada: o endereco novo responde **404 em 9 bytes**, resolvido em
+  `.../releases/download/v1.0.1/latest.json`, porque o `latest.json` ainda nao foi anexado a release
+  nenhuma -- anexar e do Release Builder, e o 404 cai no estado `CANAL_NAO_PUBLICADO` que ja era coberto.
+  **(b) Chamador** -- arquivo novo `aparelho/ConferenciaDoCanal.java` (128 linhas), criado no
+  `EcoAplicacao` (dono do processo, para o piso de 1 min nao morrer com o servico) e perguntado pela
+  batida de 30 s que ja existia em `ServicoTurnoLocal`. **Nenhum agendador novo**: sem `WorkManager`,
+  sem `AlarmManager`, sem `JobScheduler`, sem segundo `Handler`, sem AndroidX; a decisao D-7 foi
+  resolvida "dentro do processo". `bater()` devolve em milissegundos e so abre fio quando a janela
+  chegou **e** a chave existe; o contato em si vai para um fio daemon de vida curta (`eco-canal`)
+  porque `NetworkOnMainThreadException` e `RuntimeException` e o `ClienteDeCanal` nao a ve. **(c) Porta
+  da leitura** -- `ClienteDeCanal.conferir(VersaoDoApp)` ao lado do `conferir(int)` (a de `int` nao
+  mudou uma letra, e as provas antigas passaram como estavam); a decisao passa a ser
+  `manifesto.eMaisNovaQue(instalada)` em `long`, `null` entra como `VersaoDoApp.NADA` e nunca como
+  versao zero. **(d) Cadencia** -- `PlanejadorDeCanal.registrarResultado(agora, resultado)` virou a
+  porta unica por onde o chamador conta o desfecho, e a regra do desempate mora la, no puro sem
+  Android: `SEM_REDE` no teto de 1 h, `CANAL_NAO_PUBLICADO`/`JA_ATUALIZADO` dobrando ate 24 h,
+  `NOVIDADE`/`RESPOSTA_INVALIDA` voltando ao atraso curto, `null` recusando com campo `resultado`.
+  **(e) Inercia provada** -- com `ChaveDoCanal.CHAVE_PUBLICA_BASE64` vazio, `haChaveEmbutida()` e falso
+  e a batida devolve antes de criar fio: ligar o chamador nao poe nenhum pedido na rua.
+  Cartilha: **16 casos novos** -- `ClienteDeCanalTest` +11 (secao 8, a porta da leitura refaz os
+  contatos: novidade, igual, mais nova sem rebaixamento, `NADA` nomeando a comparacao ausente, `null`,
+  2^31 em `long` contra o mesmo contato esmagado em `int`, 404, memoria, portal cativo, assinatura de
+  outra chave, sem rede) e `PlanejadorDeCanalTest` +5 (endereco pinado, teto da falha, dobrar ate o
+  dia, evento voltando ao curto, recusa nomeada). Portao medido na arvore congelada:
+  `ferramentas/rodar-testes-unitarios.bat` → **`OK (420 tests)`** em `Time: 7,661`, exit **0** (delta
+  exatamente os 16 casos, nenhuma prova perdida); `ferramentas/validar-camada-dados.bat` → `[ok] todo
+  arquivo de aparelho\ compila contra o SDK` + `verificacoes: 101 | falhas: 0` + `PORTAO VERDE`;
+  `ferramentas/validar-canal-atualizacao.bat` → **133 verificacoes / 0 falhas** + `PORTAO VERDE` (era
+  132; o +1 recusa `api.github.com` no endereco). **Erro meu na passada, medido e nao escondido:** o
+  primeiro `[2/3]` devolveu **3 erros** `cannot find symbol` porque escrevi o lazy do
+  `conferenciaDoCanal()` sem declarar o campo no `EcoAplicacao`; e o `.bat` devolveu saida **0** ao
+  chamador mesmo com `[FALHA]` impresso -- quem le exit code em vez de log aprovaria uma arvore
+  vermelha. Nao medido, declarado: nenhuma faixa pintada (nenhuma tela mostra o resultado hoje),
+  nenhum botao "procurar atualizacao" (`pedidoManualLibera` espera a onda que o criar), nenhum pacote
+  baixado ou instalado, nenhuma chamada real de dentro do app, nenhum `gradle` nem `lint` (H2 aberta),
+  nenhum aparelho ou emulador; `EsquemaBanco.VERSAO` continua **1** (linha 42) e nenhuma permissao nova
+  no `AndroidManifest.xml` (as mesmas **13** `uses-permission` das linhas 48-60, arquivo intacto);
+  `emulator-5556` nao foi enderecado e nenhuma consulta a `E:`/`CC_KEYS` foi feita; os repositorios
+  vizinhos nao foram abertos. Superficie vencida reescrita no lugar: `docs/01` secoes 2, 7.1, 11, 12,
+  13 (itens 6, 10 e 11), 15.1 e 15.3 mais a secao nova 15.8; `docs/02-tecnico.md` (tabela das portas);
+  `docs/03-inventario-regras-negocio.md` (RN-093); `docs/00` (V-53 e a ressalva da publicacao).
+  **Residuo declarado, nao editado:** `dist/README.md:28`, `:57` e `:206` nomeiam o caminho antigo do
+  gateway e sao superficie do Release Builder. Um commit local nesta passada -- o hash fica no
+  `git log`, nao aqui --, sem push, sem etiqueta, sem release, sem `reset --hard` nem `git clean -fd`.
 
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender

@@ -56,6 +56,15 @@ import java.nio.charset.StandardCharsets;
  * assinado, e os campos abertos que o gateway espelha para pagina estatica usam
  * nomes de outros produtos ({@code version}, {@code downloadUrl}).
  *
+ * Nota (05/12/2026): o endereco desta conversa mudou de dono de arquivo, nao de
+ * regra. {@link PlanejadorDeCanal#enderecoDoManifesto()} passou a apontar para o
+ * ativo {@code latest.json} da release no GitHub, medido em 05/12/2026 como 404
+ * de 9 bytes ate que o ativo seja anexado (docs/01, secao 15.2 e 15.3). O paragrafo
+ * acima fica pelo valor historico do contrato conferido na rua, e nada aqui dentro
+ * depende de qual dos dois endereco esta no ar: o que abre e fecha o canal e a
+ * assinatura. Nas frases de motivo abaixo, "gateway" quer dizer "o canal do outro
+ * lado do soquete", seja ele o gateway da casa ou o servidor de release.
+ *
  * O que este arquivo **nao** faz: nao baixa o pacote (o endereco sai para a tela
  * pedir), nao instala, nao escolhe hora de ligar (isso e {@link PlanejadorDeCanal}
  * com o relogio do celular), nao inventa URL a partir de nada do aparelho, nao
@@ -141,17 +150,45 @@ public final class ClienteDeCanal {
      *                         estado dizer se ha novidade ou se ja esta igual.
      */
     public ResultadoDaConferencia conferir(int versionCodeLocal) {
+        return conferir(new Leitura(versionCodeLocal));
+    }
+
+    /**
+     * A mesma pergunta, com a leitura do aparelho em vez de um numero solto.
+     *
+     * Esta e a porta de quem chama do celular, porque o {@code versionCode}
+     * instalado e um {@code long} a partir do API 28 e esmagado para caber em
+     * {@code int} viraria um numero menor -- e a faixa ofereceria de novo um
+     * pacote que ja esta instalado. A assinatura continua sendo obrigatoria nos
+     * dois caminhos: nenhuma das duas portas devolve anuncio sem o
+     * {@link VerificadorDeCanal} conferir.
+     *
+     * Sem leitura ({@link VersaoDoApp#NADA}, ou {@code null}) o contato acontece e
+     * os campos assinados valem, mas a comparacao nao: o estado sai como
+     * {@link ResultadoDaConferencia.Estado#JA_ATUALIZADO} e o
+     * {@code motivo()} diz que nao houve o que comparar. Isso e deliberado e tem
+     * um preco declarado: nenhum aviso aparece ({@code AvisoDeNovidade} responde
+     * {@code NADA} nos dois eixos), e a frase de "ja estou na ultima versao" da
+     * tela de suporte nao deve ser mostrada nesse caso -- hoje nenhuma tela mostra
+     * nada alem da marca, e a decisao de dar um nome proprio a esse estado fica com
+     * o dono junto da onda da faixa.
+     */
+    public ResultadoDaConferencia conferir(VersaoDoApp instalada) {
+        return conferir(new Leitura(instalada == null ? VersaoDoApp.NADA : instalada));
+    }
+
+    private ResultadoDaConferencia conferir(Leitura local) {
         long inicio = System.currentTimeMillis();
         HttpURLConnection conexao = null;
         try {
             conexao = abrir();
             int status = conexao.getResponseCode();
             if (status == 404 || status == 410) {
-                return semAnuncio(ResultadoDaConferencia.Estado.CANAL_NAO_PUBLICADO, versionCodeLocal, inicio,
+                return semAnuncio(ResultadoDaConferencia.Estado.CANAL_NAO_PUBLICADO, local, inicio,
                         "o gateway respondeu " + status + descreverErroDaGateway(conexao));
             }
             if (status < 200 || status >= 300) {
-                return semAnuncio(ResultadoDaConferencia.Estado.SEM_REDE, versionCodeLocal, inicio,
+                return semAnuncio(ResultadoDaConferencia.Estado.SEM_REDE, local, inicio,
                         "o gateway respondeu " + status + " sem entregar anuncio"
                                 + descreverErroDaGateway(conexao));
             }
@@ -170,9 +207,9 @@ public final class ClienteDeCanal {
                         ResultadoDaConferencia.Assinatura.NAO_CONFERIDA, null, false,
                         "o gateway respondeu " + status + " sem corpo nenhum", decorrido(inicio));
             }
-            return classificar(corpo, versionCodeLocal, inicio);
+            return classificar(corpo, local, inicio);
         } catch (IOException e) {
-            return semAnuncio(ResultadoDaConferencia.Estado.SEM_REDE, versionCodeLocal, inicio,
+            return semAnuncio(ResultadoDaConferencia.Estado.SEM_REDE, local, inicio,
                     "o canal nao respondeu (" + e.getClass().getSimpleName() + ")");
         } finally {
             if (conexao != null) {
@@ -184,7 +221,7 @@ public final class ClienteDeCanal {
     // ------------------------------------------------------------------ interno
 
     /** Corpo que chegou: confere assinatura, grava cache e responde o estado. */
-    private ResultadoDaConferencia classificar(byte[] corpo, int versionCodeLocal, long inicio) {
+    private ResultadoDaConferencia classificar(byte[] corpo, Leitura local, long inicio) {
         ManifestoEco manifesto;
         try {
             manifesto = verificador.verificarManifesto(corpo);
@@ -198,12 +235,12 @@ public final class ClienteDeCanal {
                     : "o anuncio que chegou nao e aproveitavel: " + e;
             return new ResultadoDaConferencia(estado, assinatura, null, false, motivo, decorrido(inicio));
         }
-        boolean novidade = manifesto.eMaisNovaQue(versionCodeLocal);
+        boolean novidade = local.novidade(manifesto);
         cache.gravar(corpo);
         return new ResultadoDaConferencia(
                 novidade ? ResultadoDaConferencia.Estado.NOVIDADE : ResultadoDaConferencia.Estado.JA_ATUALIZADO,
                 ResultadoDaConferencia.Assinatura.CONFERIDA, manifesto, false,
-                novidade ? "anuncio assinado lido do gateway" : "o gateway anuncia a versao que ja esta aqui",
+                novidade ? "anuncio assinado lido do gateway" : local.fraseSemNovidade(),
                 decorrido(inicio));
     }
 
@@ -256,7 +293,7 @@ public final class ClienteDeCanal {
      * lugar dos campos. A memoria e re-conferida antes de virar tela: um arquivo
      * de cache trocado a mao recusa, e nao aparece como versao nova.
      */
-    private ResultadoDaConferencia semAnuncio(ResultadoDaConferencia.Estado estado, int versionCodeLocal,
+    private ResultadoDaConferencia semAnuncio(ResultadoDaConferencia.Estado estado, Leitura local,
             long inicio, String motivo) {
         byte[] guardado = cache.ler();
         if (guardado == null) {
@@ -272,10 +309,50 @@ public final class ClienteDeCanal {
                     decorrido(inicio));
         }
         return new ResultadoDaConferencia(
-                manifesto.eMaisNovaQue(versionCodeLocal) ? ResultadoDaConferencia.Estado.NOVIDADE
+                local.novidade(manifesto) ? ResultadoDaConferencia.Estado.NOVIDADE
                         : ResultadoDaConferencia.Estado.JA_ATUALIZADO,
                 ResultadoDaConferencia.Assinatura.CONFERIDA, manifesto, true,
                 motivo + "; mostrados aqui sao o ultimo anuncio conferido neste aparelho", decorrido(inicio));
+    }
+
+    /**
+     * O que ja esta no aparelho, nas duas moedas em que o codigo fala: um numero
+     * solto (a porta de {@code int}, que a cartilha inteira usa e cujo
+     * comportamento nao mudou uma virgula nesta onda) ou a leitura feita do pacote
+     * ({@link VersaoDoApp}, que sabe se a leitura aconteceu). A conta em si mora no
+     * {@link ManifestoEco}; esta classe so escolhe qual porta dele usar, para nao
+     * existir dois jeitos de responder a mesma pergunta.
+     */
+    private static final class Leitura {
+
+        private final int codigo;
+        private final VersaoDoApp instalada;
+
+        Leitura(int codigo) {
+            this.codigo = codigo;
+            this.instalada = null;
+        }
+
+        Leitura(VersaoDoApp instalada) {
+            this.codigo = 0;
+            this.instalada = instalada;
+        }
+
+        /** Novidade na moeda de quem perguntou, sempre a regra do manifesto. */
+        boolean novidade(ManifestoEco manifesto) {
+            return instalada == null ? manifesto.eMaisNovaQue(codigo) : manifesto.eMaisNovaQue(instalada);
+        }
+
+        /**
+         * A frase de quem nao viu novidade. Com a leitura ausente ela diz que nao
+         * houve comparacao, em vez de afirmar que o aparelho esta em dia.
+         */
+        String fraseSemNovidade() {
+            if (instalada != null && !instalada.estaPresente()) {
+                return "o anuncio conferido nao foi comparado: a versao deste aparelho nao foi lida";
+            }
+            return "o gateway anuncia a versao que ja esta aqui";
+        }
     }
 
     private HttpURLConnection abrir() throws IOException {

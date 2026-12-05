@@ -535,10 +535,13 @@ public final class ProvaCanalAtualizacao {
 
         String url = PlanejadorDeCanal.enderecoDoManifesto();
         verificar("o endereco do canal e fixo e assinado por ninguem alem da casa",
-                "https://api.caracore.com.br/releases/eco/latest.json".equals(url), url);
+                "https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json"
+                        .equals(url), url);
         verificar("o endereco do canal nao leva consulta, fragmento ou dado do aparelho",
                 url.indexOf('?') < 0 && url.indexOf('#') < 0 && !url.contains("imei") && !url.contains("token"),
                 url);
+        verificar("o canal nao pergunta a api.github.com: e ativo de release, um arquivo estatico",
+                !url.contains("api.github.com") && url.indexOf("https://") == 0, url);
         verificar("a linha de estado do canal nao expoe caminho, hash nem chave",
                 plano.paraExibir().indexOf("C:\\") < 0 && plano.paraExibir().indexOf(HEX_64) < 0,
                 plano.paraExibir());

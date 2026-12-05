@@ -41,6 +41,17 @@ import android.os.IBinder;
  * A batida e de 30 s porque {@code PoliticaSessao.padrao()} amostra o inventario
  * a cada 30 s: o relogio nao acorda o aparelho mais vezes do que o dominio pede
  * para ser acordado.
+ *
+ * Desde 05/12/2026 esta batida tambem e o relogio do canal de atualizacao:
+ * {@link ConferenciaDoCanal#bater(long)} pergunta ao {@code PlanejadorDeCanal} se
+ * a janela chegou, e so nesse caso existe um fio de contato. E a escolha da ficha
+ * 2 desenhada em docs/01 (secao 15.3, item 3) com a decisao D-7 do mesmo documento
+ * resolvida "dentro do processo": nao ha `WorkManager`, `AlarmManager` nem
+ * `JobScheduler` novo, e o custo aceito e o mesmo do turno -- com a tela fora de
+ * cena e o servico parado pelo API 26+, a checagem para. Ela nunca perde dado: o
+ * que se adia e uma pergunta, e ela e refeita na proxima vez que alguem abre o Eco
+ * (ainda nao existe botao de "procurar atualizacao" na tela; o
+ * {@code pedidoManualLibera} do planejador esta pronto para a onda que o criar).
  */
 public final class ServicoTurnoLocal extends Service {
 
@@ -52,8 +63,13 @@ public final class ServicoTurnoLocal extends Service {
     private final Runnable batida = new Runnable() {
         @Override
         public void run() {
-            OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
-            operacao.inspecionarTempo(System.currentTimeMillis());
+            long agora = System.currentTimeMillis();
+            EcoAplicacao aplicacao = (EcoAplicacao) getApplication();
+            aplicacao.operacao().inspecionarTempo(agora);
+            // Ficha 2 do canal: a mesma batida pergunta se chegou a janela de
+            // conferir versao nova. Devolve em milissegundos -- quem fala com a
+            // rede e o fio do contato, nunca este relogio.
+            aplicacao.conferenciaDoCanal().bater(agora);
             relogio.postDelayed(this, PASSO_MS);
         }
     };

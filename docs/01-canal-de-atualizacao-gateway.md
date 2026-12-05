@@ -38,11 +38,16 @@ aparelho, e diz por que.
 Endpoint (fixo no codigo, compilado em `PlanejadorDeCanal.enderecoDoManifesto()`):
 
 ```
-https://api.caracore.com.br/releases/eco/latest.json
+https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json
 ```
 
 Nada de parametro de consulta, nada de fragmento, nada de identificador do aparelho no caminho.
 O mesmo endereco que o app pede e o que qualquer pessoa veria no navegador.
+
+**(A string mudou em 05/12/2026, 13:05--14:10 local: ate entao o codigo devolvia
+`https://api.caracore.com.br/releases/eco/latest.json`, e o motivo da troca — ativo estavel de release
+no lugar de gateway proprio, sem `api.github.com` no caminho — esta na secao 15.8. O contrato do corpo
+assinado nao mudou uma virgula.)**
 
 O **corpo assinado** (o `payload` do envelope da secao 3) e um objeto JSON com estes campos, nesta
 ordem — a ordem faz parte do que e assinado:
@@ -300,9 +305,11 @@ regra de upgrade estao na secao 10 e em BUILD.md secao 6.
 
 O `.apk` sai uma vez e serve por dois caminhos. A **porta da loja** e o link que uma pessoa abre no
 navegador: `https://download.caracore.com.br/eco/caracore-eco-<versionName>.apk`, acompanhado de
-`SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` na mesma pasta. A **porta do gateway** e o manifesto
-assinado em `https://api.caracore.com.br/releases/eco/latest.json`, que aponta para o mesmo arquivo e
-e o unico caminho que o app aceita.
+`SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` na mesma pasta. A **porta do canal** era o manifesto
+assinado em `https://api.caracore.com.br/releases/eco/latest.json`. **(Vencido em 05/12/2026,
+secao 15.8: desde as 13:05 locais o manifesto que o app pede e o ativo estavel da release do GitHub,
+`https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json`; a porta da loja
+continua a mesma, e `HOSTS_DO_PACOTE` segue aceitando os dois caminhos.)**
 
 O que garante que as duas portas nao divergem nao e a boa vontade de quem publica: e o objeto
 `atualizacao/FichaDaLoja.java`, unico dono do host, do caminho, do prefixo, do sufixo e dos nomes dos
@@ -507,7 +514,9 @@ widget nao e executar widget: `android.jar` da bancada tem as classes como esque
 `[2/3]` garante e que a traducao para `TextView`/`View`/`Intent` esta escrita certa, nao que a faixa
 ou o cartao aparecem na tela — isso so com Gradle, `res/layout` e aparelho (docs/02 secoes 3.5 e 3.6).
 
-As 132 verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizacao.java`):
+As **133** verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizacao.java`).
+**(Recontado em 05/12/2026, secao 15.8: a roda de 28/11 media 132, e o +1 e a assercao de que o
+endereco do anuncio nao chama `api.github.com`.)**
 
 | Sessao | O que prova |
 |---|---|
@@ -518,14 +527,15 @@ As 132 verificacoes, por sessao do instrumento (`ferramentas/ProvaCanalAtualizac
 | 5 conferencia do pacote na pasta privada | aceita um pacote real; vira 1 byte e prova a recusa `sha256` **com o arquivo apagado**; tamanho trocado prova a recusa `sizeBytes` com o arquivo apagado; 4 nomes hostis recusados antes de abrir; arquivo **fora** da pasta de prova nao e tocado |
 | 6 a mesma conta do `SHA256SUMS.txt` | linha no formato `sha256sum -c`, modo binario `*`, duas linhas, e o cruzamento com a promessa assinada |
 | 7 ordem de instalacao | aceita o `content://` correto; recusa `file://`, autoridade estranha, nome que nao e o do pacote conferido, `PacoteValidado` nulo; e prova por reflexao que `PacoteValidado` e `ManifestoEco` **nao tem construtor publico** |
-| 8 cadencia local-first | piso de 60 s, inicio em 15 min, dobrando ate o teto de 24 h, teto de 1 h na falha, pedido manual furando o atraso, relogio atras, e a URL sem `?`/`#`/`imei`/`token` |
+| 8 cadencia local-first | piso de 60 s, inicio em 15 min, dobrando ate o teto de 24 h, teto de 1 h na falha, pedido manual furando o atraso, relogio atras, e a URL sem `?`/`#`/`imei`/`token`. **(Desde 05/12/2026 a sessao tambem recusa `api.github.com` no caminho e pinna o ativo estavel da release — secao 15.8)** |
 | 9 a chave publica do canal esta vazia no codigo | campo vazio recusa, `doApp()` recusa, ida e volta da publica descartavel em base64 e PEM, chave truncada e chave lixo recusadas |
 | 10 loja e gateway: o mesmo arquivo pelas duas portas | **26 assercoes**. As duas metades do mesmo endereco escritas por caminhos diferentes (a string que o codigo monta e a que o instrumento escreve a mao, comparadas e nao copiadas); `nomeDoPacote` recusando os cinco nomes hostis (barra, `..`, espaco, vazio, 41 caracteres) com o campo `versionName` na frase; tres anuncios recusados com o campo `apkUrl` porque o arquivo apontado nao e o canonico da versao que o proprio manifesto anuncia (outro nome no mesmo host, host certo fora do caminho `/eco/`, versao 2.0.0 apontando para o arquivo da 1.1.0); o ativo de release no repositorio **continua aceito**, porque a ancora e da loja e nao de todo host; e a vitrine lida da arvore nesta roda: os seis campos padronizados, zero carga de outro servidor, zero link que termine em `.apk` enquanto `dist/` tem zero pacote |
 | 11 cartao do aplicativo e vitrine: as mesmas palavras sobre a linha CSO | **12 assercoes**, escritas na onda do convite (28/11). A vitrine e lida da arvore (`docs/index.html`, 31.181 caracteres na roda em que a sessao foi escrita; **28.984 caracteres / 29.598 bytes** na noite do corte da loja; **35.502 caracteres / 36.297 bytes** na onda da vitrine (secao 13.16 do `docs/00`) — como se le da arvore, este numero envelhece a cada onda e nao e cota) e comparada, nao copiada, com o que `comum/ConviteDaCasa` devolve: os dois enderecos de href, os dois nomes longos de gestao letra por letra, os dois rotulos de status, a data-alvo `08/11/2028` presente nas duas superficies, a ausencia de `Release Candidate` e de `lancamento final` (com ou sem acento) nos dois lados, a frase de independencia, o cartao aberto sem `.apk` nem verbo "baixe" com a vitrine tambem sem link de download, e o host que imita o da casa recusado pela ancora do convite **antes** de qualquer clique. Mordida medida: com a data do cartao mutada para `08/11/2029`, esta sessao fechou com `[FALHA]` e o portao ficou `PORTAO VERMELHO` |
 
-**O transporte, medido a parte (28/11/2026).** As 132 verificacoes acima nao abrem soquete, e nao
+**O transporte, medido a parte (28/11/2026).** As verificacoes acima nao abrem soquete, e nao
 precisam: quem faz o pedido e [`ClienteDeCanal`](../android/src/main/java/br/com/caracore/eco/atualizacao/ClienteDeCanal.java),
-e a cartilha dele e a JUnit (23 casos, `ferramentas\rodar-testes-unitarios.bat`). O desenho da prova
+e a cartilha dele e a JUnit (**34** casos na rodada de 05/12/2026, 23 na de 28/11;
+`ferramentas\rodar-testes-unitarios.bat`). O desenho da prova
 e de proposito: um `HttpServer` real sobe em 127.0.0.1 dentro do teste e o codigo production
 (`HttpURLConnection`) e executado de verdade — nao existe duble de transporte neste repo, porque um
 duble nao reproduziria timeout, conexao recusada nem corpo cortado no meio. O que a cartilha deixa
@@ -562,7 +572,8 @@ produzido por ele.
 
 - **Nada de rede real.** Desde 28/11 o pedido HTTP tem dono no codigo (`ClienteDeCanal`), mas
   nenhuma prova deste repo chama `api.caracore.com.br`: a cartilha JUnit sobe um servidor em
-  127.0.0.1 na propria maquina, e o instrumento das 132 verificacoes continua montando o corpo do
+  127.0.0.1 na propria maquina, e o instrumento da secao 11 (**133 verificacoes** em 05/12/2026)
+  continua montando o corpo do
   canal localmente e assinando com chave descartavel. O que isso deixa de fora: o stack de rede do
   Android (a bancada usa o `HttpURLConnection` do JDK de escritorio), um gateway real mal
   configurado (TLS, cache, `Content-Type`, CDN servindo `latest.json` velho), e o comportamento do
@@ -597,12 +608,12 @@ executado), cada um com log nomeado. Nenhum item de publicacao (4, 6, 7 na ponta
 | 3 | **Parcial em 29/11/2026.** O Gradle gerou o APK debug v1 (`BUILD.md` secao 10.6), mas os testes Gradle e o lint ficaram vermelhos naquela rodada; a secao 10.7 registra a correcao na raiz dos dois, com **251 testes Gradle / 0 falhas** e **0 erros de lint** na rodada. O manifesto declara activity + servico com **0** `uses-permission` e **sem** `FileProvider`: faltam o provedor, o `res/xml/file_paths.xml` e a permissao de instalar apps desconhecidos. `IntentDeInstalacao` recebe o `content://` de fora; o app nao usa AndroidX, e JUnit e dependencia apenas de teste. Nada no app produz esse endereco ainda | onda do Gradle (proxima passada) |
 | 4 | Gerar o par do canal **offline**, guardar a privada em `E:\CC_KEYS`, embutir a publica em `ChaveDoCanal` | dono (chave) + quem programa (linha) |
 | 5 | Criar a ferramenta de assinatura do Eco (escreve liberacao) | dono autoriza; entao quem programa |
-| 6 | Configurar o caminho no gateway (`api.caracore.com.br/releases/eco/latest.json`) e decidir D-2/D-3 | dono |
+| 6 | **Reescrito em 05/12/2026 (secao 15.8):** o item dizia "configurar o caminho no gateway (`api.caracore.com.br/releases/eco/latest.json`)". O caminho de leitura nao depende mais disso — o app pede o ativo estavel da release. O que sobe daqui e **anexar o `latest.json` assinado a uma release** e decidir D-2/D-3, e isso e superficie do Release Builder | dono + quem publica |
 | 7 | Primeira release com `.apk` assinado pela casa, `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt` **juntos**. **Ensaio medido em 29/11 (pacote as 18:35--18:37, recusa as 18:58, veredito de assinatura as 19:02):** o caminho ate o pacote pronto para assinar foi andado e medido — `assembleRelease` sem a flag produz `caracore-eco-release-unsigned.apk` de 221.860 bytes (SHA-256 `af3fcdfb...13da1ab7`), `unzip -t` integro, `zipalign -c -v 4` com `Verification successful` (saida 0) e o veredito `DOES NOT VERIFY / ERROR: Missing META-INF/MANIFEST.MF` com **saida 1** (as duas chamadas, com e sem `--print-certs`); e a flag `ecoAssinarRelease` **sem** `android/keystore.properties` recusa com `BUILD FAILED in 22s`, saida 1, em `android\build.gradle` **line 29** durante a avaliacao do projeto — **antes** de qualquer tarefa de compilacao, entao o gate funciona e nenhum pacote assinado nasce. Nada foi desativado para chegar ai. Falta o par da casa: nenhuma chave do Eco existe, as duas senhas sao do dono, e `dist/`/release/etiqueta sao da frente de publicacao (`docs/00` secao 13.20). **Fechado em 29/11, hora medida no `gh` e no git nesta passada:** a release `v1.0.0` esta publica em `chmulato/caracore-eco` as `2026-11-29T22:59:15Z` (19:59:15 BRT), `isDraft:false` e `isPrerelease:false`, com tres ativos dos tamanhos do contrato; a etiqueta anotada `v1.0.0` sai as 19:58:32 BRT sobre `28712ec`, o commit das duas somas versionadas (19:58:13 BRT). Nao existe `caracore-eco-releases` (a API devolve 404 medido em 30/11): a release vive no proprio repositorio da oficina. Medido em `dist/`, os tres arquivos do contrato estao juntos na pasta — `caracore-eco-1.0.0.apk` (225.956 bytes), `SHA256SUMS.txt` e `CERT-FINGERPRINT.txt`; os dois textos estao versionados, o binario continua fora do git. O par da casa existe e a chave nao foi lida nem copiada por esta frente. Logs `ferramentas\out\v10d-release.log` (unzip/aapt2), `v15-alvo.log`, `v15-verify.log`, `v15-verify-certs.log`, `v15-zipalign-exe.log` e `v14-ensaio-B-flag-sem-keystore.log`; tabela em `BUILD.md` secoes 10.10 e 10.12 | dono |
 | 8 | Ensaio com aparelho fisico: baixar, conferir, trocar 1 byte no espelho, ver o pacote sumir. **Instrumento escrito em 29/11, nao executado:** o passo a passo de dez etapas, com os caminhos medidos nesta maquina e as strings reais das telas, esta em `BUILD.md` secao 10.9, e a caixa P-4 da secao 10.3 aponta para la. `adb devices -l` segue vazio (saida 0), `adb` e `sqlite3` nao estao no PATH e o produto tem **0** chamadas de `Log.` em `android/src/main` — por isso a coleta e por painel, `dumpsys package`, captura de tela e `run-as`. Nada de aparelho foi medido: V-58, P-4 e P-5 continuam abertos ate o celular do dono | dono + bancada |
 | 9 | Preencher a ficha da vitrine (`docs/index.html`, sessao `#disponibilidade`) com os valores reais do primeiro pacote e so depois tirar `data-estado="sem-pacote"`. **Cumprido em 30/11/2026:** os seis `data-campo` trazem versao `1.0.0` (codigo `1`), tamanho `225.956 bytes`, soma `a81589fe...1183e650`, certificado da casa (esquema v2), publicacao `29/11/2026` e instalacao manual; a etiqueta passou a `data-estado="pacote-publicado"` e a pagina segue sem nenhum `href` terminado em `.apk` — o arquivo e servido pela Central | quem publica |
-| 10 | Ligar o `ClienteDeCanal` ao que existe de verdade. **Parcial desde 28/11/2026 (onda da faixa):** a decisao do aviso ja tem dono e cartilha (`AvisoDeNovidade`, 32 casos sem soquete) e a traducao mecanica para `TextView`/`View`/`Intent` tambem (`FaixaDeAviso`, compilado no `[2/3]`). O que falta e o chamado: o servico em segundo plano invocar `conferir()` na hora que o `PlanejadorDeCanal` marcar, e um `res/layout` com os tres IDs da faixa mais o rodape da marca | ondas 4 e 5 (sensores e telas) |
-| 11 | Uma chamada real ao endereco publicado, medida e registrada na secao 3.1 com data — para trocar "o gateway devolve 404 hoje" por "o gateway devolve o anuncio assinado, e o app o leu" | dono (depois do item 6) + bancada |
+| 10 | Ligar o `ClienteDeCanal` ao que existe de verdade. **Cumprido em 05/12/2026 (secao 15.8), com uma sobra:** o chamado existe — `aparelho/ConferenciaDoCanal`, criado no `EcoAplicacao` e perguntado pela batida de 30 s do `ServicoTurnoLocal`, com a leitura feita por `conferir(VersaoDoApp)`. O que falta e o outro lado, a tela: um `res/layout` com os tres IDs da faixa mais o rodape da marca, e a decisao do dono de pintar. Continua valendo o que a linha dizia da onda da faixa: `AvisoDeNovidade` e `FaixaDeAviso` ja tem dono e cartilha | ondas 4 e 5 (sensores e telas) |
+| 11 | Uma chamada real ao endereco publicado, medida e registrada na secao 3.1 com data — para trocar "o gateway devolve 404 hoje" por "o gateway devolve o anuncio assinado, e o app o leu". **Meio caminho em 05/12/2026:** o endereco novo foi medido na rua (404 em 9 bytes, secao 15.2 e 15.8), e nenhuma chamada ainda saiu do processo do app | dono (depois do item 6) + bancada |
 
 Na rodada v1, o lint registrou quatro erros em duas chamadas de `java.util.Base64`, disponivel a
 partir do API 26 enquanto o minimo declarado e 24. **Essa parte foi corrigida na raiz no mesmo dia**,
@@ -734,22 +745,25 @@ do GitHub sem quebrar o uso offline.
 | Camada | Onde | O que faz hoje |
 |---|---|---|
 | Versao instalada | — | **Ninguem le.** `getPackageInfo` ocorre 0 vezes em `android/src/main` e 0 nas duas suites de teste. As 13 ocorrencias de `PackageManager` sao de permissao (`PERMISSION_GRANTED`) e de `canRequestPackageInstalls()` (`aparelho/IntentDeInstalacao.java:97`). Todo metodo do canal recebe `versionCodeLocal` **por parametro**, de um chamado que ainda nao existe. **(Vencido em 05/12/2026, 11:38--11:43 local, pela Ficha 1 — secao 15.6)** |
-| Endereco do anuncio | `atualizacao/PlanejadorDeCanal.java:66` | `https://api.caracore.com.br/releases/eco/latest.json`, string fixa |
-| Cadencia | `PlanejadorDeCanal.java:37-54` | piso 60 s entre chamadas, 15 min de atraso inicial, teto 24 h, teto de 1 h em falha. **Nada agenda**: 0 ocorrencias de `WorkManager`, `AlarmManager` ou `JobScheduler` em `android/src/main` |
+| Endereco do anuncio | `atualizacao/PlanejadorDeCanal.java:91` | `https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json`, string fixa. **(Vencido no proprio mapa: ate 05/12/2026 12:35 a linha dizia `api.caracore.com.br/releases/eco/latest.json` na `:66`; a troca e a Ficha 2 estao na secao 15.8.)** |
+| Cadencia | `PlanejadorDeCanal.java:40-57` | piso 60 s entre chamadas, 15 min de atraso inicial, teto 24 h, teto de 1 h em falha. **Nada agenda**: 0 ocorrencias de `WorkManager`, `AlarmManager` ou `JobScheduler` em `android/src/main` |
 | Formato do anuncio | `atualizacao/ManifestoEco.java:78-95` | `appId`, `canal`, `versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `publicadoEm`, `minVersionCode`, `releaseNotes` |
-| Comparacao | `ManifestoEco.eMaisNovaQue(...)`, usada em `ClienteDeCanal.java:201` e `:275` | decisao estrita de novidade; `ResultadoDaConferencia.Estado` tem `NOVIDADE`, `JA_ATUALIZADO`, `SEM_REDE`, `CANAL_NAO_PUBLICADO`, `RESPOSTA_INVALIDA` |
+| Comparacao | `ManifestoEco.eMaisNovaQue(...)`, usada em `ClienteDeCanal.java:343` (era `:201` e `:275`; a onda de 05/12 juntou as duas em uma porta so) | decisao estrita de novidade; `ResultadoDaConferencia.Estado` tem `NOVIDADE`, `JA_ATUALIZADO`, `SEM_REDE`, `CANAL_NAO_PUBLICADO`, `RESPOSTA_INVALIDA` |
 | Confianca | `VerificadorDeCanal.java` + `ChaveDoCanal.java:37` | envelope Ed25519 (`payload` + `signature`). **A chave publica embutida esta vazia** (`CHAVE_PUBLICA_BASE64 = ""`), e `chavePublicaDoApp()` recusa com nome proprio (`:55-60`). Enquanto ela nao for criada e embutida, nenhum caminho — gateway ou GitHub — entrega novidade |
 | Hosts do pacote | `ManifestoEco.java:68-72` | `download.caracore.com.br`, `api.caracore.com.br`, `github.com`, `objects.githubusercontent.com`; https obrigatorio, sem `?` nem `#` |
 | Ancora do nome | `FichaDaLoja.ancorarNaLoja` | so o host da loja e obrigado ao arquivo canonico; os demais passam (e a decisao D-3, secao 8) |
-| Rede | `ClienteDeCanal.java:1-10,145,281-285,68-71` | `HttpURLConnection` proprio, sem biblioteca; 4 s de conexao e 6 s de leitura; `IOException` vira `SEM_REDE` (`:174-175`), 404 vira `CANAL_NAO_PUBLICADO` (`:150`), corpo grande demais e recusa nomeada (`:161`). Nenhum `Log.` no caminho |
+| Rede | `ClienteDeCanal.java:1-11,182,358-362,77-80` | `HttpURLConnection` proprio, sem biblioteca; 4 s de conexao e 6 s de leitura; `IOException` vira `SEM_REDE` (`:211-213`), 404 vira `CANAL_NAO_PUBLICADO` (`:186`), corpo grande demais e recusa nomeada (`:198`). Nenhum `Log.` no caminho |
 | Baixar e conferir | `ConferenciaDePacote.java`, `PacoteValidado.java`, `OrdemDeInstalacao.java`, `IntentDeInstalacao.java` | SHA-256 do arquivo conferido contra o manifesto; o intent de instalacao existe, mas o manifest **nao** tem `FileProvider` nem `REQUEST_INSTALL_PACKAGES` (item 3 da fila, secao 13) |
 | Tela | `AvisoDeNovidade.java:61-69`, `aparelho/FaixaDeAviso.java` | tres tipos (`NADA`, `NOVIDADE`, `NOVIDADE_ACIMA_DO_MINIMO`) e a faixa ja compilada. Hoje `FaixaDeAviso` e chamada so para `aplicarMarca` em `TelaOperacaoLocal.java:610` — o aviso em si nunca e invocado |
 | Cache | `CacheDoCanal.java:33-61` | ultimo corpo guardado como arquivo na pasta privada, relido pelo verificador (a assinatura pega aqueles bytes) |
-| Banca | `android/src/test/.../atualizacao/` | 6 arquivos, **91** casos `@Test`, sem soquete (na onda do mapa eram 5 arquivos e 78 casos — secao 15.6) |
+| Banca | `android/src/test/.../atualizacao/` | 6 arquivos, **118** casos `@Test`, um deles (`ClienteDeCanalTest`, 34) com soquete real em 127.0.0.1 e os outros cinco sem rede nenhuma. **(Recontado em 05/12/2026 pela secao 15.8: a onda do mapa media 91, e a secao 15.7 levou a 102.)** |
 
 Retrato de uma frase: a maquina inteira de decidir e avisar esta construida e testada, falta ligar
 duas fichas — **onde o app le a propria versao** e **quem chama a consulta**. A primeira foi ligada
 em 05/12/2026 (secao 15.6); a segunda, que e o que botaria rede no caminho, segue nao existindo.
+**(Vencido em 05/12/2026, 13:05--14:10 local: as duas fichas estao ligadas, e a segunda -- o chamador
+no `Handler` que ja roda o turno -- esta na secao 15.8. O que segue valido e que nenhuma faixa aparece
+na tela, porque a chave assinada ainda nao existe.)**
 
 ### 15.2 O que o GitHub entrega hoje (medido em 05/12/2026, sem token)
 
@@ -774,6 +788,8 @@ em 05/12/2026 (secao 15.6); a segunda, que e o que botaria rede no caminho, segu
    nao combina com uma loja com varios aparelhos atras do mesmo NAT, e o JSON da API e largo (13.895
    bytes) para uma decisao de um numero. A mudanca no codigo e uma string em `PlanejadorDeCanal`;
    `ManifestoEco`, `VerificadorDeCanal`, `ConferenciaDePacote` e `AvisoDeNovidade` ficam como estao.
+   **(Executado em 05/12/2026, secao 15.8: a string virou o endereco do ativo em
+   `PlanejadorDeCanal.java:91`, e as quatro classes citadas nao receberam uma linha.)**
 2. **Ficha 1 — `VersaoDoApp.ler(contexto)`**, unico ponto novo de leitura:
    `contexto.getPackageManager().getPackageInfo(contexto.getPackageName(), 0)` e, sem AndroidX
    (`android.useAndroidX=false`, `android/gradle.properties`), a diferenca de API se resolve com
@@ -788,6 +804,8 @@ em 05/12/2026 (secao 15.6); a segunda, que e o que botaria rede no caminho, segu
    (`aparelho/ServicoTurnoLocal`, que ja tem `Handler`) pergunta ao `PlanejadorDeCanal` se a janela
    chegou e invoca `conferir(VersaoDoApp.ler(ctx))`. Agendar **fora** do processo precisa de
    `androidx.work`, que o modulo desligou de proposito — escolha do dono registrada como D-7 abaixo.
+   **(Ligada em 05/12/2026, secao 15.8: a batida de 30 s chama `ConferenciaDoCanal.bater(agora)`, que
+   so abre fio quando a janela chegou e a chave existe; a D-7 foi resolvida "dentro do processo".)**
 4. **Comparacao objetiva:** `manifesto.eMaisNovaQue(versionCodeLocal)`. Se o `versionCode` remoto nao e
    estritamente maior, o estado e `JA_ATUALIZADO` e nenhuma faixa aparece — o app nao oferece
    "atualizar" para a versao que ja esta instalada, nem rebaixa. Se `minVersionCode` passou do local,
@@ -943,3 +961,124 @@ classificando pelo `int` que recebe, entao as duas portas vao conviver ate a Fic
 onde o turno anda; nenhum `gradle`, nenhum `lint` (H2 aberta), nenhum aparelho ou emulador;
 `EsquemaBanco.VERSAO` continua **1**; nenhuma permissao nova no `AndroidManifest.xml`;
 `emulator-5556` nao foi enderecado e nenhuma consulta a `E:`/`CC_KEYS` foi feita.
+**(Vencido em 05/12/2026, 13:05--14:10 local, pela secao 15.8: a Ficha 2 foi ligada, o chamador passou
+a falar pela porta de `VersaoDoApp`, e pela primeira vez uma linha de produto agenda contato de
+rede — dentro do processo, com o canal ainda fechado por falta de chave.)**
+
+### 15.8 Ficha 2 ligada — o anuncio vira ativo da release e o turno passa a perguntar (05/12/2026, 13:05--14:10 local)
+
+Onda de codigo. **8 arquivos alterados (+515/-21) e 1 novo** (`aparelho/ConferenciaDoCanal.java`, 128
+linhas). `EsquemaBanco.VERSAO` continua **1** (`dados/EsquemaBanco.java:42`) e as 13 linhas de
+`uses-permission` do `AndroidManifest.xml` nao mudaram de letra. Nenhum `gradle`, nenhum `lint`,
+nenhum aparelho.
+
+**As duas fichas do mapa, ligadas:**
+
+- **endereco** — `PlanejadorDeCanal.java:91` devolve agora
+  `https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json`. E a string do item 1
+  da secao 15.3, e nada mais: `ManifestoEco`, `VerificadorDeCanal`, `ConferenciaDePacote` e
+  `AvisoDeNovidade` ficaram como estavam, e a guarda de origem do `ClienteDeCanal` nao precisou ser
+  tocada porque o endereco ja era aceito por ser https absoluto sem `?`, sem `#` e sem usuario.
+  `api.github.com` fica de fora pelo que foi medido na secao 15.2 — 60 pedidos por hora por IP nao
+  combina com uma loja com varios celulares atras do mesmo NAT, e 13.895 bytes para responder um numero
+  e caro demais. **Medido nesta passada:** o caminho estavel devolve **404 em 9 bytes**, resolvido em
+  `.../releases/download/v1.0.1/latest.json`, porque o arquivo ainda nao foi anexado a release nenhuma.
+  Anexar e do Release Builder; ate la, o 404 cai no estado `CANAL_NAO_PUBLICADO`, que a cartilha ja
+  cobria com o gateway.
+- **chamador** — a batida de 30 s que ja existia em `aparelho/ServicoTurnoLocal` pergunta, depois de
+  `inspecionarTempo(agora)`, por `aplicacao.conferenciaDoCanal().bater(agora)`. A decisao D-7 (secao
+  15.4) foi resolvida **dentro do processo**: nao nasceu `WorkManager`, `AlarmManager`, `JobScheduler`
+  nem um segundo relogio — o modulo continua sem AndroidX, de proposito. O custo aceito e o mesmo do
+  turno: com a tela fora de cena e o servico parado pelo API 26+, a checagem para. Ela nao perde dado,
+  porque o que se adia e uma pergunta, e a pergunta se refaz quando alguem abre o Eco.
+
+**Por que um fio, se o relogio e o `Handler` que ja existia:** `NetworkOnMainThreadException` e
+`RuntimeException`, e o `ClienteDeCanal` nao a converte em estado porque nem a ve — ela nasce no
+`HttpURLConnection`, no fio que chamou. Entao `bater()` so da a partida e devolve em milissegundos, e um
+fio daemon de vida curta, nomeado `eco-canal`, faz o contato; quem limita a vida dele sao os 4 s de
+conexao e os 6 s de leitura que ja eram do cliente. O guarda `emVoo` vive num unico
+`try/catch/finally`, porque uma excecao fora do caminho nao pode deixar a janela entupida para sempre.
+
+**Uma porta em vez de um numero solto:** `ClienteDeCanal.java` ganhou `conferir(VersaoDoApp)` ao lado do
+`conferir(int)` que a cartilha usa desde a secao 4 (+86/-9), e o corpo antigo virou um `private` que
+recebe um holder interno `Leitura`). A decisao passou a ser `manifesto.eMaisNovaQue(instalada)`, em
+`long`, e o holder so escolhe qual das duas entradas o chamador trouxe — a conta continua tendo um dono
+so. `null` entra como `VersaoDoApp.NADA`, nunca como "versao zero". A imprecisao fica escrita no javadoc
+em vez de virar surpresa: **sem leitura o estado e `JA_ATUALIZADO`, com o motivo dizendo que a versao
+deste aparelho nao foi lida**, e a faixa continua `Tipo.NADA`; dar nome proprio a esse estado e decisao
+do dono, junto com a onda da faixa.
+
+**Cadencia com porta unica:** `PlanejadorDeCanal.registrarResultado(agora, resultado)` e o novo ponto
+por onde o chamador conta o desfecho, e a regra de desempate mora inteira la, no puro sem Android:
+`SEM_REDE` vai para o teto da falha (1 h); `CANAL_NAO_PUBLICADO` e `JA_ATUALIZADO` dobram ate o teto do
+dia; `NOVIDADE` e `RESPOSTA_INVALIDA` voltam ao atraso curto de 15 min por serem evento; e `null` recusa
+com nome e campo (`RecusaCanal`, campo `resultado`) sem mexer na cadencia. O planejador continua sem
+saber se o aparelho tem antena.
+
+**O canal segue fechado, agora sem gastar nada:** com `ChaveDoCanal.CHAVE_PUBLICA_BASE64` vazio
+(secao 5), `bater()` devolve antes de criar fio, porque `haChaveEmbutida()` e falso — ligar o chamador
+nao poe trafego na loja. A cadencia nasceu no `EcoAplicacao` e nao no servico, pelo mesmo motivo do
+banco: o servico morre e renasce com a tela, e um relogio que nasce a cada renascimento esqueceria o
+piso de 1 min entre contatos. Ela e criada na primeira batida que perguntar, nunca no `onCreate` —
+abrir o canal nao pode acrescentar um passo ao inicio do app, que e o unico momento em que o lojista
+espera.
+
+**O que a cartilha prova — 16 casos novos, `404 → 420`:**
+
+- `ClienteDeCanalTest` (+218/-0, secao 8, 11 casos, a classe vai de 23 para **34**): a porta de
+  `VersaoDoApp` refaz os contatos de cima — leitura mais antiga abre `NOVIDADE`; igual ou mais nova nao
+  oferece nada nem rebaixa; `NADA` fica `JA_ATUALIZADO` nomeando a comparacao que nao aconteceu, com
+  `AvisoDeNovidade.Tipo.NADA` e sem filtro de minimo; `null` responde igual; **o codigo instalado acima
+  de 2^31 comparado em `long` devolve `JA_ATUALIZADO` na porta nova e `NOVIDADE` na de `int` esmagada,
+  no mesmo contato** — e essa a prova de que a porta do numero nao era a do celular; 404 sem cache nao
+  inventa versao; memoria conferida assume o pedido sem esconder o que o canal respondeu agora; portal
+  cativo e corpo de outra chave recusam sem reabrir faixa e sem reescrever o cache; sem rede nao muda
+  nada do uso offline.
+- `PlanejadorDeCanalTest` (+101/-0, 5 casos, a classe vai de 5 para **10**): o endereco pinado e o
+  do ativo estavel, com https, sem `?`, sem `#`, sem `api.github.com` e sem caminho de versao; contato
+  que nao responde cai no teto de 1 h e nao no de 24 h; canal sem anuncio e aparelho em dia dobram ate o
+  dia; novidade e anuncio recusado devolvem o atraso curto; e a porta sem resultado recusa nomeando a
+  dependencia sem tocar na cadencia.
+- As **404** provas que ja existiam passaram como estavam: nenhum estado, nenhum literal de motivo e
+  nenhuma assinatura mudaram de sentido. O pacote `atualizacao` vai de 102 para **118** casos em 6
+  arquivos.
+
+**Portao medido nesta arvore:** `rodar-testes-unitarios.bat` → `OK (420 tests)` em `Time: 7,661`, exit
+**0**; `validar-camada-dados.bat` → `[ok] todo arquivo de aparelho\ compila contra o SDK`, depois
+`verificacoes: 101 | falhas: 0` e `PORTAO VERDE`; `validar-canal-atualizacao.bat` → **133 verificacoes
+/ 0 falhas** e `PORTAO VERDE` — era 132, e o +1 a assercao nova de que o endereco nao chama a API. O
+placar e dos bytes congelados antes da corrida (`sha256sum -c` nos 9 arquivos do lote mais os docs
+desta onda), nao de memoria.
+
+**Duas coisas que eu errei no caminho, medidas e nao escondidas:** (a) escrevi o `conferenciaDoCanal()`
+lazy no `EcoAplicacao` sem declarar o campo, e o `[2/3]` do instrumento de camada devolveu **3 erros**
+`cannot find symbol` — corrigido na passada, com o instrumento reexecutado; (b) o `.bat` devolveu saida
+**0** para o powershell mesmo com `[FALHA]` impresso, entao quem le exit code em vez de log teria
+aprovado uma arvore vermelha. Regra da casa confirmada na pratica: o veredito se le no log.
+
+**O que fica vencido por esta mudanca, e foi corrigido no lugar:** o endereco antigo
+(`api.caracore.com.br/releases/eco/latest.json`) aparecia como fato presente em `docs/01` secoes 2 e
+15.1, em `docs/02-tecnico.md:750` (incluindo a linha `PlanejadorDeCanal.java:66`, que agora e `:91`) e
+na linha V-53 do `docs/00`; a contagem do instrumento (132) aparecia como numero de hoje em
+`docs/01` secao 11. As demais ocorrecoes de "132" em `docs/00` e `docs/02` sao registros datados de
+rodadas passadas e ficaram como historico, com esta frase como marcador. `dist/README.md:28` tambem
+nomeia o caminho do gateway e **nao** foi tocado: superficie do Release Builder, declarada aqui como
+residuo.
+
+**Numeros de linha movidos por esta onda, com as palavras citadas intactas** (re-medidos na arvore do
+commit, nao presumidos): em `PlanejadorDeCanal` as constantes de cadencia subiram 3 e a faixa virou
+`:40-57`; em `FichaDaLoja` tudo subiu 2 (`:30-50`, `:36`, `:42-45`, `:61-82`, `:102-112`); em
+`ClienteDeCanal` os pulos sao desiguais porque a onda abriu portas em tres pontos (`:77-80`, `:182`,
+`:186`, `:198`, `:211-213`, `:358-362`) e os dois antigos chamadores de `eMaisNovaQue` (`:201` e
+`:275`) viraram uma porta so, `:343`. Os espelhos refeitos foram `docs/01` secao 15.1, as tabelas de
+`docs/02` e a linha de `docs/04` que cita o nome do pacote. No mesmo passe o inventario de cartilhas de
+`docs/02` (linha 113) foi recontado no disco: 6 arquivos em `test/.../atualizacao/`, 34 casos em
+`ClienteDeCanalTest` e 43 em `AvisoDeNovidadeTest`, e a nota correspondente entrou em V-69 no `docs/00`.
+
+**O que esta onda nao fez:** nenhum aviso aparece em tela nenhuma — nenhuma faixa foi pintada, nenhum
+botao de "procurar atualizacao" foi criado (o `pedidoManualLibera` do planejador continua esperando a
+onda que o criar), nenhum pacote baixado nem instalado; nenhuma chave embutida (a Ed25519 publica
+continua vazia, e sem ela o canal fica inerte por construcao); nenhum `latest.json` anexado a release;
+nenhum `git push`, etiqueta ou release; nenhum `gradle` nem `lint` (H2 continua aberta); nenhuma
+consulta a `E:` ou `E:\CC_KEYS`; `emulator-5556` nao foi enderecado; os repositorios vizinhos nao foram
+tocados.
