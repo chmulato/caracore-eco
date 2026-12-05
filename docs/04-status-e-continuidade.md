@@ -216,6 +216,34 @@ historicas onde descrevem a jornada anterior.
   1, nenhuma permissao nova no manifesto, nenhum build Gradle e nenhum `lint` rodado (H2 continua
   aberta). Nada foi empurrado ao remoto, nenhuma etiqueta ou release criada, nenhum `E:`/`CC_KEYS`
   consultado e nenhum `emulator-5556` enderecado.
+- **Auditoria e re-execucao da Ficha 1 (05/12/2026, medido no HEAD `f04dfa9`)**: nada foi reescrito,
+  porque os quatro requisitos ja estavam no HEAD -- o que se fez aqui foi medir de novo e dizer onde a
+  ordem pedia uma forma diferente do que existe. `ferramentas/rodar-testes-unitarios.bat` voltou
+  **`OK (393 tests)`** com `Time: 7,517` e exit **0** (o bullet acima gravou 393 / 7,7 s: mesmo numero de
+  casos, tempo re-medido nesta maquina), e o `atualizacao` continua compilando sem `android.jar` no
+  caminho, que e o que torna a prova independente de SDK. A ponte foi conferida pelo instrumento
+  versionado da casa, nao por sonda solta: `ferramentas/validar-camada-dados.bat`, passo `[2/3]`, compilou
+  `aparelho\` contra o `android.jar` da maquina -- aqui caiu em **android-36**, e devolveu
+  `[ok] todo arquivo de aparelho\ compila contra o SDK` com a corrida inteira em `verificacoes: 101 |
+  falhas: 0` e `PORTAO VERDE`, exit **0**. A diferenca de API contra o registro de cima (35) e do SDK
+  instalado, nao do codigo; refeita fora do repositorio a sonda minima dos dois arquivos
+  (`VersaoDoApp.java` + `FonteDeVersaoDoAparelho.java`) contra `android-35/android.jar`, o resultado foi o
+  mesmo narrado: exit **0**, **4** `.class` e **1** aviso de depreciacao, na linha 85, o
+  `informacao.versionCode` do braco pre-28 -- os outros 3 avisos sao do `--release 8` obsoleto.
+  Conferencias no disco: `getPackageInfo` de verdade em **2** pontos, ambos na ponte
+  (`FonteDeVersaoDoAparelho.java:68` e `:69`); **0** ocorrencias de `PackageInfoCompat` em `android/src`,
+  coerente com `android.useAndroidX=false` (`android/gradle.properties:11`); desvio por API nos dois eixos
+  (`TIRAMISU` para o `PackageInfoFlags.of(0L)` e `P`/28 para `getLongVersionCode()`, com
+  `SEM_CODIGO_LONGO` abaixo); `atualizacao` com **16** arquivos e **3.104** linhas; `EsquemaBanco.VERSAO`
+  = **1** na linha 42; **12** `<uses-permission>` no manifesto, e o `f04dfa9` nao tocou o manifesto.
+  Duas divergencias de forma, declaradas: (a) o `PackageManager` e o `Build.VERSION.SDK_INT` **nao**
+  estao dentro de `VersaoDoApp`, estao na ponte `aparelho/FonteDeVersaoDoAparelho`, de proposito, porque
+  o portao de bancada compila `atualizacao` sem SDK; (b) a ponte **nao** tem caso unitario -- sem
+  Robolectric e sem AndroidX ela nao e instanciavel na cartilha JVM --, entao a prova dela e a compilacao
+  acima, e uma execuacao real da leitura continua pedindo aparelho. Nao medido, declarado: nenhum
+  aparelho, nenhum APK, nenhum `gradle`, nenhum `lint`, nenhuma chamada de rede; `emulator-5556` nao foi
+  enderecado e nenhuma consulta a `E:`/`CC_KEYS` foi feita. Um commit local so-de-docs nesta passada,
+  sem push, sem etiqueta, sem release, sem `reset --hard` nem `git clean -fd`.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos
