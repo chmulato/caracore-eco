@@ -1181,25 +1181,37 @@ planejado esta indicado.
 - **Sem escuta ligada nao ha numero, e isso ja tinha dono mas nao tinha frase.**
   `AlavancaDeAvaliacao.modoDeEscuta()` devolve `SEM_ESCUTA` quando as duas alavancas estao
   desligadas e a linha escreve `nada_colhendo` em vez de zero. A regra so aparecia na lista de
-  vereditos da vitrine; desde a onda da secao 13.17 ela tambem esta na abertura da secao
-  `#cobertura` (pagina atual, `docs/index.html:184`), porque ninguem vai procurar na lista de
-  estados para descobrir que o aparelho precisa estar no recinto e escutando. **Vencido em parte pela
-  reescrita comercial de 29/11/2026:** aquela lista nao tem mais os sete nomes de codigo — sao
-  cinco rotulos de loja, e o espelho esta no ponto seguinte.
-- **Sete vereditos no codigo, cinco rotulos na vitrine: o espelho so existe aqui.**
-  **[codigo]** A pagina `docs/index.html:219-229`, desde a reescrita comercial de 29/11/2026 (secao
-  13.18 do `docs/00`), lista `Contado como fato`, `Contado com reserva`, `Contado como incerto`,
-  `Etiqueta fora do cadastro` e `Nada colhendo`. O `enum` nao mudou e continua com sete estados
+  vereditos da vitrine; a onda da secao 13.17 a levou para a abertura da secao `#cobertura`
+  (`docs/index.html:184`), porque ninguem vai procurar na lista de estados para descobrir que o
+  aparelho precisa estar no recinto e escutando. **Os dois ponteiros estao vencidos (`H3`, corrigido
+  em 05/12/2026 com o laudo
+  [07-laudo-homologacao-2026-12-05.md](07-laudo-homologacao-2026-12-05.md)):** medido na arvore
+  `65eaa5c`, `grep -c 'id="cobertura"' docs/index.html` da **0**, a linha `:184` e CSS de tabela, e a
+  palavra `escuta` tem **0** ocorrencias na pagina — ou seja, o espelho desta frase hoje existe **so
+  aqui e no codigo**. O que a vitrine diz de parecido, em linguagem de loja, esta em
+  `#como-eco-ajuda` (`docs/index.html:349`, medir presenca e fluxo na cobertura) e em `#privacidade`
+  (`docs/index.html:468`, conta aparelhos e nao pessoas, com tempos como estimativa). **Vencido em
+  parte pela reescrita comercial de 29/11/2026:** aquela lista nao tem mais os sete nomes de codigo,
+  e na pagina de hoje nao tem nenhum dos cinco rotulos — o espelho esta no ponto seguinte.
+- **Sete vereditos no codigo; a vitrine nao mostra rotulo nenhum: o espelho so existe aqui.**
+  **[codigo]** A pagina chegou a listar, na reescrita comercial de 29/11/2026 (secao 13.18 do
+  `docs/00`), `Contado como fato`, `Contado com reserva`, `Contado como incerto`, `Etiqueta fora do
+  cadastro` e `Nada colhendo` em `docs/index.html:219-229`. **O ponteiro esta vencido (`H3`, corrigido
+  em 05/12/2026 com o laudo
+  [07-laudo-homologacao-2026-12-05.md](07-laudo-homologacao-2026-12-05.md)):** medido na arvore
+  `65eaa5c`, aqueles cinco rotulos tem **0** ocorrencias na pagina, a palavra `veredito` tambem, e as
+  linhas `:219-229` sao CSS/SVG. A tabela que o lojista ve hoje esta em `#disponibilidade`
+  (`docs/index.html:472`) e fala em pacote publicado, nao em estado de contagem. O `enum` nao mudou e continua com sete estados
   ([`dominio/LinhaDeCobertura.java:45-46`](../android/src/main/java/br/com/caracore/eco/dominio/LinhaDeCobertura.java)):
   `CONFIRMADA` e o fato; `CORROBORADA` e a reserva; `AGUARDANDO`, `AMBIGUA` e `FORA_DO_RAIO` caem no
   incerto; `ITEM_NAO_CADASTRADO` e a etiqueta fora do cadastro; `NADA_COLHENDO` e o nada colhendo. O
   agrupamento e de apresentacao, nao de modelo: `ehIncerto()`
   ([`LinhaDeCobertura.java:250`](../android/src/main/java/br/com/caracore/eco/dominio/LinhaDeCobertura.java))
   devolve verdadeiro para os **seis** estados que nao sao `CONFIRMADA`, inclusive os dois que
-  ganharam rotulo proprio na pagina, e `pedeAtencaoDoOperador()` e um terceiro recorte (`AGUARDANDO`,
-  `NADA_COLHENDO`, `ITEM_NAO_CADASTRADO`). Quem ler os cinco rotulos como cinco estados vai errar a
-  conta — por isso a pagina nao repete os nomes de codigo, e a frase tecnica que eles sustentavam
-  continua aqui.
+  tiveram rotulo proprio quando a pagina os listava, e `pedeAtencaoDoOperador()` e um terceiro recorte
+  (`AGUARDANDO`, `NADA_COLHENDO`, `ITEM_NAO_CADASTRADO`). Quem ler os cinco rotulos historicos como
+  cinco estados vai errar a conta — na pagina de hoje nao ha nem rotulo nem nome de codigo, e a frase
+  tecnica que eles sustentavam continua aqui.
 - **O nome do constante `CHAVE_ULTRA_BAHIA`** ([`EsquemaBanco.java:343`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java))
   nao bate com a string que ele guarda, `modo_ultra_economia`: quem procurar "economia"
   no codigo acha a chave de configuracao e nao acha o constante. Ficou declarado em vez

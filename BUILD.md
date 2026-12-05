@@ -99,6 +99,15 @@ br.com.caracore.eco`, ficaram `caracore_eco.db` (`PRAGMA user_version` 1) e
 `eco_cobertura.db` (`PRAGMA user_version` 3), sem nenhum `eco-teste-*.db` sobrando. O
 emulador foi encerrado (`adb emu kill`) e o servidor `adb` derrubado (`adb kill-server`).
 
+O parágrafo acima era memória de sessão: o laudo de homologação mediu que nenhum dos seis
+`%TEMP%\eco-r1-*.log` tem linha com `run-as`, `user_version`, `emu kill` ou `kill-server`
+(ressalva `H1`). A prova de ambiente foi reproduzida pelo auditor no mesmo AVD e passou a estar
+registrada, com os comandos e as somas dos dois bancos copiados, no item "Prova de ambiente da
+`R1` dentro da arvore" de
+[docs/04-status-e-continuidade.md](docs/04-status-e-continuidade.md): `caracore_eco.db` 155.648 B
+com `user_version` **1** e `eco_cobertura.db` 45.056 B com **3**, lidos no cabeçalho SQLite (offset
+60) sem abrir o banco, e **0** arquivos `eco-teste-*.db`.
+
 A nota anterior, datada de **03/12/2026** na árvore `52484ce`, ficou sem artefato para a
 classe de cobertura: a única execução dela gravada em disco até então deu `Tests run: 5,
 Failures: 5` (`%TEMP%\eco-valid-52484ce\v6-instru-cobertura.log`) porque o banco nascia no

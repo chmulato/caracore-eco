@@ -166,6 +166,35 @@ instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito
   o servidor `adb` derrubado (`adb kill-server`) ao final. **Continua em aberto**: a
   interrupcao abrupta real do processo (morte ou queda de energia), que o teste nao exercita,
   e a precisao de campo.
+- **Prova de ambiente da `R1` dentro da arvore (`H1`, aberta pelo laudo
+  [07-laudo-homologacao-2026-12-05.md](07-laudo-homologacao-2026-12-05.md) e registrada aqui em
+  05/12/2026).** O laudo mediu que as quatro frases de ambiente do item anterior nao tinham linha
+  gravada em log nenhum: `grep -il -e run-as -e user_version -e "emu kill" -e kill-server` sobre os
+  seis `%TEMP%\eco-r1-*.log` da minha rodada devolve **0** arquivos (reconfirmado nesta passada).
+  Ficam aqui, em texto versionado, os comandos e os valores que a reproducao independente mediu, para
+  que a evidencia nao dependa so de pasta temporaria:
+  - Bancos do aplicativo, listados dentro da conta do app com
+    `adb -s emulator-5554 shell "run-as br.com.caracore.eco ls -l databases"`: **2** arquivos,
+    `caracore_eco.db` e `eco_cobertura.db`, e **0** `eco-teste-*.db`. O `run-as` so aceita o comando
+    remoto inteiro entre aspas do shell; sem aspas, da `Error: incomplete input`.
+  - `user_version` lido no cabecalho SQLite (offset 60, 4 bytes big-endian), sem abrir o banco:
+    `caracore_eco.db` = **1** e `eco_cobertura.db` = **3**. Conferivel fora do aparelho nas copias
+    gravadas na pasta de prova com `od -An -tu1 -j60 -N4 <arquivo>`.
+  - Copias dos dois bancos, com o tamanho e a soma de cada uma (as duas somas dao o mesmo valor
+    relidas nesta data): `caracore_eco.db` 155.648 B sha256
+    `2e02c8a632dc7736ab851bfd265314a41c9978ec848f3a418bbc29b7ef2748df` e `eco_cobertura.db`
+    45.056 B sha256 `ebd4507d68f8beee2a4af1e5406406da4b72f41a5dce7652ed72840ac734096f`.
+  - Encerramento: `adb -s emulator-5554 emu kill` (saida `OK: killing emulator, bye bye`),
+    `adb kill-server` e `tasklist` sem processo `qemu-system`. A arvore seguiu limpa depois disso.
+  - Logs da reproducao do auditor, em `%TEMP%\eco-homolog-3de7672\`: `instru-BancoSessoesCobertura.log`
+    (`OK (7 tests)`, `Time: 2.709`), `instru-EcoBanco.log` (`OK (12 tests)`, `Time: 2.016`),
+    `instru-OperacaoLocal.log` (`OK (4 tests)`, `Time: 1.109`), `instru-Tela.log` (`OK (14 tests)`,
+    `Time: 113.963`), `emulator.log` e `db/` com os dois bancos acima. Os tempos diferem da minha
+    corrida (2,327 s / 1,889 s / 1,324 s / 92,526 s) porque sao execucoes distintas no mesmo AVD; os
+    vereditos e as contagens batem.
+  - O que ainda nao existe, e fica como recomendacao do laudo: gravar a saida do `run-as` e a linha
+    do `user_version` dentro de um log de instrumentacao. Enquanto isso nao e feito, o registro
+    rastreavel desta prova e este item mais a arvore do laudo (`65eaa5c`), nao um `*.log`.
 - Ate 04/12/2026 os vereditos `OK (14 tests)`, `OK (12 tests)` e `OK (4 tests)` das outras
   tres classes eram **memoria de sessao**: nenhuma execucao gravada em disco registrou esses
   tres numeros. A varredura de 03/12/2026 achou, fora da arvore, duas execucoes de dispositivo

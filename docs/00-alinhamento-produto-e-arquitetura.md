@@ -581,13 +581,23 @@ identica em 2036.
 > terceiros** — nao mudou, e continua sendo o motivo da decisao. A onda da secao 13.16 mudou a linha
 > de novo, e desta vez sem mexer em lista de saida nenhuma: o botao `Ver o codigo do Eco` saiu do
 > topo e deu o lugar a `Como ele alcanca o salão` (mesma classe, mesmo tamanho, ancora interna), e o
-> repositorio ficou com um unico `href` — o da secao `#aberto`, hoje em `docs/index.html:315` (a onda
-> 13.18 reescreveu a secao e o link desceu duas linhas; o destino e o mesmo). Recontado com
-> `grep -oE '<a [^>]*href="https?://[^"]+"'`: **10 ocorrencias / 10 destinos**, cada um uma vez, e o
-> numero nao mudou com a reescrita comercial. **Correcao de instrumento gravada aqui:** esta linha
+> repositorio ficou com um unico `href` — e ele continua unico, mas mudou de lugar: esta na lista
+> "Ajuda e suporte" do rodape, `docs/index.html:592` (`<footer class="rodape" id="rodape">`,
+> linha 568). **Ponteiro corrigido em 05/12/2026, ressalva `H3` do laudo
+> [07-laudo-homologacao-2026-12-05.md](07-laudo-homologacao-2026-12-05.md):** a secao `#aberto` nao
+> existe mais na pagina (`grep -c 'id="aberto"' docs/index.html` = **0**) e a linha `:315` deste
+> registro e markup de SVG, nao ancora. Recontado com
+> `grep -oE '<a [^>]*href="https?://[^"]+"'`: **15 ocorrencias / 11 destinos**, medidos hoje na
+> arvore `65eaa5c` — o do repositorio aparece **1** vez, como esta linha sempre afirmou. O par
+> antigo (**10/10**) era da onda 13.18 e foi vencido pelas linhas de download e de suporte que a
+> vitrine ganhou depois. **Correcao de instrumento gravada aqui:** esta linha
 > dizia reproduzir a contagem com `grep -oE '<a [^>]*href="https?://"'`, e esse comando devolve **0**
 > porque exige a aspa logo depois de `//`, o que nao existe em URL nenhuma — a contagem de 10 nunca
-> saiu do comando escrito. Continua **0** em `src`, **0** em `link rel=stylesheet` e **0** em `<script`, e esses tres zeros
+> saiu do comando escrito. Continua **0** em `src="http`, **0** em `<link rel="stylesheet"` e **0**
+> em `<script`; recontado hoje na arvore `65eaa5c`, o arquivo tem **7** `src=` (todos PNG de
+> `docs/assets/img/`) e **2** `url(` (os dois woff2 de `docs/assets/fonts/`), e esses nove caminhos
+> sao locais — entao o "0 em `src`" desta nota sempre significou `src` de fora, e assim fica nomeado.
+> Esses tres zeros
 > sao tambem as assercoes de ausencia da sessao 11 do portao do canal, que reprovam a pagina se
 > alguma delas voltar. **O que nao foi re-medido nesta onda:** o navegador nao foi reaberto (o painel da
 > Browser desta conversa nao esta visivel, e a chamada de leitura da pagina ficou pendurada e foi
@@ -1733,8 +1743,13 @@ comanda, cartao ou objeto, nunca pessoa.
 | `#cobertura` | **nao existia** | sessao nova: as duas alavancas como `.etapa`, o raio em linguagem de chao, os sete vereditos um por um e o cartao "Ate onde isto vale hoje" com tres estados |
 | `#perguntas` | cinco perguntas e "Precisa de internet?" | duas perguntas novas: "Sem Wi-Fi no local, o Eco para?" e "O numero que aparece e exato?" |
 
-**Nada foi apagado sem destino.** O botao do github saiu do hero e o mesmo endereco continua em
-`#aberto` (`docs/index.html:313`, medido `200` nesta rodada). E a regra de nao-promessa passou a
+**Nada foi apagado sem destino.** O botao do github saiu do hero e o mesmo endereco continua na
+pagina, hoje em `docs/index.html:592` — rodape `#rodape` (`<footer class="rodape" id="rodape">`,
+linha 568), lista "Ajuda e suporte"; a linha `:313` e a secao `#aberto` deste paragrafo estavam
+vencidas (**`H3`, corrigida em 05/12/2026** com o laudo
+[07-laudo-homologacao-2026-12-05.md](07-laudo-homologacao-2026-12-05.md)) e o destino e o mesmo,
+medido `200` naquela rodada. O que a pagina afirma hoje, em texto, sobre codigo aberto esta na
+linha de `#disponibilidade` (`docs/index.html:474`). E a regra de nao-promessa passou a
 valer sobre tres linhas que a propria onda H deixou vencidas:
 
 1. `#local` dizia que o apoio por Wi-Fi do entorno "e escolha explicita **na tela de ajustes**, com
