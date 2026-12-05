@@ -79,6 +79,33 @@ historicas onde descrevem a jornada anterior.
   `sha256sum -c` **OK**. Nada foi copiado para `dist/`, nenhuma etiqueta ou release foi criada, nada
   foi enviado ao remoto; o `caracore-eco-1.0.2.apk` da loja continua inexistente ate o pedido do dono
   (superficie do Release Builder). Logs em `ferramentas/out/empacota-102-05-12/`.
+- **Assinatura automatica da `1.0.2` parada antes do build (05/12/2026, ponta `85164db`).** A ordem
+  pedia o mecanismo local do Gradle (`-PecoAssinarRelease=true`) **sem** consultar `E:`. Medido na
+  configuracao, sem imprimir nenhum valor: `android/keystore.properties` traz os quatro campos que o
+  `android/build.gradle:31-44` exige (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`, todos
+  nao vazios) e o `storeFile` comeca com a letra `E` (caminho absoluto, 52 caracteres). Executar o
+  build abriria exatamente esse arquivo, entao **nenhum comando do Gradle foi rodado nesta passada**.
+  As saidas alternativas dentro da arvore foram conferidas e nao existem: `find` por `*.jks` e
+  `*.keystore` devolve **0** arquivos, a pasta `secrets/` (barrada em `.gitignore:16`) nao existe, e
+  nao ha override de `storeFile` por propriedade do Gradle -- o bloco de assinatura so le o arquivo.
+  Gerar uma chave nova nao e opcao legitima: assinaria com outra identidade e quebraria a
+  atualizacao de quem ja tem o aplicativo instalado.
+- **A impressao que o pacote assinado tem de reproduzir** (dado publico, lido nos pacotes ja
+  publicados, nada alterado): `apksigner verify --print-certs` do `dist/caracore-eco-1.0.1.apk`
+  (226.192 B, sha256 `9aded61768708183dc1b8c087036e0a7370617fccebd00da8b183248e930ddfa`) e do
+  `dist/caracore-eco-1.0.0.apk` (225.956 B, sha256
+  `a81589fe94c51f16f8c681bd84fb09cf0943d30a731ae3af65f402471183e650`) devolvem a **mesma** impressao
+  SHA-256 de certificado
+  `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c`, ja gravada em
+  `dist/CERT-FINGERPRINT.txt` e em `dist/CERT-FINGERPRINT-1.0.1.txt`. Chave que produza outra
+  impressao e a chave errada. O pacote desta arvore continua o mesmo nao assinado da entrada
+  anterior, re-hashed nesta passada: 268.982 B com
+  `12ff9e8bce9e9a69cac27078f9d044ad3af5c8b6bfecb95b021082b68e7dcaaf`.
+- **Duas rotas para fechar a assinatura, cada uma em pedido proprio do dono**: autorizar uma passada
+  que leia a unidade onde a chave esta apontada hoje, ou colocar a copia da chave soberana em caminho
+  ignorado dentro da arvore (`secrets/` ou junto de `android/`, ambos barrados no `.gitignore`) e
+  ajustar so o campo `storeFile` desse arquivo local -- sem commit, sem segredo na arvore versionada.
+  A receita com os comandos de prova esta em `BUILD.md`, secao 10.16.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos

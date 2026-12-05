@@ -1906,3 +1906,63 @@ d4e9f7d HEAD` devolve **só Markdown** (7 caminhos), e as evidências continuam 
 (`docs/07`, `380` unitários, `26 provas`, `101|0`, `132|0`, 37 verdes com `user_version` 1 e 3),
 reafirmadas pelo adendo `docs/08` às 08:40. Empacotar não é prova de teste: quem precisar do placar
 na árvore de hoje reexecuta os instrumentos, e não presume que o build os substitui.
+
+### 10.16 Assinatura automática local da 1.0.2: o bloqueio medido (05/12/2026, ~09:15 local)
+
+Executado na ponta `85164db`. O pedido era assinar com o mecanismo local do Gradle
+(`-PecoAssinarRelease=true`, `android/build.gradle:31-44`) **sem** consultar `E:`. **Nenhum build foi
+rodado**, e o motivo é medido, não presumido.
+
+**O que trava.** A cópia local de `android/keystore.properties` (186 B, `.gitignore:24`) traz os
+quatro campos que o bloco de assinatura exige -- `storeFile`, `storePassword`, `keyAlias`,
+`keyPassword`, todos não vazios -- e o valor de `storeFile` **começa com a letra `E`** (caminho
+absoluto de 52 caracteres). Invocar `assembleRelease` com a flag faz o Gradle abrir exatamente esse
+arquivo, o que é a consulta proibida nesta passada. As saídas alternativas dentro da árvore foram
+conferidas e não existem: `find` por `*.jks` e `*.keystore` devolve **0** arquivos, a pasta `secrets/`
+(`.gitignore:16`) não existe, e não há override de `storeFile` por propriedade -- o bloco só lê o
+arquivo. Gerar chave nova não é saída legítima: assinaria com outra identidade.
+
+**A impressão que o pacote assinado tem de reproduzir** (dado público, medido agora nos pacotes já
+publicados, sem alterar nada): `apksigner verify --print-certs` em `dist/caracore-eco-1.0.1.apk` e
+`dist/caracore-eco-1.0.0.apk` devolve, nos dois, a mesma impressão SHA-256 de certificado
+`5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- a que já estava gravada em
+`dist/CERT-FINGERPRINT.txt` e `dist/CERT-FINGERPRINT-1.0.1.txt`. Impressão diferente é chave diferente,
+e pacote com outra chave não atualiza por cima do que já está instalado.
+
+**A receita, para quem tem a chave ao alcance** (duas rotas: autorizar a leitura da unidade onde o
+`storeFile` aponta, ou pôr a cópia da chave soberana em caminho ignorado dentro da árvore e ajustar só
+o campo `storeFile` desse arquivo local):
+
+```bat
+cmd //c "set JAVA_HOME=C:\Program Files\Java\jdk21.0.11_10&& set ANDROID_HOME=C:\Users\chmul\AppData\Local\Android\Sdk&& android\gradlew.bat -p android --no-daemon -PecoAssinarRelease=true assembleRelease"
+```
+
+Com a flag, o `signingConfig` entra no `buildTypes.release` e o artefato deve sair como
+`android/build/outputs/apk/release/caracore-eco-release.apk` (sem o sufixo `-unsigned`): o nome vem de
+`rootProject.name = 'caracore-eco'` (`android/settings.gradle:35`) mais o tipo de build, e não há
+renomeio no `.gradle`. Isso é **inferência do mecanismo, não medição** -- nenhum build assinado rodou
+aqui. Se o arquivo ou um campo faltar, a recusa conhecida aparece na fase `CONFIGURING`, antes de
+qualquer task (seção 10.10, ensaio B): `A assinatura de release exige android/keystore.properties` ou
+`Falta o campo de assinatura: <campo>`.
+
+**As quatro provas do pacote assinado** (build-tools 36.1.0, que não está no PATH):
+
+```bat
+apksigner.bat verify --verbose            caracore-eco-release.apk
+apksigner.bat verify --print-certs        caracore-eco-release.apk
+zipalign.exe  -c -v 4                     caracore-eco-release.apk
+aapt2.exe     dump badging                caracore-eco-release.apk | findstr version
+```
+
+`verify --verbose` tem de dizer `Verifies` com v2 `true`; `--print-certs` tem de devolver a impressão
+`5d9d9d24...f51c` acima; `zipalign` tem de dar `Verification successful` com saída 0; o `badging` tem
+de mostrar `versionCode='3'` e `versionName='1.0.2'`. O `SHA256SUMS.txt` do pacote se gera **depois**
+da última corrida: `--rerun-tasks` limpa a pasta de saída e levou o manifesto junto na seção 10.15.
+
+**Fronteira, de novo.** Renomear para `caracore-eco-1.0.2.apk`, copiar para `dist/`, gravar o
+`SHA256SUMS.txt` e o arquivo de impressão versionados, criar etiqueta e publicar release/canal são atos
+do **Release Builder** com autorização do dono. **O que esta passada não fez:** nenhum comando do
+Gradle; nenhuma impressão ou cópia do conteúdo de `keystore.properties` (só a presença dos quatro
+campos e a primeira letra do `storeFile`, derivados por `grep`/`cut` sem mostrar valor); nenhuma
+consulta, listagem ou teste de existência de `E:`; nenhum `.jks`/`.keystore` aberto; nada enviado ao
+remoto; `dist/` intocado.
