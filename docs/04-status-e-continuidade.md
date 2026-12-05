@@ -607,9 +607,13 @@ instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito
   e a morte real continua por provar em aparelho.
 - A verificacao de texto encontrou **0 U+FFFD** em `android/src`.
 
-- **Ponte Android executada na bancada, fechando o risco residual `A` do laudo (05/12/2026,
+- **Ponte Android executada na bancada (05/12/2026,
   a partir do HEAD `3bce1e8`)**: as duas classes de `aparelho/` que falam com o pacote do celular
-  deixaram de ser "so codigo que compila". **(a) Instrumento novo** -- `ferramentas/ponte/`
+  deixaram de ter so a prova de compilacao registrada na rodada "Auditoria e re-execucao da Ficha 1"
+  ("a prova dela e a compilacao"). Nome dado no pedido, medido aqui: o laudo `docs/07` e o adendo
+  `docs/08` usam `R1`, `H1--H4` e `A1--A3`, e nenhuma dessas etiquetas nomeia a ponte -- entao o
+  fechamento se referencia por essa frase de `docs/04`, nao por um item do laudo. **(a) Instrumento
+  novo** -- `ferramentas/ponte/`
   (`ProvaPonteAndroid.java`, 431 linhas, mais quatro dubles de API em `ponte/android/`:
   `content/Context.java` 46, `content/pm/PackageManager.java` 88, `content/pm/PackageInfo.java`
   36, `os/Build.java` 46), chamado dentro do passo `aparelho` de

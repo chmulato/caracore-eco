@@ -1156,9 +1156,12 @@ como achado, e mexer neles e pedido proprio.
 
 ### 15.10 A ponte Android executada na bancada, com dubles de API (05/12/2026, a partir do tronco `3bce1e8`)
 
-A secao 15.6 deixou escrito que `FonteDeVersaoDoAparelho` era a unica linha do desenho que **so
-compilava**. Esta passada muda essa frase: as duas classes de `aparelho/` que falam com o pacote
-agora sao **executadas** numa maquina sem celular.
+A casa deixou escrito, na rodada "Auditoria e re-execucao da Ficha 1" de `docs/04`, que a ponte **nao**
+tem caso unitario e que "a prova dela e a compilacao". A secao 15.6 desta folha diz o mesmo de outro
+lado: a sonda de compilacao do lado Android passou com exit 0. Nenhuma das duas frases e apagada aqui
+-- para a cartilha JVM elas continuam verdadeiras --; o que esta passada acrescenta e o degrau que
+faltava: as duas classes de `aparelho/` que falam com o pacote agora sao **executadas** numa maquina
+sem celular.
 
 **Como, em tres passos.** O passo `aparelho` de `ferramentas/validar-canal-atualizacao.bat` sempre
 compilou `aparelho/*.java` contra o `android.jar` real, para `out\canal\aparelho`. O que nasceu
