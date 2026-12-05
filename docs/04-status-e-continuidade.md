@@ -150,6 +150,25 @@ historicas onde descrevem a jornada anterior.
   inexistente), nenhuma etiqueta, nenhuma release, nenhum `git push`, nenhum canal. Nenhum `adb`/`qemu`
   foi usado e nenhum `emulator-5556` foi enderecado; os tres `java` vivos sao de antes (inicios 20:31,
   20:33 e 07:43, nenhum na janela 09:24-09:28).
+- **Estrutura de governanca de versao aplicada a `1.0.2` em 05/12/2026, 10:26-10:33 local**, sem
+  build novo: o artefato da entrada anterior foi re-lido. Cadeia medida nos tres pacotes --
+  `versionCode` 1 (`dist/caracore-eco-1.0.0.apk`, 225.956 B, `a81589fe...1183e650`), 2
+  (`dist/caracore-eco-1.0.1.apk`, 226.192 B, `9aded617...e930ddfa`) e 3 (a 1.0.2 assinada, 273.078 B,
+  `f8738178...786b7873`). Os tres dao `Verifies` com v2 `true` e a mesma impressao de certificado
+  `5d9d9d24...f411f51c`, o mesmo `applicationId` `br.com.caracore.eco` e o mesmo
+  `minSdk 24`/`targetSdk 35`: upgrade sem desinstalar sobre 1.0.0 e 1.0.1. `zipalign -c -v 4` = 0 e
+  `unzip -t` = OK nos tres. O codigo por tras do pacote e a arvore de `d4e9f7d`
+  (`git diff --name-only d4e9f7d HEAD -- android ionic ferramentas dist docs/index.html` = 0 arquivos,
+  com `android/` identico entre `ad53e30` e a ponta) e `EsquemaBanco.VERSAO` segue 1: nenhum
+  `versionCode` novo implicou migracao. A etiqueta publicada mais alta e `v1.0.1`, de `versionCode 2`,
+  entao a 1.0.2 nao promove codigo igual ou inferior. Dois achados de coerencia, registrados e nao
+  corrigidos: (a) `ionic/android/app/build.gradle:25-26` declara o mesmo par
+  `versionCode 3`/`versionName "1.0.2"` e e um segundo ponto de bump que o `BUILD.md` nao citava ate a
+  secao 10.18; (b) o build local escreve `caracore-eco-release.apk`, enquanto `FichaDaLoja.java:34`
+  exige `caracore-eco-<versionName>.apk` e recusa nome fora da ancora (`:104-108`) -- o pacote so vale
+  para distribuicao depois de copiado como `dist/caracore-eco-1.0.2.apk`, copia byte a byte que nao
+  muda o hash. A regua completa esta no `BUILD.md`, secao 10.18. Nada foi empurrado ao remoto, nenhuma
+  etiqueta ou release criada, nenhum `E:`/`CC_KEYS` consultado e nenhum `emulator-5556` enderecado.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos

@@ -2034,3 +2034,80 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ferramentas/gera-checksums.p
 o canal continuam atos do **Release Builder** com autorização do dono. Nada disso foi feito: `dist/`
 segue com os pacotes 1.0.0 e 1.0.1. Evidências guardadas em `ferramentas/out/assina-102-05-12/` (as duas
 corridas, os logs, os três dumps de prova e o manifesto) porque `--rerun-tasks` limpa a pasta de saída.
+
+### 10.18 Governança de versão da 1.0.2: a estrutura aplicada aos números medidos (05/12/2026, 10:26--10:33 local)
+
+O despacho pedia a **estrutura** na trilha ativa, não um build novo. Nenhum comando do Gradle foi executado
+nesta passada: o artefato já estava assinado na seção 10.17 e aqui ele só foi re-lido.
+
+**Os três pacotes, lado a lado.**
+
+| Pacote | `versionCode` | `versionName` | Bytes | SHA-256 | Assinatura | Certificado |
+|---|---|---|---|---|---|---|
+| `dist/caracore-eco-1.0.0.apk` (publicado, `v1.0.0`) | 1 | 1.0.0 | 225.956 | `a81589fe…1183e650` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
+| `dist/caracore-eco-1.0.1.apk` (publicado, Latest, `v1.0.1`) | 2 | 1.0.1 | 226.192 | `9aded617…e930ddfa` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
+| `android/build/outputs/apk/release/caracore-eco-release.apk` (1.0.2 assinada, só no disco) | 3 | 1.0.2 | 273.078 | `f8738178…786b7873` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
+
+Os hashes completos estão em `dist/SHA256SUMS.txt` (os dois publicados) e em
+`ferramentas/out/assina-102-05-12/SHA256SUMS-release-102-assinado.txt` (o da 1.0.2).
+
+**As cinco regras, cada uma com a medição que a fecha.**
+
+1. **`versionCode` estritamente crescente.** 1 → 2 → 3, lido em `android/build.gradle:56`, no
+   `aapt2 dump badging` de cada pacote e no `android/build/outputs/apk/release/output-metadata.json`. A
+   etiqueta publicada mais alta é a `v1.0.1`, de `versionCode 2`; a 1.0.2 sobe para 3, então não há promoção
+   com código igual ou inferior. A comparação, em toda release futura, é contra o `versionCode` do **pacote
+   publicado mais alto** -- nunca contra o número escrito no nome do arquivo.
+2. **`versionName` coerente com o rótulo documentado.** `1.0.2` aparece igual em `android/build.gradle:57`,
+   no badging (`versionName='1.0.2'`), no `output-metadata.json` e nos registros desta trilha (§10.15 a
+   §10.17). Nenhuma das quatro fontes divergiu.
+3. **Cadeia de atualização intacta.** Os três pacotes declaram o mesmo `applicationId`
+   `br.com.caracore.eco`, o mesmo certificado (`SHA-256`
+   `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c`, `SHA-1`
+   `8b79e187e4a0a48af45374b152e47a3251f35c57`, DN da casa) e o mesmo `minSdk 24` / `targetSdk 35`. Quem tem
+   1.0.0 ou 1.0.1 instalada recebe a 1.0.2 por upgrade, sem desinstalar: é isso que "continuidade de
+   assinatura" significa no balcão.
+4. **Integridade e alinhamento.** `zipalign -c -v 4` devolveu 0 nos três; `unzip -t` respondeu OK nos três.
+   O esquema v1 (JAR) está `false`, e v3/v3.1 também: a proteção vem do v2. Registrar, não corrigir --
+   mexer no esquema de assinatura é decisão de chave, não de build.
+5. **O pino é por corrida.** O `APK Sig Block 42` muda entre assinaturas do mesmo conteúdo (§10.17: 179
+   bytes de diferença com tamanho idêntico). O hash que vale para distribuir é o do arquivo que está no disco
+   agora -- `f8738178…786b7873`, 273.078 bytes, `mtime` 09:26:16. Reempacotar ou rodar `--rerun-tasks` vence
+   esse pino, que então precisa ser re-medido antes de alimentar canal algum.
+
+**Commit base do artefato.** O código por trás do `.apk` é a árvore de `d4e9f7d`: `git diff --name-only
+d4e9f7d HEAD -- android ionic ferramentas dist docs/index.html` devolve **0 arquivos**, e `android/` é
+idêntico entre `ad53e30` (HEAD da passada que assinou) e este ref. Os sete commits de documentação enviados
+ao remoto não moveram uma linha de código.
+
+**Coerência entre as declarações do mesmo número -- um ponto cego novo.** `ionic/android/app/build.gradle:25-26`
+declara `versionCode 3` / `versionName "1.0.2"`, idêntico à trilha nativa. Está certo hoje, mas é um
+**segundo ponto de bump** no repositório: `docs/08` já trata `ionic/` como superfície de código nos globs de
+diff, e este `BUILD.md` não citava o arquivo antes desta seção. Da próxima vez a régua olha os dois
+`build.gradle` antes de dizer que a versão está coerente. A linha `coreSplashScreenVersion = '1.0.1'`
+(`ionic/android/variables.gradle:10`) é coordenada de biblioteca, não versão do app, e não entra na regra.
+
+**Onde o nome do arquivo ainda não bate.** O build local escreve `caracore-eco-release.apk`, e o app exige
+`caracore-eco-<versionName>.apk` (`atualizacao/FichaDaLoja.java:34`, `PREFIXO_DO_PACOTE`, com a recusa em
+`:104-108`): o canal **recusa** pacote anunciado fora da âncora. Antes de a 1.0.2 valer como distribuição é
+preciso copiá-la como `dist/caracore-eco-1.0.2.apk` -- cópia byte a byte, que não muda o hash -- e regenerar
+o manifesto da pasta. Ato do Release Builder, fora desta passada.
+
+**O esquema de banco não subiu com a versão.** `dados/EsquemaBanco.java:42` segue
+`public static final int VERSAO = 1`, como nos registros anteriores: `versionCode 3` não implicou migração,
+e nenhuma tabela, vista ou coluna foi tocada aqui.
+
+**Como repetir a régua (só leitura).**
+
+```bat
+<sdk>\build-tools\36.1.0\aapt2.exe dump badging <apk>                          :: codigos reais do pacote
+<sdk>\build-tools\36.1.0\apksigner.bat verify --verbose --print-certs <apk>    :: assinatura + certificado
+<sdk>\build-tools\36.1.0\zipalign.exe -c -v 4 <apk>                            :: alinhamento (sair 0)
+unzip -t <apk>                                                                 :: integridade do zip
+stat -c %s <apk> & sha256sum <apk>                                             :: bytes e pino
+```
+
+**O que esta passada não fez.** Nenhum build (o artefato já existia); nenhum `git push`, etiqueta ou
+release; nenhuma cópia para `dist/`; nenhuma linha de código, de `build.gradle` ou de esquema alterada;
+nenhuma consulta a `E:` ou `E:\CC_KEYS` e nenhum keystore aberto -- a prova de certificado sai do próprio
+`.apk`. Arquivos tocados: este `BUILD.md` e `docs/04-status-e-continuidade.md`.
