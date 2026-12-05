@@ -297,7 +297,9 @@ historicas onde descrevem a jornada anterior.
   chegou **e** a chave existe; o contato em si vai para um fio daemon de vida curta (`eco-canal`)
   porque `NetworkOnMainThreadException` e `RuntimeException` e o `ClienteDeCanal` nao a ve. **(c) Porta
   da leitura** -- `ClienteDeCanal.conferir(VersaoDoApp)` ao lado do `conferir(int)` (a de `int` nao
-  mudou uma letra, e as provas antigas passaram como estavam); a decisao passa a ser
+  mudou uma letra no que decide, e as provas antigas passaram como estavam) -- **(vencido em 05/12/2026
+  pela passada abaixo: a conta da porta de `int` segue a mesma, a frase de quem nao viu novidade agora
+  distingue anuncio igual de anuncio mais antigo)**; a decisao passa a ser
   `manifesto.eMaisNovaQue(instalada)` em `long`, `null` entra como `VersaoDoApp.NADA` e nunca como
   versao zero. **(d) Cadencia** -- `PlanejadorDeCanal.registrarResultado(agora, resultado)` virou a
   porta unica por onde o chamador conta o desfecho, e a regra do desempate mora la, no puro sem
@@ -330,6 +332,66 @@ historicas onde descrevem a jornada anterior.
   **Residuo declarado, nao editado:** `dist/README.md:28`, `:57` e `:206` nomeiam o caminho antigo do
   gateway e sao superficie do Release Builder. Um commit local nesta passada -- o hash fica no
   `git log`, nao aqui --, sem push, sem etiqueta, sem release, sem `reset --hard` nem `git clean -fd`.
+
+- **Validacao do manifesto conferida campo a campo e a linha de quem nao viu novidade (05/12/2026,
+  a partir do HEAD `0f482d4`)**: a passada comecou por leitura, nao por codigo. Medido na arvore: o
+  parse e a validacao estrutural ja moravam inteiros em `atualizacao/ManifestoEco.java` (o schema
+  assinado de dez campos, cada um com recusa que aponta o proprio nome; o https obrigatorio, o teto
+  de 64 KiB em `VerificadorDeCanal.java:44`), a vinculacao
+  assinatura-conteudo em `VerificadorDeCanal.verificarManifesto` (confere os bytes recebidos e so
+  depois monta o manifesto; o espelho aberto do envelope e ignorado) e a comparacao estrita em
+  `ClienteDeCanal.conferir(VersaoDoApp)` com as duas portas. Falha de manifesto, de assinatura, de
+  rede e de versao igual ou superior ja terminavam em estado, nunca em excecao, e
+  `aparelho/ConferenciaDoCanal.java:118` come o `RuntimeException` em silencio com
+  `registrarTentativaSemResposta`. O que a leitura achou de errado e uma frase.
+  **(a) O defeito** -- `fraseSemNovidade()` afirmava "o gateway anuncia a versao que ja esta aqui"
+  tambem quando o anuncio era *mais antigo* do que o instalado: mesmo estado (`JA_ATUALIZADO`), mesmo
+  aviso (`NADA`), e uma linha de suporte que a propria conta desmentia.
+  **(b) O remedio** -- porta nova `ManifestoEco.anunciaVersaoMaisAntigaQue(VersaoDoApp)`
+  (`ManifestoEco.java:202`; sem leitura, `false`, pela mesma regra da comparacao de novidade) e, na
+  porta de `int`, `eAVersaoQueJaExiste(int)` -- que so existia na bancada
+  (`ferramentas/ProvaCanalAtualizacao.java:323`) e passou a ter chamada de produto. A decisao em
+  `ClienteDeCanal.java:366` virou tres frases: leitura ausente (texto intacto), anuncio atrasado
+  (texto novo), anuncio igual (texto intacto, palavra por palavra). Nada mais saiu do lugar: o
+  estado, o tipo de aviso, o cache, a cadencia (que ve estado, nao frase) e o transporte seguem
+  identicos; nenhuma tela mostra essa linha hoje.
+  **(c) A frase da porta de `int`** -- a nota da onda anterior dizia que aquela porta "nao mudou uma
+  letra". Vale para a decisao, nao para a frase: superado em 05/12/2026, a porta de `int` agora diz
+  "mais antiga" quando o anuncio esta atras e mantem a frase velha quando esta igual.
+  Cartilha: **3 casos novos** em `ClienteDeCanalTest` (secoes 4 e 8), somados aos +16 da onda
+  anterior -- `anuncioMaisAntigoQueALeituraNaoSeChamaDeUltimaVersao` (as duas portas, com a
+  igualdade preservada na assercao), `envelopeSemAssinaturaCaiNoMesmoLugarDeUmaAssinaturaQuebrada`
+  (payload no envelope, campo `signature` ausente --> `ASSINATURA_RECUSADA`/`RECUSADA`, memoria
+  intocada) e `envelopeCortadoNoMeioERecusadoSemTocarAMemoria` (corpo truncado -->
+  `RESPOSTA_INVALIDA`/`NAO_CONFERIDA`, frase `texto sem aspas de fechamento` do `LeitorJson.java:210`).
+  As outras familias pedidas no despacho ja tinham prova nomeada e nao foram duplicadas: versao
+  maior (`anuncioAssinadoMaisNovoDevolveOsCincoCamposEGuardaOsBytes`,
+  `leituraMaisAntigaQueOAnuncioAbreNovidadePelaPortaDaLeitura`), igual (`mesmaVersaoAnunciadaDevolveJaAtualizadoSemQualquerAviso`),
+  JSON invalido (`portalCativoHtmlERecusadoEMesmoComCacheNaoAssumeONada`, `duzentosSemCorpo...`,
+  `corpoMaiorQueOTetoERecusadoSemVirarManifesto`), assinatura invalida (`assinaturaDeOutraChave...`
+  nas duas portas, `arquivoDeCacheTrocadoAMaoNaoViraAnuncio`).
+  Metodo declarado: a assercao do corpo truncado foi escrita a partir da leitura de
+  `LeitorJson.java:210`, nao do log; a corrida confirmou o literal.
+  Portao medido na arvore congelada do lote de codigo (3 arquivos, +136/-12; os 3 documentos do
+  registro entram no mesmo commit depois desta medicao, com diff de codigo vazio):
+  `ferramentas/rodar-testes-unitarios.bat`
+  --> **`OK (423 tests)`**, exit **0**, com o tempo da suite entre **8,2 s e 8,7 s** nas corridas
+  desta passada na mesma arvore de codigo (as quatro primeiras: 8,687 / 8,444 / 8,199 / 8,258; a
+  maquina ociosa fecha em ~7,5 s) -- delta exatamente os 3 casos, nenhuma
+  prova perdida e nenhuma assercao antiga reescrita; `ferramentas/validar-camada-dados.bat` --> `[ok] todo
+  arquivo de aparelho\ compila contra o SDK` + `verificacoes: 101 | falhas: 0` + `PORTAO VERDE`
+  (inalterado: nenhum codigo de aparelho foi tocado); `ferramentas/validar-canal-atualizacao.bat` -->
+  **133 verificacoes / 0 falhas** + `PORTAO VERDE` (inalterado; a porta nova nao foi pinada na
+  bancada porque os tres comportamentos ja tem prova de soquete real).
+  Nao medido, declarado: nenhum `gradle` nem `lint` (H2 continua aberta); nenhum aparelho ou
+  emulador; nenhuma faixa pintada; nenhum botao de procura manual; nenhuma chamada real de dentro do
+  app (a chave do canal segue vazia, entao o canal esta inerte por decisao); nenhum pacote anexado a
+  release -- o `latest.json` no endereco pinado ainda da **404**, e anexar e do Release Builder.
+  `EsquemaBanco.VERSAO` continua **1** (`dados/EsquemaBanco.java:42`, arquivo nao tocado) e o
+  `AndroidManifest.xml` nao foi aberto: as mesmas **13** `uses-permission` das linhas 48--60. Zero
+  consulta a `E:`/`CC_KEYS`, `emulator-5556` nao foi enderecado, repositorios vizinhos nao foram
+  abertos. Um commit local nesta passada -- o hash fica no `git log`, nao aqui --, sem push, sem
+  etiqueta, sem release, sem `reset --hard` nem `git clean -fd`.
 
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender

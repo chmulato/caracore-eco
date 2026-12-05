@@ -240,7 +240,7 @@ public final class ClienteDeCanal {
         return new ResultadoDaConferencia(
                 novidade ? ResultadoDaConferencia.Estado.NOVIDADE : ResultadoDaConferencia.Estado.JA_ATUALIZADO,
                 ResultadoDaConferencia.Assinatura.CONFERIDA, manifesto, false,
-                novidade ? "anuncio assinado lido do gateway" : local.fraseSemNovidade(),
+                novidade ? "anuncio assinado lido do gateway" : local.fraseSemNovidade(manifesto),
                 decorrido(inicio));
     }
 
@@ -317,11 +317,16 @@ public final class ClienteDeCanal {
 
     /**
      * O que ja esta no aparelho, nas duas moedas em que o codigo fala: um numero
-     * solto (a porta de {@code int}, que a cartilha inteira usa e cujo
-     * comportamento nao mudou uma virgula nesta onda) ou a leitura feita do pacote
-     * ({@link VersaoDoApp}, que sabe se a leitura aconteceu). A conta em si mora no
-     * {@link ManifestoEco}; esta classe so escolhe qual porta dele usar, para nao
-     * existir dois jeitos de responder a mesma pergunta.
+     * solto (a porta de {@code int}, que a cartilha inteira usa) ou a leitura feita
+     * do pacote ({@link VersaoDoApp}, que sabe se a leitura aconteceu). A conta em
+     * si mora no {@link ManifestoEco}; esta classe so escolhe qual porta dele usar,
+     * para nao existir dois jeitos de responder a mesma pergunta.
+     *
+     * Nota (05/12/2026): o estado devolvido pelas duas portas nao mudou; o que
+     * mudou foi a linha de suporte de quem nao viu novidade, que ate entao dizia
+     * "a versao que ja esta aqui" tambem quando o anuncio era mais antigo do que o
+     * instalado. Comparacao igual e comparacao para tras seguem dando o mesmo
+     * {@link ResultadoDaConferencia.Estado}, e agora dao frases diferentes.
      */
     private static final class Leitura {
 
@@ -344,14 +349,32 @@ public final class ClienteDeCanal {
         }
 
         /**
-         * A frase de quem nao viu novidade. Com a leitura ausente ela diz que nao
-         * houve comparacao, em vez de afirmar que o aparelho esta em dia.
+         * A frase de quem nao viu novidade, dita com o manifesto na mao para nao
+         * prometer o que a conta nao mostrou. Tres casos, cada um um fato
+         * diferente para quem le a tela de suporte:
+         *
+         * - leitura ausente: nao houve o que comparar, e dizer "esta em dia"
+         *   seria o pior dos tres;
+         * - anuncio mais antigo que o aparelho: o canal atras do instalado, o
+         *   que nao e a mesma coisa que estar em dia;
+         * - anuncio igual: a versao que ja esta aqui.
+         *
+         * Na porta de {@code int} a conta do "igual" vem de
+         * {@link ManifestoEco#eAVersaoQueJaExiste(int)}, e o resto e o espelho:
+         * sem novidade e sem igualdade, o anuncio so pode ser mais antigo.
          */
-        String fraseSemNovidade() {
-            if (instalada != null && !instalada.estaPresente()) {
-                return "o anuncio conferido nao foi comparado: a versao deste aparelho nao foi lida";
+        String fraseSemNovidade(ManifestoEco manifesto) {
+            if (instalada != null) {
+                if (!instalada.estaPresente()) {
+                    return "o anuncio conferido nao foi comparado: a versao deste aparelho nao foi lida";
+                }
+                return manifesto.anunciaVersaoMaisAntigaQue(instalada)
+                        ? "o gateway anuncia uma versao mais antiga do que a que esta instalada"
+                        : "o gateway anuncia a versao que ja esta aqui";
             }
-            return "o gateway anuncia a versao que ja esta aqui";
+            return manifesto.eAVersaoQueJaExiste(codigo)
+                    ? "o gateway anuncia a versao que ja esta aqui"
+                    : "o gateway anuncia uma versao mais antiga do que a que esta instalada";
         }
     }
 

@@ -187,6 +187,22 @@ public final class ManifestoEco {
         return versionCode == versionCodeLocal;
     }
 
+    /**
+     * O anuncio traz menos do que este aparelho ja tem. E o espelho de
+     * {@link #eMaisNovaQue(VersaoDoApp)} e existe por uma razao de verdade na
+     * tela, nao de decide: as duas portas de {@code ClienteDeCanal} chegam ao
+     * mesmo estado ({@code JA_ATUALIZADO}) quando nao ha novidade, e sem esta
+     * conta a linha de suporte afirmaria "a versao que ja esta aqui" tambem para
+     * um canal que anunciou uma versao mais antiga.
+     *
+     * Sem leitura ({@link VersaoDoApp#NADA}) a resposta e {@code false}, pela
+     * mesma regra da comparacao de novidade: um zero que significa "nao consegui
+     * ler" nao pode fundamentar nenhuma frase sobre o que esta instalado.
+     */
+    public boolean anunciaVersaoMaisAntigaQue(VersaoDoApp instalada) {
+        return instalada != null && instalada.estaPresente() && instalada.codigo() > versionCode;
+    }
+
     // ------------------------------------------------------------------ getters
 
     public String appId() {

@@ -762,7 +762,7 @@ vencido foi `dist/README.md`, superficie do Release Builder, declarado e nao edi
 
 **A ancora** **[codigo]**
 [`FichaDaLoja.java:102-112`](../android/src/main/java/br/com/caracore/eco/atualizacao/FichaDaLoja.java)
-→ chamada por [`ManifestoEco.java:349`](../android/src/main/java/br/com/caracore/eco/atualizacao/ManifestoEco.java):
+→ chamada por [`ManifestoEco.java:384`](../android/src/main/java/br/com/caracore/eco/atualizacao/ManifestoEco.java) **(numero corrigido em 05/12/2026: no HEAD da passada a chamada estava na `:368`, nao na `:349` -- o ponteiro ja estava 19 linhas para tras quando esta onda o achou -- e a onda somou +16; conteudo identico)**:
 se o host anunciado e a loja da casa, o `apkUrl` **tem** de ser o nome canonico
 (`caracore-eco-<versionName>.apk`) no caminho canonico (`/eco/`); diferenca gera
 `RecusaCanal` com o campo `apkUrl` e com o esperado na mensagem. Host de fora da

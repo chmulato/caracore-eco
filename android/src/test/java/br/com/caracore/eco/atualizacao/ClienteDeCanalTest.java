@@ -496,6 +496,58 @@ public class ClienteDeCanalTest {
         assertTrue("a recusa nomeia o campo: " + r.motivo(), r.motivo().contains("payload"));
     }
 
+    /**
+     * O outro lado do envelope: o payload veio, a marca da assinatura nao. Uma
+     * assinatura ausente cai no mesmo lugar de uma assinatura que nao bate, e esse e
+     * o ponto do caso -- tratar "sem assinatura" como "ainda nao conferida" equivaleria
+     * a aceitar o que nunca foi assinado.
+     */
+    @Test
+    public void envelopeSemAssinaturaCaiNoMesmoLugarDeUmaAssinaturaQuebrada() throws Exception {
+        KeyPair casa = parDeChaves();
+        byte[] valido = envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), "");
+        sirvo(200, valido);
+        clienteDe(casa).conferir(1);
+
+        sirvo(200, ("{\"payload\":\"" + base64(payloadEco(9, "9.9.9", urlLoja("9.9.9"), SHA_A, 1L, 1))
+                + "\",\"versionName\":\"9.9.9\"}").getBytes(StandardCharsets.UTF_8));
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals("assinatura que falta e assinatura que mente dao a mesma recusa",
+                ResultadoDaConferencia.Estado.ASSINATURA_RECUSADA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.RECUSADA, r.statusDaAssinatura());
+        assertFalse("sem assinatura nao existe anuncio aproveitado", r.temAnuncio());
+        assertFalse("a memoria local nao cobre a falta de assinatura", r.veioDoCache());
+        assertTrue(r.avisoDeAssinatura(), r.avisoDeAssinatura().contains("nao confere"));
+        assertTrue("o cache conserva a ultima resposta que conferiu", Arrays.equals(valido, cache.ler()));
+    }
+
+    /**
+     * Terceira forma de corpo errado: o JSON que para no meio, sintoma de uma conexao
+     * cortada depois do cabecalho. Nao e ausencia de rede (algo chegou) e nao e
+     * anuncio (nada chegou ao fim para ser assinado), entao e resposta invalida, e a
+     * memoria do aparelho fica exatamente onde estava.
+     */
+    @Test
+    public void envelopeCortadoNoMeioERecusadoSemTocarAMemoria() throws Exception {
+        KeyPair casa = parDeChaves();
+        byte[] valido = envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), "");
+        sirvo(200, valido);
+        clienteDe(casa).conferir(1);
+
+        sirvo(200, Arrays.copyOf(valido, valido.length / 2));
+        ResultadoDaConferencia r = clienteDe(casa).conferir(1);
+
+        assertEquals("corpo pela metade nao e falta de rede: " + r.motivo(),
+                ResultadoDaConferencia.Estado.RESPOSTA_INVALIDA, r.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.NAO_CONFERIDA, r.statusDaAssinatura());
+        assertFalse(r.temAnuncio());
+        assertTrue("a frase diz que dava para conferir nada: " + r.avisoDeAssinatura(),
+                r.avisoDeAssinatura().contains("nao era um anuncio"));
+        assertTrue("o corte aparece na recusa: " + r.motivo(), r.motivo().contains("aspas de fechamento"));
+        assertTrue("a memoria guarda o ultimo inteiro, nao o pedaco", Arrays.equals(valido, cache.ler()));
+    }
+
     @Test
     public void assinaturaDeOutraChaveRecusadaNaoSeCalaAtrasDaMemoriaLocal() throws Exception {
         KeyPair casa = parDeChaves();
@@ -885,6 +937,39 @@ public class ClienteDeCanalTest {
         assertEquals(AvisoDeNovidade.Tipo.NADA, new AvisoDeNovidade(r, instalada(1)).tipo());
         assertTrue("o uso offline segue inteiro: " + r.paraExibir(),
                 r.paraExibir().contains("nada do funcionamento local muda"));
+    }
+
+    /**
+     * "Sem novidade" tem duas caras que o lojista entende diferente: o canal anuncia
+     * exatamente o que esta aqui, ou anuncia algo mais antigo. O estado e o mesmo nos
+     * dois casos, e a frase nao pode ser a mesma nos dois -- dizer "a versao que ja
+     * esta aqui" para um anuncio atrasado e afirmar na tela de suporte algo que a
+     * propria conta desmente. As duas portas tem de concordar, senao a linha muda
+     * conforme quem chamou.
+     */
+    @Test
+    public void anuncioMaisAntigoQueALeituraNaoSeChamaDeUltimaVersao() throws Exception {
+        KeyPair casa = parDeChaves();
+        sirvo(200, envelope(casa, payloadEco(2, "1.1.0", URL_LOJA_1_1_0, SHA_A, 2_048_576L, 1), ""));
+        ClienteDeCanal cliente = clienteDe(casa);
+
+        ResultadoDaConferencia atrasado = cliente.conferir(instalada(3));
+        ResultadoDaConferencia atrasadoPeloNumero = cliente.conferir(3);
+        ResultadoDaConferencia igual = cliente.conferir(instalada(2));
+
+        assertEquals(ResultadoDaConferencia.Estado.JA_ATUALIZADO, atrasado.estado());
+        assertEquals(ResultadoDaConferencia.Assinatura.CONFERIDA, atrasado.statusDaAssinatura());
+        assertFalse("anuncio atrasado nao vira novidade pela leitura",
+                atrasado.anuncioMaisNovoQue(instalada(3)));
+        assertFalse("nem pelo numero solto", atrasadoPeloNumero.anuncioMaisNovoQue(3));
+        assertEquals("a faixa continua calada: o aparelho ja esta na frente",
+                AvisoDeNovidade.Tipo.NADA, new AvisoDeNovidade(atrasado, instalada(3)).tipo());
+        assertTrue("a linha diz que o atraso e do canal: " + atrasado.motivo(),
+                atrasado.motivo().contains("mais antiga"));
+        assertTrue("a porta de int diz o mesmo: " + atrasadoPeloNumero.motivo(),
+                atrasadoPeloNumero.motivo().contains("mais antiga"));
+        assertTrue("igualdade segue dita palavra por palavra como era: " + igual.motivo(),
+                igual.motivo().contains("o gateway anuncia a versao que ja esta aqui"));
     }
 
     // ------------------------------------------------------------------ ferramentas da cartilha
