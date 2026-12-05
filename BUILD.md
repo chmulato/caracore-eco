@@ -1893,6 +1893,9 @@ de release só existe com `-PecoAssinarRelease=true`, que exige `android/keystor
 byte do seu conteúdo foi lido**, nenhuma chave ou keystore foi aberto, e nenhuma unidade externa foi
 consultada ou testada. A recusa da flag sem o arquivo
 já estava provada na seção 10.10 (ensaio B), e o gate continua funcionando.
+**Esta frase valeu até as 09:24 do mesmo dia**: na passada da seção 10.16 o arquivo foi lido por sondas
+de contagem (sem imprimir valor) e na da seção 10.17 o Gradle abriu a keystore apontada para assinar, por
+autorização pontual do dono. Nenhuma senha foi impressa em nenhum dos três momentos.
 
 **Fronteira, declarada antes de mexer.** Copiar para `dist/`, renomear para
 `caracore-eco-1.0.2.apk`, gerar o `SHA256SUMS.txt` versionado, criar etiqueta, publicar release e
@@ -1966,3 +1969,68 @@ Gradle; nenhuma impressão ou cópia do conteúdo de `keystore.properties` (só 
 campos e a primeira letra do `storeFile`, derivados por `grep`/`cut` sem mostrar valor); nenhuma
 consulta, listagem ou teste de existência de `E:`; nenhum `.jks`/`.keystore` aberto; nada enviado ao
 remoto; `dist/` intocado.
+
+### 10.17 A assinatura automática da 1.0.2 executada (05/12/2026, 09:24--09:28 local)
+
+Rodada na ponta `ad53e30`, depois de o dono **autorizar pontualmente** a leitura do keystore apontado
+pelo `storeFile` local -- a fronteira da seção 10.16 era a ausência dessa autorização, não um defeito
+do mecanismo. Nenhuma senha foi impressa, copiada ou exibida, e nenhum caminho da unidade externa foi
+escrito em arquivo versionado.
+
+**Comando e resultado.**
+
+```bat
+cmd //c "set JAVA_HOME=C:\Program Files\Java\jdk21.0.11_10&& set ANDROID_HOME=C:\Users\chmul\AppData\Local\Android\Sdk&& android\gradlew.bat -p android --no-daemon -PecoAssinarRelease=true assembleRelease"
+```
+
+`BUILD SUCCESSFUL in 20s`, saída **0**, 43 tarefas (8 executadas, 35 atuais). O `validateSigningRelease`
+e o `packageRelease` aparecem no log (9 e 19 menções), e o artefato esperado virou
+`android/build/outputs/apk/release/caracore-eco-release.apk` -- **sem** o sufixo `-unsigned`, como a
+seção 10.16 previa por inferência. Tamanho **273.078 bytes**, SHA-256
+`f87381783b703f36a09f76bfb58c75d4efa1569aad0f8f7214f09e33786b7873`.
+
+**As provas do pacote assinado.**
+
+| Prova | Saída | Resultado |
+|---|---|---|
+| `apksigner verify --verbose --print-certs` | **0** | `Verifies`; v1 `false`, **v2 `true`**, v3/v3.1/v4 `false`; 1 signer |
+| Impressão SHA-256 do certificado | -- | `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- **igual** à de `dist/CERT-FINGERPRINT.txt`, 1.0.0 e 1.0.1: é a chave certa |
+| Chave | -- | RSA 2048, DN `CN=Christian Vladimir Uhdre Mulato, OU=Cara Core Informatica, O=Cara Core Informatica, L=Campo Largo, ST=PR, C=BR` |
+| `zipalign -c -v 4` | **0** | `Verification successful` (`resources.arsc` alinhado) |
+| `aapt2 dump badging` | **0** | `name='br.com.caracore.eco' versionCode='3' versionName='1.0.2'`, `minSdkVersion:'24'`, `targetSdkVersion:'35'` |
+| `unzip -t` | **0** | sem erros |
+| `output-metadata.json` | -- | `versionCode` 3, `versionName` `"1.0.2"`, `outputFile` `caracore-eco-release.apk` |
+| `sha256sum -c` do manifesto | **0** | `caracore-eco-release.apk: OK` |
+
+**O pacote assinado não é byte-reproduzível (medição, não suposição).** Reexecutado com
+`--rerun-tasks` (43 tarefas, `BUILD SUCCESSFUL in 40s`), o `.apk` saiu com o **mesmo tamanho** e **outro
+hash**: `740032351e760d5687f9fe7014f21831eb7959872964fa154375cf6d47bf2fb0` na primeira corrida contra
+`f8738178...b7873` na segunda. Localizei a diferença: **179 bytes**, todos entre os offsets 269555 e
+269734, dentro do bloco de assinatura (magic `APK Sig Block 42`, bloco de 4.088 bytes entre 267880 e
+271968). Os dados zip antes do bloco e o diretório central (offset 271976) são **idênticos**, e as
+entradas já traziam timestamp fixo 1981-01-01 01:01 -- então o conteúdo empacotado é reproduzível e o
+que varia é o **valor da assinatura**. Na prática: o manifesto pinna o hash da corrida que se envia, e
+dois pacotes assinados se comparam pelo conteúdo ou pela impressão do certificado, nunca pelo SHA-256.
+O build **não** assinado da seção 10.15 reproduzia o mesmo hash, o que confirma o diagnóstico.
+
+**Segredo: como sei que nada vazou.** O log do build foi varrido por um script que lê os valores do
+`keystore.properties` e imprime **só contagens**: `storePassword` **0** ocorrências, `keyPassword` **0**.
+`keyAlias` aparece 12 vezes porque o alias é o próprio nome do projeto (`caracore-eco`, já publicado em
+`keystore.properties.example`) -- nome, não credencial. A única linha do log com a palavra `password` é
+o identificador interno do Gradle
+`signingConfigData$gradle_core.signingConfigData.keyPasswordHash` (hash, não valor).
+
+**Armadilha da ferramenta de manifesto.** `ferramentas/gera-checksums.ps1` **sem** `-Pasta` soma `dist/`
+e regrava o `dist/SHA256SUMS.txt` versionado -- superfície do Release Builder. Escorreguei nisso nesta
+passada: o arquivo voltou **byte-identico** (`git status` vazio, `git diff HEAD -- dist/` vazio, 178 B,
+só o `mtime` mudou), mas o efeito colateral é real. Para a pasta do build, o certo é:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File ferramentas/gera-checksums.ps1 -Pasta android/build/outputs/apk/release
+```
+
+**Fronteira, reafirmada.** Copiar para `dist/` como `caracore-eco-1.0.2.apk`, gravar o
+`SHA256SUMS.txt`/`CERT-FINGERPRINT-1.0.2.txt` versionados, criar etiqueta, publicar release e alimentar
+o canal continuam atos do **Release Builder** com autorização do dono. Nada disso foi feito: `dist/`
+segue com os pacotes 1.0.0 e 1.0.1. Evidências guardadas em `ferramentas/out/assina-102-05-12/` (as duas
+corridas, os logs, os três dumps de prova e o manifesto) porque `--rerun-tasks` limpa a pasta de saída.

@@ -70,9 +70,13 @@ historicas onde descrevem a jornada anterior.
   `targetSdkVersion:'35'`; `unzip -t` integra; `zipalign -c -v 4` da `Verification successful` (saida
   0); `apksigner verify` da `DOES NOT VERIFY` com `ERROR: Missing META-INF/MANIFEST.MF` (saida **1**),
   ou seja **o pacote esta pronto para assinar, mas aguarda a assinatura soberana executada pelo
-  operador**. `android/keystore.properties` (gitignored, `.gitignore:24`) foi apenas identificado por
-  nome e tamanho na propria arvore: nenhum byte do seu conteudo foi lido, nenhuma chave ou keystore
-  foi aberto e nenhuma unidade externa foi consultada ou testada.
+  operador** (vencido em 05/12 09:24 pela assinatura local com a chave certa -- entrada seguinte).
+  `android/keystore.properties` (gitignored, `.gitignore:24`) foi apenas identificado por
+  nome e tamanho na propria arvore: nenhum conteudo foi impresso ou copiado. Duas frases desta entrada
+  envelheceram na propria passada: as 09:15 o arquivo foi lido por sondas de contagem (entrada sobre a
+  parada antes do build) e as 09:24 o Gradle abriu a keystore apontada para assinar, por autorizacao
+  pontual do dono (entrada da assinatura). Nenhum valor de senha foi impresso em nenhum dos dois
+  momentos.
   Reexecutado com `--rerun-tasks` na mesma arvore, **deu o mesmo hash** (o `mtime` do arquivo mudou, o
   conteudo nao). O manifesto local saiu do instrumento da casa (`ferramentas/gera-checksums.ps1`) para
   a mesma pasta de saida do Gradle, que nao e versionada: `SHA256SUMS.txt` com a linha do pacote e
@@ -106,6 +110,46 @@ historicas onde descrevem a jornada anterior.
   ignorado dentro da arvore (`secrets/` ou junto de `android/`, ambos barrados no `.gitignore`) e
   ajustar so o campo `storeFile` desse arquivo local -- sem commit, sem segredo na arvore versionada.
   A receita com os comandos de prova esta em `BUILD.md`, secao 10.16.
+- **Assinatura da `1.0.2` executada em 05/12/2026, 09:24-09:28 local, na ponta `ad53e30`, pela rota
+  (a) acima: o dono autorizou pontualmente a leitura do keystore apontado pelo `storeFile`.** O comando
+  foi `android\gradlew.bat -p android --no-daemon -PecoAssinarRelease=true assembleRelease`, com
+  `BUILD SUCCESSFUL in 20s` (8 tarefas executadas, 35 atuais). O artefato passou a
+  `android/build/outputs/apk/release/caracore-eco-release.apk` (sem o sufixo `-unsigned`, como previsto
+  na secao 10.16): **273.078 bytes**, sha256
+  `f87381783b703f36a09f76bfb58c75d4efa1569aad0f8f7214f09e33786b7873`. Provas no pacote:
+  `apksigner verify --verbose --print-certs` da `Verifies` com v1 `false`, **v2 `true`**, 1 signer e
+  impressao SHA-256 de certificado
+  `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- a mesma dos pacotes 1.0.0 e
+  1.0.1 ja publicados, logo e a chave certa e o aplicativo instalado atualiza por cima; `zipalign -c -v
+  4` da `Verification successful` (saida 0); `aapt2 dump badging` da `br.com.caracore.eco`,
+  `versionCode='3'`, `versionName='1.0.2'`, `minSdkVersion:'24'`, `targetSdkVersion:'35'`; `unzip -t`
+  integra. O `keyAlias` e o proprio nome do projeto (`caracore-eco`, ja publicado no
+  `keystore.properties.example`), entao ele aparece no log sem revelar segredo: a varredura do log com
+  os valores lidos do arquivo, feita por script que so devolve contagens, da **0** ocorrencias de
+  `storePassword` e **0** de `keyPassword`.
+- **O pacote assinado nao e byte-reproduzivel, e isso esta medido.** Reexecutado com `--rerun-tasks` na
+  mesma arvore (43 tarefas, `BUILD SUCCESSFUL in 40s`), o `.apk` tem o **mesmo tamanho** (273.078 B) e
+  **outro hash** (`740032351e760d5687f9fe7014f21831eb7959872964fa154375cf6d47bf2fb0` na primeira
+  corrida, `f8738178...b7873` na segunda). A diferenca e de **179 bytes**, todos entre os offsets 269555
+  e 269734, dentro do bloco de assinatura (magic `APK Sig Block 42`, bloco de 4.088 B entre 267880 e
+  271968); os dados zip antes do bloco e o diretorio central (offset 271976) sao **identicos**, e as
+  entradas ja vinham com timestamp fixo 1981-01-01 01:01. Ou seja: o conteudo empacotado e
+  reproduzivel, o que muda de corrida para corrida e o **valor da assinatura**. Consequencia pratica
+  para quem confere loja e canais: o manifesto pinna o hash da corrida que se envia, e comparar dois
+  pacotes assinados se faz pelo conteudo ou pela impressao do certificado, nao pelo sha256. O build nao
+  assinado da secao anterior reproduzia o mesmo hash, o que fecha o diagnostico na assinatura.
+- **Manifesto e guarda de evidencia**: `ferramentas/gera-checksums.ps1 -Pasta
+  android/build/outputs/apk/release` gravou o `SHA256SUMS.txt` na pasta de saida do build (1 linha,
+  `sha256sum -c` **OK**), que nao e versionada. **Armadilha achada no caminho**: a mesma ferramenta
+  **sem** `-Pasta` soma `dist/` e regrava o `dist/SHA256SUMS.txt` versionado, que e superficie do
+  Release Builder; nesta passada o arquivo voltou **byte-identico** (`git status` vazio e `git diff
+  HEAD -- dist/` vazio, 178 B, so o `mtime` mudou), mas o efeito colateral existe e a receita passa a
+  nomear o parametro. Copias das duas corridas e das provas ficaram em
+  `ferramentas/out/assina-102-05-12/` porque `--rerun-tasks` limpa a pasta de saida.
+- **O que esta passada nao fez**: nada em `dist/` (o `caracore-eco-1.0.2.apk` da loja continua
+  inexistente), nenhuma etiqueta, nenhuma release, nenhum `git push`, nenhum canal. Nenhum `adb`/`qemu`
+  foi usado e nenhum `emulator-5556` foi enderecado; os tres `java` vivos sao de antes (inicios 20:31,
+  20:33 e 07:43, nenhum na janela 09:24-09:28).
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos
