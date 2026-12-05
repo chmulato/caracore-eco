@@ -229,13 +229,13 @@ historicas onde descrevem a jornada anterior.
   instalado, nao do codigo; refeita fora do repositorio a sonda minima dos dois arquivos
   (`VersaoDoApp.java` + `FonteDeVersaoDoAparelho.java`) contra `android-35/android.jar`, o resultado foi o
   mesmo narrado: exit **0**, **4** `.class` e **1** aviso de depreciacao, na linha 85, o
-  `informacao.versionCode` do braco pre-28 -- os outros 3 avisos sao do `--release 8` obsoleto.
+  `informacao.versionCode` do braco pre-28 -- os outros 3 avisos sao do alvo Java 8 obsoleto (`-source 8 -target 8`).
   Conferencias no disco: `getPackageInfo` de verdade em **2** pontos, ambos na ponte
   (`FonteDeVersaoDoAparelho.java:68` e `:69`); **0** ocorrencias de `PackageInfoCompat` em `android/src`,
   coerente com `android.useAndroidX=false` (`android/gradle.properties:11`); desvio por API nos dois eixos
   (`TIRAMISU` para o `PackageInfoFlags.of(0L)` e `P`/28 para `getLongVersionCode()`, com
   `SEM_CODIGO_LONGO` abaixo); `atualizacao` com **16** arquivos e **3.104** linhas; `EsquemaBanco.VERSAO`
-  = **1** na linha 42; **12** `<uses-permission>` no manifesto, e o `f04dfa9` nao tocou o manifesto.
+  = **1** na linha 42; **13** `<uses-permission>` no manifesto (linhas 48-60), e o `f04dfa9` nao tocou o manifesto.
   Duas divergencias de forma, declaradas: (a) o `PackageManager` e o `Build.VERSION.SDK_INT` **nao**
   estao dentro de `VersaoDoApp`, estao na ponte `aparelho/FonteDeVersaoDoAparelho`, de proposito, porque
   o portao de bancada compila `atualizacao` sem SDK; (b) a ponte **nao** tem caso unitario -- sem
