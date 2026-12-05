@@ -391,7 +391,44 @@ historicas onde descrevem a jornada anterior.
   `AndroidManifest.xml` nao foi aberto: as mesmas **13** `uses-permission` das linhas 48--60. Zero
   consulta a `E:`/`CC_KEYS`, `emulator-5556` nao foi enderecado, repositorios vizinhos nao foram
   abertos. Um commit local nesta passada -- o hash fica no `git log`, nao aqui --, sem push, sem
-  etiqueta, sem release, sem `reset --hard` nem `git clean -fd`.
+  etiqueta, sem release, sem `reset --hard` nem `git clean -fd`. -- **(vencido em 05/12/2026 pela
+  passada abaixo: o lote foi enviado por ordem do dono, e `1db4998` e a ponta do remoto.)**
+
+- **Modelo de `latest.json` na arvore e a ponta enviada ao remoto (05/12/2026, a partir do tronco
+  `1db4998`)**: duas metades, na ordem em que foram pedidas.
+  **(a) Sincronizar** -- `git push origin master` levou `f23e6fd..1db4998`; `HEAD`,
+  `git rev-parse origin/master` e `git ls-remote origin refs/heads/master` dao o mesmo
+  `1db4998b6e49bcfc1380753516008f50a22adef4`, e `git rev-list --left-right --count origin/master...HEAD`
+  devolve **0 / 0**. Nenhum `--force`, nenhuma etiqueta criada (`git tag --points-at HEAD` = 0), nenhuma
+  release aberta. O push enfileirou o run da vitrine (`deploy-pages.yml`, run `47544818775`), e o que ele
+  publica nao muda de letra: o intervalo toca **0** arquivo que nao seja `.md` dentro de `docs/`. As
+  ocorrecoes "sem push" de `docs/04:246`, `:280` e `:334` sao registros datados das ondas em que foram
+  escritas; o que elas dizem do envio foi alcancado por esta passada, e fica dito aqui em vez de reescrito
+  la.
+  **(b) O modelo do ativo** -- `ferramentas/exemplos/latest.exemplo.json` (novo: 5 linhas, 650 bytes, LF,
+  ASCII por byte) e o envelope cru que o verificador le: `payload` em base64 com os dez campos na ordem
+  canonica da secao 2 de `docs/01`, `signature` de teste (os 64 bytes zeros) e `key_id`
+  `"eco-2026-11-exemplo"`, que se anuncia como exemplo para ninguem confundir com anuncio. Nenhum segredo
+  entra no arquivo, e `E:` / `E:\CC_KEYS` nao foram consultados nem para teste de existencia. A secao 12 de
+  `ferramentas/ProvaCanalAtualizacao.java` (+123/-0) prova em dois tempos, porque um so tempo enganaria:
+  com o arquivo cru o app recusa no campo `signature` com a frase "a assinatura do manifesto nao confere
+  com a chave da casa" -- e a recusa cair ai ja diz que JSON, base64 e envelope estao inteiros; como a
+  assinatura e conferida **antes** de abrir o payload, os mesmos bytes reassinados com o par descartavel da
+  bancada passam pelo verificador real e so entao os dez campos sao conferidos um a um, inclusive a ancora
+  `FichaDaLoja.urlOficial("1.1.0")` sobre a `apkUrl`. O que falta ao ativo publicado e somente a assinatura
+  feita com a chave da casa, e embutir essa chave continua sendo pedido do dono (secoes 5 e 9).
+  Portao medido na arvore congelada (2 arquivos desta onda + os 2 documentos do registro):
+  `validar-canal-atualizacao.bat` --> **147 verificacoes / 0 falhas** + `PORTAO VERDE` (era 133; os +14
+  sao a secao 12), com recusas de motivo nomeado em **30** (eram 29) e os mesmos 6 pacotes na pasta de
+  prova; `rodar-testes-unitarios.bat` --> `OK (423 tests)`, exit **0**, sem mudanca de numero porque nenhuma
+  cartilha JUnit foi tocada; `validar-camada-dados.bat` --> `verificacoes: 101 | falhas: 0` +
+  `PORTAO VERDE`. `EsquemaBanco.VERSAO` continua **1** (`dados/EsquemaBanco.java:42`, arquivo nao tocado)
+  e o `AndroidManifest.xml` nao foi aberto: as mesmas **13** `uses-permission` das linhas 48--60. Zero
+  caractere `U+FFFD` nos arquivos tocados, `git diff --check` limpo, `emulator-5556` nao foi enderecado,
+  repositorios vizinhos nao foram abertos. Nenhum `latest.json` foi anexado a release, publicado ou
+  baixado; nenhum `gradle` nem `lint`; nenhuma rede aberta pela bancada. Um commit local nesta passada,
+  enviado em seguida com `git push origin master` -- o hash fica no `git log`, nao aqui --, sem etiqueta e
+  sem release.
 
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender

@@ -572,7 +572,8 @@ produzido por ele.
 
 - **Nada de rede real.** Desde 28/11 o pedido HTTP tem dono no codigo (`ClienteDeCanal`), mas
   nenhuma prova deste repo chama `api.caracore.com.br`: a cartilha JUnit sobe um servidor em
-  127.0.0.1 na propria maquina, e o instrumento da secao 11 (**133 verificacoes** em 05/12/2026)
+  127.0.0.1 na propria maquina, e o instrumento da secao 11 (**147 verificacoes** em 05/12/2026, com a
+  secao 12 desta passada; eram 133 antes do modelo de `latest.json` entrar na arvore)
   continua montando o corpo do
   canal localmente e assinando com chave descartavel. O que isso deixa de fora: o stack de rede do
   Android (a bancada usa o `HttpURLConnection` do JDK de escritorio), um gateway real mal
@@ -1082,3 +1083,69 @@ continua vazia, e sem ela o canal fica inerte por construcao); nenhum `latest.js
 nenhum `git push`, etiqueta ou release; nenhum `gradle` nem `lint` (H2 continua aberta); nenhuma
 consulta a `E:` ou `E:\CC_KEYS`; `emulator-5556` nao foi enderecado; os repositorios vizinhos nao foram
 tocados.
+
+### 15.9 O modelo de `latest.json` da release, conferido na bancada sem chave real (05/12/2026, a partir do tronco `1db4998`)
+
+Onda de estrutura, nao de produto. **1 arquivo novo** (`ferramentas/exemplos/latest.exemplo.json`: 5
+linhas, 650 bytes, LF, ASCII por byte) e **1 alterado** (`ferramentas/ProvaCanalAtualizacao.java`,
++123/-0, secao 12). Nenhum `.java` de produto nem de cartilha JUnit mudou: `EsquemaBanco.VERSAO` continua
+**1** (`dados/EsquemaBanco.java:42`) e o `AndroidManifest.xml` nao ganhou nenhuma linha de
+`uses-permission`.
+
+**O que e o modelo, e por que ele mora na arvore:** a pergunta de quem publica e sempre a mesma — "que
+JSON eu anexa na release?". A resposta estava dividida entre a secao 2 (os campos), a secao 3 (o
+envelope) e o codigo. Agora existe um arquivo que o verificador do app le de verdade, com valor de
+exemplo em cada campo e nenhuma chave dentro. Ele nao se passa por anuncio: `key_id` vale
+`"eco-2026-11-exemplo"` e a `signature` sao os 64 bytes zeros em base64, um placeholder.
+
+| campo do payload | valor no modelo | onde a guarda mora |
+| --- | --- | --- |
+| `appId` | `eco` | `ManifestoEco.java:91` e recusa de produto em `:131` |
+| `channel` | `stable` | `ManifestoEco.java:92` e `:134` |
+| `versionCode` | `2` | `ManifestoEco.java:93` (inteiro lido como texto, sem `double`) |
+| `versionName` | `1.1.0` | `ManifestoEco.java:94` + ancora de nome `FichaDaLoja.java:61` |
+| `apkUrl` | `https://download.caracore.com.br/eco/caracore-eco-1.1.0.apk` | `ManifestoEco.java:95`, hosts admitidos `:68-73`, ancora `FichaDaLoja.java:86` |
+| `sha256` | 64 hex minusculas | `ManifestoEco.java:96` |
+| `sizeBytes` | `2048576` | `ManifestoEco.java:97` |
+| `publishedAt` | `2026-12-01T14:00:00Z` | `ManifestoEco.java:98-99` |
+| `minVersionCode` | `1` | `ManifestoEco.java:100` + coerencia `:145-150` |
+| `releaseNotes` | texto livre | `ManifestoEco.java:101` (opcional por contrato) |
+
+No envelope, `payload` e `signature` sao lidos e conferidos nessa ordem (`VerificadorDeCanal.java:84-89`)
+e `key_id` e informativo (`:97-110`). O modelo nao traz o espelho aberto da secao 3: ele e do gateway
+que responde ao aparelho, nao do ativo que alguem anexa.
+
+**A prova em dois tempos, e o motivo de serem dois:** com o arquivo cru, o app recusa no campo
+`signature` com a frase "a assinatura do manifesto nao confere com a chave da casa". Isso ja diz que
+JSON, base64 e envelope estao inteiros, porque a recusa nao caiu em "nao e JSON" nem em `payload`. So
+isso nao provaria o conteudo: a assinatura e conferida **antes** de abrir o documento, entao um campo
+errado ficaria escondido atras da recusa. Por isso os mesmos bytes do modelo sao reassinados com o par
+descartavel da bancada e passam pelo verificador real, e so depois os dez campos sao conferidos um a um.
+O que a secao 12 devolve: ao ativo publicado falta **somente** a assinatura feita com a chave da casa.
+
+**O que o espaco pode e o que nao pode:** o modelo tem recuo, para gente ler, e o leitor de JSON tolera
+espaco entre os campos do envelope (`LeitorJson.java:329-341`) — a prova disso e o lugar onde a recusa
+cai. O payload assinado nao tolera: a forma canonica da secao 2 (virgula e dois-pontos sem espaco, sem
+quebra de linha, ordem fixa dos campos) e conferida byte a byte, porque regrava-lo de outro jeito produz
+outros bytes e a assinatura nao bateria.
+
+**Portao medido nesta arvore:** `validar-canal-atualizacao.bat` → **147 verificacoes / 0 falhas** e
+`PORTAO VERDE` (era 133; os +14 sao a secao 12), com recusas de motivo nomeado indo de 29 para **30** e
+os 6 pacotes da pasta de prova intactos. `rodar-testes-unitarios.bat` → `OK (423 tests)` e
+`validar-camada-dados.bat` → `verificacoes: 101 | falhas: 0`, os dois sem mudanca de numero porque nada
+de produto nem de cartilha foi tocado. O placar e dos bytes congelados antes da corrida
+(`sha256sum -c` fora da arvore, no lote desta onda), nao de memoria.
+
+**O que esta passada nao fez:** nenhum `latest.json` foi anexado a release, publicado ou baixado — a
+onda escreve o modelo e prova a estrutura dele na maquina; nenhuma chave foi criada, lida ou embutida, e
+`E:` / `E:\CC_KEYS` nao foram consultados nem para teste de existencia; nenhuma rede foi aberta pela
+bancada (o instrumento nao abre soquete); nenhuma etiqueta ou release criada; nenhum `gradle` nem
+`lint`; `emulator-5556` nao foi enderecado; os repositorios vizinhos nao foram tocados. O caminho real
+do ativo (`.../releases/latest/download/latest.json`) continua em 404 medido na secao 15.8, e enquanto
+`ChaveDoCanal.CHAVE_PUBLICA_BASE64` estiver vazio o canal segue inerte por construcao — o modelo nao
+liga nada sozinho.
+
+**Residuo declarado, nao corrigido de passagem:** `dist/README.md:28`, `:57` e `:206` ainda nomeiam o
+caminho aposentado do gateway (`api.caracore.com.br/releases/eco/latest.json`) e a tabela de ativos de
+`dist/` nao menciona o `latest.json` desta secao. Superficie do Release Builder: fica registrado aqui
+como achado, e mexer neles e pedido proprio.

@@ -1,5 +1,6 @@
 import br.com.caracore.eco.atualizacao.ChaveDoCanal;
 import br.com.caracore.eco.atualizacao.ConferenciaDePacote;
+import br.com.caracore.eco.atualizacao.DescodificadorBase64;
 import br.com.caracore.eco.atualizacao.FichaDaLoja;
 import br.com.caracore.eco.atualizacao.ManifestoEco;
 import br.com.caracore.eco.atualizacao.OrdemDeInstalacao;
@@ -158,6 +159,11 @@ public final class ProvaCanalAtualizacao {
                         cartaoEsuperficiePublica();
                     }
                 });
+        secao("12 o modelo de latest.json da release, sem chave real e sem rede", new Runnable() {
+            public void run() {
+                modeloDoManifesto();
+            }
+        });
 
         limpar(pastaPrivada);
 
@@ -776,6 +782,123 @@ public final class ProvaCanalAtualizacao {
         } catch (br.com.caracore.eco.comum.RecusaConvite esperada) {
             return "url".equals(esperada.campo());
         }
+    }
+
+    // ------------------------------------------------------------------ 12
+
+    /**
+     * O modelo de {@code latest.json} que mora em
+     * {@code ferramentas/exemplos/latest.exemplo.json}: a estrutura do ativo que
+     * a release publica, conferida na arvore, sem chave real e sem abrir soquete.
+     *
+     * A recusa e a aceitacao aparecem juntas por um motivo de honestidade. O
+     * verificador confere a assinatura ANTES de abrir o payload: um modelo com um
+     * campo errado seria recusado por "signature" e a bancada diria "so falta
+     * assinar" sem ter lido nada. Entao o mesmo byte reassinado com o par
+     * descartavel tem de passar, e so depois disso os dez campos sao conferidos.
+     *
+     * O modelo tem recuo, para gente ler. Que o espaco entre os campos do
+     * envelope nao quebra nada se prova pelo proprio lugar da recusa: ela cai em
+     * "signature", e nao em "nao e JSON". O que nao pode ter espaco e o payload
+     * assinado, conferido abaixo na forma canonica.
+     */
+    private static void modeloDoManifesto() {
+        File arquivo = new File("ferramentas/exemplos/latest.exemplo.json");
+        String corpo = arquivoDeTexto(arquivo);
+        verificar("o modelo de latest.json existe na arvore e e legivel", corpo.length() > 0, arquivo.getPath());
+        if (corpo.length() == 0) {
+            return;
+        }
+        byte[] cru = bytes(corpo);
+        verificar("o modelo cabe no teto de corpo do canal", cru.length <= VerificadorDeCanal.LIMITE_CORPO_MANIFESTO,
+                cru.length + " bytes lidos num teto de " + VerificadorDeCanal.LIMITE_CORPO_MANIFESTO);
+        verificar("o modelo e ASCII por byte", bytesForaDoAscii(cru) == 0,
+                bytesForaDoAscii(cru) + " bytes com a metade alta do byte ligada");
+        verificar("o modelo nao tem caractere quebrado", corpo.indexOf('\uFFFD') < 0,
+                "primeira ocorrencia na posicao " + corpo.indexOf('\uFFFD'));
+        conferirRecusa("com a placeholder no lugar da assinatura o app recusa e diz o campo", "signature",
+                "assinatura", cru);
+        verificar("o key_id do modelo se anuncia como exemplo, nao como a chave da casa",
+                "eco-2026-11-exemplo".equals(verificador.chaveIdDoEnvelope(cru)),
+                "key_id lido: \"" + verificador.chaveIdDoEnvelope(cru) + "\"");
+        int chave = corpo.indexOf("\"payload\"");
+        verificar("o modelo traz o payload dentro do envelope", chave >= 0,
+                chave < 0 ? "nao ha campo payload" : "posicao " + chave);
+        if (chave < 0) {
+            return;
+        }
+        int doisPontos = corpo.indexOf(':', chave);
+        int abre = corpo.indexOf('"', doisPontos);
+        int fecha = corpo.indexOf('"', abre + 1);
+        verificar("o payload do modelo vem em texto entre aspas, depois de dois-pontos",
+                doisPontos > chave && abre > doisPontos && fecha > abre,
+                "chave " + chave + " | dois-pontos " + doisPontos + " | aspas " + abre + "/" + fecha);
+        if (abre <= doisPontos || fecha <= abre) {
+            return;
+        }
+        byte[] assinados;
+        try {
+            assinados = DescodificadorBase64.decodificar(corpo.substring(abre + 1, fecha));
+        } catch (RuntimeException e) {
+            verificar("o payload do modelo e base64 legivel", false, e.getClass().getSimpleName() + ": " + e.getMessage());
+            return;
+        }
+        String texto = new String(assinados, StandardCharsets.UTF_8);
+        verificar("o payload esta na forma canonica, sem espaco depois da virgula nem dos dois-pontos",
+                texto.indexOf(", ") < 0 && texto.indexOf(": ") < 0 && texto.indexOf('\n') < 0,
+                "virgula " + texto.indexOf(", ") + " | dois-pontos " + texto.indexOf(": ") + " | quebra "
+                        + texto.indexOf('\n'));
+        verificar("os campos do payload vao na ordem do contrato", campoForaDaOrdem(texto) < 0,
+                "quebra a ordem a partir da posicao " + campoForaDaOrdem(texto));
+        String reAssinado = "{\"payload\":\"" + b64(assinados) + "\",\"signature\":\"" + assinaturaDe(texto)
+                + "\",\"key_id\":\"eco-2026-11\"}";
+        ManifestoEco m = verificarManifestoOuPerder(reAssinado);
+        if (m == null) {
+            return;
+        }
+        verificar("reassinado, o modelo e o Eco do canal stable na versao 2 / 1.1.0, minimo 1",
+                "eco".equals(m.appId()) && "stable".equals(m.canal()) && m.versionCode() == 2
+                        && "1.1.0".equals(m.versionName()) && m.minVersionCode() == 1,
+                m.appId() + " / " + m.canal() + " / code " + m.versionCode() + " / name " + m.versionName()
+                        + " / min " + m.minVersionCode());
+        verificar("a URL do modelo e a ancora da loja para esta versao",
+                URL_BOA.equals(m.apkUrl()) && FichaDaLoja.urlOficial("1.1.0").equals(m.apkUrl()), m.apkUrl());
+        verificar("o hash e o tamanho do modelo passam pelas guardas de formato",
+                HEX_64.equals(m.sha256()) && m.sizeBytes() == 2048576L,
+                "sha de " + m.sha256().length() + " hex | " + m.sizeBytes() + " bytes");
+        verificar("a data e as notas do modelo chegam como texto para a tela",
+                PUBLICADO_BOA.equals(m.publicadoEmTexto()) && m.publicadoEmMs() > 0L
+                        && m.releaseNotes().length() > 0,
+                m.publicadoEmTexto() + " | " + m.releaseNotes());
+        nota("l", "o latest.json de exemplo da arvore tem a estrutura inteira e a assinatura trocada de "
+                + "proposito: o app recusa por assinatura e aceita os mesmos bytes reassinados com a chave "
+                + "descartavel da bancada. Falta so a chave real, e nenhum segredo foi tocado aqui.");
+    }
+
+    /** Quantos bytes caem fora do ASCII de sete bits. */
+    private static int bytesForaDoAscii(byte[] cru) {
+        int n = 0;
+        for (int i = 0; i < cru.length; i++) {
+            if ((cru[i] & 0x80) != 0) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Posicao do campo que quebra a ordem canonica do payload, ou -1 quando a ordem e a do contrato. */
+    private static int campoForaDaOrdem(String payload) {
+        String[] ordem = {"appId", "channel", "versionCode", "versionName", "apkUrl", "sha256", "sizeBytes",
+                "publishedAt", "minVersionCode", "releaseNotes"};
+        int anterior = -1;
+        for (int i = 0; i < ordem.length; i++) {
+            int atual = payload.indexOf("\"" + ordem[i] + "\":");
+            if (atual < 0 || atual < anterior) {
+                return atual;
+            }
+            anterior = atual;
+        }
+        return -1;
     }
 
     // ------------------------------------------------------------------ ajuda
