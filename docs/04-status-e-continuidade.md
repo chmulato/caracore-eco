@@ -60,6 +60,25 @@ historicas onde descrevem a jornada anterior.
   contagem acima do remoto.
 - Proxima versao em desenvolvimento: `1.0.2`, com `versionCode 3`; isso nao
   significa que um pacote de release tenha sido publicado.
+- **Empacotamento local da `1.0.2` executado em 05/12/2026, 08:56-09:00 local**, na ponta `f5b7d6a`
+  (codigo `d4e9f7d`, intacto: `git diff --name-only d4e9f7d HEAD` devolve sete caminhos de Markdown
+  -- `BUILD.md` e seis arquivos de `docs/` -- e nenhum de codigo).
+  `assembleRelease` **sem** a flag de assinatura gerou
+  `android/build/outputs/apk/release/caracore-eco-release-unsigned.apk` de **268.982 bytes**, sha256
+  `12ff9e8bce9e9a69cac27078f9d044ad3af5c8b6bfecb95b021082b68e7dcaaf`. Provas no proprio artefato:
+  `aapt2 dump badging` devolve `versionCode='3'`, `versionName='1.0.2'`, `minSdkVersion:'24'` e
+  `targetSdkVersion:'35'`; `unzip -t` integra; `zipalign -c -v 4` da `Verification successful` (saida
+  0); `apksigner verify` da `DOES NOT VERIFY` com `ERROR: Missing META-INF/MANIFEST.MF` (saida **1**),
+  ou seja **o pacote esta pronto para assinar, mas aguarda a assinatura soberana executada pelo
+  operador**. `android/keystore.properties` (gitignored, `.gitignore:24`) foi apenas identificado por
+  nome e tamanho na propria arvore: nenhum byte do seu conteudo foi lido, nenhuma chave ou keystore
+  foi aberto e nenhuma unidade externa foi consultada ou testada.
+  Reexecutado com `--rerun-tasks` na mesma arvore, **deu o mesmo hash** (o `mtime` do arquivo mudou, o
+  conteudo nao). O manifesto local saiu do instrumento da casa (`ferramentas/gera-checksums.ps1`) para
+  a mesma pasta de saida do Gradle, que nao e versionada: `SHA256SUMS.txt` com a linha do pacote e
+  `sha256sum -c` **OK**. Nada foi copiado para `dist/`, nenhuma etiqueta ou release foi criada, nada
+  foi enviado ao remoto; o `caracore-eco-1.0.2.apk` da loja continua inexistente ate o pedido do dono
+  (superficie do Release Builder). Logs em `ferramentas/out/empacota-102-05-12/`.
 - A interface usa tema claro discreto inspirado no mascote: azul-petroleo,
   verde e fundo claro. A area atual tambem e identificada por texto, sem depender
   apenas da cor. Essa paleta de identidade nao implementa os estados semanticos

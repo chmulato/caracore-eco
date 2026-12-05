@@ -1853,3 +1853,56 @@ e `android/src/androidTest/`).
 **O que esta passada não prova.** Aparelho físico; a 1.0.1 assinada, empacotada ou publicada (superfície
 do Release Builder, e o `caracore-eco-1.0.1.apk` **ainda não existia** no disco naquela hora -- hoje
 existe, está em `dist/` e na release `v1.0.1`); a vitrine, que segue na 1.0.0; o `minSdk 24`.
+
+### 10.15 Empacotamento local da 1.0.2 (05/12/2026, 08:56--09:00 local)
+
+**O que foi feito.** `assembleRelease` **sem** a flag de assinatura, na ponta `f5b7d6a`. Antes do
+comando, o ambiente medido: **5,84 GB livres** de 23,87 GB, **3** processos `java` somando ~866 MB
+(500 MB + 182 MB + 183 MB), nenhum `adb` e nenhum `qemu` ligados, 281 GB livres no disco da
+árvore. Comando exato, com a saída integral em `ferramentas/out/empacota-102-05-12/assembleRelease.log`:
+
+```
+cmd /c "set JAVA_HOME=C:\Program Files\Java\jdk21.0.11_10&& set ANDROID_HOME=C:\Users\chmul\AppData\Local\Android\Sdk&& android\gradlew.bat -p android --no-daemon assembleRelease"
+```
+
+Resultado: `BUILD SUCCESSFUL in 45s`, 42 tarefas acionáveis (29 executadas, 6 do cache, 7 atuais),
+saída **0**. O `Skipping task ':assembleRelease' as it has no actions` no começo do log é a tarefa de
+ciclo de vida, que por definição não tem ações próprias -- quem escreve o pacote é a `:packageRelease`
+(20 linhas no mesmo log). O módulo é a própria pasta `android/`: não existe `android/app/` nem
+`include ':app'` em `settings.gradle`.
+
+**O artefato.** `android/build/outputs/apk/release/caracore-eco-release-unsigned.apk`,
+**268.982 bytes**, SHA-256 `12ff9e8bce9e9a69cac27078f9d044ad3af5c8b6bfecb95b021082b68e7dcaaf`
+(mesmo valor em duas leituras). Dentro do módulo não há `bundle` nem configuração de publicação,
+então o caminho da casa continua sendo o `.apk` direto -- não foi gerado AAB.
+
+| Conferência | Comando | Medido |
+|---|---|---|
+| Versão **no** pacote | `aapt2 dump badging` | `package: name='br.com.caracore.eco' versionCode='3' versionName='1.0.2'`, `minSdkVersion:'24'`, `targetSdkVersion:'35'` |
+| Metadados do Gradle | `android/build/outputs/apk/release/output-metadata.json` | `versionCode 3`, `versionName "1.0.2"`, `variantName release` |
+| Integridade | `unzip -t` | `No errors detected in compressed data` |
+| Alinhamento | `zipalign -c -v 4` | `Verification successful`, saída **0** |
+| Assinatura | `apksigner verify` | `DOES NOT VERIFY` + `ERROR: Missing META-INF/MANIFEST.MF`, saída **1** |
+| Reprodutibilidade | mesma corrida com `--rerun-tasks` | **mesmo SHA-256** (`12ff9e8b…caaf`), `BUILD SUCCESSFUL`, saída 0 -- o `mtime` do arquivo mudou, o conteúdo não |
+| Manifesto | `powershell -File ferramentas/gera-checksums.ps1 -Pasta android/build/outputs/apk/release` | 1 arquivo somado, `sha256sum -c` **OK**, saída 0 |
+
+**Estado da assinatura: aguardando a assinatura soberana, executada pelo operador.** A configuração
+de release só existe com `-PecoAssinarRelease=true`, que exige `android/keystore.properties`
+(`android/build.gradle:31-44`). O arquivo `android/keystore.properties` existe na árvore (186 B, de
+29/11) e está **fora do git** por `.gitignore:24` -- foi identificado só por nome e tamanho, **nenhum
+byte do seu conteúdo foi lido**, nenhuma chave ou keystore foi aberto, e nenhuma unidade externa foi
+consultada ou testada. A recusa da flag sem o arquivo
+já estava provada na seção 10.10 (ensaio B), e o gate continua funcionando.
+
+**Fronteira, declarada antes de mexer.** Copiar para `dist/`, renomear para
+`caracore-eco-1.0.2.apk`, gerar o `SHA256SUMS.txt` versionado, criar etiqueta, publicar release e
+alimentar o canal são atos do **Release Builder** com autorização do dono (seções 6 e 10.10,
+`docs/00` seção 13.20). Nada disso foi feito aqui: o manifesto acima vive na pasta de saída do Gradle,
+que não é versionada, e `dist/` continua com os dois pacotes antigos (1.0.0 e 1.0.1).
+
+**O que esta passada não reexecutou.** Os quatro portões de bancada e os 37 instrumentados: não
+foram rodados de novo porque o código não se moveu desde a base homologada -- `git diff --name-only
+d4e9f7d HEAD` devolve **só Markdown** (7 caminhos), e as evidências continuam sendo as do laudo
+(`docs/07`, `380` unitários, `26 provas`, `101|0`, `132|0`, 37 verdes com `user_version` 1 e 3),
+reafirmadas pelo adendo `docs/08` às 08:40. Empacotar não é prova de teste: quem precisar do placar
+na árvore de hoje reexecuta os instrumentos, e não presume que o build os substitui.
