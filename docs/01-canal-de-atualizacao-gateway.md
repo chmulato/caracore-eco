@@ -915,6 +915,10 @@ o `ManifestoEco` compara em `int` (`ManifestoEco.java:80` e `:153`) e o numero i
 Nota (05/12/2026, 12:10--12:35 local): essa conta foi fechada pela secao 15.7 -- as portas de
 `VersaoDoApp` existem, comparam em `long` e calam o `NADA`. O que continua valendo ai em cima e
 so o resto da frase: nenhuma linha de produto chama nenhuma das duas.
+**(Vencido em 05/12/2026 pela secao 15.8: a ficha 2 ligou o chamador. Medido na arvore desta
+passada, `grep -rn "FonteDeVersaoDoAparelho\." android/src/main` devolve uma unica linha de
+produto -- `aparelho/ConferenciaDoCanal.java:115` -- e nenhuma linha de produto chama as portas
+de `VersaoDoApp` para pintar faixa: a faixa continua pedido do dono.)**
 
 ### 15.7 A conta em `long` — novidade apoiada no `VersaoDoApp` (05/12/2026, 12:10--12:35 local)
 
@@ -1149,3 +1153,69 @@ liga nada sozinho.
 caminho aposentado do gateway (`api.caracore.com.br/releases/eco/latest.json`) e a tabela de ativos de
 `dist/` nao menciona o `latest.json` desta secao. Superficie do Release Builder: fica registrado aqui
 como achado, e mexer neles e pedido proprio.
+
+### 15.10 A ponte Android executada na bancada, com dubles de API (05/12/2026, a partir do tronco `3bce1e8`)
+
+A secao 15.6 deixou escrito que `FonteDeVersaoDoAparelho` era a unica linha do desenho que **so
+compilava**. Esta passada muda essa frase: as duas classes de `aparelho/` que falam com o pacote
+agora sao **executadas** numa maquina sem celular.
+
+**Como, em tres passos.** O passo `aparelho` de `ferramentas/validar-canal-atualizacao.bat` sempre
+compilou `aparelho/*.java` contra o `android.jar` real, para `out\canal\aparelho`. O que nasceu
+aqui e o degrau seguinte: os quatro dubles de API de `ferramentas/ponte/android/` e a prova
+`ferramentas/ponte/ProvaPonteAndroid.java` sao compilados **sem** o jar na frente, e entao a ponte
+roda com `aparelho` primeiro no caminho de classes e os dubles por ultimo. O `.class` conferido e o
+mesmo que o SDK produziu; o que muda e o que responde quando a ponte pergunta ao sistema. Se um
+duble mentir sobre um nome, um tipo ou um numero de parametro, o desfecho e
+`NoSuchMethodError` na bancada -- provado abaixo, no controle 2 -- e nao uma tela da loja.
+
+**Por que os dubles moram em `ferramentas/` e nao em `android/src/`.** Gradle nao le
+`ferramentas/`, entao nada daqui entra no APK nem no pacote de teste. E por que a ponte nao perde a
+prova de aparelho: continua de pe a cartilha instrumentada de `android/src/androidTest`, que e
+outra frente e precisa de Gradle mais emulador.
+
+| Arquivo | O que e | Medido |
+|---|---|---|
+| `ferramentas/ponte/ProvaPonteAndroid.java` | a prova das duas classes | 431 linhas, 30 verificacoes, 5 secoes |
+| `ferramentas/ponte/android/content/Context.java` | duble de `Context` | 46 linhas, os 4 metodos que o produto chama |
+| `ferramentas/ponte/android/content/pm/PackageManager.java` | duble do gerenciador, com os dois bracos | 88 linhas, conta qual caminho foi andado |
+| `ferramentas/ponte/android/content/pm/PackageInfo.java` | duble do pacote | 36 linhas, `int` curto, `String` e accessor longo |
+| `ferramentas/ponte/android/os/Build.java` | duble do numero da API | 46 linhas, `SDK_INT` **sem** `final` de proposito |
+
+**O que os 30 casos conferem.** Ponte da versao (11): API 34 da o codigo de 64 bits e anda so o
+caminho das flags; API 27 da o de 32 bits, anda so o caminho antigo e **nao toca** o accessor
+longo -- o duble dele lancar `NoSuchMethodError` se for chamado; contexto nulo, `PackageManager`
+nulo, `PackageInfo` nulo, fonte que lanca e `versionCode` zero todos devolvem `VersaoDoApp.NADA`,
+sem excecao na tela. Batida do canal (8): construtor recusa contexto nulo com nome, `bater()` com
+a chave vazia nao cria fio `eco-canal`, nao gasta janela do relogio, nao deixa resultado
+pendurado, e a linha de suporte nao expoe endereco nenhum. Relogio (4): a instancia usa o mesmo
+`PlanejadorDeCanal` da cartilha e passa a esperar depois de uma tentativa sem resposta. Transporte
+que falha (5): a excecao nao sobe para quem bate, a janela em voo e devolvida no `finally`, nada
+e registrado como resultado e a falha gasta uma janela em vez de martelar a cada 30 s.
+
+**Tres controles de mutacao, para a prova nao ser enfeite.** (1) Trocar o `TIRAMISU` da ponte por
+`999` num `cp` temporario: `verificacoes: 30 | falhas: 2`, saida 1. (2) Trocar `PackageInfoFlags.of(long)`
+por `of(int)` num duble: a ponte para de linkar e a JVM devolve
+`NoSuchMethodError: ...PackageInfoFlags.of(long)`, saida 1. (3) Apagar a guarda da chave em
+`ConferenciaDoCanal.bater()`: `verificacoes: 30 | falhas: 2` -- inclusive um fio `eco-canal` vivo
+contado na janela -- saida 1. Os tres rodaram em copia, na maquina, sem tocar a arvore.
+
+**O que fica so no aparelho.** Nenhuma View e instanciada, nenhum `Handler` do
+`ServicoTurnoLocal` e disparado de verdade, nenhum soquete e aberto e nenhum `Log` do sistema e
+lido. A ordem das duas guardas de `bater()` (chave, depois fio em voo) nao e visivel de fora
+enquanto a chave estiver vazia -- a prova registra o efeito de estar bloqueado, nao a prioridade
+entre elas. E o `am instrument` de `android/src/androidTest` continua a unica forma de conferir
+`getPackageInfo` no sistema real.
+
+**Portoes depois desta passada** (medidos na arvore congelada, 05/12/2026):
+`rodar-testes-unitarios.bat` `OK (423 tests)` saida 0; `validar-camada-dados.bat`
+`verificacoes: 101 | falhas: 0` saida 0; `validar-canal-atualizacao.bat` ponte
+`verificacoes: 30 | falhas: 0` e canal `verificacoes: 147 | falhas: 0`, saida 0. Os tres
+instrumentos rodam da raiz do repositorio.
+
+**O que esta passada nao fez**: nenhum `gradle`, nenhum `lint` (H2 segue aberta), nenhum emulator
+ou aparelho -- `emulator-5556` nao foi enderecado; nenhuma chave criada, lida ou embutida
+(`ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`, `android/.../ChaveDoCanal.java:37`); nenhum
+arquivo de produto alterado, `EsquemaBanco.VERSAO` continua **1** (`dados/EsquemaBanco.java:42`) e
+nenhuma permissao nova no `AndroidManifest.xml`; `E:` / `E:\CC_KEYS` nao foram consultados nem para
+teste de existencia; nenhuma etiqueta, release ou `git push`.

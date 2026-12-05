@@ -607,6 +607,59 @@ instrumentadas passaram, 37 testes, zero falhas, com serial dedicado e explicito
   e a morte real continua por provar em aparelho.
 - A verificacao de texto encontrou **0 U+FFFD** em `android/src`.
 
+- **Ponte Android executada na bancada, fechando o risco residual `A` do laudo (05/12/2026,
+  a partir do HEAD `3bce1e8`)**: as duas classes de `aparelho/` que falam com o pacote do celular
+  deixaram de ser "so codigo que compila". **(a) Instrumento novo** -- `ferramentas/ponte/`
+  (`ProvaPonteAndroid.java`, 431 linhas, mais quatro dubles de API em `ponte/android/`:
+  `content/Context.java` 46, `content/pm/PackageManager.java` 88, `content/pm/PackageInfo.java`
+  36, `os/Build.java` 46), chamado dentro do passo `aparelho` de
+  `ferramentas/validar-canal-atualizacao.bat` (+29/-1), que ja compilava `aparelho\` contra o
+  `android.jar` real. A ponte roda a partir dos `.class` **gerados contra o SDK** -- o `Context`
+  carregado e o do produto, e os dubles so respondem as perguntas que a ponte faz; se um duble
+  mentir sobre nome, tipo ou numero de parametro, o desfecho e `NoSuchMethodError` na bancada, nao
+  numa tela da loja. Nada entra no APK: `ferramentas/` nao e source set do Gradle, e a cartilha JVM
+  seguiu com os mesmos **`OK (423 tests)`** de antes. **(b) `FonteDeVersaoDoAparelho`, 11
+  verificacoes** -- leitura boa em API 34 devolve o codigo de 64 bits **e anda so o caminho das
+  flags**; em API 27 devolve o de 32 bits, anda so o caminho antigo e **nao toca** o accessor
+  longo, que no duble lancar `NoSuchMethodError` se for chamado; contexto nulo, `PackageManager`
+  nulo, `PackageInfo` nulo, fonte que lanca e `versionCode` zero devolvem todos
+  `VersaoDoApp.NADA`, sem excecao na tela. Os dois bracos sao forcados porque o bytecode le
+  `getstatic Build$VERSION.SDK_INT`: o duble expoe o campo sem `final`, de proposito, porque com
+  `static final int` o javac colaria o valor e o caso viraria decoracao. **(c)
+  `ConferenciaDoCanal`, 17 verificacoes** -- construtor recusa contexto nulo com nome; com a chave
+  vazia (premissa conferida no mesmo instrumento: `CHAVE_PUBLICA_BASE64=""` e
+  `haChaveEmbutida()` falso) a batida nao cria fio `eco-canal` (censo por `Thread`), nao gasta
+  janela do relogio, nao deixa resultado pendurado e a linha de suporte nao expoe endereco; com
+  uma janela declarada em voo a tela diz `canal: contato em voo` e nenhuma batida abre segundo
+  contato; o `PlanejadorDeCanal` da propria instancia e o da cartilha, e uma tentativa sem resposta
+  move a instancia para 900.000 ms; e o transporte que falha nao solta `RuntimeException`, devolve
+  a janela em voo no `finally`, nao registra resultado e nao deixa fio de pe. **(d) Reflexao,
+  declarada**: `emVoo`, `planejador` e `conferir(long)` sao alcancaveis so por reflexao enquanto a
+  chave publica estiver vazia -- que e o estado escolhido pelo dono. Como limitacao honesta, a
+  ordem das duas guardas de `bater()` (chave, depois fio em voo) nao e visivel de fora nesse
+  estado: a prova registra o efeito de estar bloqueado, nao a prioridade entre elas. Nenhum
+  arquivo de produto foi alterado nesta passada. **(e) Tres controles de mutacao**, em copia na
+  maquina, arvore intacta: `TIRAMISU` trocado por `999` na ponte da `verificacoes: 30 | falhas: 2`
+  (saida 1); `PackageInfoFlags.of(long)` virando `of(int)` num duble faz a ponte parar de linkar
+  com `NoSuchMethodError` (saida 1); apagar a guarda da chave em `bater()` da
+  `verificacoes: 30 | falhas: 2`, com um fio `eco-canal` vivo contado na janela (saida 1). **(f)
+  Portoes na arvore congelada**: `rodar-testes-unitarios.bat` `OK (423 tests)` / exit 0;
+  `validar-camada-dados.bat` `verificacoes: 101 | falhas: 0` / exit 0; `validar-canal-atualizacao.bat`
+  ponte `verificacoes: 30 | falhas: 0` e canal `verificacoes: 147 | falhas: 0` / exit 0. **(g) O
+  que nao foi medido, declarado**: nenhuma View instanciada, nenhum `Handler` do
+  `ServicoTurnoLocal` disparado de verdade, nenhum soquete aberto (a unica porta que chamaria rede
+  morre antes, no construtor do cache, e os controles confirmam que nenhum fio de contato fica
+  vivo); nenhum `gradle`, nenhum `lint` (H2 segue aberta), nenhum emulator ou aparelho --
+  `emulator-5556` nao foi enderecado; o `am instrument` de `android/src/androidTest` (4 classes,
+  37 casos) continua a unica prova do `getPackageInfo` no sistema real; nenhuma consulta a
+  `E:`/`CC_KEYS`, nem de existencia. `EsquemaBanco.VERSAO` continua **1**
+  (`dados/EsquemaBanco.java:42`), `ChaveDoCanal.CHAVE_PUBLICA_BASE64` continua `""`
+  (`atualizacao/ChaveDoCanal.java:37`) e o `AndroidManifest.xml` nao foi tocado (as mesmas **13**
+  `uses-permission` das linhas 48-60). Um commit local nesta passada, sem push, sem etiqueta, sem
+  release, sem `reset --hard` nem `git clean -fd`; repositorios vizinhos intocados. A conta para
+  quem escrever a faixa segue valendo: `ManifestoEco` compara em `int` (`:80` e `:153`) e o numero
+  instalado e `long`.
+
 Comandos de regressao JVM e cobertura/lint estao documentados em
 [BUILD.md](../BUILD.md). Execute tarefas Gradle em sequencia, sem sobrepor
 processos Gradle, e confira antes se ja existe daemon/construcao em andamento e

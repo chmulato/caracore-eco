@@ -25,6 +25,11 @@ rem      aparelho;
 rem    - nada de aparencia de tela. A sessao 11 confere texto do cartao do
 rem      aplicativo contra o texto da vitrine publicada; ela nao abre navegador,
 rem      nao mede pixel e nao roda nenhuma View.
+rem    - nada de aparelho fisico na ponte Android. O passo extra confere
+rem      comportamento de aparelho\FonteDeVersaoDoAparelho e
+rem      aparelho\ConferenciaDoCanal numa JVM, com dubles de API escritos em
+rem      ferramentas\ponte\android\; ele nao roda View, nao sobe emulador e nao
+rem      mede sinal.
 rem
 rem  COMO USAR
 rem    1. De dois cliques em "validar-canal-atualizacao.bat", ou na janela preta:
@@ -38,7 +43,10 @@ rem      estiver aqui.
 rem    4. Os arquivos de prova vao para uma pasta temporaria da maquina e sao
 rem      apagados no fim. Nenhum dado da loja e tocado aqui.
 rem    5. O passo "aparelho" so compila: sem android.jar na maquina a saida e
-rem      [pulou], e isso nao e falha nem aprovacao.
+rem      [pulou], e isso nao e falha nem aprovacao. Com android.jar, o mesmo passo
+rem      roda tambem a prova da ponte Android (ponte\ProvaPonteAndroid.java +
+rem      os dubles de ponte\android\), que e onde aparelho\FonteDeVersaoDoAparelho
+rem      e aparelho\ConferenciaDoCanal deixam de ser so codigo que compila.
 rem ============================================================================================
 
 set "RAIZ=%~dp0.."
@@ -53,6 +61,7 @@ rem O caminho da lista de arquivos do celular e definido aqui, fora de qualquer
 rem bloco ( ): dentro do bloco o cmd expande %VAR% na hora de ler o bloco todo,
 rem e o set ainda nao teria acontecido.
 set "LISTA2=%OUT%\aparelho.txt"
+set "LISTA3=%OUT%\ponte.txt"
 
 where javac >nul 2>nul
 if errorlevel 1 (
@@ -127,6 +136,25 @@ if not defined ANDROID_JAR (
         exit /b 1
     )
     echo         [ok] todo arquivo de aparelho\ compila contra o SDK
+    echo         rodando a prova de comportamento da ponte Android
+    if not exist "%OUT%\ponte" mkdir "%OUT%\ponte"
+    if exist "%LISTA3%" del "%LISTA3%"
+    for /f "delims=" %%f in ('dir /b /s "%~dp0ponte\android\*.java"') do (
+        set "P3=%%f"
+        echo !P3:\=/!>> "%LISTA3%"
+    )
+    set "P3=%~dp0ponte\ProvaPonteAndroid.java"
+    echo !P3:\=/!>> "%LISTA3%"
+    javac --release 8 -encoding UTF-8 -Xlint:-options -cp "%OUT%;%OUT%\aparelho" -d "%OUT%\ponte" @"%LISTA3%"
+    if errorlevel 1 (
+        echo [FALHA] os dubles de API ou a prova da ponte nao compilaram. Veja a linha acima.
+        exit /b 1
+    )
+    java -Dfile.encoding=UTF-8 -cp "%OUT%;%OUT%\aparelho;%OUT%\ponte" ProvaPonteAndroid
+    if errorlevel 1 (
+        echo [FALHA] a ponte Android nao passou: os .class do SDK encontram os dubles acima.
+        exit /b 1
+    )
 )
 
 echo [3/3] rodando a prova do canal, do pacote e da instalacao
