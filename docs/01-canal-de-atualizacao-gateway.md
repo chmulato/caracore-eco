@@ -354,6 +354,27 @@ Nao escolho aqui: a escolha depende do `minSdk` do produto e (b) e (c) mudam a s
 confianca do app. O projeto Gradle ja existe, mas as alternativas ainda exigem ensaio nos aparelhos
 atendidos. Enquanto nao houver decisao e prova, a compatibilidade do canal permanece pendente.
 
+**Atualizacao de 06/12/2026 — a premissa "API 33 ja fala Ed25519" caiu em aparelho.** O validador
+independente mediu, no AVD API 33, `KeyFactory.getInstance("Ed25519")` lancando
+`NoSuchAlgorithmException` com os provedores `AndroidOpenSSL`, `CertPathProvider`, `BC` e
+`HarmonyJSSE` carregados; `haChaveEmbutida()` devolvia falso e a batida do canal devolvia antes de
+abrir soquete — sem nome e sem linha na tela, o que virou o achado D2 do laudo. O efeito colateral
+tambem foi medido: a tela de novidade nunca aparecia e o app seguia em silencio, que e o pior
+desfecho para o lojista e para o suporte.
+
+O que **esta onda** fez, sem dependencia nova e sem tocar no `minSdk`: `ChaveDoCanal.estado()` passou
+a nomear cinco estados — chave pronta, pacote sem chave, texto fora do base64, chave que nao e
+Ed25519 e **este Android nao fala Ed25519 nativo** — e `ConferenciaDoCanal.paraExibir()` mostra esse
+motivo junto da cadencia e da ultima conferencia na tela de cobertura (marcador
+`eco:cobertura:canal`). As variantes de `ferramentas/chave/` passaram a cobrar o estado nomeado
+(`vazia` -> AUSENTE, `b64` -> FORA_DO_BASE64, `ruim` -> INVALIDA, `valida` -> PRONTA); o estado
+SEM_ED25519 e o unico que o portao de mesa nao alcanca, porque o JVM da bancada tem o algoritmo.
+
+O que **continua sendo decisao do dono** (D-1, intacta): (a) subir o `minSdk` para 33, (b) embutir
+Conscrypt, (c) Tink — ou aceitar o piso real com declaracao escrita de que, em aparelho sem
+Ed25519 nativo, o canal fica parado e a tela diz o motivo. Nenhuma das quatro entrou nesta onda: o
+pacote publicado continua sem canal funcional em API 33, e agora a tela diz por que.
+
 **D-2. Onde o `latest.json` do Eco e servido.** O codigo pede `api.caracore.com.br` (o gateway) —
 que e, na linha Gaspar, o **espelho**; la o principal e `gaspar.caracore.com.br/latest.json`. Para
 o Eco, o dominio de produto e o Pages estatico de `docs/`, que nao tem onde por um arquivo assinado

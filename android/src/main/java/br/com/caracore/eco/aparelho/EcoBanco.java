@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import br.com.caracore.eco.dados.EsquemaBanco;
 import br.com.caracore.eco.dados.Executor;
+import br.com.caracore.eco.dados.SubidaDeEsquema;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,14 +27,15 @@ import java.util.Locale;
  * e antes de qualquer ordem, uma vez por conexao. onOpen seria tarde demais:
  * entre abrir e pedir, uma fila ja poderia ter escrito trecho sem visita.
  *
- * O que deliberadamente nao existe aqui: migracao de versao. Ainda nao ha
- * versao publicada deste app, entao nao ha de onde migrar, e uma subida de
- * esquema escrita antes da primeira versao e um caminho que ninguem nunca
- * andou. Quando a primeira versao sair, o numero deste banco passa a ter um
- * historico, e ai se escreve o passo de subida com prova de dado preservado. Ate
- * la, trocar o esquema com o banco ja criado no celular e o que este metodo
- * recusa em voz alta: apagar e recriar silenciosmente custaria a historia da
- * loja, e historia de loja e o ativo.
+ * O que deliberadamente nao existe aqui: uma copia do numero do esquema e um
+ * passo de subida que derruba o app. O numero mora em um lugar so,
+ * {@link EsquemaBanco#VERSAO} -- esta classe apenas o entrega ao
+ * {@code SQLiteOpenHelper}. A subida, quando a primeira versao pos-publicacao
+ * mudar o esquema, roda ordens idempotentes de {@link SubidaDeEsquema} e
+ * registra cada falha no diagnostico em vez de lancar: subir de versao nao pode
+ * virar ciclo de abertura e fechamento, e o arquivo da loja nao pode ser
+ * apagado para "consertar". A versao publicada de hoje e a 1, entao nenhuma
+ * subida rodou em aparelho ainda; a cartilha de aparelho cobre o caminho.
  *
  * O que a bancada nao pode provar sobre este arquivo: ele importa Android, e o
  * portao de bancada compila dominio + dados sem android.jar. A prova dele e, por
@@ -46,11 +48,22 @@ import java.util.Locale;
  */
 public final class EcoBanco extends SQLiteOpenHelper implements Executor {
 
-    /** Nome do arquivo dentro do app. Mudar isto abre um banco novo, vazio e sem historia. */
-    public static final String ARQUIVO = "caracore_eco.db";
+    /** Nome do arquivo dentro do app. A fonte e o {@link EsquemaBanco}; mudar la abre outro arquivo. */
+    public static final String ARQUIVO = EsquemaBanco.NOME_ARQUIVO;
 
-    /** Primeira versao do esquema. Depois da primeira publicacao, este numero so sobe com migracao. */
-    public static final int VERSAO = 1;
+    /** A versao do esquema tem um dono so: {@link EsquemaBanco#VERSAO}. Esta linha e o apelido do aparelho. */
+    public static final int VERSAO = EsquemaBanco.VERSAO;
+
+    /**
+     * A ultima subida que teve ordem recusada, ou {@code null}. Lida pela tela
+     * de suporte: e o unico lugar em que a falha de subida aparece, porque o
+     * app nao pode morrer para contar que nao conseguiu subir.
+     */
+    private static volatile String falhaDeSubida;
+
+    static String falhaDeSubida() {
+        return falhaDeSubida;
+    }
 
     /** Cinco segundos esperando o lock em vez de estourar: radio e operador escrevem juntos. */
     static final int BUSY_TIMEOUT_MS = 5000;
@@ -121,10 +134,45 @@ public final class EcoBanco extends SQLiteOpenHelper implements Executor {
         }
     }
 
+    /**
+     * A subida do esquema, sem derrubar o app e sem apagar nada.
+     *
+     * Cada ordem vem de {@link SubidaDeEsquema}, que so entrega criacao
+     * idempotente: tabela, indice, visao ou gatilho que ja existe passa reto.
+     * Uma ordem recusada nao vira excecao -- ela entra em
+     * {@link #falhaDeSubida()} e a abertura segue, porque a alternativa seria o
+     * ciclo "abriu, subiu, estourou, fechou" que o pacote 1.0.0 publicado ja
+     * mostrou uma vez. O arquivo fica como estava em tudo o que a ordem nao
+     * alcancou, e o diagnostico diz o que ficou de fora.
+     */
     @Override
     public void onUpgrade(SQLiteDatabase db, int antigo, int novo) {
-        throw new UnsupportedOperationException("nao ha migracao do esquema " + antigo + " para o " + novo
-                + ": ainda nao existe versao publicada deste app. Ver o cabecalho desta classe.");
+        StringBuilder falhas = new StringBuilder();
+        for (String ordem : SubidaDeEsquema.ordensPara(antigo, novo)) {
+            try {
+                db.execSQL(ordem);
+            } catch (RuntimeException recusada) {
+                if (falhas.length() > 0) {
+                    falhas.append(" | ");
+                }
+                falhas.append(SubidaDeEsquema.descreverFalha(ordem, recusada));
+            }
+        }
+        falhaDeSubida = falhas.length() == 0 ? null : falhas.toString();
+    }
+
+    /**
+     * Banco mais novo que o app: o lojista instalou um pacote anterior por cima
+     * do atual. O padrao do Android lanca e o app nao abre. Aqui nao se apaga
+     * nada e nao se lanca: o esquema e aditivo, entao o app antigo le o que ja
+     * conhece, e a tela de suporte nomeia o caso. Voltar de versao sem perder o
+     * historico e o que interessa; "consertar" apagando o arquivo custaria a
+     * historia da loja.
+     */
+    @Override
+    public void onDowngrade(SQLiteDatabase db, int antigo, int novo) {
+        falhaDeSubida = "banco mais novo que o app (v" + antigo + " > v" + novo
+                + "): dados preservados; instale o pacote atual para voltar a subir";
     }
 
     // ------------------------------------------------------------------ Executor

@@ -30,6 +30,7 @@ import java.util.Date;
 import java.util.Locale;
 
 import br.com.caracore.eco.dominio.FormatadorTempo;
+import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
 /** Jornada principal de observacao agregada, sem catalogo de etiquetas. */
@@ -57,6 +58,7 @@ public final class TelaCobertura extends Activity {
     private LinearLayout faixas;
     private TextView contagemAcumulada;
     private TextView estadoContagem;
+    private TextView canal;
     private boolean configurando;
 
     @Override
@@ -71,9 +73,32 @@ public final class TelaCobertura extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        retomarLeituraSePedida();
         atualizador.removeCallbacks(atualizarPeriodicamente);
         atualizador.postDelayed(atualizarPeriodicamente, ServicoLeituraBluetooth.INTERVALO_AMOSTRA_MS);
         atualizar();
+    }
+
+    /**
+     * A retomada que o Android nao faz sozinho: se o operador deixou a leitura
+     * ligada e o processo foi encerrado (ou a permissao foi revogada), a volta
+     * a esta tela religa a leitura sem exigir que ele descubra o botao. Sem
+     * permissao, nao pede sozinha: nomeia o motivo e deixa o toque.
+     */
+    private void retomarLeituraSePedida() {
+        PoliticaDeLeituraBluetooth.Decisao decisao = PoliticaDeLeituraBluetooth.decidir(
+                operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH,
+                operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(),
+                temPermissoesBluetooth());
+        if (decisao == PoliticaDeLeituraBluetooth.Decisao.INICIAR) {
+            iniciarBluetooth();
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.PARAR) {
+            stopService(new Intent(TelaCobertura.this, ServicoLeituraBluetooth.class));
+            operacao.marcarBluetoothAtivo(false);
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO) {
+            operacao.informarEstadoBluetooth(
+                    "Leitura Bluetooth pausada pelo Android: toque em Retomar para devolver a permissao");
+        }
     }
 
     @Override
@@ -97,6 +122,21 @@ public final class TelaCobertura extends Activity {
         estado = texto("", "eco:cobertura:estado", 14);
         estado.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         coluna.addView(estado);
+        canal = texto("", "eco:cobertura:canal", 12);
+        canal.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        coluna.addView(canal);
+        Button operacao = new Button(this);
+        operacao.setText("Operacao do caixa");
+        operacao.setTag("eco:navegacao:operacao");
+        operacao.setMinHeight(dp(48));
+        operacao.setContentDescription("Abrir a tela de operacao do caixa");
+        operacao.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                startActivity(new Intent(TelaCobertura.this, TelaOperacaoLocal.class));
+            }
+        });
+        coluna.addView(operacao);
         bluetooth = new Button(this);
         bluetooth.setTag("eco:relatorio:ativar-bluetooth");
         bluetooth.setMinHeight(dp(48));
@@ -197,6 +237,7 @@ public final class TelaCobertura extends Activity {
                     if (escolhida == RelatorioCobertura.Fonte.WIFI) {
                         stopService(new Intent(TelaCobertura.this, ServicoLeituraBluetooth.class));
                         operacao.marcarBluetoothAtivo(false);
+                        operacao.marcarLeituraBluetoothDesejada(false, System.currentTimeMillis());
                     }
                 }
                 atualizar();
@@ -222,10 +263,16 @@ public final class TelaCobertura extends Activity {
         if (medias == null || periodo.getSelectedItemPosition() < 0) {
             return;
         }
+        canal.setText(((EcoAplicacao) getApplication()).conferenciaDoCanal().paraExibir());
         boolean wifi = operacao.fonteCobertura() == RelatorioCobertura.Fonte.WIFI;
         bluetooth.setVisibility(wifi ? View.GONE : View.VISIBLE);
-        bluetooth.setText(operacao.bluetoothAtivo()
-                ? "Pausar leitura Bluetooth" : "Ativar leitura Bluetooth");
+        if (operacao.bluetoothAtivo()) {
+            bluetooth.setText("Pausar leitura Bluetooth");
+        } else if (operacao.leituraBluetoothDesejada()) {
+            bluetooth.setText("Retomar leitura Bluetooth");
+        } else {
+            bluetooth.setText("Ativar leitura Bluetooth");
+        }
         if (wifi) {
             try {
                 EstadoWifiLocal local = operacao.estadoWifiLocal();
@@ -342,13 +389,17 @@ public final class TelaCobertura extends Activity {
     }
 
     private void alternarBluetooth() {
+        long agora = System.currentTimeMillis();
         if (operacao.bluetoothAtivo()) {
             stopService(new Intent(this, ServicoLeituraBluetooth.class));
             operacao.marcarBluetoothAtivo(false);
+            operacao.marcarLeituraBluetoothDesejada(false, agora);
             operacao.informarEstadoBluetooth("Leitura Bluetooth pausada pelo operador");
         } else if (!temPermissoesBluetooth()) {
+            operacao.marcarLeituraBluetoothDesejada(true, agora);
             requestPermissions(permissoesBluetooth(), PEDIDO_BLUETOOTH);
         } else {
+            operacao.marcarLeituraBluetoothDesejada(true, agora);
             iniciarBluetooth();
         }
         atualizar();
@@ -386,6 +437,9 @@ public final class TelaCobertura extends Activity {
                     && operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH) {
                 iniciarBluetooth();
             } else {
+                // Sem permissao a vontade fica desligada: pedir de novo a cada
+                // abertura seria insistencia, e o botao continua ali para o toque.
+                operacao.marcarLeituraBluetoothDesejada(false, System.currentTimeMillis());
                 operacao.informarEstadoBluetooth("Leitura nao iniciada: permissoes ou fonte indisponiveis");
             }
             atualizar();

@@ -40,13 +40,16 @@ import br.com.caracore.eco.atualizacao.ResultadoDaConferencia;
  *   guarda nao e fonte de confianca: o que abre qualquer aviso e a assinatura
  *   conferida, e isso fica no {@code VerificadorDeCanal}.
  *
- * O que esta classe **nao** faz: nao pinta faixa nenhuma (nenhuma tela mostra o
- * resultado hoje, e a onda da faixa e pedido do dono), nao baixa pacote, nao
- * instala, nao grava nada alem do cache que o proprio cliente guarda na pasta
- * privada, e nao registra nada no log -- nenhum {@code Log.} aparece aqui, como ja
- * nao aparece no caminho do {@code ClienteDeCanal}. Falha de rede, prazo estourado,
- * JSON torto ou leitura de versao que nao aconteceu terminam em silencio, e o
- * aparelho segue usando o que tem.
+ * O que esta classe **nao** faz: nao pinta faixa de novidade (a onda da faixa e
+ * pedido do dono), nao baixa pacote, nao instala, nao grava nada alem do cache
+ * que o proprio cliente guarda na pasta privada, e nao registra nada no log --
+ * nenhum {@code Log.} aparece aqui, como ja nao aparece no caminho do
+ * {@code ClienteDeCanal}. Falha de rede, prazo estourado, JSON torto ou leitura
+ * de versao que nao aconteceu terminam em silencio, e o aparelho segue usando o
+ * que tem. O silencio deixou de ser mudo em 06/12/2026: {@link #paraExibir()} le
+ * o {@link EstadoDaChave} e a ultima conferencia, e a tela de cobertura mostra a
+ * linha -- incluindo "este Android nao fala Ed25519 nativo", que e o piso de
+ * aparelho medido pelo validador e nao erro de configuracao da loja.
  */
 public final class ConferenciaDoCanal {
 
@@ -107,9 +110,19 @@ public final class ConferenciaDoCanal {
         return planejador.faltaParaConferirMs(agoraMs);
     }
 
-    /** Linha da tela de suporte: cadencia e prazos, sem endereco de arquivo nem chave. */
+    /**
+     * Linha da tela de suporte: o estado nomeado da chave (pronta, vazia, fora
+     * do base64, invalida ou aparelho sem Ed25519), a cadencia e o desfecho da
+     * ultima conferencia. Sem endereco de arquivo nem pedaco de chave.
+     */
     public String paraExibir() {
-        return emVoo ? "canal: contato em voo" : planejador.paraExibir();
+        StringBuilder linha = new StringBuilder(ChaveDoCanal.estado().paraExibir());
+        linha.append("; ").append(emVoo ? "contato em voo" : planejador.paraExibir());
+        ResultadoDaConferencia resultado = ultimo;
+        if (resultado != null) {
+            linha.append("; ultima: ").append(resultado.paraExibir());
+        }
+        return linha.toString();
     }
 
     // ------------------------------------------------------------------ interno

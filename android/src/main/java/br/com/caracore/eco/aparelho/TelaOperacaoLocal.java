@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.text.SimpleDateFormat;
 import br.com.caracore.eco.dominio.FormatadorTempo;
 import br.com.caracore.eco.dominio.PainelDeGestao;
+import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
@@ -218,9 +219,18 @@ public final class TelaOperacaoLocal extends Activity {
     protected void onResume() {
         super.onResume();
         startService(new Intent(this, ServicoTurnoLocal.class));
-        if (operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH
-                && temPermissoesBluetooth()) {
+        PoliticaDeLeituraBluetooth.Decisao decisao = PoliticaDeLeituraBluetooth.decidir(
+                operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH,
+                operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(),
+                temPermissoesBluetooth());
+        if (decisao == PoliticaDeLeituraBluetooth.Decisao.INICIAR) {
             iniciarServicoBluetooth();
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.PARAR) {
+            stopService(new Intent(this, ServicoLeituraBluetooth.class));
+            operacao.marcarBluetoothAtivo(false);
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO) {
+            operacao.informarEstadoBluetooth(
+                    "Leitura Bluetooth pausada pelo Android: toque em Retomar para devolver a permissao");
         }
         atualizadorTela.removeCallbacks(atualizarRelatorio);
         atualizadorTela.postDelayed(atualizarRelatorio, ServicoLeituraBluetooth.INTERVALO_AMOSTRA_MS);
@@ -249,6 +259,7 @@ public final class TelaOperacaoLocal extends Activity {
             return;
         }
         if (temPermissoesBluetooth()) {
+            operacao.marcarLeituraBluetoothDesejada(true, System.currentTimeMillis());
             if (Build.VERSION.SDK_INT >= 30 && !temPermissaoLocalizacaoEmSegundoPlano()) {
                 iniciarServicoBluetooth();
                 explicarLocalizacaoEmSegundoPlano();
@@ -256,6 +267,7 @@ public final class TelaOperacaoLocal extends Activity {
                 iniciarServicoBluetooth();
             }
         } else {
+            operacao.marcarLeituraBluetoothDesejada(false, System.currentTimeMillis());
             operacao.informarEstadoBluetooth(
                     "Bluetooth pausado: conceda dispositivos proximos e localizacao para medir a cobertura");
         }
@@ -268,13 +280,16 @@ public final class TelaOperacaoLocal extends Activity {
                     RelatorioCobertura.Fonte.BLUETOOTH, System.currentTimeMillis());
             seletorFonteRelatorio.setSelection(0);
         }
+        long agora = System.currentTimeMillis();
         if (operacao.bluetoothAtivo()) {
             stopService(new Intent(this, ServicoLeituraBluetooth.class));
             operacao.marcarBluetoothAtivo(false);
+            operacao.marcarLeituraBluetoothDesejada(false, agora);
             operacao.informarEstadoBluetooth("Leitura Bluetooth pausada pelo operador");
             redesenhar();
             return;
         }
+        operacao.marcarLeituraBluetoothDesejada(true, agora);
         if (!temPermissoesBluetooth()) {
             requestPermissions(permissoesBluetooth(), PEDIDO_PERMISSOES_BLUETOOTH);
             return;
@@ -941,10 +956,14 @@ public final class TelaOperacaoLocal extends Activity {
         tituloPassagensRelatorio.setText(ROTULO_PASSAGENS);
         tituloPermanenciaRelatorio.setText("Permanencia media Bluetooth");
         botaoAtivarBluetooth.setVisibility(View.VISIBLE);
-        botaoAtivarBluetooth.setText(operacao.bluetoothAtivo()
-                ? "Pausar leitura Bluetooth" : "Ativar leitura Bluetooth");
+        botaoAtivarBluetooth.setText(operacao.bluetoothAtivo() ? "Pausar leitura Bluetooth"
+                : operacao.leituraBluetoothDesejada() ? "Retomar leitura Bluetooth"
+                        : "Ativar leitura Bluetooth");
         botaoAtivarBluetooth.setContentDescription(operacao.bluetoothAtivo()
-                ? "Pausar observacao Bluetooth" : "Solicitar permissao e iniciar observacao Bluetooth");
+                ? "Pausar observacao Bluetooth"
+                : operacao.leituraBluetoothDesejada()
+                        ? "Retomar observacao Bluetooth"
+                        : "Solicitar permissao e iniciar observacao Bluetooth");
         RelatorioCobertura.Resultado resultado = operacao.relatorioBluetooth(
                 periodo, zonaSelecionada(), referencia);
         desenharDistribuicao(resultado);

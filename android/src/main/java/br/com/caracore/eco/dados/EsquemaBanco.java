@@ -352,6 +352,13 @@ public final class EsquemaBanco {
     public static final String CHAVE_MODO_SONO = "modo_sono";
     /** Fonte unica de observacao da cobertura, guardada sem alterar o DDL do esquema v1. */
     public static final String CHAVE_FONTE_COBERTURA = "fonte_cobertura";
+    /**
+     * A vontade do operador de manter a leitura Bluetooth ligada. Diferente de
+     * `bluetoothAtivo`, que morre com o processo: esta linha sobrevive ao
+     * encerramento e permite retomar a leitura quando o app reabre, sem o
+     * lojista precisar lembrar que apertou o botao ontem.
+     */
+    public static final String CHAVE_LEITURA_BLUETOOTH_DESEJADA = "leitura_bluetooth_desejada";
 
     public static final int RETENCAO_LEITURAS_PADRAO_DIAS = 30;
     public static final int RETENCAO_AMOSTRAS_PADRAO_DIAS = 180;

@@ -112,6 +112,16 @@ public final class ProjetorBanco implements OuvidorDoMotor {
     }
 
     /**
+     * A vontade do operador sobre a leitura Bluetooth, para ela sobreviver ao
+     * processo. E o que permite a leitura voltar sozinha na proxima abertura em
+     * vez de a tela fingir que nunca foi ligada.
+     */
+    public void leituraBluetoothAlterada(boolean desejada, long agora) {
+        escrever(EsquemaBanco.insertConfig(EsquemaBanco.CHAVE_LEITURA_BLUETOOTH_DESEJADA,
+                desejada ? "1" : "0", agora));
+    }
+
+    /**
      * Os cinco parametros de politica de sessao viram linhas de config. Sem
      * isso, reiniciar o app volta a rodar com a opiniao do programador, e a
      * promessa escrita no EsquemaBanco e que a loja muda sem a gente.

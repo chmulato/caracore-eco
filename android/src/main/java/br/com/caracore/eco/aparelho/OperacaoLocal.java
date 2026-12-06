@@ -140,6 +140,7 @@ public final class OperacaoLocal {
     private FonteClientesWifi fonteClientesWifi;
     private String estadoBluetooth = "Bluetooth ainda nao iniciado";
     private boolean bluetoothAtivo;
+    private boolean leituraBluetoothDesejada;
 
     private OperacaoLocal(Context contexto, EcoBanco banco, ProjetorBanco projetor, RecomposerBanco recomposer,
             String linhaDaAbertura, long[] corteDeRetencao, boolean arquivoSemVisita,
@@ -196,6 +197,8 @@ public final class OperacaoLocal {
         OperacaoLocal operacao = new OperacaoLocal(contexto, banco, projetor, recomposer, linhaDaAbertura,
                 corte, arquivoSemVisita, fusoAnotadoNestaAbertura,
                 fonteConfigurada(configDaAbertura.get(EsquemaBanco.CHAVE_FONTE_COBERTURA)));
+        operacao.leituraBluetoothDesejada =
+                "1".equals(configDaAbertura.get(EsquemaBanco.CHAVE_LEITURA_BLUETOOTH_DESEJADA));
         operacao.motor = motor;
         operacao.avaliador = new AvaliadorAlerta(acervo.regras, agendaDe(acervo.periodos),
                 LIMITE_FORA_DE_TURNO_MS);
@@ -334,6 +337,22 @@ public final class OperacaoLocal {
 
     public synchronized boolean bluetoothAtivo() {
         return bluetoothAtivo;
+    }
+
+    /** A vontade do operador, que sobrevive ao processo: voltar a ligar quando o app reabrir. */
+    public synchronized boolean leituraBluetoothDesejada() {
+        return leituraBluetoothDesejada;
+    }
+
+    /**
+     * Grava a vontade junto do resto da configuracao. Pausar e escolha do
+     * operador e fica gravado; encerramento pelo Android nao passa por aqui,
+     * entao a vontade continua ligada e a leitura retoma na proxima abertura
+     * quando as permissoes estiverem de pe.
+     */
+    public synchronized void marcarLeituraBluetoothDesejada(boolean desejada, long agora) {
+        leituraBluetoothDesejada = desejada;
+        projetor.leituraBluetoothAlterada(desejada, agora);
     }
 
     /** Quantas batidas do relogio do turno este processo ja deu. */
@@ -652,6 +671,10 @@ public final class OperacaoLocal {
         sb.append("arquivo ").append(EcoBanco.ARQUIVO).append(" (esquema v")
                 .append(EcoBanco.VERSAO).append(")")
                 .append(arquivoSemVisita ? " - casinha semeada agora" : " - ja existia").append('\n');
+        String falhaDeSubida = EcoBanco.falhaDeSubida();
+        if (falhaDeSubida != null) {
+            sb.append("subida do esquema: ").append(falhaDeSubida).append('\n');
+        }
         sb.append("na abertura: ").append(linhaDaAbertura).append('\n');
         sb.append("fuso de instalacao: ").append(projetor.fusoAtual().getID())
                 .append(fusoAnotadoNestaAbertura ? " (anotado nesta abertura)"

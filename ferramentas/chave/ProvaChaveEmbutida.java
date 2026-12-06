@@ -1,5 +1,6 @@
 import br.com.caracore.eco.atualizacao.ChaveDoCanal;
 import br.com.caracore.eco.atualizacao.ClienteDeCanal;
+import br.com.caracore.eco.atualizacao.EstadoDaChave;
 import br.com.caracore.eco.atualizacao.FichaDaLoja;
 import br.com.caracore.eco.atualizacao.ManifestoEco;
 import br.com.caracore.eco.atualizacao.RecusaCanal;
@@ -143,6 +144,8 @@ public final class ProvaChaveEmbutida {
         secao("1 a guarda do canal abre quando a chave da casa esta colada");
         verificar("com a chave de exemplo colada, haChaveEmbutida() e verdadeiro",
                 ChaveDoCanal.haChaveEmbutida(), null);
+        verificar("o diagnostico nomeia a chave pronta", ChaveDoCanal.estado() == EstadoDaChave.PRONTA,
+                ChaveDoCanal.estado().paraExibir());
         PublicKey embutida = null;
         try {
             embutida = ChaveDoCanal.chavePublicaDoApp();
@@ -255,6 +258,9 @@ public final class ProvaChaveEmbutida {
         }
         verificar("a guarda do relogio do turno devolve falso, sem lancar",
                 !lancou && !embutida, lancou ? motivo : "haChaveEmbutida()=" + embutida);
+        verificar("o diagnostico nomeia o texto fora do base64",
+                ChaveDoCanal.estado() == EstadoDaChave.FORA_DO_BASE64,
+                ChaveDoCanal.estado().paraExibir());
         String recusa = recusaDaChave();
         verificar("a recusa diz o que esta colado errado, nao que falta a chave",
                 recusa.contains("base64") && !recusa.contains("ainda nao tem"), recusa);
@@ -279,6 +285,9 @@ public final class ProvaChaveEmbutida {
         }
         verificar("a guarda devolve falso sem lancar, mesmo com texto no lugar",
                 !lancou && !embutida, "lancou=" + lancou + " embutida=" + embutida);
+        verificar("o diagnostico nomeia o base64 que nao e chave Ed25519",
+                ChaveDoCanal.estado() == EstadoDaChave.INVALIDA,
+                ChaveDoCanal.estado().paraExibir());
         String recusa = recusaDaChave();
         verificar("a recusa nomeia a chave que nao e Ed25519",
                 recusa.contains("Ed25519") || recusa.contains("EdDSA"), recusa);
@@ -298,6 +307,9 @@ public final class ProvaChaveEmbutida {
     private static void semChaveEmbutida() throws Exception {
         secao("1 a variante de linha zerada: o estado em que a casa ficou ate 04/12/2026");
         verificar("com a linha zerada, haChaveEmbutida() e falso", !ChaveDoCanal.haChaveEmbutida(), null);
+        verificar("o diagnostico nomeia o pacote que nasceu sem chave",
+                ChaveDoCanal.estado() == EstadoDaChave.AUSENTE,
+                ChaveDoCanal.estado().paraExibir());
         String recusa = recusaDaChave();
         verificar("a recusa diz que ainda nao ha chave e de quem e o pedido",
                 recusa.contains("ainda nao tem chave publica embutida")

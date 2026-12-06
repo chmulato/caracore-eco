@@ -28,12 +28,16 @@ import java.security.spec.X509EncodedKeySpec;
  * confiar em qualquer endereco que apareca na rede. E o que se confere na
  * bancada com a variante {@code vazia} de ferramentas/chave/.
  *
- * Ha duas formas de nao ter chave, e elas tem de terminar no mesmo lugar: a
- * linha vazia e o texto colado que nao da para conferir (um caractere fora do
- * base64, um resto de PEM, uma chave de outro algoritmo). A segunda nao e
- * hipotetica: e o que acontece quando alguem cola a chave errada. Por isso
- * {@link #haChaveEmbutida()} nunca lanca -- quem chama ela e o relogio do turno,
- * na thread da tela, e uma excecao ali pararia a amostragem toda.
+ * Ha quatro formas de nao ter chave utilizavel, e elas terminam no mesmo lugar:
+ * a linha vazia, o texto colado que nao da para conferir (um caractere fora do
+ * base64, um resto de PEM), a chave que nao e Ed25519 e o aparelho cujo
+ * {@code KeyFactory} nao conhece o algoritmo. A segunda nao e hipotetica: e o
+ * que acontece quando alguem cola a chave errada. A quarta tambem nao: foi
+ * medida no AVD API 33 do validador em 06/12/2026. {@link #estado()} nomeia
+ * cada uma, e e o que a tela mostra; {@link #haChaveEmbutida()} e so a
+ * pergunta booleana que a batida do relogio faz. As duas nunca lancam -- quem
+ * chama e o relogio do turno, na thread da tela, e uma excecao ali pararia a
+ * amostragem toda.
  */
 public final class ChaveDoCanal {
 
@@ -55,15 +59,44 @@ public final class ChaveDoCanal {
      * Se ha chave embutida e com ela da para conferir: sem isso, o resto do fluxo
      * nem chega a comecar. Devolve {@code false} tambem quando ha texto colado mas
      * inutilizavel, e nunca lanca -- esta pergunta e feita a cada batida do relogio
-     * do turno, na thread da tela.
+     * do turno, na thread da tela. Quem precisa do motivo usa {@link #estado()}.
      */
     public static boolean haChaveEmbutida() {
+        return estado() == EstadoDaChave.PRONTA;
+    }
+
+    /**
+     * O diagnostico nomeado da chave: pronto, vazio, fora do base64, chave
+     * invalida ou aparelho sem Ed25519. A ordem dos testes e a mesma de
+     * {@link #deBase64(String)}, entao o estado responde exatamente a pergunta
+     * que a batida do canal faz -- e a tela pode dizer o motivo em vez de
+     * mostrar um canal mudo. Nao lanca, pela mesma razao de
+     * {@link #haChaveEmbutida()}: quem pergunta e a thread da tela.
+     */
+    public static EstadoDaChave estado() {
+        String limpo;
         try {
-            deBase64(CHAVE_PUBLICA_BASE64);
-            return true;
-        } catch (RecusaCanal naoDaParaConferir) {
-            return false;
+            limpo = normalizar(CHAVE_PUBLICA_BASE64);
+        } catch (RecusaCanal caractereForaDoBase64) {
+            return EstadoDaChave.FORA_DO_BASE64;
         }
+        if (limpo.length() == 0) {
+            return EstadoDaChave.AUSENTE;
+        }
+        byte[] der;
+        try {
+            der = DescodificadorBase64.decodificar(limpo);
+        } catch (IllegalArgumentException foraDoBase64) {
+            return EstadoDaChave.FORA_DO_BASE64;
+        }
+        try {
+            KeyFactory.getInstance(ALGORITMO).generatePublic(new X509EncodedKeySpec(der));
+        } catch (NoSuchAlgorithmException semEd25519) {
+            return EstadoDaChave.SEM_ED25519;
+        } catch (InvalidKeySpecException chaveInvalida) {
+            return EstadoDaChave.INVALIDA;
+        }
+        return EstadoDaChave.PRONTA;
     }
 
     /**

@@ -2,6 +2,7 @@ package br.com.caracore.eco.aparelho;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -11,6 +12,7 @@ import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import br.com.caracore.eco.dados.EsquemaBanco;
 import br.com.caracore.eco.dados.Executor;
 import br.com.caracore.eco.dados.ProjetorBanco;
 import br.com.caracore.eco.dominio.RegraAlerta;
@@ -70,9 +72,11 @@ public class EcoBancoInstrumentadoTest {
 
     private EcoBanco banco;
 
+    private Context contexto;
+
     @Before
     public void abrirDoZero() {
-        Context contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
         contexto.deleteDatabase(EcoBanco.ARQUIVO);
         File pasta = contexto.getDatabasePath(EcoBanco.ARQUIVO).getParentFile();
         new File(pasta, EcoBanco.ARQUIVO + "-wal").delete();
@@ -118,6 +122,36 @@ public class EcoBancoInstrumentadoTest {
     public void o_numero_do_esquema_entrara_no_arquivo() {
         assertEquals("user_version depois de um onCreate verdadeiro",
                 String.valueOf(EcoBanco.VERSAO), valor("PRAGMA user_version"));
+    }
+
+    @Test
+    public void a_subida_de_versao_cria_o_que_falta_sem_apagar_dado() {
+        // O caminho de uma versao futura, exercitado hoje: `onUpgrade` e contrato
+        // publico do SQLiteOpenHelper, e `ordensPara(1, 2)` entrega as mesmas
+        // ordens idempotentes que um bump de VERSAO executaria num banco vivo.
+        banco.executar(EsquemaBanco.insertConfig("sonda_subida", "guardado", 1L));
+        int tabelasAntes = nomes("table").size();
+        banco.onUpgrade(banco.getWritableDatabase(), 1, 2);
+        assertEquals("a subida derrubou tabela", tabelasAntes, nomes("table").size());
+        assertEquals("o dado sumiu na subida", "guardado",
+                valor("SELECT valor FROM config WHERE chave = 'sonda_subida'"));
+        assertNull("a subida idempotente nao pode deixar falha: " + EcoBanco.falhaDeSubida(),
+                EcoBanco.falhaDeSubida());
+    }
+
+    @Test
+    public void a_descida_de_versao_nao_derruba_nem_perde_dado() {
+        // Caminho real: o app antigo encontra o arquivo escrito por um app mais
+        // novo (`user_version` 2 > VERSAO 1) e reabre o banco.
+        banco.executar(EsquemaBanco.insertConfig("sonda_descida", "guardado", 1L));
+        banco.executar("PRAGMA user_version = 2");
+        banco.close();
+        banco = new EcoBanco(contexto);
+        assertEquals("o dado gravado pelo banco mais novo sumiu", "guardado",
+                valor("SELECT valor FROM config WHERE chave = 'sonda_descida'"));
+        assertTrue("a descida precisa nomear o motivo: " + EcoBanco.falhaDeSubida(),
+                EcoBanco.falhaDeSubida() != null
+                        && EcoBanco.falhaDeSubida().contains("banco mais novo"));
     }
 
     @Test

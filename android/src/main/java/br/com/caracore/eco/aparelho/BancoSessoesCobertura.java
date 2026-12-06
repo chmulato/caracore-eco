@@ -13,12 +13,16 @@ import br.com.caracore.eco.dominio.ObservadorBluetooth;
 
 /** Banco independente: nao altera o esquema v1 da operacao anterior. */
 final class BancoSessoesCobertura extends SQLiteOpenHelper {
+
+    /** Versao deste arquivo (eco_cobertura.db), separada da versao do esquema v1 da operacao. */
+    static final int VERSAO = 3;
+
     BancoSessoesCobertura(Context contexto) {
         this(contexto, "eco_cobertura.db");
     }
 
     BancoSessoesCobertura(Context contexto, String nome) {
-        super(contexto, nome, null, 3);
+        super(contexto, nome, null, VERSAO);
     }
 
     @Override

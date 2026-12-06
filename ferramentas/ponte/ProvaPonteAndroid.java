@@ -243,8 +243,9 @@ public final class ProvaPonteAndroid {
         // nada de fio, nada de dado da loja -- so que obtido por outra porta.
         Field voo = campo(ConferenciaDoCanal.class, "emVoo");
         voo.setBoolean(c, true);
-        verificar("com uma janela em voo a tela diz contato em voo",
-                "canal: contato em voo".equals(c.paraExibir()), c.paraExibir());
+        verificar("com uma janela em voo a tela diz contato em voo e o estado da chave",
+                c.paraExibir().contains("contato em voo")
+                        && c.paraExibir().contains("chave do canal: pronta"), c.paraExibir());
         int comVoo = fiosDoCanal();
         c.bater(agora + 1);
         verificar("com uma janela em voo a batida nao abre um segundo contato",
