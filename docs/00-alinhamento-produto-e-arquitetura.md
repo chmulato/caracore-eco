@@ -2949,12 +2949,12 @@ data em que venceram. O que segue e o estado medido depois do ato.
   exatamente 4.096 B -- o bloco que o esquema v2 acrescenta depois do diretorio central. O pacote **nao**
   carrega o SHA do commit (`META-INF/version-control-info.textproto` = `NO_SUPPORTED_VCS_FOUND`), entao a
   amarracao artefato <-> fonte e externa: etiqueta + corpo da release.
-- **O que a publicacao nao moveu.** O endereco da loja (`download.caracore.com.br/eco/…`) e o gateway
-  seguem descendo a 1.0.0, a vitrine continua anunciando a 1.0.0, `…/releases/eco/latest.json` responde
-  404 `no_release` e `ChaveDoCanal.CHAVE_PUBLICA_BASE64` segue vazia (`atualizacao/ChaveDoCanal.java:37`).
-  **(Marcador de 05/12/2026: o 404 acima e da porta antiga. Desde as 13:05 locais o manifesto que o app
-  pede e o ativo estavel da release no GitHub, e o 404 dele tambem foi medido -- `docs/01` secoes 15.2 e
-  15.8. A chave continuar vazia e o que ainda fecha o canal, e nao o endereco.)**
+- **O que a publicacao nao moveu.** Escrita em 30/11/2026 e **vencida**: re-medida em 06/12/2026 no ref
+  `7a537c3` e nas superficies no ar, nenhum dos ponteiros abaixo esta atrasado. A loja
+  (`download.caracore.com.br/eco/`) e o gateway ja descem a 1.0.1, o manifesto pedido pelo app e o ativo
+  estavel da release (`docs/01` secoes 15.2 e 15.8), `…/releases/eco/latest.json` responde 200 com
+  `version 1.0.1` (6.768 B, `9aded617`), a vitrine anuncia 1.0.1 e a publica esta colada no `HEAD`
+  (`ChaveDoCanal.java:46`, nao mais `:37`). **Falta o proximo corte:** as etiquetas publicadas seguem com a linha vazia.
   Mover ponteiro de download, reescrever vitrine e reimplantar o gateway sao pedidos proprios do dono --
   e frente do Site Builder e do Release Builder, nao desta.
 - **Continua sem prova:** aparelho fisico (tudo foi medido em AVD), o canal assinado de ponta a ponta e
@@ -3193,7 +3193,7 @@ Da rodada de site e loja (28/11/2026):
   V-47. Etiquetar e publicar continua sem prova: nao ha tag, nao ha release, nao ha `.apk`.
   **Essa ultima frase venceu-se em 30/11/2026:** ha duas etiquetas (`v1.0.0`, `v1.0.1`), duas releases
   publicas e dois `.apk` assinados em `dist/`. O que continua sem prova nao e a existencia do artefato,
-  e o canal: o gateway ainda responde 404 e a chave publica do manifesto segue vazia. Medicao na
+  e o canal: **vencido em 06/12/2026** (gateway 200 com `version 1.0.1`, publica colada no `HEAD`). Medicao na
   secao 13.28.
 
 Da rodada da vitrine CSO (28/11/2026):

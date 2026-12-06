@@ -761,8 +761,8 @@ de hoje.
 
 **P-8 — canal com a chave real.** `latest.json` no gateway respondendo com corpo íntegro, assinatura
 conferida no aparelho, pacote adulterado desaparecendo da pasta (V-51) e a âncora da loja recusando
-pacote plantado no servidor certo (V-60). É a V-57, hoje `AGUARDANDO` porque a pública está vazia e o
-gateway não tem anúncio do Eco.
+pacote plantado no servidor certo (V-60). É a V-57, ainda `AGUARDANDO` com o motivo remedido em
+06/12/2026: os pacotes publicados (`v1.0.0`, `v1.0.1`) seguem com a pública vazia -- só o `HEAD` (`7a537c3`) tem a chave colada em `ChaveDoCanal.java:46`, e o gateway já responde 200 com `1.0.1`.
 
 **P-9 — o que o Validator declara não medido.** Nenhum pixel (V-22, V-23, V-46), TalkBack,
 `prefers-reduced-motion`, impressão em PDF, o adiamento real da varredura pelo fabricante (V-67) e o

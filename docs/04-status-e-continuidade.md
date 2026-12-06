@@ -179,7 +179,7 @@ historicas onde descrevem a jornada anterior.
   `FichaDaLoja`. O buraco medido e outro: **nada hoje le o `versionCode`/`versionName` instalado**
   -- `getPackageInfo` aparece 0 vezes no codigo de produto e 0 nos testes, e os 13 usos de
   `PackageManager` sao so de permissao. Somado a isso o canal esta fechado por constructo:
-  `ChaveDoCanal.CHAVE_PUBLICA_BASE64` e string vazia. O desenho proposto troca a fonte, nao a
+  `ChaveDoCanal.CHAVE_PUBLICA_BASE64` era string vazia naquela hora -- colada no mesmo dia, campo hoje na linha 46; as etiquetas publicadas seguem sem ela. O desenho proposto troca a fonte, nao a
   maquina: `latest.json` como ativo anexado a release lido de
   `github.com/chmulato/caracore-eco/releases/latest/download/latest.json` (nunca raspagem de HTML,
   e nunca `api.github.com` do celular pelo limite medido de 60 pedidos por hora por IP), leitura

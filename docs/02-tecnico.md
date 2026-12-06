@@ -904,7 +904,7 @@ uma dependencia apenas de teste. O provedor que `IntentDeInstalacao` espera vem 
 
 ### 6.6 O que a cadeia ainda nao tem
 
-Nada nesta secao foi provado de ponta a ponta: a chave publica do canal esta vazia,
+Nada nesta secao foi provado de ponta a ponta na rodada de 29/11: a chave publica do canal estava vazia (vencido em 05/12/2026 -- colada no tronco, campo na linha 46; as etiquetas publicadas seguem sem ela),
 a custodia da chave real nao foi consultada nesta rodada e a validacao em aparelho fisico nao foi feita.
 O projeto Gradle existe e gerou um `.apk` **de debug** v1; os testes Gradle e o lint ficaram vermelhos
 (`BUILD.md` secao 10.6). Esse pacote nao entra em loja nem em canal. A fila esta em

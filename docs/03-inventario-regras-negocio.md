@@ -266,7 +266,7 @@ identificador proprio, objetivo, origem e estado de implementacao naquela data.
 
 | Tema | Situacao atual | Impacto no inventario |
 |---|---|---|
-| Chave publica Ed25519 embutida | `ChaveDoCanal.CHAVE_PUBLICA_BASE64` esta vazia no codigo atual. | Atualizacao real recusada ate a chave ser publicada no pacote. |
+| Chave publica Ed25519 embutida | Colada no `HEAD` desde 05/12/2026 (campo na linha 46 de `ChaveDoCanal.java`, medido 06/12). As duas etiquetas publicadas (`v1.0.0`, `v1.0.1`) seguem com a linha vazia. | Atualizacao real recusada por todo pacote ja instalado, ate o proximo corte levar a chave. |
 | Publicacao do pacote | A vitrine declara que ainda nao existe pacote para instalar. | RN-092 a RN-110 representam o canal implementado, nao disponibilidade comercial. |
 | Tela de configuracao | Muitas politicas existem no dominio/banco, mas algumas ainda nao possuem editor completo. | A regra deve ser tratada como configuravel, nao necessariamente editavel hoje pela interface. |
 | Reconfiguracao em voo | Algumas politicas sao objetos imutaveis ou reconfiguradas por metodos pontuais. | Persistencia e UX devem ser validadas em integracao antes de declarar fluxo completo. |
