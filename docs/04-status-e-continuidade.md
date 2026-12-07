@@ -928,6 +928,113 @@ rodada; o D1 segue com o Release Builder; e o ponteiro que este documento
 carregava (`8ae1c91` e `423 testes`) e fechado por esta secao, sem reescrever os
 registros datados anteriores.
 
+## Trilha React (ionic/) e meta de 30/12/2026
+
+Em 06/12/2026 o usuario registrou como meta desta oficina preparar e evoluir a
+distribuicao do CaraCore Eco com React (`ionic/`) ate 30/12/2026, mantendo o
+produto como codigo aberto e ferramenta promocional da Cara Core Informatica,
+sem misturar conta pessoal e sem colidir o `versionCode` com o app Java `1.0.2`
+(codigo 3). Este bloco e registro e plano: nenhum pacote foi gerado, nada foi
+publicado e nenhum arquivo de codigo, `dist/` ou assinatura foi alterado nesta
+rodada. O [plano de fechamento](06-plano-fechamento.md) continua sendo o da
+jornada local; esta trilha e a distribuicao da interface React.
+
+### Mapa medido (somente leitura, arvore de `65d3445`)
+
+- **Pilha** -- `ionic/` usa Vite 6, React 18.3.1, Ionic React 8 e Capacitor 7,
+  com Node >= 20. Scripts: `dev` (porta 8100), `build` (`tsc --noEmit` mais
+  `vite build`) e `cap:android:sync` (build mais `cap sync android`).
+- **Identidade** -- `capacitor.config.ts` e `ionic/android/app/build.gradle`
+  usam `appId` e `applicationId` `br.com.caracore.eco`, o mesmo do app Java
+  (`android/build.gradle:51`). Os dois pacotes nao convivem no aparelho:
+  instalar um substitui o outro, e a atualizacao so e limpa quando a assinatura
+  e a mesma. Hoje os dois declaram `versionCode 3` e `versionName "1.0.2"`; o
+  release React precisa de codigo >= 4, e o `ionic/README.md:53` ainda afirma
+  "acima da versao publicada 1.0.1", frase que sobe junto com o bump.
+- **Assinatura** -- `ionic/android/app/build.gradle` le
+  `../../android/keystore.properties` somente com `-PecoAssinarRelease=true` e
+  recusa campo vazio. Nenhuma chave foi lida nem tocada nesta rodada; a
+  custodia continua com o Release Builder.
+- **Motor compartilhado** -- o modulo React aponta
+  `sourceSets.main.java.srcDir ../../android/src/main/java` com uma lista de
+  `include` (MainActivity, parte de `aparelho/`, `dados/*`, `dominio/*`).
+  Medido: `compileDebugJavaWithJavac --offline` saiu 0 e gerou 190 classes,
+  incluindo `TelaCobertura`, `TelaOperacaoLocal`, `ServicoTurnoLocal`,
+  `BancoSessoesCobertura` e `ConferenciaDoCanal`, que nao estao no `include`.
+  O `-sourcepath` do Gradle deixa o `javac` compilar por referencia: a lista
+  limita a entrada, nao o que compila. Consequencia pratica: o APK React carrega
+  tambem as telas e servicos Java que o manifesto dele nao declara.
+- **Testes** -- `testDebugUnitTest --offline` saiu 0: `BUILD SUCCESSFUL` em
+  35 s, 439 testes em 31 classes, zero falha e zero pulo. Desses, 252 sao das
+  classes de `dominio/` e 1 e o `ExampleUnitTest` gerado pelo Capacitor; o
+  restante vem de `atualizacao/`, `dados/` e `comum/`, que tambem entram por
+  referencia. O ambiente nao exporta `ANDROID_HOME`; a tarefa precisa de
+  `ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"`, como no app Java.
+- **Manifesto** -- as 13 permissoes sao identicas as do app Java (conferidas por
+  bloco, porque `BLUETOOTH_SCAN` ocupa duas linhas) e os SDKs batem (24/35/35).
+  A diferenca esta nos componentes: o Java declara `TelaCobertura` (LAUNCHER),
+  `TelaOperacaoLocal` e `ServicoTurnoLocal`; o React declara apenas
+  `MainActivity` (BridgeActivity, `singleTask`), `ServicoLeituraBluetooth`
+  (`connectedDevice`) e o FileProvider. O canal de atualizacao nao roda na
+  trilha React: `ServicoTurnoLocal` e quem chama
+  `EcoAplicacao.conferenciaDoCanal()`, e sem ele a cadencia e o estado da chave
+  (D2) nao tem superficie. O fluxo de instalacao (`IntentDeInstalacao`) tambem
+  nao esta exposto.
+- **Tela** -- `App.tsx` e uma tela so: fonte Bluetooth/Wi-Fi, periodo
+  DIA/SEMANA/MES, iniciar/pausar leitura Bluetooth, tres cartoes de indicadores,
+  serie do periodo, painel de transparencia e atualizacao a cada 30 s. O plugin
+  `EcoCoverage` expoe `getDashboard`, `refresh`, `setSource` e
+  `setBluetoothActive` sobre `OperacaoLocal`, sem copiar calculo de dominio.
+  No navegador a tela declara que a leitura real so existe no aplicativo
+  Android e nao simula dados.
+- **Bundle** -- `ionic/dist/` e `ionic/android/app/src/main/assets/public/` sao
+  ignorados pelo git (`ionic/.gitignore:2`, `ionic/android/.gitignore:96`) e
+  nascem do `cap sync`. Medido: os oito arquivos de `assets/` sao byte-identicos
+  entre os dois lados (sha256 iguais, `index.html` tambem), entao o bundle
+  embarcado acompanha o `dist` do build de 03/12/2026. O APK debug existente
+  (`ionic/android/app/build/outputs/apk/debug/app-debug.apk`, 4.655.162 B,
+  30/11/2026 22:35) e anterior ao lote D2 a D6 e nao foi reconstruido.
+
+### O que falta para empacotar e validar o React
+
+1. Decisoes do dono: (a) `versionCode` e `versionName` do primeiro pacote React
+   (>= 4) e se ele atualiza o Java 1.0.2 na mesma assinatura ou estreia com
+   `applicationId` proprio; (b) se o canal de atualizacao entra na trilha React
+   (declarar `ServicoTurnoLocal` e dar superficie ao estado da chave) ou se a
+   trilha sai sem canal, com a limitacao escrita; (c) se a tela secundaria Java
+   de operacao continua existindo fora da tela unica do React.
+2. Lote de codigo, depois das decisoes: bump de versao nos dois lados, ajuste do
+   `ionic/README.md:53`, manifesto conforme (b) e remocao ou declaracao das
+   classes que o `-sourcepath` embarca sem manifesto.
+3. Pacote: `npm run cap:android:sync`,
+   `assembleRelease -PecoAssinarRelease=true`, conferencia de certificado,
+   `versionCode`, SHA-256 e tamanho; `install -r` sobre o Java 1.0.2 quando (a)
+   mandar atualizar em vez de coexistir.
+4. Validacao em aparelho: WebView (fontes, `env(safe-area-inset-*)`), permissao
+   Bluetooth antes e depois da API 31, iniciar/pausar/retomar com persistencia
+   depois de `force-stop`, leitura de cobertura comparada com a tela Java,
+   telas compacta/media/tablet em retrato e paisagem, escala de fonte, bateria
+   e segundo plano. Wi-Fi ambiental continua sem fonte autorizada, como no app
+   Java.
+5. Inspecao ponta a ponta: a trilha React entra no fluxo do Eco Validator quando
+   existir pacote assinado; ate la o fluxo so cobre o app Java.
+
+### Proposta de sequencia ate 30/12/2026
+
+Sujeita ao dono; cada passo e pedido proprio, sem publicacao automatica:
+
+1. 08/12 a 12/12: decisoes (a) a (c) e lote de versao/manifesto/README.
+2. 15/12 a 22/12: `cap sync`, release local assinado e `install -r` em aparelho
+   dedicado, com certificado e SHA-256 medidos.
+3. 23/12 a 30/12: matriz de telas e de leitura, correcoes que ela apontar e o
+   veredito do Eco Validator sobre o pacote React. Publicacao continua exigindo
+   pedido explicito, como na restricao de continuidade.
+
+Residuos: nada foi escrito em `dist/`, `assets/public` ou
+`android/keystore.properties`; nenhum emulador ou aparelho foi usado; o build
+desta rodada foi so de compilacao e testes de JVM. As medicoes acima sao da
+arvore de `65d3445`, e este registro entra so em `docs/04`.
+
 ## Pendencias para a proxima IA
 
 1. Transformar a matriz da secao 14 em rastreabilidade por ID `C-RN`, indicando
