@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { IonApp, setupIonicReact } from '@ionic/react';
 import App from './App';
+import { I18nProvider } from './i18n';
+import { translate } from './i18n/core';
 import './theme/variables.css';
 import './theme/layout.css';
 
@@ -16,15 +18,17 @@ import '@ionic/react/css/display.css';
 const rootElement = document.getElementById('root');
 
 if (!rootElement) {
-  throw new Error('Elemento raiz da aplicacao nao encontrado.');
+  throw new Error(translate('app.rootMissing'));
 }
 
 setupIonicReact();
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <IonApp>
-      <App />
-    </IonApp>
+    <I18nProvider>
+      <IonApp>
+        <App />
+      </IonApp>
+    </I18nProvider>
   </React.StrictMode>
 );

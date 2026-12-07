@@ -20,7 +20,11 @@ export interface CoverageDashboard {
   source: CoverageSource;
   period: ReportPeriod;
   bluetoothActive: boolean;
+  bluetoothDesired: boolean;
   bluetoothStatus: string;
+  channelStatus: string;
+  updateNotice: string;
+  updateUrl: string | null;
   wifiRadioEnabled: boolean;
   wifiConnected: boolean;
   totalPassagens: number;
@@ -37,8 +41,8 @@ export interface CoverageDashboard {
 interface EcoCoveragePlugin {
   getDashboard(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
   refresh(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
-  setSource(options: { source: CoverageSource }): Promise<CoverageDashboard>;
-  setBluetoothActive(options: { active: boolean }): Promise<CoverageDashboard>;
+  setSource(options: { source: CoverageSource; period: ReportPeriod }): Promise<CoverageDashboard>;
+  setBluetoothActive(options: { active: boolean; period: ReportPeriod }): Promise<CoverageDashboard>;
 }
 
 const EcoCoverage = registerPlugin<EcoCoveragePlugin>('EcoCoverage');
@@ -55,10 +59,16 @@ export async function refreshCoverageDashboard(period: ReportPeriod): Promise<Co
   return EcoCoverage.refresh({ period });
 }
 
-export async function selectCoverageSource(source: CoverageSource): Promise<CoverageDashboard> {
-  return EcoCoverage.setSource({ source });
+export async function selectCoverageSource(
+  source: CoverageSource,
+  period: ReportPeriod
+): Promise<CoverageDashboard> {
+  return EcoCoverage.setSource({ source, period });
 }
 
-export async function setBluetoothActive(active: boolean): Promise<CoverageDashboard> {
-  return EcoCoverage.setBluetoothActive({ active });
+export async function setBluetoothActive(
+  active: boolean,
+  period: ReportPeriod
+): Promise<CoverageDashboard> {
+  return EcoCoverage.setBluetoothActive({ active, period });
 }

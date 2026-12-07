@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IonButton,
   IonCard,
@@ -8,11 +8,7 @@ import {
   IonCardTitle,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
   IonPage,
-  IonSelect,
-  IonSelectOption,
   IonTitle,
   IonToolbar
 } from '@ionic/react';
@@ -23,25 +19,46 @@ import {
   setBluetoothActive
 } from './services/ecoCoverage';
 import type { CoverageDashboard, CoveragePoint, CoverageSource, ReportPeriod } from './services/ecoCoverage';
+import { LocalizedLabel, useTranslation } from './i18n';
+import type { TranslationKey, Translator } from './i18n/core';
+import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice } from './i18n/native';
 
-const periods: { value: ReportPeriod; label: string }[] = [
-  { value: 'DIA', label: 'Hoje' },
-  { value: 'SEMANA', label: 'Esta semana' },
-  { value: 'MES', label: 'Este mes' }
+const periods: { value: ReportPeriod; label: TranslationKey }[] = [
+  { value: 'DIA', label: 'period.day' },
+  { value: 'SEMANA', label: 'period.week' },
+  { value: 'MES', label: 'period.month' }
 ];
 
-function formatDuration(milliseconds: number): string {
-  if (milliseconds <= 0) return 'Sem dados';
+const bridgeErrorKeys: Record<string, TranslationKey> = {
+  SOURCE_REQUIRED: 'error.sourceRequired',
+  SOURCE_CHANGE_FAILED: 'error.sourceChange',
+  ACTIVE_REQUIRED: 'error.activeRequired',
+  BLUETOOTH_STATE_FAILED: 'error.bluetoothState',
+  PERMISSION_DENIED: 'error.permissionDenied',
+  BLUETOOTH_START_FAILED: 'error.bluetoothStart',
+  REPORT_UNAVAILABLE: 'error.reportUnavailable'
+};
+
+function formatDuration(milliseconds: number, t: Translator): string {
+  if (milliseconds <= 0) return t('duration.empty');
   const totalMinutes = Math.round(milliseconds / 60_000);
-  if (totalMinutes < 1) return 'Menos de 1 min';
+  if (totalMinutes < 1) return t('duration.lessThanMinute');
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  if (hours === 0) return `${minutes} min`;
-  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+  if (hours === 0) return t('duration.minutes', { minutes });
+  return minutes === 0
+    ? t('duration.hours', { hours })
+    : t('duration.hoursMinutes', { hours, minutes });
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Falha inesperada na leitura local.';
+function errorMessage(error: unknown, t: Translator): string {
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? error.code
+    : undefined;
+  const key = typeof code === 'string' && Object.prototype.hasOwnProperty.call(bridgeErrorKeys, code)
+    ? bridgeErrorKeys[code]
+    : undefined;
+  return t(key ?? 'error.unexpected');
 }
 
 function ReportChart({
@@ -51,22 +68,24 @@ function ReportChart({
   points: CoveragePoint[];
   source: CoverageSource;
 }) {
+  const { t } = useTranslation();
   const values = points.map((point) => (
     source === 'BLUETOOTH' ? point.passagens : point.picoWifi
   ));
   const maximum = Math.max(1, ...values);
 
   if (points.length === 0 || values.every((value) => value === 0)) {
-    return <p className="empty-chart" role="status">Sem amostras nesta faixa do relatorio.</p>;
+    return <p className="empty-chart" role="status"><LocalizedLabel id="chart.empty" /></p>;
   }
 
   return (
-    <ol className="report-chart" aria-label="Grafico de cobertura por intervalo">
+    <ol className="report-chart" aria-label={t('chart.label')}>
       {points.map((point, index) => {
         const value = values[index];
-        const accessibleLabel = source === 'BLUETOOTH'
-          ? `${point.rotulo}: ${value} novas deteccoes`
-          : `${point.rotulo}: pico de ${value} clientes Wi-Fi`;
+        const accessibleLabel = t(
+          source === 'BLUETOOTH' ? 'chart.bluetoothPoint' : 'chart.wifiPoint',
+          { label: point.rotulo, count: value }
+        );
         return (
           <li className="chart-row" key={`${point.inicio}-${point.fim}`}>
             <span className="chart-label" aria-hidden="true">{point.rotulo}</span>
@@ -87,89 +106,119 @@ function ReportChart({
 }
 
 function App() {
+  const { t } = useTranslation();
   const nativeAvailable = isAndroidCoverageAvailable();
   const [period, setPeriod] = useState<ReportPeriod>('DIA');
   const [dashboard, setDashboard] = useState<CoverageDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const requestSequence = useRef(0);
+  const requestInFlight = useRef(false);
 
-  const refresh = useCallback(async () => {
-    if (!nativeAvailable) return;
-    setLoading(true);
+  const requestDashboard = useCallback(async (
+    request: () => Promise<CoverageDashboard>,
+    recoverOnError = false,
+    background = false
+  ) => {
+    if (!nativeAvailable || (background && requestInFlight.current)) return;
+    const sequence = ++requestSequence.current;
+    requestInFlight.current = true;
+    if (!background) setLoading(true);
+    setError('');
     try {
-      setDashboard(await refreshCoverageDashboard(period));
-      setError('');
+      const result = await request();
+      if (sequence === requestSequence.current) setDashboard(result);
     } catch (reason) {
-      setError(errorMessage(reason));
+      if (sequence !== requestSequence.current) return;
+      if (recoverOnError) {
+        try {
+          const result = await refreshCoverageDashboard(period);
+          if (sequence !== requestSequence.current) return;
+          setDashboard(result);
+        } catch (refreshError) {
+          if (sequence === requestSequence.current) {
+            setError(t('error.refreshAlsoFailed', {
+              reason: errorMessage(reason, t),
+              refreshError: errorMessage(refreshError, t)
+            }));
+          }
+          return;
+        }
+      }
+      if (sequence === requestSequence.current) setError(errorMessage(reason, t));
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) {
+        requestInFlight.current = false;
+        setLoading(false);
+      }
     }
-  }, [nativeAvailable, period]);
+  }, [nativeAvailable, period, t]);
+
+  const refresh = useCallback(
+    (background = false) => requestDashboard(() => refreshCoverageDashboard(period), false, background),
+    [period, requestDashboard]
+  );
 
   useEffect(() => {
-    if (!nativeAvailable) return undefined;
+    const invalidate = () => { requestSequence.current += 1; };
+    if (!nativeAvailable) return invalidate;
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 30_000);
-    return () => window.clearInterval(timer);
-  }, [nativeAvailable, period, refresh]);
+    const timer = window.setInterval(() => void refresh(true), 30_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      invalidate();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [nativeAvailable, refresh]);
 
-  const selectSource = async (source: CoverageSource) => {
-    setLoading(true);
+  const selectPeriod = (value: ReportPeriod) => {
+    if (value === period) return;
+    requestSequence.current += 1;
+    setDashboard(null);
     setError('');
-    try {
-      setDashboard(await selectCoverageSource(source));
-    } catch (reason) {
-      try {
-        setDashboard(await refreshCoverageDashboard(period));
-        setError(errorMessage(reason));
-      } catch (refreshError) {
-        setError(`${errorMessage(reason)} Atualizacao tambem falhou: ${errorMessage(refreshError)}`);
-      }
-    } finally {
-      setLoading(false);
-    }
+    setLoading(nativeAvailable);
+    setPeriod(value);
   };
 
-  const toggleBluetooth = async () => {
+  const selectSource = (source: CoverageSource) => (
+    requestDashboard(() => selectCoverageSource(source, period), true)
+  );
+
+  const toggleBluetooth = () => {
     if (!dashboard) return;
-    setLoading(true);
-    setError('');
-    try {
-      setDashboard(await setBluetoothActive(!dashboard.bluetoothActive));
-    } catch (reason) {
-      try {
-        setDashboard(await refreshCoverageDashboard(period));
-        setError(errorMessage(reason));
-      } catch (refreshError) {
-        setError(`${errorMessage(reason)} Atualizacao tambem falhou: ${errorMessage(refreshError)}`);
-      }
-    } finally {
-      setLoading(false);
-    }
+    const active = !dashboard.bluetoothActive;
+    return requestDashboard(() => setBluetoothActive(active, period), true);
   };
 
   const chartPoints = useMemo(() => dashboard?.points ?? [], [dashboard]);
   const isBluetooth = dashboard?.source !== 'WIFI';
-  const passageLabel = isBluetooth ? 'Passagens observadas' : 'Pico de clientes Wi-Fi';
+  const passageLabel = t(isBluetooth ? 'indicators.passages' : 'indicators.wifiPeak');
   const passageValue = dashboard
     ? isBluetooth ? dashboard.totalPassagens : dashboard.picoWifi
     : null;
-  const averageLabel = isBluetooth ? 'Permanencia estimada' : 'Permanencia estimada (roteador)';
+  const averageLabel = t(isBluetooth ? 'indicators.stay' : 'indicators.routerStay');
   const averageValue = dashboard?.permanenciaMediaEstimadaMs ?? 0;
-  const sourceState = dashboard
-    ? dashboard.source === 'BLUETOOTH'
-      ? dashboard.bluetoothActive ? dashboard.bluetoothStatus : 'Leitura Bluetooth pausada'
-      : `Wi-Fi do aparelho ${dashboard.wifiRadioEnabled ? 'ligado' : 'desligado'}; ${
-        dashboard.wifiConnected ? 'conectado' : 'sem conexao'
-      }`
-    : 'Carregando estado da fonte';
+  const sourceState = !nativeAvailable
+    ? t('source.androidOnly')
+    : dashboard
+      ? dashboard.source === 'BLUETOOTH'
+        ? localizeBluetoothStatus(dashboard.bluetoothStatus, t)
+        : t('source.wifiState', {
+          radio: t(dashboard.wifiRadioEnabled ? 'source.radioOn' : 'source.radioOff'),
+          connection: t(dashboard.wifiConnected ? 'source.connected' : 'source.disconnected')
+        })
+      : t('source.loading');
   const wifiWithoutSamples = dashboard?.source === 'WIFI' && dashboard.amostrasWifi === 0;
 
   return (
     <IonPage>
       <IonHeader className="eco-header">
         <IonToolbar>
-          <IonTitle>CaraCore Eco</IonTitle>
+          <IonTitle><LocalizedLabel id="app.name" /></IonTitle>
         </IonToolbar>
       </IonHeader>
 
@@ -177,59 +226,60 @@ function App() {
         <main className="dashboard" aria-labelledby="dashboard-title">
           <header className="dashboard-heading">
             <div>
-              <p className="eyebrow">Operacao local</p>
-              <h1 id="dashboard-title">Relatorio de cobertura</h1>
+              <p className="eyebrow"><LocalizedLabel id="dashboard.eyebrow" /></p>
+              <h1 id="dashboard-title"><LocalizedLabel id="dashboard.title" /></h1>
               <p className="intro">
-                Contagens de sinais observados e permanencia estimada. O app nao identifica pessoas.
+                <LocalizedLabel id="dashboard.intro" />
               </p>
             </div>
             <span className={`setup-badge ${dashboard?.bluetoothActive ? 'is-active' : ''}`} role="status">
-              {dashboard?.bluetoothActive ? 'Leitura ativa' : 'Leitura parada'}
+              {t(dashboard?.bluetoothActive ? 'reading.active' : 'reading.stopped')}
             </span>
           </header>
 
           {!nativeAvailable && (
             <p className="notice" role="status">
-              A leitura real esta disponivel no aplicativo Android. Esta visualizacao web nao simula dados.
+              <LocalizedLabel id="reading.androidOnly" />
             </p>
           )}
           {error && <p className="error-notice" role="alert">{error}</p>}
 
-          <section className="control-panel" aria-label="Controles do relatorio">
-            <IonItem className="control-item">
-              <IonLabel>Fonte</IonLabel>
-              <IonSelect
-                aria-label="Fonte de cobertura"
+          <section className="control-panel" aria-label={t('controls.label')}>
+            <div className="control-item">
+              <label htmlFor="coverage-source"><LocalizedLabel id="controls.source" /></label>
+              <select
+                id="coverage-source"
+                aria-label={t('controls.sourceLabel')}
                 value={dashboard?.source ?? 'BLUETOOTH'}
                 disabled={!nativeAvailable || loading}
-                onIonChange={(event) => {
-                  const source = event.detail.value;
+                onChange={(event) => {
+                  const source = event.currentTarget.value;
                   if (source === 'BLUETOOTH' || source === 'WIFI') void selectSource(source);
                 }}
               >
-                <IonSelectOption value="BLUETOOTH">Bluetooth</IonSelectOption>
-                <IonSelectOption value="WIFI">Wi-Fi do roteador</IonSelectOption>
-              </IonSelect>
-            </IonItem>
+                <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
+                <option value="WIFI"><LocalizedLabel id="source.wifiRouter" /></option>
+              </select>
+            </div>
 
-            <IonItem className="control-item">
-              <IonLabel>Periodo</IonLabel>
-              <IonSelect
-                aria-label="Periodo do relatorio"
+            <div className="control-item">
+              <label htmlFor="report-period"><LocalizedLabel id="controls.period" /></label>
+              <select
+                id="report-period"
+                aria-label={t('controls.periodLabel')}
                 value={period}
-                disabled={loading}
-                onIonChange={(event) => {
-                  const value = event.detail.value;
-                  if (value === 'DIA' || value === 'SEMANA' || value === 'MES') setPeriod(value);
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === 'DIA' || value === 'SEMANA' || value === 'MES') selectPeriod(value);
                 }}
               >
                 {periods.map((option) => (
-                  <IonSelectOption key={option.value} value={option.value}>
-                    {option.label}
-                  </IonSelectOption>
+                  <option key={option.value} value={option.value}>
+                    <LocalizedLabel id={option.label} />
+                  </option>
                 ))}
-              </IonSelect>
-            </IonItem>
+              </select>
+            </div>
 
             {isBluetooth && (
               <IonButton
@@ -238,40 +288,42 @@ function App() {
                 disabled={loading || !nativeAvailable}
                 onClick={() => void toggleBluetooth()}
               >
-                {dashboard?.bluetoothActive ? 'Pausar leitura' : 'Iniciar leitura Bluetooth'}
+                {t(dashboard?.bluetoothActive
+                  ? 'action.pause'
+                  : dashboard?.bluetoothDesired ? 'action.resume' : 'action.start')}
               </IonButton>
             )}
           </section>
 
-          <section className="indicator-grid" aria-label="Indicadores do periodo">
+          <section className="indicator-grid" aria-label={t('indicators.label')}>
             <IonCard className="indicator-card">
               <IonCardHeader>
                 <IonCardSubtitle>{passageLabel}</IonCardSubtitle>
-                <IonCardTitle>{passageValue === null ? '--' : passageValue}</IonCardTitle>
+                <IonCardTitle>{passageValue === null ? t('indicators.missing') : passageValue}</IonCardTitle>
               </IonCardHeader>
               <IonCardContent>
                 {isBluetooth
-                  ? 'Novas deteccoes observadas; sinais podem nao identificar um celular de forma persistente.'
+                  ? t('indicators.bluetoothNotice')
                   : dashboard?.amostrasWifi
-                    ? `${dashboard.amostrasWifi} amostras agregadas do roteador.`
-                    : 'Sem contagem de clientes da loja ate configurar uma fonte autorizada do roteador.'}
+                    ? t('indicators.routerSamples', { count: dashboard.amostrasWifi })
+                    : t('indicators.noRouter')}
               </IonCardContent>
             </IonCard>
 
             <IonCard className="indicator-card">
               <IonCardHeader>
                 <IonCardSubtitle>{averageLabel}</IonCardSubtitle>
-                <IonCardTitle>{formatDuration(averageValue)}</IonCardTitle>
+                <IonCardTitle>{formatDuration(averageValue, t)}</IonCardTitle>
               </IonCardHeader>
               <IonCardContent>
-                A estimativa usa amostras disponiveis e nao substitui a media de visitas confirmadas.
+                <LocalizedLabel id="indicators.estimateNotice" />
               </IonCardContent>
             </IonCard>
 
             <IonCard className="indicator-card">
               <IonCardHeader>
-                <IonCardSubtitle>Fonte e estado</IonCardSubtitle>
-                <IonCardTitle>{dashboard?.source === 'WIFI' ? 'Wi-Fi' : 'Bluetooth'}</IonCardTitle>
+                <IonCardSubtitle><LocalizedLabel id="indicators.sourceState" /></IonCardSubtitle>
+                <IonCardTitle>{t(dashboard?.source === 'WIFI' ? 'source.wifi' : 'source.bluetooth')}</IonCardTitle>
               </IonCardHeader>
               <IonCardContent>{sourceState}</IonCardContent>
             </IonCard>
@@ -279,11 +331,11 @@ function App() {
 
           <div className="detail-grid">
             <section className="panel" aria-labelledby="report-title">
-              <p className="eyebrow">Serie do periodo</p>
-              <h2 id="report-title">Movimento observado</h2>
+              <p className="eyebrow"><LocalizedLabel id="report.eyebrow" /></p>
+              <h2 id="report-title"><LocalizedLabel id="report.title" /></h2>
               {wifiWithoutSamples ? (
                 <p className="empty-chart" role="status">
-                  O estado Wi-Fi deste telefone nao representa os clientes da loja. Configure a API do roteador.
+                  <LocalizedLabel id="report.noWifiSamples" />
                 </p>
               ) : (
                 <ReportChart points={chartPoints} source={dashboard?.source ?? 'BLUETOOTH'} />
@@ -291,25 +343,23 @@ function App() {
             </section>
 
             <aside className="panel source-panel" aria-labelledby="source-title">
-              <p className="eyebrow">Transparencia da medicao</p>
-              <h2 id="source-title">O que este numero significa</h2>
+              <p className="eyebrow"><LocalizedLabel id="transparency.eyebrow" /></p>
+              <h2 id="source-title"><LocalizedLabel id="transparency.title" /></h2>
               {isBluetooth ? (
                 <>
                   <p>{sourceState}</p>
                   <p>
-                    Android so expoe anuncios e dispositivos descobriveis. Enderecos aleatorios e
-                    interrupcoes de sinal podem dividir ou perder uma observacao.
+                    <LocalizedLabel id="transparency.bluetooth" />
                   </p>
                   {dashboard && dashboard.saidasInferidas > 0 && (
-                    <p>{dashboard.saidasInferidas} saidas inferidas ficam fora da media confirmada.</p>
+                    <p><LocalizedLabel id="transparency.inferredExits" values={{ count: dashboard.saidasInferidas }} /></p>
                   )}
                 </>
               ) : (
                 <>
                   <p>{sourceState}</p>
                   <p>
-                    O telefone informa apenas a propria conexao. Clientes, passagens e permanencia
-                    da loja exigem dados agregados fornecidos pelo roteador.
+                    <LocalizedLabel id="transparency.wifi" />
                   </p>
                 </>
               )}
@@ -319,10 +369,32 @@ function App() {
                 disabled={!nativeAvailable || loading}
                 onClick={() => void refresh()}
               >
-                {loading ? 'Atualizando...' : 'Atualizar dados'}
+                {t(loading ? 'action.refreshing' : 'action.refresh')}
               </IonButton>
             </aside>
           </div>
+
+          <section className="panel" aria-labelledby="updates-title">
+            <h2 id="updates-title"><LocalizedLabel id="updates.title" /></h2>
+            {nativeAvailable ? (
+              <>
+                <p role="status">{dashboard ? localizeChannelStatus(dashboard.channelStatus, t) : t('updates.waiting')}</p>
+                {dashboard?.updateNotice && <p>{localizeUpdateNotice(dashboard.updateNotice, t)}</p>}
+                {dashboard?.updateUrl != null && (
+                  <a
+                    className="update-link"
+                    href={dashboard.updateUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <LocalizedLabel id="updates.open" />
+                  </a>
+                )}
+              </>
+            ) : (
+              <p><LocalizedLabel id="updates.androidOnly" /></p>
+            )}
+          </section>
         </main>
       </IonContent>
     </IonPage>

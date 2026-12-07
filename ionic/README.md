@@ -14,6 +14,50 @@ mas nao a lista de clientes da loja: para contagem e permanencia Wi-Fi e
 necessaria uma implementacao autorizada de `FonteClientesWifi`, ainda nao
 configurada.
 
+Fonte e periodo usam seletores nativos com rotulos associados. Trocar a fonte
+ou pausar o Bluetooth preserva o periodo do relatorio. Respostas antigas nao
+substituem a consulta mais recente na tela. A consulta automatica de 30 segundos
+nao desativa os seletores nem interrompe uma operacao iniciada pelo usuario.
+
+A escolha de iniciar/pausar Bluetooth fica no banco local. Ao voltar ao app,
+a ponte aplica a politica compartilhada: retoma somente quando a leitura era
+desejada e as permissoes continuam presentes; sem permissao, orienta pelo botao
+sem abrir um pedido automaticamente. O estado ativo vem do servico, nao do
+simples pedido para iniciar.
+
+O relogio compartilhado do turno e do canal inicia com a tela React. A secao
+Atualizacoes mostra o diagnostico existente e oferece o endereco do pacote
+somente quando `AvisoDeNovidade` aceita um anuncio assinado e mais novo que o
+app instalado. Nao ha instalacao automatica, consulta web fora do Android nem
+mudanca da cadencia do canal. A limitacao de Ed25519 do aparelho continua
+explicita; ligar a tela ao canal nao torna um Android incompativel compativel.
+
+## Textos e idiomas
+
+A interface usa `src/i18n/pt-BR.ts` como catalogo padrao, incluindo titulos,
+botoes, acessibilidade, avisos Android, erros e estados vazios, com acentuacao
+em portugues brasileiro. `core.ts` define as chaves tipadas, interpolacao e
+fallback: locale ausente ou chave sem traducao usam pt-BR; uma chave totalmente
+desconhecida permanece visivel pelo nome, sem derrubar a tela.
+
+`I18nProvider`, `useTranslation()` e `LocalizedLabel` ficam em
+`src/i18n/index.tsx`. O componente devolve texto, sem inserir uma tag que mude a
+semantica de `label` ou `option`. Para adicionar `en`, `es` ou `it`, registrar
+um catalogo parcial em `catalogs` e selecionar o locale no provider. Esses
+idiomas estao preparados nos tipos, mas ainda nao foram traduzidos.
+
+`src/i18n/native.ts` adapta somente os formatos conhecidos da ponte Android.
+Numeros, versoes, notas do autor e diagnosticos desconhecidos sao preservados;
+URLs, verificacao de assinatura e funcionamento do motor nao mudam. As strings
+ASCII nesse adaptador sao identificadores das mensagens recebidas, nao textos
+fixos da tela. Erros conhecidos usam o codigo da ponte; erros desconhecidos
+mostram orientacao segura, sem expor detalhes internos.
+
+`npm test` verifica catalogo, fallback, interpolacao, tipos, componente e
+mensagens nativas usando Node e TypeScript ja presentes, sem nova dependencia.
+O modulo nao possui ESLint configurado: a verificacao estatica web e feita por
+TypeScript no build; o lint informado na bancada e o Android Lint.
+
 ## Adaptacao de tela
 
 - Viewport com `viewport-fit=cover`, sem bloquear zoom ou escala de fonte.
@@ -50,10 +94,13 @@ Comandos usados/para repetir, dentro de `ionic/`:
 
 ## Pacote de homologacao
 
-O modulo Android esta configurado como versao `1.0.2` (`versionCode 3`), acima
-da versao publicada `1.0.1`. Para gerar um APK release assinado, a configuracao
-local de assinatura deve estar disponivel e a tarefa deve ser solicitada
-explicitamente:
+Os modulos Android React e nativo estao configurados como `1.0.3`
+(`versionCode 4`) para o ciclo de 30/12/2026, acima da linha `1.0.2`/codigo 3.
+O `applicationId` continua `br.com.caracore.eco`; atualizar sem perder dados
+exige o mesmo certificado da instalacao anterior. A configuracao de assinatura
+nao mudou. Esta versao em desenvolvimento nao representa uma release publicada.
+Para gerar um APK release assinado, a configuracao local de assinatura deve
+estar disponivel e a tarefa deve ser solicitada explicitamente:
 
 ```powershell
 cd ionic\android
@@ -64,10 +111,66 @@ O Gradle gera o APK em `app\build\outputs\apk\release\`. A compilacao nao
 publica o arquivo; antes da homologacao, conferir assinatura, certificado,
 versao, SHA-256 e instalacao/atualizacao em aparelho.
 
-Validar em dispositivo as permissoes Bluetooth, coleta em primeiro plano,
-persistencia e leitura dos relatorios; nenhum aparelho/emulador foi usado nesta
-etapa. A compilacao nao certifica adaptacao visual nem substitui a validacao de
-instalacao, atualizacao e assinatura do pacote de release.
-O build web alerta que o bundle principal excede 500 kB e o lint ainda reporta
-avisos; antes da entrega, validar telas compactas, medias e tablet, retrato e
-paisagem, escala de fonte, bateria, segundo plano e versoes de System WebView.
+## Validacao local de 07/12/2026
+
+O navegador foi exercitado com clique e teclado: Hoje, semana e mes, sem erros
+no console, sem chamadas de leitura/canal e com fonte desabilitada fora do
+Android. Na rodada de i18n, o painel real de 455 CSS px foi exercitado com
+clique/teclado; quadros da mesma pagina em 320, 768 e 1024 CSS px tambem foram
+medidos sem transbordamento horizontal. Isto nao homologa toda a matriz de
+telas e escala de fonte.
+
+O AVD `eco-rel-33` (API 33, porta 5554) foi aberto em modo `-read-only`, sem
+salvar snapshot. A atualizacao de debug nativo 1.0.2/codigo 3 para React
+1.0.3/codigo 4 foi aceita sem limpar dados. Uma etiqueta e uma visita encerrada
+foram criadas por toque na tela antiga; todas as linhas anteriores dos dois
+bancos sobreviveram, com `integrity_check=ok` e esquemas 1/3 preservados.
+O certificado de debug foi igual nos dois APKs. Isso nao prova atualizacao de
+um pacote assinado com a chave oficial de release, que nao foi acessada.
+
+O seletor de periodo tambem foi aberto por toque real no Android, e a escolha
+de mes ficou visivel na tela. O teste da consulta automatica detectou duas
+mudancas do atributo `disabled` no APK anterior ao ajuste (esperado: nenhuma).
+A primeira execucao instrumentada teve timeout de abertura do WebView; a
+repeticao isolada dos sete casos iniciais passou. O prazo de callback do
+instrumento foi ajustado de 5 para 15 segundos para este emulador; isso nao e
+uma medicao nem uma promessa de tempo de abertura do produto.
+
+A rodada final com i18n passou os nove instrumentados em 119,832 segundos,
+incluindo periodo, fonte, pausa/retomada, permissao, canal, acentos e consulta
+automatica sem desativar controles. Antes da instalacao do pacote novo, o teste
+de idioma falhou no pacote anterior exatamente em `Periodo` sem acento; depois,
+passou junto com a suite. A escolha `Este mes` (com acento na tela) tambem foi
+confirmada por toque e captura real do Android, separadamente dos testes que
+operam o DOM por programa. O dump de acessibilidade do emulador foi intermitente;
+a captura de tela confirmou a interface, sem tratar dump vazio como tela branca.
+
+| Verificacao final | Resultado |
+| --- | --- |
+| Testes de i18n e Label (`npm test`) | 18 passaram, zero falhas |
+| TypeScript + Vite + sync Capacitor | Passaram |
+| React/Android JVM | 439 testes, 31 classes, zero falhas/erros/pulos |
+| Android nativo JVM | 438 testes, 30 classes, zero falhas/erros/pulos |
+| Android Lint React / nativo | Zero erros; 105 / 91 avisos |
+| APK debug React e APK de instrumentacao | Compilados |
+| Instrumentados React em `eco-rel-33` | 9 passaram |
+| Bancada de dominio | 438 testes passaram |
+| Bancada de dados / esquema | 101/0 e 26/0 |
+| Bancada do canal | 30/0, 147/0; variantes 26/0, 9/0, 10/0, 10/0 |
+
+O APK debug React final tem 4.522.711 bytes e SHA-256
+`fcb54364fe7ca2ea03257b06ed2e7effabaf4e6ea9d1008febb9092d50eec9bf`.
+O manifesto do proprio APK confirma `br.com.caracore.eco`, `1.0.3`, codigo 4,
+minSdk 24 e targetSdk 35. Seus dez arquivos web conferem byte a byte com
+`ionic/dist/`, incluindo o titulo acentuado no JavaScript empacotado. O
+certificado publico de debug continua igual ao do APK nativo 1.0.2 usado no
+ensaio. A chave oficial nao foi acessada; nada foi commitado ou publicado
+nesta rodada.
+
+Limites ainda abertos para homologacao: radio BLE real, retomada apos morte do
+processo com radio funcional, bateria/segundo plano, matriz de WebView/telas e
+upgrade com assinatura oficial. O Bluetooth do AVD apresentou falha do servico
+do proprio Android e foi desligado apenas nessa sessao descartavel. O API 33
+usado informa ausencia de Ed25519 nativo: o diagnostico apareceu, mas nao houve
+prova de recebimento de novidade assinada nesse aparelho. A verificacao
+criptografica nao foi relaxada. O bundle web continua acima de 500 kB.

@@ -17,6 +17,11 @@ import com.getcapacitor.annotation.PermissionCallback;
 import java.io.IOException;
 import java.util.Locale;
 
+import org.json.JSONObject;
+
+import br.com.caracore.eco.atualizacao.AvisoDeNovidade;
+import br.com.caracore.eco.atualizacao.ResultadoDaConferencia;
+import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
 @CapacitorPlugin(
@@ -29,80 +34,76 @@ import br.com.caracore.eco.dominio.RelatorioCobertura;
         })
 public final class EcoCoveragePlugin extends Plugin {
 
+    @Override
+    protected void handleOnResume() {
+        getContext().startService(new Intent(getContext(), ServicoTurnoLocal.class));
+        retomarBluetooth();
+    }
+
     @PluginMethod
     public void getDashboard(PluginCall call) {
-        String periodo = call.getString("period");
-        try {
-            call.resolve(dashboard(periodo(periodo)));
-        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
-            call.reject("Nao foi possivel carregar o relatorio local.", "REPORT_UNAVAILABLE", e);
-        }
+        getActivity().runOnUiThread(() -> resolverFonte(call));
     }
 
     @PluginMethod
     public void setSource(PluginCall call) {
-        String sourceName = call.getString("source");
-        if (sourceName == null) {
-            call.reject("A fonte de cobertura e obrigatoria.", "SOURCE_REQUIRED");
-            return;
-        }
-
-        final RelatorioCobertura.Fonte fonte;
-        try {
-            fonte = RelatorioCobertura.Fonte.valueOf(sourceName.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            call.reject("Fonte de cobertura desconhecida.", "SOURCE_INVALID", e);
-            return;
-        }
-
-        try {
-            OperacaoLocal operacao = operacao();
-            operacao.selecionarFonteCobertura(fonte, System.currentTimeMillis());
-            if (fonte == RelatorioCobertura.Fonte.WIFI) {
-                pararBluetooth(operacao);
-                resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+        getActivity().runOnUiThread(() -> {
+            String sourceName = call.getString("source");
+            if (sourceName == null) {
+                call.reject("A fonte de cobertura e obrigatoria.", "SOURCE_REQUIRED");
                 return;
             }
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            call.reject("Nao foi possivel selecionar a fonte de cobertura.", "SOURCE_CHANGE_FAILED", e);
-            return;
-        }
-
-        solicitarPermissoesBluetooth(call);
+            try {
+                periodo(call.getString("period"));
+                RelatorioCobertura.Fonte fonte = RelatorioCobertura.Fonte.valueOf(
+                        sourceName.trim().toUpperCase(Locale.ROOT));
+                OperacaoLocal operacao = operacao();
+                long agora = System.currentTimeMillis();
+                operacao.selecionarFonteCobertura(fonte, agora);
+                operacao.marcarLeituraBluetoothDesejada(fonte == RelatorioCobertura.Fonte.BLUETOOTH, agora);
+                if (fonte == RelatorioCobertura.Fonte.WIFI) {
+                    pararBluetooth(operacao);
+                    operacao.informarEstadoBluetooth("Leitura Bluetooth pausada: fonte Wi-Fi selecionada");
+                    resolverFonte(call);
+                } else {
+                    solicitarPermissoesBluetooth(call);
+                }
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel selecionar a fonte e o periodo.", "SOURCE_CHANGE_FAILED", e);
+            }
+        });
     }
 
     @PluginMethod
     public void setBluetoothActive(PluginCall call) {
-        Boolean active = call.getBoolean("active");
-        if (active == null) {
-            call.reject("O estado ativo/inativo e obrigatorio.", "ACTIVE_REQUIRED");
-            return;
-        }
-
-        try {
-            OperacaoLocal operacao = operacao();
-            if (!active) {
-                pararBluetooth(operacao);
-                resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+        getActivity().runOnUiThread(() -> {
+            Boolean active = call.getBoolean("active");
+            if (active == null) {
+                call.reject("O estado ativo/inativo e obrigatorio.", "ACTIVE_REQUIRED");
                 return;
             }
-            operacao.selecionarFonteCobertura(
-                    RelatorioCobertura.Fonte.BLUETOOTH, System.currentTimeMillis());
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            call.reject("Nao foi possivel alterar a leitura Bluetooth.", "BLUETOOTH_STATE_FAILED", e);
-            return;
-        }
-
-        solicitarPermissoesBluetooth(call);
+            try {
+                periodo(call.getString("period"));
+                OperacaoLocal operacao = operacao();
+                long agora = System.currentTimeMillis();
+                operacao.marcarLeituraBluetoothDesejada(active, agora);
+                if (!active) {
+                    pararBluetooth(operacao);
+                    operacao.informarEstadoBluetooth("Leitura Bluetooth pausada pelo operador");
+                    resolverFonte(call);
+                } else {
+                    operacao.selecionarFonteCobertura(RelatorioCobertura.Fonte.BLUETOOTH, agora);
+                    solicitarPermissoesBluetooth(call);
+                }
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel alterar a leitura Bluetooth.", "BLUETOOTH_STATE_FAILED", e);
+            }
+        });
     }
 
     @PluginMethod
     public void refresh(PluginCall call) {
-        try {
-            call.resolve(dashboard(periodo(call.getString("period"))));
-        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
-            call.reject("Falha ao atualizar os dados da cobertura.", "REFRESH_FAILED", e);
-        }
+        getDashboard(call);
     }
 
     private void solicitarPermissoesBluetooth(PluginCall call) {
@@ -119,7 +120,15 @@ public final class EcoCoveragePlugin extends Plugin {
 
     @PermissionCallback
     private void permissoesBluetoothRecebidas(PluginCall call) {
+        OperacaoLocal operacao = operacao();
+        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH
+                || !operacao.leituraBluetoothDesejada()) {
+            resolverFonte(call);
+            return;
+        }
         if (!temPermissoesBluetooth()) {
+            operacao.marcarLeituraBluetoothDesejada(false, System.currentTimeMillis());
+            operacao.informarEstadoBluetooth("Permissoes recusadas. Toque em iniciar para tentar novamente.");
             call.reject("Permissoes Bluetooth ou localizacao recusadas.", "PERMISSION_DENIED");
             return;
         }
@@ -139,21 +148,51 @@ public final class EcoCoveragePlugin extends Plugin {
     }
 
     private void iniciarBluetooth(PluginCall call) {
-        Intent servico = new Intent(getContext(), ServicoLeituraBluetooth.class);
-        OperacaoLocal operacao = operacao();
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                getContext().startForegroundService(servico);
-            } else {
-                getContext().startService(servico);
-            }
-            operacao.marcarBluetoothAtivo(true);
+            iniciarBluetooth();
         } catch (IllegalStateException | SecurityException e) {
-            operacao.marcarBluetoothAtivo(false);
+            operacao().informarEstadoBluetooth("Android nao permitiu iniciar. Toque em retomar para tentar novamente.");
             call.reject("Android nao permitiu iniciar a leitura Bluetooth.", "BLUETOOTH_START_FAILED", e);
             return;
         }
-        resolverFonte(call, RelatorioCobertura.Periodo.DIA);
+        resolverFonte(call);
+    }
+
+    private void iniciarBluetooth() {
+        if (operacao().bluetoothAtivo()) {
+            return;
+        }
+        Intent servico = new Intent(getContext(), ServicoLeituraBluetooth.class);
+        operacao().informarEstadoBluetooth("Aguardando inicio da leitura Bluetooth");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getContext().startForegroundService(servico);
+        } else {
+            getContext().startService(servico);
+        }
+    }
+
+    private void retomarBluetooth() {
+        OperacaoLocal operacao = operacao();
+        boolean permissoes = temPermissoesBluetooth();
+        if (!permissoes && operacao.bluetoothAtivo()) {
+            pararBluetooth(operacao);
+        }
+        PoliticaDeLeituraBluetooth.Decisao decisao = PoliticaDeLeituraBluetooth.decidir(
+                operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH,
+                operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(), permissoes);
+        if (decisao == PoliticaDeLeituraBluetooth.Decisao.PARAR) {
+            pararBluetooth(operacao);
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO) {
+            operacao.informarEstadoBluetooth("Permissoes ausentes. Toque em retomar para autorizar a leitura.");
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.INICIAR) {
+            try {
+                iniciarBluetooth();
+            } catch (IllegalStateException | SecurityException e) {
+                operacao.informarEstadoBluetooth("Android nao permitiu retomar. Tente pelo botao de leitura.");
+            }
+        } else if (!operacao.leituraBluetoothDesejada() && !operacao.bluetoothAtivo()) {
+            operacao.informarEstadoBluetooth("Leitura Bluetooth pausada. Toque em iniciar para ler.");
+        }
     }
 
     private void pararBluetooth(OperacaoLocal operacao) {
@@ -161,11 +200,11 @@ public final class EcoCoveragePlugin extends Plugin {
         operacao.marcarBluetoothAtivo(false);
     }
 
-    private void resolverFonte(PluginCall call, RelatorioCobertura.Periodo periodo) {
+    private void resolverFonte(PluginCall call) {
         try {
-            call.resolve(dashboard(periodo));
+            call.resolve(dashboard(periodo(call.getString("period"))));
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
-            call.reject("A fonte foi selecionada, mas o relatorio nao pode ser lido.", "REPORT_UNAVAILABLE", e);
+            call.reject("Nao foi possivel carregar o relatorio local.", "REPORT_UNAVAILABLE", e);
         }
     }
 
@@ -181,7 +220,23 @@ public final class EcoCoveragePlugin extends Plugin {
         resposta.put("source", fonte.name());
         resposta.put("period", periodo.name());
         resposta.put("bluetoothActive", operacao.bluetoothAtivo());
+        resposta.put("bluetoothDesired", operacao.leituraBluetoothDesejada());
         resposta.put("bluetoothStatus", operacao.estadoBluetooth());
+        EcoAplicacao aplicativo = (EcoAplicacao) getContext().getApplicationContext();
+        ConferenciaDoCanal canal = aplicativo.conferenciaDoCanal();
+        resposta.put("channelStatus", canal.paraExibir());
+        resposta.put("updateNotice", "");
+        resposta.put("updateUrl", JSONObject.NULL);
+        ResultadoDaConferencia conferencia = canal.ultima();
+        if (conferencia != null) {
+            AvisoDeNovidade aviso = new AvisoDeNovidade(conferencia, FonteDeVersaoDoAparelho.ler(getContext()));
+            if (aviso.mostraFaixa()) {
+                resposta.put("updateNotice", aviso.titulo() + " | " + aviso.detalhe());
+                if (aviso.ofereceAcao()) {
+                    resposta.put("updateUrl", aviso.enderecoDaAcao());
+                }
+            }
+        }
         resposta.put("wifiRadioEnabled", wifi.radioLigado);
         resposta.put("wifiConnected", wifi.conectado);
         resposta.put("totalPassagens", resultado.totalPassagens);
