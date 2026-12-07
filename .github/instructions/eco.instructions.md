@@ -23,3 +23,7 @@ duracao. Os detalhes tecnicos ainda nao decididos podem exigir definicao; nao
 confundir as premissas aprovadas com funcionalidades ja implementadas.
 Consulte [o inventario](../../docs/03-inventario-regras-negocio.md) e
 [o status](../../docs/04-status-e-continuidade.md) para verificar lacunas.
+
+A inspecao ponta a ponta do produto (loja, aparelho, telas, banco e canal)
+segue a [diretriz do Eco Validator](eco-validator.instructions.md), em modo
+somente leitura.
