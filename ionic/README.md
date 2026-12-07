@@ -149,14 +149,30 @@ a captura de tela confirmou a interface, sem tratar dump vazio como tela branca.
 | --- | --- |
 | Testes de i18n e Label (`npm test`) | 18 passaram, zero falhas |
 | TypeScript + Vite + sync Capacitor | Passaram |
-| React/Android JVM | 439 testes, 31 classes, zero falhas/erros/pulos |
-| Android nativo JVM | 438 testes, 30 classes, zero falhas/erros/pulos |
+| JVM no modulo React/Android (nao sao testes da interface React) | 439 testes: 438 compartilhados + 1 exemplo; 31 classes, zero falhas/erros/pulos |
+| JVM no modulo Android nativo | Os mesmos 438 testes compartilhados, 30 classes, zero falhas/erros/pulos |
 | Android Lint React / nativo | Zero erros; 105 / 91 avisos |
 | APK debug React e APK de instrumentacao | Compilados |
 | Instrumentados React em `eco-rel-33` | 9 passaram |
 | Bancada de dominio | 438 testes passaram |
 | Bancada de dados / esquema | 101/0 e 26/0 |
 | Bancada do canal | 30/0, 147/0; variantes 26/0, 9/0, 10/0, 10/0 |
+
+Como ler a contagem (D1 da auditoria do lote 1.0.3): os XML dos dois modulos
+contem os mesmos 438 pares de classe/metodo. O unico caso adicional do modulo
+React/Android e `ExampleUnitTest.addition_isCorrect` (`2 + 2 = 4`), gerado pelo
+Capacitor, sem prova funcional do Eco. Portanto, 439 + 438 nao representam 877
+casos distintos nem 439 testes da interface React. A bancada de dominio tambem
+reexecuta esses 438 casos. Os 18 testes de i18n/Label e os nove instrumentados
+de WebView/ponte sao grupos separados, com alcances diferentes; nenhum desses
+numeros substitui a homologacao do Bluetooth fisico.
+
+D2 da mesma auditoria: o teste de acentuacao consulta a ponte real e verifica
+se os pontos do periodo contem passagens. Sem passagens, exige a mensagem
+acentuada de estado vazio e a ausencia do grafico; com passagens, exige o
+rotulo acessivel acentuado do grafico e a ausencia da mensagem de vazio.
+Os rotulos comuns continuam obrigatorios nos dois estados. A correcao nao
+adiciona limpeza nem alteracao do historico para preparar o teste.
 
 O APK debug React final tem 4.522.711 bytes e SHA-256
 `fcb54364fe7ca2ea03257b06ed2e7effabaf4e6ea9d1008febb9092d50eec9bf`.
@@ -174,3 +190,39 @@ do proprio Android e foi desligado apenas nessa sessao descartavel. O API 33
 usado informa ausencia de Ed25519 nativo: o diagnostico apareceu, mas nao houve
 prova de recebimento de novidade assinada nesse aparelho. A verificacao
 criptografica nao foi relaxada. O bundle web continua acima de 500 kB.
+
+### Fechamento de D1/D2 em 07/12/2026
+
+Correcao local sobre `1f12c2e`, somente neste README e no teste instrumentado;
+sem alteracao do aplicativo, versao, assinatura ou historico Git. A comparacao
+por classe/metodo dos XML confirmou novamente 438 casos em comum e somente
+`ExampleUnitTest.addition_isCorrect` como adicional no modulo React/Android.
+
+Prova de D2 no `eco-rel-33` (API 33, serial 5554, sessao descartavel): o mesmo
+APK debug do produto foi mantido, com o SHA-256 registrado acima. Foi usada
+uma amostra sintetica no SQLite real, representando tres passagens Bluetooth;
+nao houve substituicao da ponte nem dos resultados do relatorio.
+
+| Instrumento e estado do relatorio | Resultado |
+| --- | --- |
+| Instrumento anterior, sem passagens | 1/1 passou |
+| Instrumento anterior, com tres passagens | Falha esperada: tentou ler `.empty-chart`, ausente quando ha grafico |
+| Instrumento corrigido, historico mantido | 9/9 passaram, zero falhas e zero pulos, em 89,305 s |
+| Instrumento corrigido, sem passagens | O mesmo caso de acentuacao passou novamente, em 9,948 s |
+
+Sao nove casos instrumentados distintos, nao dez: a ultima linha repete um
+deles no outro estado. A amostra permaneceu intacta durante a suite; depois,
+foi retirada somente essa linha de teste. As duas linhas normais criadas pelo
+relogio do app foram preservadas, e `integrity_check` devolveu `ok`. Relatorio
+vazio nao significa apagar o banco inteiro.
+
+Nesta rodada tambem foram reexecutados os 18 testes i18n/Label e os 439 JVM do
+modulo React/Android, todos sem falhas ou pulos; o Android Lint desse modulo
+teve zero erros e 105 avisos. O APK de instrumentacao foi recompilado. Os 438
+testes do modulo nativo foram recontados no registro anterior, nao reexecutados.
+Logs e comprovantes desta bancada ficam em `%TEMP%/eco-d1-d2-103/`.
+
+D1 e D2 ficam corrigidos neste recorte. D3 (Bluetooth fisico e cenarios reais),
+D4 (assinatura oficial e upgrade) e D5 (avaliacao do bundle) continuam abertos
+para o ciclo ate 30/12/2026. Ao encerrar essa validacao, a correcao ainda
+estava sem commit e sem publicacao.

@@ -165,6 +165,12 @@ public class ExampleInstrumentedTest {
 
     @Test
     public void localizedPortugueseLabelsAndAccessibilityAreRendered() throws Exception {
+        JSONObject report = successfulValue(refreshReact());
+        JSONArray points = report.getJSONArray("points");
+        boolean hasPassages = false;
+        for (int i = 0; i < points.length(); i++) {
+            hasPassages |= points.getJSONObject(i).getInt("passagens") > 0;
+        }
         assertEquals("pt-BR", jsValue("document.documentElement.lang"));
         assertEquals("CaraCore Eco", jsValue("document.title"));
         assertEquals("Per\u00edodo", jsValue(
@@ -175,8 +181,15 @@ public class ExampleInstrumentedTest {
                 "document.querySelector('#report-period option[value=\"MES\"]').textContent"));
         assertEquals("Atualiza\u00e7\u00f5es", jsValue(
                 "document.querySelector('#updates-title').textContent"));
-        assertEquals("Sem amostras nesta faixa do relat\u00f3rio.", jsValue(
-                "document.querySelector('.empty-chart').textContent"));
+        if (hasPassages) {
+            assertTrue(jsTrue("!document.querySelector('.empty-chart')"));
+            assertEquals("Gr\u00e1fico de cobertura por intervalo", jsValue(
+                    "document.querySelector('.report-chart').getAttribute('aria-label')"));
+        } else {
+            assertTrue(jsTrue("!document.querySelector('.report-chart')"));
+            assertEquals("Sem amostras nesta faixa do relat\u00f3rio.", jsValue(
+                    "document.querySelector('.empty-chart').textContent"));
+        }
         assertTrue(jsTrue("!document.querySelector('.notice')"));
     }
 
