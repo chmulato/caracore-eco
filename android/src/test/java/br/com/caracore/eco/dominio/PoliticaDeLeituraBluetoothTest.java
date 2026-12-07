@@ -18,8 +18,24 @@ public class PoliticaDeLeituraBluetoothTest {
     public void leituraAtivaNaoSeLigaNemSeParaSozinha() {
         assertEquals(PoliticaDeLeituraBluetooth.Decisao.NADA,
                 PoliticaDeLeituraBluetooth.decidir(true, true, true, true));
-        assertEquals(PoliticaDeLeituraBluetooth.Decisao.NADA,
-                PoliticaDeLeituraBluetooth.decidir(true, false, true, false));
+    }
+
+    @Test
+    public void pausaGravadaParaLeituraQueAindaSeDizAtiva() {
+        for (boolean permissoes : new boolean[] {false, true}) {
+            assertEquals(PoliticaDeLeituraBluetooth.Decisao.PARAR,
+                    PoliticaDeLeituraBluetooth.decidir(true, false, true, permissoes));
+        }
+    }
+
+    @Test
+    public void permissaoPerdidaParaLeituraSemApagarAVontadeDeRetomar() {
+        assertEquals(PoliticaDeLeituraBluetooth.Decisao.PARAR,
+                PoliticaDeLeituraBluetooth.decidir(true, true, true, false));
+        assertEquals(PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO,
+                PoliticaDeLeituraBluetooth.decidir(true, true, false, false));
+        assertEquals(PoliticaDeLeituraBluetooth.Decisao.INICIAR,
+                PoliticaDeLeituraBluetooth.decidir(true, true, false, true));
     }
 
     @Test

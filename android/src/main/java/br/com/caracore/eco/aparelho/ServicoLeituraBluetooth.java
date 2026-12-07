@@ -35,8 +35,10 @@ public final class ServicoLeituraBluetooth extends Service {
     private final Runnable amostrar = new Runnable() {
         @Override
         public void run() {
-            ((EcoAplicacao) getApplication()).operacao().amostrarBluetooth(System.currentTimeMillis());
-            agendador.postDelayed(this, INTERVALO_AMOSTRA_MS);
+            if (validarLeitura()) {
+                ((EcoAplicacao) getApplication()).operacao().amostrarBluetooth(System.currentTimeMillis());
+                agendador.postDelayed(this, INTERVALO_AMOSTRA_MS);
+            }
         }
     };
     private final Runnable iniciarDescoberta = new Runnable() {
@@ -50,6 +52,7 @@ public final class ServicoLeituraBluetooth extends Service {
     private BluetoothLeScanner leitorBle;
     private boolean receptorRegistrado;
     private boolean leituraIniciada;
+    private boolean encerrando;
 
     private final ScanCallback retornoBle = new ScanCallback() {
         @Override
@@ -69,13 +72,19 @@ public final class ServicoLeituraBluetooth extends Service {
 
         @Override
         public void onScanFailed(int erro) {
-            informarEstado("BLE indisponivel (erro " + erro + "); descoberta classica continua");
+            if (validarLeitura()) {
+                encerrarLeitura("Leitura interrompida: BLE falhou (erro " + erro
+                        + "). Toque em retomar para tentar novamente.");
+            }
         }
     };
 
     private final BroadcastReceiver receptorClassico = new BroadcastReceiver() {
         @Override
         public void onReceive(Context contexto, Intent intent) {
+            if (!validarLeitura()) {
+                return;
+            }
             String acao = intent.getAction();
             if (BluetoothDevice.ACTION_FOUND.equals(acao)) {
                 BluetoothDevice dispositivo;
@@ -85,7 +94,12 @@ public final class ServicoLeituraBluetooth extends Service {
                     dispositivo = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 }
                 observar(dispositivo);
-            } else if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(acao)) {
+            } else if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(acao)) {
+                int estado = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
+                if (estado == BluetoothAdapter.STATE_OFF || estado == BluetoothAdapter.STATE_TURNING_OFF) {
+                    encerrarLeitura("Bluetooth desligado no aparelho");
+                }
+            } else if (!encerrando && BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(acao)) {
                 agendador.removeCallbacks(iniciarDescoberta);
                 agendador.postDelayed(iniciarDescoberta, INTERVALO_DESCOBERTA_MS);
             }
@@ -101,22 +115,30 @@ public final class ServicoLeituraBluetooth extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
-        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH) {
+        if (encerrando) {
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH
+                || !operacao.leituraBluetoothDesejada()) {
+            encerrarLeitura("Leitura Bluetooth pausada pelo operador");
+            return START_NOT_STICKY;
+        }
+        if (!temPermissoes()) {
+            encerrarLeitura("Bluetooth pausado: permissao de leitura indisponivel");
             return START_NOT_STICKY;
         }
         if (leituraIniciada) {
-            return START_STICKY;
+            return validarLeitura() ? START_STICKY : START_NOT_STICKY;
         }
-        if (!temPermissoes()) {
-            operacao.informarEstadoBluetooth("Bluetooth pausado: conceda as permissoes de dispositivos proximos");
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        iniciarEmPrimeiroPlano();
-        if (!iniciarVarredura(operacao)) {
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
+        try {
+            iniciarEmPrimeiroPlano();
+            if (!iniciarVarredura(operacao)) {
+                encerrarLeitura(operacao.estadoBluetooth());
+                return START_NOT_STICKY;
+            }
+        } catch (IllegalStateException | SecurityException e) {
+            encerrarLeitura("Android nao permitiu iniciar. Toque em retomar para tentar novamente.");
             return START_NOT_STICKY;
         }
         leituraIniciada = true;
@@ -145,7 +167,7 @@ public final class ServicoLeituraBluetooth extends Service {
                 : new Notification.Builder(this);
         Notification notificacao = construtor
                 .setSmallIcon(android.R.drawable.ic_menu_search)
-                .setContentTitle("CaraCore Eco: Bluetooth ativo")
+                .setContentTitle("CaraCore Eco: leitura Bluetooth")
                 .setContentText("Observacao aproximada; enderecos nao sao gravados")
                 .setOngoing(true)
                 .setCategory(Notification.CATEGORY_SERVICE)
@@ -181,16 +203,13 @@ public final class ServicoLeituraBluetooth extends Service {
                         .build();
                 leitorBle.startScan(null, configuracao, retornoBle);
             }
-            iniciarDescobertaClassica();
-            String estado = leitorBle == null
-                    ? "Descoberta classica ativa; BLE indisponivel"
-                    : "BLE e descoberta classica ativos; estimativas sujeitas a anuncios e enderecos aleatorios";
-            if (Build.VERSION.SDK_INT >= 29
-                    && checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                estado += "; Android pode limitar leituras em segundo plano";
+            boolean classica = adaptador.isDiscovering() || adaptador.startDiscovery();
+            if (leitorBle == null && !classica) {
+                operacao.informarEstadoBluetooth("Android nao iniciou a descoberta Bluetooth. Toque em retomar.");
+                return false;
             }
-            operacao.informarEstadoBluetooth(estado);
+            agendador.postDelayed(iniciarDescoberta, INTERVALO_DESCOBERTA_MS);
+            informarEstadoDaVarredura(classica);
             return true;
         } catch (SecurityException e) {
             operacao.informarEstadoBluetooth("Bluetooth pausado: permissao de leitura indisponivel");
@@ -201,8 +220,10 @@ public final class ServicoLeituraBluetooth extends Service {
     private void registrarReceptor() {
         IntentFilter filtro = new IntentFilter(BluetoothDevice.ACTION_FOUND);
         filtro.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
+        filtro.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(receptorClassico, filtro, Context.RECEIVER_NOT_EXPORTED);
+            // Os broadcasts protegidos do Bluetooth podem vir de um UID diferente do sistema.
+            registerReceiver(receptorClassico, filtro, Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(receptorClassico, filtro);
         }
@@ -210,22 +231,78 @@ public final class ServicoLeituraBluetooth extends Service {
     }
 
     private void iniciarDescobertaClassica() {
-        if (adaptador == null || !temPermissoes()) {
+        if (!validarLeitura()) {
             return;
         }
         try {
-            if (!adaptador.isDiscovering()) {
-                adaptador.startDiscovery();
+            boolean classica = adaptador.isDiscovering() || adaptador.startDiscovery();
+            if (!classica && leitorBle == null) {
+                encerrarLeitura("Android nao iniciou a descoberta Bluetooth. Toque em retomar.");
+                return;
             }
+            informarEstadoDaVarredura(classica);
             agendador.removeCallbacks(iniciarDescoberta);
             agendador.postDelayed(iniciarDescoberta, INTERVALO_DESCOBERTA_MS);
         } catch (SecurityException e) {
-            informarEstado("Descoberta classica bloqueada pela permissao Bluetooth");
+            encerrarLeitura("Bluetooth pausado: permissao de leitura indisponivel");
         }
     }
 
+    private void informarEstadoDaVarredura(boolean classica) {
+        String estado = leitorBle == null
+                ? "Descoberta classica ativa; BLE indisponivel"
+                : classica
+                        ? "BLE e descoberta classica ativos; estimativas sujeitas a anuncios e enderecos aleatorios"
+                        : "Leitura BLE solicitada; descoberta classica indisponivel";
+        if (Build.VERSION.SDK_INT >= 29
+                && checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            estado += "; Android pode limitar leituras em segundo plano";
+        }
+        informarEstado(estado);
+    }
+
+    private boolean validarLeitura() {
+        if (encerrando || !leituraIniciada) {
+            return false;
+        }
+        OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
+        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH
+                || !operacao.leituraBluetoothDesejada()) {
+            encerrarLeitura("Leitura Bluetooth pausada pelo operador");
+            return false;
+        }
+        if (!temPermissoes()) {
+            encerrarLeitura("Bluetooth pausado: permissao de leitura indisponivel");
+            return false;
+        }
+        try {
+            if (adaptador == null || !adaptador.isEnabled()) {
+                encerrarLeitura("Bluetooth desligado no aparelho");
+                return false;
+            }
+        } catch (SecurityException e) {
+            encerrarLeitura("Bluetooth pausado: permissao de leitura indisponivel");
+            return false;
+        }
+        return true;
+    }
+
+    private void encerrarLeitura(String motivo) {
+        if (encerrando) {
+            return;
+        }
+        encerrando = true;
+        leituraIniciada = false;
+        agendador.removeCallbacks(amostrar);
+        agendador.removeCallbacks(iniciarDescoberta);
+        ((EcoAplicacao) getApplication()).operacao().marcarBluetoothAtivo(false);
+        informarEstado(motivo);
+        stopSelf();
+    }
+
     private void observar(BluetoothDevice dispositivo) {
-        if (dispositivo == null) {
+        if (dispositivo == null || !validarLeitura()) {
             return;
         }
         try {
@@ -235,7 +312,7 @@ public final class ServicoLeituraBluetooth extends Service {
                         .observarBluetooth(endereco, System.currentTimeMillis());
             }
         } catch (SecurityException e) {
-            informarEstado("Sinal recebido, mas o sistema bloqueou o identificador temporario");
+            encerrarLeitura("Bluetooth pausado: permissao de leitura indisponivel");
         }
     }
 
@@ -260,13 +337,19 @@ public final class ServicoLeituraBluetooth extends Service {
     public void onDestroy() {
         agendador.removeCallbacks(amostrar);
         agendador.removeCallbacks(iniciarDescoberta);
-        ((EcoAplicacao) getApplication()).operacao().interromperObservacaoBluetooth();
-        ((EcoAplicacao) getApplication()).operacao().marcarBluetoothAtivo(false);
+        OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
+        if (!encerrando && operacao.bluetoothAtivo()) {
+            informarEstado("Leitura interrompida pelo Android. Toque em retomar.");
+        }
+        encerrando = true;
+        leituraIniciada = false;
+        operacao.interromperObservacaoBluetooth();
+        operacao.marcarBluetoothAtivo(false);
         if (leitorBle != null) {
             try {
                 leitorBle.stopScan(retornoBle);
-            } catch (SecurityException e) {
-                informarEstado("Leitor BLE encerrado sem permissao para confirmar a parada");
+            } catch (IllegalStateException | SecurityException e) {
+                // Radio desligado ou permissao retirada nao devem ocultar o motivo da parada.
             }
         }
         if (adaptador != null) {
@@ -275,7 +358,7 @@ public final class ServicoLeituraBluetooth extends Service {
                     adaptador.cancelDiscovery();
                 }
             } catch (SecurityException e) {
-                informarEstado("Descoberta classica encerrada pelo sistema");
+                // A limpeza preserva o diagnostico que orienta a retomada.
             }
         }
         if (receptorRegistrado) {

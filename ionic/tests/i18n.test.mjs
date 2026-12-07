@@ -124,6 +124,27 @@ test('Bluetooth diagnostics gain accents while preserving the Android error numb
     'Descoberta clássica ativa; BLE indisponível; Android pode limitar leituras em segundo plano');
 });
 
+test('interrupted capture stays stopped and offers a concrete recovery action', () => {
+  assert.equal(localizeBluetoothStatus('Leitura interrompida: BLE falhou (erro 7). Toque em retomar para tentar novamente.', translate),
+    'Leitura interrompida: BLE falhou (erro 7). Toque em Retomar para tentar novamente.');
+  assert.equal(localizeBluetoothStatus('Bluetooth desligado no aparelho', translate),
+    'Bluetooth desligado no aparelho. Ligue o Bluetooth nas configurações e toque em Retomar.');
+  assert.equal(localizeBluetoothStatus('Android nao iniciou a descoberta Bluetooth. Toque em retomar.', translate),
+    'Android não iniciou a descoberta Bluetooth. Confira Bluetooth e localização nas configurações e toque em Retomar.');
+  assert.equal(localizeBluetoothStatus('Leitura interrompida pelo Android. Toque em retomar.', translate),
+    'Leitura interrompida pelo Android. Toque em Retomar para tentar novamente.');
+  assert.equal(localizeBluetoothStatus('Leitura BLE solicitada; descoberta classica indisponivel; Android pode limitar leituras em segundo plano', translate),
+    'Leitura BLE solicitada; descoberta clássica indisponível; Android pode limitar leituras em segundo plano');
+});
+
+test('background guidance is rendered by LocalizedLabel without promising continuous capture', () => {
+  const label = renderLabel('transparency.background');
+  assert.ok(label.includes('economia de bateria'));
+  assert.ok(label.includes('configurações do Eco'));
+  assert.ok(label.includes('não garante captura contínua'));
+  assert.ok(!label.includes('<'));
+});
+
 test('unknown native diagnostics remain intact, including prototype-like names', () => {
   for (const message of ['Erro fabricante 93: nao conhecido', 'toString', '', '<erro>']) {
     assert.equal(localizeBluetoothStatus(message, translate), message);

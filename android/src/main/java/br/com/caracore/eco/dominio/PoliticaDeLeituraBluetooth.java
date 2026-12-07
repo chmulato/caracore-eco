@@ -34,15 +34,12 @@ public final class PoliticaDeLeituraBluetooth {
 
     public static Decisao decidir(boolean fonteBluetooth, boolean desejada, boolean ativo,
             boolean permissoes) {
-        if (!fonteBluetooth) {
+        if (!fonteBluetooth || !desejada) {
             return ativo ? Decisao.PARAR : Decisao.NADA;
         }
-        if (ativo) {
-            return Decisao.NADA;
+        if (!permissoes) {
+            return ativo ? Decisao.PARAR : Decisao.AGUARDAR_PERMISSAO;
         }
-        if (!desejada) {
-            return Decisao.NADA;
-        }
-        return permissoes ? Decisao.INICIAR : Decisao.AGUARDAR_PERMISSAO;
+        return ativo ? Decisao.NADA : Decisao.INICIAR;
     }
 }

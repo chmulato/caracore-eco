@@ -19,7 +19,10 @@ const bluetoothMessages: Readonly<Record<string, TranslationKey>> = {
   'Descoberta classica bloqueada pela permissao Bluetooth': 'bluetooth.discoveryBlocked',
   'Sinal recebido, mas o sistema bloqueou o identificador temporario': 'bluetooth.identifierBlocked',
   'Leitor BLE encerrado sem permissao para confirmar a parada': 'bluetooth.stopPermission',
-  'Descoberta classica encerrada pelo sistema': 'bluetooth.discoveryEnded'
+  'Descoberta classica encerrada pelo sistema': 'bluetooth.discoveryEnded',
+  'Leitura BLE solicitada; descoberta classica indisponivel': 'bluetooth.bleOnly',
+  'Android nao iniciou a descoberta Bluetooth. Toque em retomar.': 'bluetooth.discoveryRefused',
+  'Leitura interrompida pelo Android. Toque em retomar.': 'bluetooth.interrupted'
 };
 
 const channelMessages: Readonly<Record<string, TranslationKey>> = {
@@ -47,10 +50,13 @@ export function localizeBluetoothStatus(text: string, t: Translator): string {
   if (text.endsWith(suffix)) {
     const status = text.slice(0, -suffix.length);
     if (status === 'Descoberta classica ativa; BLE indisponivel'
-        || status === 'BLE e descoberta classica ativos; estimativas sujeitas a anuncios e enderecos aleatorios') {
+        || status === 'BLE e descoberta classica ativos; estimativas sujeitas a anuncios e enderecos aleatorios'
+        || status === 'Leitura BLE solicitada; descoberta classica indisponivel') {
       return t('bluetooth.backgroundLimit', { status: knownMessage(status, bluetoothMessages, t) });
     }
   }
+  const interruption = /^Leitura interrompida: BLE falhou \(erro (-?\d+)\)\. Toque em retomar para tentar novamente\.$/.exec(text);
+  if (interruption) return t('bluetooth.bleInterrupted', { code: interruption[1] });
   const error = /^BLE indisponivel \(erro (-?\d+)\); descoberta classica continua$/.exec(text);
   return error ? t('bluetooth.bleError', { code: error[1] }) : knownMessage(text, bluetoothMessages, t);
 }

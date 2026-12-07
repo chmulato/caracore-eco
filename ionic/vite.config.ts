@@ -6,7 +6,13 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'es2015',
-    cssTarget: 'chrome69'
+    cssTarget: 'chrome69',
+    rollupOptions: {
+      treeshake: {
+        // Estes modulos definem classes; o wrapper usado registra o elemento explicitamente.
+        moduleSideEffects: (id) => !/\/node_modules\/@ionic\/core\/components\/ion-[^/]+\.js$/.test(id)
+      }
+    }
   },
   server: {
     host: '0.0.0.0',

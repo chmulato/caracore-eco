@@ -228,6 +228,9 @@ public final class TelaOperacaoLocal extends Activity {
         } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.PARAR) {
             stopService(new Intent(this, ServicoLeituraBluetooth.class));
             operacao.marcarBluetoothAtivo(false);
+            operacao.informarEstadoBluetooth(temPermissoesBluetooth()
+                    ? "Leitura Bluetooth pausada pelo operador"
+                    : "Bluetooth pausado: permissao de leitura indisponivel");
         } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO) {
             operacao.informarEstadoBluetooth(
                     "Leitura Bluetooth pausada pelo Android: toque em Retomar para devolver a permissao");

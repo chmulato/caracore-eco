@@ -151,6 +151,10 @@ public class ExampleInstrumentedTest {
         });
         assertTrue(jsTrue("window.Capacitor.isNativePlatform()"
                 + " && window.Capacitor.getPlatform() === 'android'"));
+        assertTrue(jsTrue("!!document.querySelector('#root > ion-app .ion-page #dashboard-title')"));
+        assertTrue(jsTrue("['ion-app','ion-button','ion-card','ion-card-content','ion-card-header',"
+                + "'ion-card-subtitle','ion-card-title','ion-content','ion-header','ion-title','ion-toolbar']"
+                + ".every(tag => customElements.get(tag) && document.querySelector(tag))"));
         assertEquals("Relat\u00f3rio de cobertura", jsValue(
                 "document.querySelector('#dashboard-title').textContent.trim()"));
         assertEquals("[\"DIA\",\"SEMANA\",\"MES\"]", jsValue(
@@ -339,6 +343,45 @@ public class ExampleInstrumentedTest {
         } finally {
             automation.setOnAccessibilityEventListener(null);
         }
+    }
+
+    @Test
+    public void staleServiceStartCannotOverridePersistedPause() throws Exception {
+        onMain(() -> {
+            operation.informarEstadoBluetooth("Awaiting service decision");
+            context.startService(new Intent(context, ServicoLeituraBluetooth.class));
+            return null;
+        });
+        await("Service must refuse a stale start after pause", () -> onMain(() ->
+                !serviceRunning(ServicoLeituraBluetooth.class)
+                        && operation.estadoBluetooth().equals("Leitura Bluetooth pausada pelo operador")));
+        JSONObject report = successfulValue(refreshReact());
+        assertFalse(report.getBoolean("bluetoothActive"));
+        assertFalse(report.getBoolean("bluetoothDesired"));
+        assertLocalAndPersistedChoice(RelatorioCobertura.Fonte.BLUETOOTH, false);
+        assertTrue(jsTrue("document.querySelector('.action-button').textContent.includes('Iniciar')"));
+    }
+
+    @Test
+    public void serviceWithoutPermissionStopsAndExplainsHowToResume() throws Exception {
+        assumeFalse("Requires missing permission; no device permission is changed", hasBluetoothPermissions());
+        setLocalChoice(RelatorioCobertura.Fonte.BLUETOOTH, true);
+        onMain(() -> {
+            operation.informarEstadoBluetooth("Awaiting service decision");
+            context.startService(new Intent(context, ServicoLeituraBluetooth.class));
+            return null;
+        });
+        await("Service must stop without permission", () -> onMain(() ->
+                !serviceRunning(ServicoLeituraBluetooth.class)
+                        && operation.estadoBluetooth().equals("Bluetooth pausado: permissao de leitura indisponivel")));
+        JSONObject report = successfulValue(refreshReact());
+        assertFalse(report.getBoolean("bluetoothActive"));
+        assertTrue(report.getBoolean("bluetoothDesired"));
+        assertLocalAndPersistedChoice(RelatorioCobertura.Fonte.BLUETOOTH, true);
+        assertTrue(jsTrue("document.querySelector('.action-button').textContent.includes('Retomar')"));
+        assertTrue(jsTrue("document.querySelector('.source-panel').textContent.includes('permiss\\u00e3o')"));
+        assertTrue(jsTrue("document.querySelector('.source-panel').textContent.includes('economia de bateria')"));
+        assertNoPermissionWindow(InstrumentationRegistry.getInstrumentation().getUiAutomation());
     }
 
     private void assertRejectedWithoutMutation(String method, JSONObject options,

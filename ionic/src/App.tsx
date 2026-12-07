@@ -347,9 +347,12 @@ function App() {
               <h2 id="source-title"><LocalizedLabel id="transparency.title" /></h2>
               {isBluetooth ? (
                 <>
-                  <p>{sourceState}</p>
+                  <p role="status">{sourceState}</p>
                   <p>
                     <LocalizedLabel id="transparency.bluetooth" />
+                  </p>
+                  <p>
+                    <LocalizedLabel id="transparency.background" />
                   </p>
                   {dashboard && dashboard.saidasInferidas > 0 && (
                     <p><LocalizedLabel id="transparency.inferredExits" values={{ count: dashboard.saidasInferidas }} /></p>

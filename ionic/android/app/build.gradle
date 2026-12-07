@@ -34,7 +34,8 @@ android {
     signingConfigs {
         if (assinarRelease) {
             release {
-                storeFile file(propriedadesAssinatura.getProperty('storeFile'))
+                storeFile rootProject.file('../../android').toPath()
+                        .resolve(propriedadesAssinatura.getProperty('storeFile')).toFile()
                 storePassword propriedadesAssinatura.getProperty('storePassword')
                 keyAlias propriedadesAssinatura.getProperty('keyAlias')
                 keyPassword propriedadesAssinatura.getProperty('keyPassword')
