@@ -1,6 +1,6 @@
 # Status do projeto Eco para continuidade
 
-Atualizado em 03/12/2026. Este documento resume o estado verificado para quem
+Atualizado em 06/12/2026. Este documento resume o estado verificado para quem
 retomar o trabalho; a especificacao das regras continua em
 [03-inventario-regras-negocio.md](03-inventario-regras-negocio.md).
 O [plano de fechamento](06-plano-fechamento.md) organiza as pendencias,
@@ -37,22 +37,24 @@ historicas onde descrevem a jornada anterior.
 
 ## Estado atual
 
-- Branch de trabalho: `master`. Medido em 05/12/2026, `master` e `origin/master` apontavam
-  para o mesmo commit `8ae1c91` (0 a frente, 0 atras), entao o lote de codigo `d4e9f7d` e os
-  registros de documentacao acima dele ja estavam no remoto naquela hora. Apos este registro,
-  a ponta local passa a ter um commit a mais que o remoto: a distancia se confere com
+- Branch de trabalho: `master`. Medido em 06/12/2026, `master` e `origin/master` apontavam
+  para o mesmo commit `13ed9e1` (0 a frente, 0 atras), entao o lote de codigo `84675e1` e a
+  diretriz do Eco Validator acima dele ja estavam no remoto naquela hora. O registro que
+  segue entra por cima, so de documentacao (`docs/04`): a distancia se confere com
   `git status -sb` e `git rev-list --left-right --count origin/master...HEAD`, e nao se escreve
   aqui, porque cada commit de docs envelhece a frase no instante em que nasce.
-- O ultimo commit de codigo e `d4e9f7d` (hash completo
-  `d4e9f7d5900cb3ba98d837a55726534574585720`, medido de novo em 05/12/2026 com
-  `git log -n 1 --format=%H -- ':!**/*.md'`): o lote do recinto generico, das fontes
-  de deteccao e da prova instrumentada corrigida, com 53 arquivos, 620 linhas somadas
-  e 296 removidas. O pai de `d4e9f7d` e `403c069`, o commit da vitrine que troca "salao de
-  festa/mesa" por recinto. O codigo abaixo de `403c069` nao mudou: a arvore de `403c069` so
-  difere de `52484ce` em `docs/index.html` (28 linhas somadas, 27 removidas). Desde `d4e9f7d`
-  os unicos commits na `master` sao de documentacao, o que se confere com
-  `git log -n 1 --format=%H -- ':!**/*.md'`; o hash da ponta se le com `git rev-parse HEAD`,
-  porque este documento nao pode registrar o proprio hash.
+- O ultimo commit de codigo e `84675e1` (hash completo
+  `84675e1779071524b9065d4a55b9bda90922fd0f`, medido em 06/12/2026 com
+  `git log -n 1 --format=%H -- ':!**/*.md'`): o lote dos achados D2 a D6 do laudo do Eco
+  Validator de 06/12/2026, com 19 arquivos, 643 linhas somadas e 45 removidas. O pai e
+  `1d031fe`, a ponta que aquele laudo mediu. Por cima do lote so ha documentacao e
+  instrucao: `13ed9e1` (a diretriz permanente do Eco Validator, em
+  `.github/instructions/`) e este registro. O placar medido dessa arvore esta na secao
+  "Verificacoes mais recentes". O hash da ponta se le com `git rev-parse HEAD`,
+  porque este documento nao pode registrar o proprio hash. O registro anterior desta
+  linhagem fica como historico: `d4e9f7d` (53 arquivos, 620 somadas, 296 removidas) tinha
+  pai `403c069`, cuja arvore so diferia de `52484ce` em `docs/index.html` (28 somadas,
+  27 removidas).
 - A base de cobertura e documentacao da jornada nova foi registrada no commit
   `52484ce` e o registro anterior de status e matriz de regras ficou em `364a872`, os
   dois abaixo do lote de codigo. A distancia de cada um ate a ponta se le com
@@ -476,7 +478,20 @@ historicas onde descrevem a jornada anterior.
 
 ## Verificacoes mais recentes
 
-Medidas em 03/12/2026 na arvore congelada dos 53 arquivos do lote, versionada no commit
+**Linha viva medida em 06/12/2026, na arvore do lote `84675e1`** (o codigo dos achados
+D2 a D6; `13ed9e1` e so de instrucao): `ferramentas\rodar-testes-unitarios.bat` -->
+**`OK (438 tests)`** + `PORTAO VERDE` (eram 423; os +15 sao tres cartilhas novas --
+`SubidaDeEsquemaTest`, `PoliticaDeLeituraBluetoothTest` e `EstadoDaChaveTest`);
+`ferramentas\validar-camada-dados.bat` --> `[ok] todo arquivo de aparelho\ compila contra o
+SDK` + `verificacoes: 101 | falhas: 0` + `PORTAO VERDE`; `ferramentas\validar-canal-atualizacao.bat`
+--> **`30 | 0`**, **`147 | 0`** e as quatro variantes de chave em **`26/9/10/10`**, todas com
+`PORTAO VERDE`. Os dois casos novos da cartilha de aparelho (subida idempotente sem perder dado
+e descida nomeada) compilam pelo Gradle (`compileDebugAndroidTestJavaWithJavac`, exit **0**),
+mas **nao foram executados em emulador nesta rodada**: perna declarada, nao medida em aparelho.
+O paragrafo seguinte e a medicao anterior (03/12 a 05/12) e fica como historico.
+
+**(Medicao historica, 03/12 a 05/12; superada pela linha de 06/12 acima.)** Medidas em
+03/12/2026 na arvore congelada dos 53 arquivos do lote, versionada no commit
 `d4e9f7d`. A correcao da prova instrumentada ja esta nesse commit, e o placar de JVM,
 cobertura e lint abaixo e do codigo daquela arvore, que nao mudou desde entao (os registros
 posteriores sao so de documentacao). A parte instrumentada, que estava pendente, foi
@@ -855,6 +870,63 @@ contagem" com marco restauravel e o par hash/privacidade nao foram tocados por e
 O que a onda documentou sobre as fontes de deteccao (Bluetooth com descoberta classica para
 aparelhos antigos, `FonteClientesWifi` injetada e ausente por padrao, `EstadoWifiLocal`
 sozinho) esta em `docs/00-alinhamento-produto-e-arquitetura.md`, secao 6.2.
+
+## Lote D2 a D6 do laudo e diretriz do Eco Validator (06/12/2026)
+
+Origem: o laudo do Eco Validator de 06/12/2026
+(`ferramentas/out/eco-validator-20261206/LAUDO-eco-validator-20261206.md`) deu
+**BLOQUEADO** com achados D1 a D6. O D1 (pacote 1.0.0 publicado que nao abre) e
+superficie do Release Builder e ficou fora; os outros cinco entraram no lote
+`84675e1` (19 arquivos, +643/-45, pai `1d031fe`). `EsquemaBanco.VERSAO`
+continua **1** e o `AndroidManifest.xml` nao foi tocado: as mesmas **13**
+`uses-permission`.
+
+- **D3** -- a tela de operacao (`exported=false`) nao tinha chamador de produto.
+  A `TelaCobertura` ganhou o botao "Operacao do caixa" (marcador
+  `eco:navegacao:operacao`) por intent interno; a navegacao vale nos dois
+  sentidos. Efeito colateral do laudo fecha junto: o `ServicoTurnoLocal`, que
+  faz a batida do canal, so era iniciado pelo `onResume` daquela tela e volta a
+  ter quem o inicie.
+- **D6/D4** -- a versao do esquema passou a ter fonte unica: `EcoBanco` delega
+  nome e numero a `EsquemaBanco`, e o banco separado (`eco_cobertura.db`) nomeia
+  a propria `VERSAO = 3`. A subida (`SubidaDeEsquema`) aplica apenas ordens
+  idempotentes, nunca lanca e deixa o diagnostico em `EcoBanco.falhaDeSubida()`,
+  que o painel mostra; a descida preserva os dados e nomeia o motivo em vez de
+  derrubar o app em ciclo. A mina do E12 do laudo (subir sem migracao = FATAL em
+  toda abertura) deixa de existir por construcao.
+- **D2** -- no AVD API 33 o `KeyFactory` nao conhece Ed25519 e o canal morria
+  mudo. `ChaveDoCanal.estado()` nomeia os cinco estados (pronta, ausente, fora do
+  base64, invalida, aparelho sem Ed25519 nativo) e a linha
+  `eco:cobertura:canal` mostra o motivo. A escolha de `minSdk`, Conscrypt, Tink
+  ou piso declarado continua do dono, registrada em
+  [01-canal-de-atualizacao-gateway.md](01-canal-de-atualizacao-gateway.md), com
+  bloco datado: nada disso entrou nesta onda.
+- **D5** -- "ligado" era so variavel de processo. A vontade do operador virou
+  linha de `config` (`leitura_bluetooth_desejada`) e `PoliticaDeLeituraBluetooth`
+  decide nas duas telas: iniciar, parar, ou aguardar o toque quando a permissao
+  foi revogada pela plataforma. Pausa pedida continua valendo; sem permissao o
+  app nao pede sozinho.
+
+Provas do lote na arvore congelada: os tres instrumentos de bancada com a linha
+viva registrada na secao "Verificacoes mais recentes" (`438` testes, `101 | 0`,
+`30 | 0`, `147 | 0` e variantes `26/9/10/10`), os dois casos novos da cartilha de
+aparelho compilados pelo Gradle (exit 0, sem execucao em emulador nesta rodada),
+higiene conferida nos 19 arquivos (CR=0, sem BOM, sem U+FFFD, Java so ASCII,
+`git diff --check` limpo) e isolamento mantido: vizinhos com `git status`
+vazio, nada em `E:`, `emulator-5556` nao enderecado, Railway/WSL/Docker
+intocados. O lote e a diretriz ja estavam no remoto quando este registro foi
+medido (`0 / 0`); este registro sobe num commit so de docs.
+
+Diretriz permanente em `13ed9e1`: `.github/instructions/eco-validator.instructions.md`
+novo (premissa E2E somente leitura, fluxo obrigatorio de loja a limpeza e
+vereditos) e ponteiro de quatro linhas em
+`.github/instructions/eco.instructions.md`. O repo nao tem `AGENTS.md`; o
+diretorio de instrucoes e a superficie de referencia da oficina.
+
+Residuos declarados: a cartilha de aparelho nao foi executada em emulador nesta
+rodada; o D1 segue com o Release Builder; e o ponteiro que este documento
+carregava (`8ae1c91` e `423 testes`) e fechado por esta secao, sem reescrever os
+registros datados anteriores.
 
 ## Pendencias para a proxima IA
 
