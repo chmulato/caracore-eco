@@ -22,6 +22,8 @@ android {
         applicationId "br.com.caracore.eco"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // Empacotador canonico da 1.0.3; o modulo legado android/ ficou em
+        // codigo 3 para nao substituir este pacote no mesmo applicationId.
         versionCode 4
         versionName "1.0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

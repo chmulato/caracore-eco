@@ -1,6 +1,6 @@
 # Status do projeto Eco para continuidade
 
-Atualizado em 06/12/2026. Este documento resume o estado verificado para quem
+Atualizado em 08/12/2026. Este documento resume o estado verificado para quem
 retomar o trabalho; a especificacao das regras continua em
 [03-inventario-regras-negocio.md](03-inventario-regras-negocio.md).
 O [plano de fechamento](06-plano-fechamento.md) organiza as pendencias,
@@ -61,7 +61,9 @@ historicas onde descrevem a jornada anterior.
   `git rev-list --count <hash>..HEAD` e nao se escreve aqui, pelo mesmo motivo da
   contagem acima do remoto.
 - Proxima versao em desenvolvimento: `1.0.2`, com `versionCode 3`; isso nao
-  significa que um pacote de release tenha sido publicado.
+  significa que um pacote de release tenha sido publicado (vencido em 08/12/2026: a linha
+  de desenvolvimento e `1.0.3`/codigo 4 no modulo Ionic; ver a secao "Lote 1.0.3
+  (08/12/2026)" abaixo).
 - **Empacotamento local da `1.0.2` executado em 05/12/2026, 08:56-09:00 local**, na ponta `f5b7d6a`
   (codigo `d4e9f7d`, intacto: `git diff --name-only d4e9f7d HEAD` devolve sete caminhos de Markdown
   -- `BUILD.md` e seis arquivos de `docs/` -- e nenhum de codigo).
@@ -1034,6 +1036,90 @@ Residuos: nada foi escrito em `dist/`, `assets/public` ou
 `android/keystore.properties`; nenhum emulador ou aparelho foi usado; o build
 desta rodada foi so de compilacao e testes de JVM. As medicoes acima sao da
 arvore de `65d3445`, e este registro entra so em `docs/04`.
+
+## Lote 1.0.3 (08/12/2026): cascata do tema, empacotador canonico e bancos por versao
+
+Ponta anterior `d08194d`, sobre os achados D1 a D5 do laudo independente de
+06/12/2026 (`ferramentas/out/eco-validator-20261206/LAUDO-eco-validator-20261206.md`).
+Tres arquivos de build/fonte tocados: `ionic/src/main.tsx:18-19` (ordem das
+folhas de estilo), `android/build.gradle:56-58` (legado volta a 3/`1.0.2`) e
+`ionic/android/app/build.gradle:25-28` (comentario do canonico). Documentacao:
+`ionic/README.md`, `BUILD.md` (secao 10.19) e esta. Nenhuma linha de Java, SQL
+ou `vite.config.ts` mudou, nenhum release assinado foi gerado, nenhuma chave
+oficial foi lida.
+
+**O que se mediu, com numero.** `npm test` web 23/23 sem pulo. `testDebugUnitTest`
+executado sem cache (`--no-build-cache --rerun-tasks`): 441 testes em 31 classes no
+modulo React/Android e 440 em 30 classes no nativo, zero falhas/erros/pulos. Os dois
+`assembleDebug` verdes. Bundle `ionic/dist/` = 486.488 B em 11 arquivos (JS principal
+`assets/index-DtEpJEf1.js` 417.224 B, CSS `assets/index-CFzK-M5p.css` 40.830 B). APK
+React em disco: 4.376.334 B, SHA-256
+`44333e9418a0c47b511915e65a9b82e04cbfaf4b81b5fd1f927a324c9362cc82`, `aapt2` le
+`1.0.3`/codigo 4, `apksigner` da `Verifies` com v2 `true`, v1 `false` e certificado
+`Android Debug`. APK nativo em disco: 328.527 B, SHA-256
+`32eff35b2ecf42c4ad439d6bd6eae31ae58277bb4c856e40f075ab09b0ee8067`, `1.0.2`/codigo 3.
+Contra o pacote registrado na secao D5 do `ionic/README.md` (4.375.824 B, `fe127b78...`):
+455 entradas nos dois, 19 diferentes, todas renomeio de hash de asset mais o
+`index.html` que os aponta; os 510 bytes de diferenca sao de compressao, nao de
+codigo. Os hashes antigos continuam validos para os builds que descrevem.
+
+**Cascata (D1).** Ate aqui o tema era importado antes das sete folhas do Ionic, e o
+Vite escreve CSS na ordem do grafo de importacoes: no arquivo gerado,
+`--ion-color-primary: #0054e9` aparecia no deslocamento 6 e o `#104050` do Eco depois,
+portanto o azul do framework vencia. Com a ordem invertida, as duas declaracoes seguem
+no mesmo seletor `:root` e a do Eco e a ultima, entao e a que o navegador aplica. A
+prova fica no CSS do bundle, nao no `index.html` (535 B, uma folha so).
+
+**Empacotador canonico (D3).** Em `d08194d` os dois `build.gradle` declaravam codigo 4:
+a colisao era real, mas o numero do laudo (React em 5) nao era o da arvore. Ficou assim,
+lido nos proprios pacotes:
+
+| Artefato | `versionName` | `versionCode` | Estado |
+| --- | --- | ---: | --- |
+| `dist/caracore-eco-1.0.0.apk` | 1.0.0 | 1 | publicado |
+| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, Latest |
+| `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, so no disco |
+| `android/build.gradle` (legado) | 1.0.2 | 3 | igual ao pacote 1.0.2 |
+| `ionic/android/app/build.gradle` | 1.0.3 | 4 | **canonico do ciclo** |
+| proximo codigo livre | -- | 5 | -- |
+
+Regra: o dono do ciclo e `ionic/android/`; o modulo legado mantem o numero do pacote que
+entregou, porque `applicationId` e assinatura sao os mesmos e codigo igual faz um pacote
+substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existe no repositorio, e a vitrine
+em `caracore-loja` continua citando `1.0.1`/codigo 2 (superficie do Release Builder:
+observada, nao alterada). O `ionic/app/src/pages/SettingsPage.tsx:518` citado no laudo
+**nao existe** nesta arvore, e nao ha literal de versao em tela: `grep` por `1.0.` em
+`ionic/src` so devolve as expressoes que interpretam a resposta da ponte
+(`src/i18n/native.ts:70,75`). A versao exibida no aparelho vem do pacote
+(`FonteDeVersaoDoAparelho.java:87`, `PackageInfo.versionName`).
+
+**Bancos por versao (D5), lido dentro do pacote.** Procura do nome do arquivo no
+`classes.dex` de cada APK, nao leitura de codigo:
+
+| Pacote | `caracore_eco.db` | `eco_cobertura.db` | `BancoSessoesCobertura` |
+| --- | --- | --- | --- |
+| 1.0.0 publicado | sim | nao | nao |
+| 1.0.1 publicada (Latest) | sim | nao | nao |
+| 1.0.2 assinada (disco) | sim | sim | sim |
+| 1.0.3 React (disco, debug) | sim | sim | sim |
+
+Quem tem a 1.0.1 instalada tem **um** banco (`caracore_eco.db`, `EsquemaBanco.java:39`,
+`VERSAO = 1` em `:42`, apelido em `EcoBanco.java:52,55`). O `eco_cobertura.db` nasce com
+o codigo que declara `BancoSessoesCobertura` (`VERSAO = 3`, `BancoSessoesCobertura.java:18`,
+nome em `:21`) na primeira abertura do pacote que o contem. A expectativa de "dois bancos"
+vale da 1.0.2 para cima, nao para a 1.0.1; os destinos 1 e 3 continuam sendo os medidos no
+roteiro D4 do `ionic/README.md` (passos 3 a 7), onde a ordem e medir a origem em vez de
+presumir.
+
+**Metodo efetivo (o que o dono perguntou).** Comparacao das entradas e dos dex dos APKs
+no disco, fonte atual e os ensaios ja registrados em `ionic/README.md`. **Nao** houve
+upgrade executado 1.0.1 -> 1.0.3 com a chave oficial: no AVD `eco-rel-33` o
+`adb install -r` foi recusado (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, `Failed to finalize
+session`, `versionsCode ... signatures do not match`) porque a base era oficial e o
+candidato, debug. A escuta na porta 18101 vista durante as medicoes nao pertencia a este
+repositorio (`tools/desktop-launcher.mjs` nao existe aqui) e o processo ja tinha encerrado
+quando foi consultado. A perna oficial do upgrade continua `NAO EXECUTADO`, com roteiro no
+D4 do `ionic/README.md` e dono (Release Builder).
 
 ## Pendencias para a proxima IA
 

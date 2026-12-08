@@ -4,8 +4,6 @@ import { IonApp, setupIonicReact } from '@ionic/react';
 import App from './App';
 import { I18nProvider } from './i18n';
 import { translate } from './i18n/core';
-import './theme/variables.css';
-import './theme/layout.css';
 
 import '@ionic/react/css/core.css';
 import '@ionic/react/css/normalize.css';
@@ -14,6 +12,11 @@ import '@ionic/react/css/typography.css';
 import '@ionic/react/css/padding.css';
 import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
+
+// O tema proprio vem depois das folhas do Ionic: elas redeclaram
+// --ion-color-primary no mesmo seletor :root e venceriam por ordem.
+import './theme/variables.css';
+import './theme/layout.css';
 
 const rootElement = document.getElementById('root');
 

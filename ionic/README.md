@@ -96,6 +96,9 @@ Comandos usados/para repetir, dentro de `ionic/`:
 
 Os modulos Android React e nativo estao configurados como `1.0.3`
 (`versionCode 4`) para o ciclo de 30/12/2026, acima da linha `1.0.2`/codigo 3.
+**(Vencido em 08/12/2026: so este modulo React esta em `1.0.3`/codigo 4; o
+modulo nativo legado voltou a `1.0.2`/codigo 3. Ver a secao "Lote de 08/12/2026"
+no fim deste arquivo.)**
 O `applicationId` continua `br.com.caracore.eco`; atualizar sem perder dados
 exige o mesmo certificado da instalacao anterior. A ativacao explicita da assinatura
 foi preservada; o caminho relativo foi corrigido na preparacao D4 abaixo.
@@ -675,3 +678,144 @@ parado com o controle disponivel. Capturas `avd-inicio.png`,
 `avd-recusa-final.png` e `janela-apos-toques.txt`. Isso cobre a recusa inicial
 em emulador; nao substitui radio fisico, revogacao em curso, segundo plano nem
 morte de processo reais.
+
+
+## Lote de 08/12/2026: ordem do tema, empacotador canonico e numeros medidos
+
+Base `d08194d`. Rodada pedida sobre os achados D1 a D5 do laudo independente de
+06/12/2026 (`ferramentas/out/eco-validator-20261206/LAUDO-eco-validator-20261206.md`).
+Houve build, teste e medicao de pacote. Nenhuma chave oficial foi aberta, nenhum
+release assinado foi gerado, nenhuma etiqueta ou publicacao.
+
+### D1: as folhas do tema passaram depois das folhas do Ionic
+
+Ate aqui `src/main.tsx` importava `theme/variables.css` e `theme/layout.css`
+**antes** das sete folhas de `@ionic/react/css/*`. O Vite escreve o CSS no sentido
+do grafo de importacoes, entao as folhas do Eco ficavam antes das do Ionic no
+mesmo seletor `:root` e o azul do framework vencia. A ordem foi invertida em
+`ionic/src/main.tsx:18-19`.
+
+O efeito se mede no CSS gerado, nao no `index.html`: o bundle carrega **uma**
+unica folha (`dist/assets/index-CFzK-M5p.css`, 40.830 B), e nela:
+
+| Ocorrencia de `--ion-color-primary` | Deslocamento no arquivo | Valor |
+| --- | ---: | --- |
+| primeira | 6 | `#0054e9` (padrao do Ionic) |
+| segunda | 34.985 | `#104050` (tema do Eco) |
+
+Mesmo seletor, mesma especificidade: a ultima declaracao e a que o navegador
+aplica, entao o verde-petroleo do Eco passa a vigorar. O `index.html` continua
+com 535 bytes dentro do APK; o que muda la dentro e o nome do arquivo
+referenciado.
+
+### D2: tamanho real do bundle e APK efetivo no disco
+
+Medidos depois do ultimo `npm run build` (08/12/2026, 11:05:22Z) e do
+`npx cap sync android`:
+
+| Item | Valor medido |
+| --- | --- |
+| `ionic/dist/` | 486.488 B em 11 arquivos |
+| JS principal | `assets/index-DtEpJEf1.js`, 417.224 B |
+| CSS | `assets/index-CFzK-M5p.css`, 40.830 B |
+| Conteudo de `assets/public/` no APK | 13 arquivos: os 11 do `dist/` + `cordova.js` + `cordova_plugins.js` |
+
+Pacotes efetivamente em disco nesta maquina, com a versao lida no proprio APK
+(`aapt2 dump badging`, build-tools 35.0.0):
+
+| Pacote | Versao no manifesto | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| `ionic/android/app/build/outputs/apk/debug/app-debug.apk` | `1.0.3` / codigo 4 | 4.376.334 | `44333e9418a0c47b511915e65a9b82e04cbfaf4b81b5fd1f927a324c9362cc82` |
+| `android/build/outputs/apk/debug/caracore-eco-debug.apk` | `1.0.2` / codigo 3 | 328.527 | `32eff35b2ecf42c4ad439d6bd6eae31ae58277bb4c856e40f075ab09b0ee8067` |
+
+Contra o `APK React D5` registrado acima (4.375.824 B, `fe127b78...`): os dois
+pacotes tem 455 entradas e 19 delas diferem - os 9 JS e o CSS renomeados pelo
+hash novo, mais o `index.html` que aponta para eles. Nenhum arquivo web mudou de
+tamanho descompactado; os 510 bytes a mais sao de compressao, nao de codigo.
+Os tres hashes de APK das secoes anteriores (`fcb54364...`, `8bc86174...`,
+`fe127b78...`) continuam validos para os builds que descrevem e passam a ser
+historico; o arquivo em disco agora e o `44333e94...`.
+
+Assinatura medida com `apksigner verify --verbose --print-certs` nos dois APKs de
+debug: `Verifies`, v1 (JAR) `false`, v2 `true`, certificado `C=US, O=Android,
+CN=Android Debug`. O `assembleDebug` do modulo React rodou com
+`-PecoAssinarRelease=true` (a configuracao privada existe nesta maquina) e isso
+**nao** altera o pacote de debug: a configuracao de assinatura esta presa ao
+`buildType release`, como nas secoes anteriores. Nenhuma chave oficial foi
+lida, criada ou trocada, e nenhum `app-release.apk` novo foi gerado.
+
+### D3: quem empacota a 1.0.3
+
+| Pacote / arquivo | `versionName` | `versionCode` | Estado |
+| --- | --- | ---: | --- |
+| `dist/caracore-eco-1.0.0.apk` | 1.0.0 | 1 | publicado |
+| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, Latest |
+| `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, so no disco |
+| `android/build.gradle` (modulo legado) | 1.0.2 | 3 | igual ao pacote 1.0.2 |
+| `ionic/android/app/build.gradle` (canonico) | 1.0.3 | 4 | APK medido acima |
+| proximo codigo livre | - | 5 | - |
+
+Em `d08194d` os **dois** modulos declaravam codigo 4. O modulo legado voltou a
+3/`1.0.2` (o numero do pacote assinado em 05/12) e o React ficou como dono do
+4/`1.0.3`. Nenhum codigo publicado foi reusado (1, 2 e 3 pertencem a 1.0.0,
+1.0.1 e 1.0.2) e os dois modulos voltaram a ter codigos diferentes, que e o que
+impede um pacote de substituir o outro no mesmo `applicationId`.
+
+A procura por versao escrita em tela nao achou literal neste repositorio: o
+arquivo `ionic/app/src/pages/SettingsPage.tsx` citado no laudo de 06/12 **nao
+existe** na arvore, e `grep` por `1.0.` em `ionic/src` devolve apenas as
+expressoes que leem o texto vindo da ponte (`src/i18n/native.ts:70,75`). A
+versao que o aparelho mostra vem do pacote: `FonteDeVersaoDoAparelho.java:87`
+devolve `informacao.versionName` lido do `PackageInfo`.
+
+### D5: o que a 1.0.1 publicada realmente contem
+
+A prova nao e leitura de codigo: e procura do nome do arquivo dentro do
+`classes.dex` de cada pacote.
+
+| Pacote | `caracore_eco.db` | `eco_cobertura.db` | classe `BancoSessoesCobertura` |
+| --- | --- | --- | --- |
+| 1.0.0 publicado | sim | nao | nao |
+| 1.0.1 publicada (Latest) | sim | nao | nao |
+| 1.0.2 assinada (disco) | sim | sim | sim |
+| 1.0.3 React (disco, debug) | sim | sim | sim |
+
+Quem tem a 1.0.1 instalada tem **um** banco: `caracore_eco.db`, esquema v1
+(`EsquemaBanco.java:39` e `:42`, `EcoBanco.java:52,55`). O arquivo
+`eco_cobertura.db` nasce com o codigo que declara `BancoSessoesCobertura`
+(`VERSAO = 3`, `BancoSessoesCobertura.java:18,21`) na primeira abertura do
+pacote que o contem, e o esquema da operacao nao subiu com a versao. As
+expectativas de "dois bancos" valem para a 1.0.2 e para a 1.0.3, nao para a
+1.0.1.
+
+**Metodo real desta conclusao.** Comparacao dos APKs no disco (entradas,
+tamanhos, dex), leitura do fonte atual e os ensaios ja escritos nesta pagina
+(secoes D4 e D5). **Nao** houve execucao de upgrade 1.0.1->1.0.3 com chave
+oficial. No AVD `eco-rel-33` a instalacao com `adb install -r` foi recusada -
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, `Failed to finalize session`,
+`versionsCode ... signatures do not match` - porque a base instalada era
+assinada com a chave oficial e o candidato com a de debug: a recusa prova a
+identidade dos certificados, nao o caminho de upgrade. Uma escuta na porta
+18101 apareceu durante as medicoes e nao pertencia a este repositorio: nao ha
+lancador desktop no repo (`tools/desktop-launcher.mjs` nao existe) e, quando o
+processo foi consultado, ja tinha encerrado. A perna oficial do upgrade continua
+pendida e mora no roteiro D4 desta pagina.
+
+### Testes reexecutados nesta rodada
+
+| Instrumento | Resultado medido |
+| --- | --- |
+| `npm test` (web) | 23 casos, zero falhas, zero pulos |
+| `testDebugUnitTest` no modulo React/Android | 441 testes em 31 classes, zero falhas/erros/pulos, executado sem cache (`--no-build-cache --rerun-tasks`) |
+| `testDebugUnitTest` no modulo nativo | 440 testes em 30 classes, zero falhas/erros/pulos, mesma execucao sem cache |
+| `assembleDebug` dos dois modulos | `BUILD SUCCESSFUL`; os dois APKs medidos acima |
+
+### O que ficou aberto
+
+- A perna oficial do D4 (mesmo certificado, `install -r` sem limpar dados,
+  contagem linha a linha dos dois bancos) segue `NAO EXECUTADO`.
+- A matriz de telas e escala de fonte nao foi reaberta no navegador depois da
+  troca de ordem das folhas: a mudanca e de cascata (`#104050` vigora), nao de
+  layout; o registro das rodadas anteriores segue valendo.
+- A vitrine em `caracore-loja` continua citando `1.0.1`/codigo 2. Superficie do
+  Release Builder: observado, nao alterado nesta rodada.

@@ -2131,3 +2131,135 @@ stat -c %s <apk> & sha256sum <apk>                                             :
 release; nenhuma cópia para `dist/`; nenhuma linha de código, de `build.gradle` ou de esquema alterada;
 nenhuma consulta a `E:` ou `E:\CC_KEYS` e nenhum keystore aberto -- a prova de certificado sai do próprio
 `.apk`. Arquivos tocados: este `BUILD.md` e `docs/04-status-e-continuidade.md`.
+
+
+### 10.19 Lote 1.0.3 da trilha React: cascata do tema, empacotador canônico e os números do disco (08/12/2026, 08:05--09:55 local)
+
+Despacho do dono: corrigir os achados D1 a D5 do laudo independente de 06/12/2026
+([`ferramentas/out/eco-validator-20261206/LAUDO-eco-validator-20261206.md`](ferramentas/out/eco-validator-20261206/LAUDO-eco-validator-20261206.md))
+sobre a ponta `d08194d`, com build, teste, um commit limpo e `git push`. Sem chave oficial,
+sem release, sem etiqueta.
+
+**Três arquivos de build/fonte tocados, e só.** `ionic/src/main.tsx` (ordem das folhas de
+estilo -- D1), `android/build.gradle` (legado volta a 3/`1.0.2`) e `ionic/android/app/build.gradle`
+(comentário dizendo que o canônico é o módulo Ionic). A documentação moveu `ionic/README.md`,
+`BUILD.md` e `docs/04-status-e-continuidade.md`. Nenhuma linha de Java, SQL, `vite.config.ts`
+ou esquema foi tocada nesta passada -- e é isso que mantém o bundle reproduzível.
+
+**D1 era cascata, não escolha de cor.** `--ion-color-primary: #104050` (tema do Eco) já estava
+no `layout.css`; o problema é que `main.tsx` importava as folhas do tema **antes** das sete folhas
+de `@ionic/react/css/*`, e o Vite escreve CSS na ordem do grafo de importações. No arquivo gerado
+`dist/assets/index-CFzK-M5p.css` (40.830 B, uma folha só) a medição é:
+
+| Ocorrência de `--ion-color-primary` | Deslocamento | Valor |
+| --- | ---: | --- |
+| 1ª | 6 | `#0054e9` (padrão Ionic) |
+| 2ª | 34.985 | `#104050` (tema do Eco) |
+
+Mesmo seletor, mesma especificidade -- a última declaração vence, então o valor vigente passou a
+ser o do Eco. A prova é no CSS do bundle (e no `assets/public/` do APK), **não** no `index.html`:
+aqui ele tem 535 B e continua apontando para uma única folha; o que mudou dentro dele foi o nome
+hashado do JS.
+
+**D2/D3 -- os números medidos, não os herdados.**
+
+| Pacote | `versionName`/código (lido no APK) | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| `ionic/android/app/build/outputs/apk/debug/app-debug.apk` | 1.0.3 / 4 | 4.376.334 | `44333e9418a0c47b511915e65a9b82e04cbfaf4b81b5fd1f927a324c9362cc82` |
+| `android/build/outputs/apk/debug/caracore-eco-debug.apk` | 1.0.2 / 3 | 328.527 | `32eff35b2ecf42c4ad439d6bd6eae31ae58277bb4c856e40f075ab09b0ee8067` |
+
+`aapt2 dump badging` (build-tools 35.0.0) e `apksigner verify --verbose --print-certs` nos dois
+pacotes: `Verifies`, v1 (JAR) `false`, v2 `true`, certificado `C=US, O=Android, CN=Android Debug`.
+O `assembleDebug` do módulo React recebeu `-PecoAssinarRelease=true` -- o `android/keystore.properties`
+existe nesta máquina -- e isso **não** muda o pacote de debug: a `signingConfig` está presa ao
+`buildType release` (§10.16 e §10.17 tratam do release). Nenhuma chave oficial foi aberta; nenhum
+`app-release.apk` novo foi gerado nesta passada.
+
+Bundle de 08/12: `ionic/dist/` = **486.488 B em 11 arquivos**; JS principal
+`assets/index-DtEpJEf1.js` = 417.224 B; CSS = 40.830 B. Contra o APK registrado em `ionic/README.md` (seção "D5: placar da repeticao
+validada": 4.375.824 B, `fe127b78…`): os dois APKs têm 455 entradas, **19** diferentes (9 JS + 1 CSS renomeados
+pelo hash novo + o `index.html` que os referencia). Nenhum arquivo web mudou de tamanho descompactado;
+os 510 bytes são de compressão. O hash anterior continua verdade para o build que descreve -- vira
+histórico, não se reescreve.
+
+**D3 -- a colisão real estava no HEAD, e o laudo errava o número.** Em `d08194d`, os **dois**
+`build.gradle` declaravam `versionCode 4` / `1.0.3` (o texto do legado em `android/build.gradle:56-57`
+era idêntico ao do Ionic, medido com `git show d08194d:android/build.gradle`). O laudo de 06/12 apontava
+"React em código 5, nativo em 4". Nenhum número publicado foi reusado:
+
+| Artefato | `versionName` | `versionCode` | Onde está |
+| --- | --- | ---: | --- |
+| `dist/caracore-eco-1.0.0.apk` | 1.0.0 | 1 | publicado (`v1.0.0`) |
+| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, Latest (`v1.0.1`) |
+| `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, só no disco (§10.17) |
+| `android/build.gradle` (legado) | 1.0.2 | 3 | alinhado ao pacote 1.0.2 |
+| `ionic/android/app/build.gradle` | 1.0.3 | 4 | **empacotador canônico** |
+| próximo livre | -- | 5 | registro para o próximo bump |
+
+Regra escrita nos dois arquivos: **o dono do ciclo é `ionic/android/`**; o módulo legado mantém o
+número do pacote que ele realmente entregou (3), porque `applicationId` e assinatura são os mesmos
+e código igual faz um pacote substituir o outro. Não existe `versionName "1.0.4"` nem 1.0.5 no
+repositório, e a vitrine em `caracore-loja` ainda cita `1.0.1`/código 2 -- superfície do Release
+Builder, observada e não alterada.
+
+Sobre o literal de versão em tela: `ionic/app/src/pages/SettingsPage.tsx`, citado no laudo como
+`:518`, **não existe** nesta árvore. `grep` por `1.0.` em `ionic/src` devolve apenas duas
+expressões regulares que interpretam a resposta da ponte (`src/i18n/native.ts:70,75`). A versão que
+aparece no aparelho vem do pacote: `FonteDeVersaoDoAparelho.java:87` devolve
+`PackageInfo.versionName`. Nada em tela precisou ser corrigido porque nada em tela fixava número.
+
+**D5 -- o que a 1.0.1 publicada contém, lido dentro do pacote.** A pergunta do dono era se o upgrade
+real cria o segundo banco. A prova mais barata não é leitura de código: é procurar o nome do arquivo
+no `classes.dex` de cada APK:
+
+| Pacote | `caracore_eco.db` no dex | `eco_cobertura.db` no dex | classe `BancoSessoesCobertura` | bytes do dex |
+| --- | --- | --- | --- | ---: |
+| 1.0.0 publicado | sim | **não** | **não** | 221.856 |
+| 1.0.1 publicado (Latest) | sim | **não** | **não** | 222.596 |
+| 1.0.2 assinado (disco) | sim | sim | sim | 322.632 |
+| 1.0.3 React (disco, debug) | sim | sim | sim | 8.964.280 |
+
+Ou seja: quem está na 1.0.1 tem **um** banco (`caracore_eco.db`, `EsquemaBanco.java:39`,
+`VERSAO = 1` em `:42`, apelido em `EcoBanco.java:52,55`). O `eco_cobertura.db` é criação do código que
+declara `BancoSessoesCobertura` (`VERSAO = 3`, `BancoSessoesCobertura.java:18`, nome em `:21`) e nasce
+na primeira abertura do pacote que o contém -- a 1.0.2 para cima. O esquema da operação **não** subiu
+com a versão. As duas frases que prometiam "dois bancos" descrevem a 1.0.3, não a 1.0.1, e onde isso
+precisa constar é no roteiro D4 do `ionic/README.md` (passos 3 a 7) -- ali os dois bancos já estão
+nomeados como destinos `1` e `3`, com a ordem explícita de medir a origem em vez de assumir.
+
+**Método efetivo, dito sem rodeios.** A conclusão acima vem de: comparação byte a byte das entradas
+dos APKs (`zipfile`), leitura do dex embarcado em cada pacote, fonte atual, e os ensaios registrados
+nas seções D4/D5 do `ionic/README.md`. **Não** houve upgrade executado 1.0.1→1.0.3 com a chave oficial.
+No AVD `eco-rel-33` o `adb install -r` foi **recusado** (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`,
+`Failed to finalize session`, `versionsCode ... signatures do not match`) porque a base instalada era
+oficial e o candidato, debug: a recusa prova identidade de certificado, não o caminho de upgrade. A
+escuta na porta 18101 vista durante as medições não pertencia a este repositório -- `tools/desktop-launcher.mjs`
+não existe aqui -- e o processo já havia encerrado quando foi consultado. A perna oficial do D4 continua
+aberta, com dono (Release Builder) e roteiro escrito.
+
+**Gate da passada.** Web `npm test`: 23 casos, zero falhas, zero pulos. JVM do módulo React/Android:
+**441** testes em 31 classes, zero falhas/erros/pulos. JVM do módulo nativo: **440** em 30 classes,
+zero falhas/erros/pulos. Os dois `testDebugUnitTest` foram executados **sem cache**
+(`--no-build-cache --rerun-tasks`) -- na primeira tentativa o Gradle devolveu `FROM-CACHE`, e o cache
+era legítimo: nenhum `BuildConfig.java` é gerado neste projeto (`find android/build -name BuildConfig.java`
+vazio), então `versionCode` não entra em classe compilada e nenhum input de teste mudou. Ainda assim a
+execução real foi refeita (41 s no nativo, 69 s no React). Os dois `assembleDebug` terminaram
+`BUILD SUCCESSFUL`. O `lintDebug` **não** foi reexecutado nesta passada: as contagens de 105/91 avisos
+das rodadas anteriores valem para as árvores que descrevem, e nada de código mudou aqui.
+
+**Higiene medida.** `git diff --check` vazio nos seis arquivos. `git ls-files --eol` responde `i/lf`
+em todos: o índice guarda **LF**, e a árvore de trabalho está CRLF porque `core.autocrlf=true` e não há
+`.gitattributes` -- a exceção é `android/build.gradle`, cuja árvore ficou LF (daí o aviso
+`LF will be replaced by CRLF the next time Git touches it`, que é o attr, não um defeito). As inserções
+respeitaram o terminador de cada arquivo na árvore; o que entra no índice é LF, e `git diff --numstat`
+devolve só o que esta passada escreveu (144/0 em `ionic/README.md`, 127/0 em `BUILD.md`, 88/2 em
+`docs/04-status-e-continuidade.md`), sem regravação do arquivo inteiro. Byte a byte: zero BOM, zero
+`U+FFFD`; `ionic/README.md`, `ionic/src/main.tsx` e os dois `build.gradle` são ASCII puro (o README
+tinha zero bytes não-ASCII e continua tendo); `BUILD.md` e `docs/04` seguem UTF-8 como sempre foram --
+os 57 bytes não-ASCII do `docs/04` são todos anteriores a esta passada. Mensagem de commit em ASCII.
+
+**O que esta passada não fez.** Nenhuma etiqueta, nenhuma release, nenhum `dist/` regenerado, nenhuma
+consulta a `E:` ou `E:\CC_KEYS`, nenhum comando em Railway, nenhum toque em `emulator-5556`, nenhuma
+alteração em repositório vizinho. Publicação do `1.0.3` (cópia nomeada `caracore-eco-1.0.3.apk`,
+`SHA256SUMS`, catálogo do canal, manifesto assinado) segue sendo ato do Release Builder, com o
+`versionCode` e o `versionName` lidos do APK e não do nome do arquivo.

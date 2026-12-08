@@ -52,9 +52,11 @@ android {
         minSdk 24
         targetSdk 35
         // Aumentar o codigo a cada pacote; manter applicationId e assinatura
-        // para permitir atualizacao sobre a versao instalada.
-        versionCode 4
-        versionName '1.0.3'
+        // para permitir atualizacao sobre a versao instalada. Modulo legado:
+        // o empacotador canonico do ciclo 1.0.3 e ionic/android (codigo 4),
+        // e codigo igual nos dois modulos faz um pacote substituir o outro.
+        versionCode 3
+        versionName '1.0.2'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
