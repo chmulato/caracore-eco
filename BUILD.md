@@ -2065,11 +2065,17 @@ nesta passada: o artefato já estava assinado na seção 10.17 e aqui ele só fo
 | Pacote | `versionCode` | `versionName` | Bytes | SHA-256 | Assinatura | Certificado |
 |---|---|---|---|---|---|---|
 | `dist/caracore-eco-1.0.0.apk` (publicado, `v1.0.0`) | 1 | 1.0.0 | 225.956 | `a81589fe…1183e650` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
-| `dist/caracore-eco-1.0.1.apk` (publicado, Latest, `v1.0.1`) | 2 | 1.0.1 | 226.192 | `9aded617…e930ddfa` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
+| `dist/caracore-eco-1.0.1.apk` (publicado, `v1.0.1` — *Latest* até 08/12/2026) | 2 | 1.0.1 | 226.192 | `9aded617…e930ddfa` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
 | `android/build/outputs/apk/release/caracore-eco-release.apk` (1.0.2 assinada, só no disco) | 3 | 1.0.2 | 273.078 | `f8738178…786b7873` | Verifies, v2 `true` | `5d9d9d24…f411f51c` |
 
-Os hashes completos estão em `dist/SHA256SUMS.txt` (os dois publicados) e em
+Os hashes completos estão em `dist/SHA256SUMS.txt` (os três publicados) e em
 `ferramentas/out/assina-102-05-12/SHA256SUMS-release-102-assinado.txt` (o da 1.0.2).
+
+**Re-lido em 08/12/2026, sem remontar nada.** A tabela acima é a foto de 05/12, quando a 1.0.1 era a
+mais nova. Hoje a release pública `v1.0.3` não é rascunho e o selo *Latest* está com ela:
+`caracore-eco-1.0.3.apk`, 3.388.829 bytes, SHA-256 `12608f4bc73e2346040c5b07ec799145ea8fcfa27969fd98512c18256f03c9f4`,
+assinado com a mesma chave `5d9d9d24…f411f51c` (certidão versionada em `dist/CERT-FINGERPRINT-1.0.3.txt`).
+A 1.0.1 continua publicada, agora como versão anterior.
 
 **As cinco regras, cada uma com a medição que a fecha.**
 
@@ -2190,7 +2196,8 @@ era idêntico ao do Ionic, medido com `git show d08194d:android/build.gradle`). 
 | Artefato | `versionName` | `versionCode` | Onde está |
 | --- | --- | ---: | --- |
 | `dist/caracore-eco-1.0.0.apk` | 1.0.0 | 1 | publicado (`v1.0.0`) |
-| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, Latest (`v1.0.1`) |
+| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, versão anterior (`v1.0.1`) |
+| `dist/caracore-eco-1.0.3.apk` | 1.0.3 | 4 | publicado, *Latest* (`v1.0.3`, 08/12/2026) |
 | `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, só no disco (§10.17) |
 | `android/build.gradle` (legado) | 1.0.2 | 3 | alinhado ao pacote 1.0.2 |
 | `ionic/android/app/build.gradle` | 1.0.3 | 4 | **empacotador canônico** |
@@ -2199,8 +2206,12 @@ era idêntico ao do Ionic, medido com `git show d08194d:android/build.gradle`). 
 Regra escrita nos dois arquivos: **o dono do ciclo é `ionic/android/`**; o módulo legado mantém o
 número do pacote que ele realmente entregou (3), porque `applicationId` e assinatura são os mesmos
 e código igual faz um pacote substituir o outro. Não existe `versionName "1.0.4"` nem 1.0.5 no
-repositório, e a vitrine em `caracore-loja` ainda cita `1.0.1`/código 2 -- superfície do Release
-Builder, observada e não alterada.
+repositório. A vitrine já está na **1.0.3**: em 08/12/2026 a ficha aponta para `1.0.3`/código 4
+(3.388.829 bytes, SHA-256 `12608f4b…6f03c9f4`), a `1.0.1` segue listada como versão anterior e o aviso
+da próxima versão está em 30/12/2026. Medido sem alterar a página: a release pública `v1.0.3` não é
+rascunho e o asset traz esse digest, `https://download.caracore.com.br/eco/` devolve 200 com o mesmo
+`Content-Length`, e a ficha deste repo (`docs/index.html`) subiu no commit `9dcaa4b`. A loja em
+`caracore-loja` é superfície do Release Builder -- lida para conferir, não alterada.
 
 Sobre o literal de versão em tela: `ionic/app/src/pages/SettingsPage.tsx`, citado no laudo como
 `:518`, **não existe** nesta árvore. Corrigido em 08/12: `grep -rn "1\.0\." ionic/src` devolve
@@ -2219,9 +2230,14 @@ no `classes.dex` de cada APK:
 | Pacote | `caracore_eco.db` no dex | `eco_cobertura.db` no dex | classe `BancoSessoesCobertura` | bytes do dex |
 | --- | --- | --- | --- | ---: |
 | 1.0.0 publicado | sim | **não** | **não** | 221.856 |
-| 1.0.1 publicado (Latest) | sim | **não** | **não** | 222.596 |
+| 1.0.1 publicado | sim | **não** | **não** | 222.596 |
 | 1.0.2 assinado (disco) | sim | sim | sim | 322.632 |
 | 1.0.3 React (disco, debug) | sim | sim | sim | 8.964.280 |
+| 1.0.3 publicado (*Latest*, `v1.0.3`) | sim | sim | sim | 7.292.196 |
+
+A linha nova (1.0.3 publicado) é de 08/12 e foi medida no pacote publicado, não deduzida: o
+`dist/caracore-eco-1.0.3.apk` de 3.388.829 bytes (SHA-256 `12608f4b…6f03c9f4`) tem os três nomes
+dentro dos `classes.dex`.
 
 Ou seja: quem está na 1.0.1 tem **um** banco (`caracore_eco.db`, `EsquemaBanco.java:39`,
 `VERSAO = 1` em `:42`, apelido em `EcoBanco.java:52,55`). O `eco_cobertura.db` é criação do código que

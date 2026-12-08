@@ -749,7 +749,8 @@ lida, criada ou trocada, e nenhum `app-release.apk` novo foi gerado.
 | Pacote / arquivo | `versionName` | `versionCode` | Estado |
 | --- | --- | ---: | --- |
 | `dist/caracore-eco-1.0.0.apk` | 1.0.0 | 1 | publicado |
-| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, Latest |
+| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, versao anterior (`v1.0.1`) |
+| `dist/caracore-eco-1.0.3.apk` | 1.0.3 | 4 | publicado, Latest (`v1.0.3`, 08/12/2026) |
 | `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, so no disco |
 | `android/build.gradle` (modulo legado) | 1.0.2 | 3 | igual ao pacote 1.0.2 |
 | `ionic/android/app/build.gradle` (canonico) | 1.0.3 | 4 | APK medido acima |
@@ -781,9 +782,10 @@ A prova nao e leitura de codigo: e procura do nome do arquivo dentro do
 | Pacote | `caracore_eco.db` | `eco_cobertura.db` | classe `BancoSessoesCobertura` |
 | --- | --- | --- | --- |
 | 1.0.0 publicado | sim | nao | nao |
-| 1.0.1 publicada (Latest) | sim | nao | nao |
+| 1.0.1 publicada | sim | nao | nao |
 | 1.0.2 assinada (disco) | sim | sim | sim |
 | 1.0.3 React (disco, debug) | sim | sim | sim |
+| 1.0.3 publicada (Latest, `v1.0.3`) | sim | sim | sim |
 
 Quem tem a 1.0.1 instalada tem **um** banco: `caracore_eco.db`, esquema v1
 (`EsquemaBanco.java:39` e `:42`, `EcoBanco.java:52,55`). O arquivo
@@ -792,6 +794,12 @@ Quem tem a 1.0.1 instalada tem **um** banco: `caracore_eco.db`, esquema v1
 pacote que o contem, e o esquema da operacao nao subiu com a versao. As
 expectativas de "dois bancos" valem para a 1.0.2 e para a 1.0.3, nao para a
 1.0.1.
+
+A ultima linha da tabela e de 08/12 e foi medida no pacote publicado, nao
+deduzida: `dist/caracore-eco-1.0.3.apk` tem 3.388.829 bytes, SHA-256
+`12608f4bc73e2346040c5b07ec799145ea8fcfa27969fd98512c18256f03c9f4` e os tres
+nomes acima aparecem dentro dos `classes.dex` dele (7.292.196 bytes de dex
+somados).
 
 **Metodo real desta conclusao.** Comparacao dos APKs no disco (entradas,
 tamanhos, dex), leitura do fonte atual e os ensaios ja escritos nesta pagina
@@ -822,5 +830,12 @@ pendida e mora no roteiro D4 desta pagina.
 - A matriz de telas e escala de fonte nao foi reaberta no navegador depois da
   troca de ordem das folhas: a mudanca e de cascata (`#104050` vigora), nao de
   layout; o registro das rodadas anteriores segue valendo.
-- A vitrine em `caracore-loja` continua citando `1.0.1`/codigo 2. Superficie do
-  Release Builder: observado, nao alterado nesta rodada.
+- A vitrine nao esta mais na 1.0.1: em 08/12 a ficha aponta para a **1.0.3**
+  (`versionCode 4`, 3.388.829 bytes, SHA-256
+  `12608f4bc73e2346040c5b07ec799145ea8fcfa27969fd98512c18256f03c9f4`), com a
+  1.0.1 listada como versao anterior e o aviso da proxima versao em 30/12/2026.
+  Medido sem alterar nada: a release publica `v1.0.3` nao e rascunho e o asset
+  traz esse digest; `https://download.caracore.com.br/eco/` devolve 200 com o
+  mesmo `Content-Length` do `.apk`; e a ficha deste repo (`docs/index.html`)
+  subiu no commit `9dcaa4b`. A pagina da loja e superficie do Release Builder:
+  lida para conferir, nao alterada nesta rodada.

@@ -1077,7 +1077,8 @@ lido nos proprios pacotes:
 | Artefato | `versionName` | `versionCode` | Estado |
 | --- | --- | ---: | --- |
 | `dist/caracore-eco-1.0.0.apk` | 1.0.0 | 1 | publicado |
-| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, Latest |
+| `dist/caracore-eco-1.0.1.apk` | 1.0.1 | 2 | publicado, versao anterior |
+| `dist/caracore-eco-1.0.3.apk` | 1.0.3 | 4 | publicado, Latest (`v1.0.3`, 08/12/2026) |
 | `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, so no disco |
 | `android/build.gradle` (legado) | 1.0.2 | 3 | igual ao pacote 1.0.2 |
 | `ionic/android/app/build.gradle` | 1.0.3 | 4 | **canonico do ciclo** |
@@ -1085,9 +1086,15 @@ lido nos proprios pacotes:
 
 Regra: o dono do ciclo e `ionic/android/`; o modulo legado mantem o numero do pacote que
 entregou, porque `applicationId` e assinatura sao os mesmos e codigo igual faz um pacote
-substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existe no repositorio, e a vitrine
-em `caracore-loja` continua citando `1.0.1`/codigo 2 (superficie do Release Builder:
-observada, nao alterada). O `ionic/app/src/pages/SettingsPage.tsx:518` citado no laudo
+substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existe no repositorio. A vitrine ja esta
+na **1.0.3**: em 08/12 a ficha aponta para `1.0.3`/codigo 4 (3.388.829 bytes, SHA-256
+`12608f4bc73e2346040c5b07ec799145ea8fcfa27969fd98512c18256f03c9f4`), a `1.0.1` segue listada
+como versao anterior e o aviso da proxima versao esta em 30/12/2026. Medido sem alterar pagina
+nenhuma: a release publica `v1.0.3` nao e rascunho e o asset traz esse digest;
+`https://download.caracore.com.br/eco/` devolve 200 com o mesmo `Content-Length`; a ficha deste
+repo (`docs/index.html`) subiu no commit `9dcaa4b`. A loja em `caracore-loja` e superficie do
+Release Builder: lida para conferir, nao alterada. O
+`ionic/app/src/pages/SettingsPage.tsx:518` citado no laudo
 **nao existe** nesta arvore, e nao ha literal de versao em tela. Corrigido em 08/12:
 `grep -rn "1\.0\." ionic/src` devolve **zero** linhas na arvore de `cf9bbd8`; a redacao
 anterior citava `src/i18n/native.ts:70,75` como resultado dessa busca. As duas linhas
@@ -1102,9 +1109,10 @@ conclusao do paragrafo. A versao exibida no aparelho vem do pacote
 | Pacote | `caracore_eco.db` | `eco_cobertura.db` | `BancoSessoesCobertura` |
 | --- | --- | --- | --- |
 | 1.0.0 publicado | sim | nao | nao |
-| 1.0.1 publicada (Latest) | sim | nao | nao |
+| 1.0.1 publicada | sim | nao | nao |
 | 1.0.2 assinada (disco) | sim | sim | sim |
 | 1.0.3 React (disco, debug) | sim | sim | sim |
+| 1.0.3 publicada (Latest, `v1.0.3`) | sim | sim | sim |
 
 Quem tem a 1.0.1 instalada tem **um** banco (`caracore_eco.db`, `EsquemaBanco.java:39`,
 `VERSAO = 1` em `:42`, apelido em `EcoBanco.java:52,55`). O `eco_cobertura.db` nasce com
@@ -1112,7 +1120,9 @@ o codigo que declara `BancoSessoesCobertura` (`VERSAO = 3`, `BancoSessoesCobertu
 nome em `:21`) na primeira abertura do pacote que o contem. A expectativa de "dois bancos"
 vale da 1.0.2 para cima, nao para a 1.0.1; os destinos 1 e 3 continuam sendo os medidos no
 roteiro D4 do `ionic/README.md` (passos 3 a 7), onde a ordem e medir a origem em vez de
-presumir.
+presumir. A ultima linha da tabela e de 08/12 e foi medida no pacote publicado, nao deduzida:
+`dist/caracore-eco-1.0.3.apk` tem 3.388.829 bytes e os tres nomes acima aparecem nos
+`classes.dex` dele (7.292.196 bytes somados).
 
 **Metodo efetivo (o que o dono perguntou).** Comparacao das entradas e dos dex dos APKs
 no disco, fonte atual e os ensaios ja registrados em `ionic/README.md`. **Nao** houve

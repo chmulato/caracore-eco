@@ -1689,10 +1689,16 @@ resposta.
 - **Ler a chave do disco.** `deChaveWifi` recebe o valor por parametro; quem o le da tabela `config` e
   a camada de dados, que continua nos mesmos 7 vermelhos (item 1 da secao 9 de `docs/02`) e nao foi
   tocada.
-- **Guardar a escolha.** O esquema tem 12 chaves (`EsquemaBanco.java:336-350`) e nenhuma delas e de
-  Bluetooth; o raio declarado nao tem coluna. As duas alavancas e o metro vivem na memoria do
-  processo — o mesmo desenho do cartao do convite, cuja escolha de recolhimento tambem nao e
-  persistida.
+- **Guardar a escolha.** O esquema tem 15 chaves (`EsquemaBanco.java:336-361`) e uma delas e de
+  Bluetooth: `leitura_bluetooth_desejada` (`:361`), gravada quando o operador toca a alavanca
+  (`ProjetorBanco.java:119-121`) e lida na abertura (`OperacaoLocal.java:200-201`). A frase anterior
+  dizia "12 chaves, nenhuma de Bluetooth" — numero que valia em 29/11 (`d3c3050`); virou 14 com
+  `modo_sono`/`fonte_cobertura` (30/11, `220273a`) e 15 com a chave do Bluetooth (06/12, `84675e1`).
+  O que continua sem guarda e o metro: nenhuma das 15 chaves fala de distancia e `zona` so tem as tres
+  faixas de sinal (`EsquemaBanco.java:51-53`), entao o raio declarado vive na memoria do processo —
+  o mesmo desenho do cartao do convite, cuja escolha de recolhimento tambem nao e persistida. A
+  alavanca de Wi-Fi fica no meio do caminho: `wifi_vizinhos_ligado` (`:341`, semente `"0"` em `:405`)
+  existe, mas `AlavancaDeAvaliacao.deChaveWifi` so tem chamada de teste.
 - **O roteiro do raio no esquema, escrito para nao ser inventado depois.** Se o metro um dia for
   gravado, entra como coluna nova em `zona` (`raio_inicial_metros`, `NULL` = nao declarado, com
   `CHECK (raio_inicial_metros > 0)`), sobe `VERSAO` de `1` (`EsquemaBanco.java:42`, `EcoBanco.java:50`)
