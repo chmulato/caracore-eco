@@ -1,6 +1,6 @@
 # Contrato do pacote distribuído
 
-Atualizado em 30/11/2026. Este é o lugar do **contrato**, não do arquivo.
+Atualizado em 08/12/2026. Este é o lugar do **contrato**, não do arquivo.
 O binário `.apk` não entra no repositório: a release exige pedido explícito do
 dono. O pacote de teste fica em `android/build/`, fora desta pasta.
 
@@ -8,14 +8,16 @@ dono. O pacote de teste fica em `android/build/`, fora desta pasta.
 | --- | --- | --- |
 | `caracore-eco-1.0.0.apk` | pacote de release publicado em 29/11/2026 | existe em `dist/` (gitignored) e na release `v1.0.0` |
 | `caracore-eco-1.0.1.apk` | pacote de release assinado em 30/11/2026 (`versionCode 2`), **mesma chave** do 1.0.0 | existe em `dist/` (gitignored) **e** na release pública `v1.0.1` (etiqueta anotada `c789316` → commit `775af8d`, publicado às 15:06Z) |
+| `caracore-eco-1.0.3.apk` | pacote de release assinado em 08/12/2026 (`versionCode 4`, casca React/Capacitor), **mesma chave** do 1.0.0 e do 1.0.1 | existe em `dist/` (gitignored) **e** na release pública `v1.0.3` (etiqueta anotada `f857e04` → commit `33893d8`, publicada às 11:40Z) |
 | `SHA256SUMS.txt` | soma dos arquivos de release baixáveis | existe e está versionado desde `28712ec` |
 | `CERT-FINGERPRINT.txt` | impressão do certificado de release | existe e está versionado desde `28712ec` |
-| `CERT-FINGERPRINT-1.0.1.txt` | certidão da 1.0.1 (chave inalterada, prova no aparelho) | medida em 30/11/2026; versionada desde `6c4f190` e anexada à release `v1.0.1`; a linha de exceção no `.gitignore` ainda só no disco |
+| `CERT-FINGERPRINT-1.0.1.txt` | certidão da 1.0.1 (chave inalterada, prova no aparelho) | medida em 30/11/2026; versionada desde `6c4f190` e anexada à release `v1.0.1` |
+| `CERT-FINGERPRINT-1.0.3.txt` | certidão da 1.0.3 (chave inalterada; upgrade 1.0.1 -> 1.0.3 medido com dados preservados) | medida em 08/12/2026; versionada e anexada à release `v1.0.3`, com exceção nominal própria no `.gitignore` |
 | `SHA256SUMS-bancada.txt` | soma do APK de teste fora de dist/; não é manifesto de release | sim |
 | `README.md` | este contrato | sim |
 
 A guarda desta pasta está no `.gitignore` da raiz: `dist/*` barra tudo, com
-exceção nominal dos cinco arquivos de texto; o binário continua fora.
+exceção nominal dos arquivos de texto nomeados; o binário continua fora.
 
 ## Duas portas, um arquivo
 
@@ -54,7 +56,7 @@ arquivos que a própria bancada gera no passo de publicação.
 | Tamanho | `sizeBytes` do manifesto, conferido contra o arquivo baixado |
 | SHA-256 | a linha de `SHA256SUMS.txt` desta pasta (gerada por `ferramentas\gera-checksums.ps1`) |
 | Impressão digital do certificado | `CERT-FINGERPRINT.txt`, lido do pacote com `apksigner.bat verify --print-certs` |
-| Publicado em | `publishedAt` da release no GitHub, em Greenwich (o manifesto do canal ainda não existe: `…/releases/eco/latest.json` responde 404) |
+| Publicado em | `publishedAt` da release no GitHub, em Greenwich (o canal plano `…/releases/eco/latest.json` serve o manifesto do gateway a partir da própria release) |
 | Como instalar | os passos da vitrine (`docs/index.html`, seção **Disponibilidade**), que valem para qualquer pacote da casa baixado fora da loja do celular |
 
 A vitrine se declara **com pacote publicado** (`data-estado="pacote-publicado"`)
@@ -67,7 +69,7 @@ de ser um cuidado e vira verificação.
 
 ## Como o artefato chega aqui
 
-1. Após autorização e validação, o build de release gera o pacote em `android/build/outputs/apk/release/`.
+1. Após autorização e validação, o build de release gera o pacote em `android/build/outputs/apk/release/` (módulo legado) ou em `ionic/android/app/build/outputs/apk/release/` (casca, rota canônica desde a 1.0.3).
 2. Quem publica copia o `.apk` para cá e roda, na raiz do repositório:
 
    ```

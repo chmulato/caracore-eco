@@ -63,6 +63,8 @@ dist/*
 !dist/SHA256SUMS.txt
 !dist/SHA256SUMS-bancada.txt
 !dist/CERT-FINGERPRINT.txt
+!dist/CERT-FINGERPRINT-1.0.1.txt
+!dist/CERT-FINGERPRINT-1.0.3.txt
 *.apk
 
 # ============================================================================
