@@ -763,10 +763,15 @@ impede um pacote de substituir o outro no mesmo `applicationId`.
 
 A procura por versao escrita em tela nao achou literal neste repositorio: o
 arquivo `ionic/app/src/pages/SettingsPage.tsx` citado no laudo de 06/12 **nao
-existe** na arvore, e `grep` por `1.0.` em `ionic/src` devolve apenas as
-expressoes que leem o texto vindo da ponte (`src/i18n/native.ts:70,75`). A
-versao que o aparelho mostra vem do pacote: `FonteDeVersaoDoAparelho.java:87`
-devolve `informacao.versionName` lido do `PackageInfo`.
+existe** na arvore. Corrigido em 08/12: `grep -rn "1\.0\." ionic/src` devolve
+**zero** linhas na arvore de `cf9bbd8`. A redacao anterior citava as linhas 70
+e 75 de `src/i18n/native.ts` como se fossem o resultado dessa busca. As duas
+linhas existem e sao de fato as expressoes que interpretam o texto de versao
+que chega do canal pela ponte, mas nenhuma delas contem `1.0.`, entao a busca
+nao as encontra. A conclusao do paragrafo segue de pe, e mais forte com zero
+ocorrencias: nao ha numero de versao fixado em tela. A versao que o aparelho
+mostra vem do pacote: `FonteDeVersaoDoAparelho.java:87` devolve
+`informacao.versionName` lido do `PackageInfo`.
 
 ### D5: o que a 1.0.1 publicada realmente contem
 

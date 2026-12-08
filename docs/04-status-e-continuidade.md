@@ -1088,9 +1088,12 @@ entregou, porque `applicationId` e assinatura sao os mesmos e codigo igual faz u
 substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existe no repositorio, e a vitrine
 em `caracore-loja` continua citando `1.0.1`/codigo 2 (superficie do Release Builder:
 observada, nao alterada). O `ionic/app/src/pages/SettingsPage.tsx:518` citado no laudo
-**nao existe** nesta arvore, e nao ha literal de versao em tela: `grep` por `1.0.` em
-`ionic/src` so devolve as expressoes que interpretam a resposta da ponte
-(`src/i18n/native.ts:70,75`). A versao exibida no aparelho vem do pacote
+**nao existe** nesta arvore, e nao ha literal de versao em tela. Corrigido em 08/12:
+`grep -rn "1\.0\." ionic/src` devolve **zero** linhas na arvore de `cf9bbd8`; a redacao
+anterior citava `src/i18n/native.ts:70,75` como resultado dessa busca. As duas linhas
+existem e sao as expressoes que interpretam o texto de versao vindo da ponte, mas nenhuma
+delas contem `1.0.`, entao a busca nao as encontra. Zero ocorrencias e o que sustenta a
+conclusao do paragrafo. A versao exibida no aparelho vem do pacote
 (`FonteDeVersaoDoAparelho.java:87`, `PackageInfo.versionName`).
 
 **Bancos por versao (D5), lido dentro do pacote.** Procura do nome do arquivo no

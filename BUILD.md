@@ -2203,10 +2203,14 @@ repositório, e a vitrine em `caracore-loja` ainda cita `1.0.1`/código 2 -- sup
 Builder, observada e não alterada.
 
 Sobre o literal de versão em tela: `ionic/app/src/pages/SettingsPage.tsx`, citado no laudo como
-`:518`, **não existe** nesta árvore. `grep` por `1.0.` em `ionic/src` devolve apenas duas
-expressões regulares que interpretam a resposta da ponte (`src/i18n/native.ts:70,75`). A versão que
-aparece no aparelho vem do pacote: `FonteDeVersaoDoAparelho.java:87` devolve
-`PackageInfo.versionName`. Nada em tela precisou ser corrigido porque nada em tela fixava número.
+`:518`, **não existe** nesta árvore. Corrigido em 08/12: `grep -rn "1\.0\." ionic/src` devolve
+**zero** linhas na árvore de `cf9bbd8`. A redação anterior citava as linhas 70 e 75 de
+`src/i18n/native.ts` como se fossem o resultado dessa busca; as duas linhas existem e são de fato as
+expressões regulares que interpretam o texto de versão vindo da ponte, mas nenhuma delas contém
+`1.0.`, então a busca não as encontra. A conclusão segue de pé, e mais forte com zero ocorrências:
+não há número de versão fixado em tela. A versão que aparece no aparelho vem do pacote:
+`FonteDeVersaoDoAparelho.java:87` devolve `PackageInfo.versionName`. Nada em tela precisou ser
+corrigido porque nada em tela fixava número.
 
 **D5 -- o que a 1.0.1 publicada contém, lido dentro do pacote.** A pergunta do dono era se o upgrade
 real cria o segundo banco. A prova mais barata não é leitura de código: é procurar o nome do arquivo
