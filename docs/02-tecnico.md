@@ -1145,8 +1145,10 @@ planejado esta indicado.
 ### 9.1 Divergencias lidas nesta rodada, declaradas em vez de escondidas
 
 - **Nenhuma chave de configuracao guarda a cadencia de varredura que a secao 4.7
-  confere.** [`EsquemaBanco.java:336-350`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java)
-  declara 12 chaves, e a mais proxima, `amostragem_inventario_ms`, e o tique de
+  confere.** [`EsquemaBanco.java:336-361`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java)
+  declara 15 chaves (eram 12 quando esta linha foi escrita, em 29/11; a 15a,
+  `leitura_bluetooth_desejada`, entrou em 06/12), e a mais proxima,
+  `amostragem_inventario_ms`, e o tique de
   agregacao do inventario — nao a chegada de amostra de radio (sao loops diferentes,
   como registra `docs/00` secoes 5 e 9.3). `ScanThrottleGuard.planejar()` recebe o
   intervalo como parametro, entao enquanto o leitor da onda 4 nao existir nao ha onde
@@ -1167,7 +1169,7 @@ planejado esta indicado.
   `modo_ultra_economia` continua sem interprete nenhum, e e a primeira coisa que as
   guardas da secao 4.7 vao encontrar quando o leitor nascer.
 - **O raio de acao nao tem onde morar.** `zona` guarda a faixa calibrada em dBm
-  (`EsquemaBanco.java:51-53`) e nenhuma das 12 chaves do esquema fala de distancia,
+  (`EsquemaBanco.java:51-53`) e nenhuma das 15 chaves do esquema fala de distancia,
   portanto nao ha coluna onde gravar o metro. `dominio/RaioDeAcao` declara o valor em
   memoria, com a origem escrita na frase (`declarado pelo operador`), e recusa converter
   sinal em metros porque as duas constantes da formula de propagacao nao estao medidas em
