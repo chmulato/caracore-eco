@@ -109,7 +109,7 @@ no fim deste arquivo.)**
 **(Vencido em 09/12/2026: este modulo React esta em `1.0.4`/codigo 5 e o modulo nativo
 legado segue em `1.0.2`/codigo 3. O pacote nao esta publicado: sem etiqueta, sem release
 e sem assinatura. Ver BUILD.md 10.23.)**
-**(Vencido na mesma data: este modulo React passou a `1.0.5`/codigo 6; a 1.0.4 foi publicada como `v1.0.4` e a 1.0.5 como `v1.0.5`. Ver BUILD.md 10.25 e 10.26.)**
+**(Vencido na mesma data: este modulo React passou a `1.0.5`/codigo 6; a 1.0.4 foi publicada como `v1.0.4` e a 1.0.5 como `v1.0.5`. Ver BUILD.md 10.25, 10.27 e 10.28.)**
 O `applicationId` continua `br.com.caracore.eco`; atualizar sem perder dados
 exige o mesmo certificado da instalacao anterior. A ativacao explicita da assinatura
 foi preservada; o caminho relativo foi corrigido na preparacao D4 abaixo.

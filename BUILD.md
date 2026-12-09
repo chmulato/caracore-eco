@@ -2876,7 +2876,7 @@ acentos; zero `U+FFFD` e zero BOM nos 17 arquivos; final de linha preservado por
 rede (`:63-79`), entao o que faltava nao era motor e sim leitura: o estado de negocio agora consome
 `ultimoTickEmMs()` em vez de adivinhar pelo que a interface mostra.
 
-### 10.26 Ronda da 1.0.5: versao, portoes, assinatura e o contrato em dist (2026-12-09)
+### 10.27 Ronda da 1.0.5: versao, portoes, assinatura e o contrato em dist (2026-12-09)
 
 **O que pediu a ronda.** A versao subsequente por cima da 1.0.4, com a camada web da Rodada 12
 (a maquina de estados da leitura, commit `55034e7`) sincronizada dentro do pacote. O dono pediu,
@@ -2932,7 +2932,7 @@ anteriores (incluindo o banco de cobertura em esquema 4) nao foi executado: o de
 (certificado medido) e do `versionCode` maior (6 > 5). A publicacao (etiqueta, release, Central,
 gateway) e registrada na secao seguinte, neste mesmo arquivo.
 
-## 10.27 Publicacao da 1.0.5 (09/12/2026)
+### 10.28 Publicacao da 1.0.5 (09/12/2026)
 
 **Etiqueta.** `v1.0.5` anotada, objeto `2e1d7a8312a2d8e708c11fc935ef5c4d986b2b1c`, apontando o
 commit de registro `e50460a64f48ba816786ff67c18f399736ffee29`; enviada com
@@ -2958,7 +2958,7 @@ no mesmo SHA (2026-12-09T11:44:19Z). Provas do que esta no ar, com `curl` e cach
   contra `dist/` (byte a byte);
 - `eco/CERT-FINGERPRINT-1.0.5.txt` = 200, 5.953 bytes, `cmp` = 0;
 - `eco/SHA256SUMS.txt` = 200, 356 bytes, 4 linhas (1.0.1, 1.0.3, 1.0.4 e 1.0.5), igual ao
-  arquivo commitado; na pasta baixada, a linha da 1.0.5 confere (superado pela 10.28, no mesmo
+  arquivo commitado; na pasta baixada, a linha da 1.0.5 confere (superado pela 10.29, no mesmo
   dia: a Central passou a servir so a 1.0.5);
 - `eco/` mostra a 1.0.5 no titulo, nos botoes e na ficha (tamanho 3.413.956 e hash `eda0e7db…`);
   `download.html` traz `data-title="CaraCore Eco v1.0.5"` e nenhum v1.0.4 como oferta atual;
@@ -2970,9 +2970,9 @@ no mesmo SHA (2026-12-09T11:44:19Z). Provas do que esta no ar, com `curl` e cach
 passo manual.
 
 **Nao provado.** A instalacao da 1.0.5 por cima da 1.0.4 no aparelho continua nao ensaiada (mesma
-ressalva de 10.26). A wiki (caracore-wiki) ainda cita a 1.0.3 e nao foi tocada nesta ronda.
+ressalva de 10.27). A wiki (caracore-wiki) ainda cita a 1.0.3 e nao foi tocada nesta ronda.
 
-## 10.28 Central com oferta unica do Eco (09/12/2026)
+### 10.29 Central com oferta unica do Eco (09/12/2026)
 
 A pedido do dono, a Central (caracore-loja) deixou de servir versoes anteriores do Eco: so a 1.0.5
 fica para download; a 1.0.4, a 1.0.3 e a 1.0.1, as certidoes delas e o `CERT-FINGERPRINT.txt`
@@ -2991,5 +2991,5 @@ esta no ar:
   "Versoes anteriores (GitHub)";
 - o gateway segue 200 com `version` 1.0.5 e o mesmo `sha256`.
 
-A secao 10.27 registra a publicacao da rodada com a Central ainda servindo as quatro linhas; esta
+A secao 10.28 registra a publicacao da rodada com a Central ainda servindo as quatro linhas; esta
 secao supersede esse ponto. A wiki (caracore-wiki) segue citando a 1.0.3 e nao foi tocada.
