@@ -258,7 +258,7 @@ function App() {
                 }}
               >
                 <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
-                <option value="WIFI"><LocalizedLabel id="source.wifiRouter" /></option>
+                <option value="WIFI" disabled><LocalizedLabel id="source.wifiRouter" /></option>
               </select>
             </div>
 
@@ -281,7 +281,7 @@ function App() {
               </select>
             </div>
 
-            {isBluetooth && (
+            {isBluetooth ? (
               <IonButton
                 className="action-button"
                 expand="block"
@@ -291,6 +291,15 @@ function App() {
                 {t(dashboard?.bluetoothActive
                   ? 'action.pause'
                   : dashboard?.bluetoothDesired ? 'action.resume' : 'action.start')}
+              </IonButton>
+            ) : (
+              <IonButton
+                className="action-button"
+                expand="block"
+                disabled={loading || !nativeAvailable}
+                onClick={() => void selectSource('BLUETOOTH')}
+              >
+                {t('action.useBluetooth')}
               </IonButton>
             )}
           </section>

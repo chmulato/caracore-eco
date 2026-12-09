@@ -44,6 +44,7 @@ ion-app {
 
 @supports (padding: env(safe-area-inset-top)) {
   .eco-content {
+    --padding-top: calc(1rem + env(safe-area-inset-top, 0px));
     --padding-end: calc(1rem + env(safe-area-inset-right, 0px));
     --padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
     --padding-start: calc(1rem + env(safe-area-inset-left, 0px));
@@ -352,7 +353,7 @@ ion-button,
 
 @media (orientation: landscape) and (max-height: 34rem) {
   .eco-content {
-    --padding-top: 0.75rem;
+    --padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
   }
 
   .dashboard {

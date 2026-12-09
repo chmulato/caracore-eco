@@ -753,7 +753,8 @@ public final class OperacaoLocal {
 
     private static RelatorioCobertura.Fonte fonteConfigurada(String valor) {
         if (valor == null || valor.trim().isEmpty()) {
-            return RelatorioCobertura.Fonte.WIFI;
+            // Sem a chave gravada abre na fonte que conta: a do roteador ainda nao tem implementacao.
+            return RelatorioCobertura.Fonte.BLUETOOTH;
         }
         try {
             return RelatorioCobertura.Fonte.valueOf(valor.trim());

@@ -2283,3 +2283,98 @@ consulta a `E:` ou `E:\CC_KEYS`, nenhum comando em Railway, nenhum toque em `emu
 alteração em repositório vizinho. Publicação do `1.0.3` (cópia nomeada `caracore-eco-1.0.3.apk`,
 `SHA256SUMS`, catálogo do canal, manifesto assinado) segue sendo ato do Release Builder, com o
 `versionCode` e o `versionName` lidos do APK e não do nome do arquivo.
+
+### 10.20 Lote dos defeitos 1 a 3 da 8a rodada do Eco Validator (08/12/2026, noite)
+
+Despacho do dono: corrigir, sobre a ponta `f24a2e1`, os três defeitos confirmados na 8ª rodada
+somente-leitura (laudo fora da árvore versionada, em `%TEMP%\cc-eco-validator-08-12-r8\LAUDO-8a-rodada-2026-12-08.md`),
+com build, teste, um commit limpo e `git push`. Sem etiqueta, sem release, sem `versionCode` novo.
+
+**Defeito 2 / D9 — o ícone do lançador.** Copiar os mipmaps do mascote não bastava, e esse é o ponto
+que o laudo não fechava: `ionic/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+qualifica `-anydpi-v26`, que tem prioridade sobre qualquer `mipmap-<densidade>` em API 26 ou mais
+novo. Com o XML adaptativo no lugar, o lançador continuaria resolvendo
+`@color/ic_launcher_background` + `@mipmap/ic_launcher_foreground`, ou seja, a marca do template.
+A passada fez as duas partes:
+
+| Operação | Arquivos |
+| --- | --- |
+| substituídos byte a byte pelo mascote da árvore legado | `ionic/android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` e os cinco `ic_launcher_round.png` — 10 arquivos, 122.115 B |
+| removidos (iconografia do template) | os dois `mipmap-anydpi-v26/*.xml`, os cinco `mipmap-*/ic_launcher_foreground.png`, `drawable-v24/ic_launcher_foreground.xml`, `drawable/ic_launcher_background.xml`, `values/ic_launcher_background.xml` — 10 arquivos |
+
+A árvore legado (`android/src/main/res/mipmap-*`) não foi tocada; ela é a fonte. Prova no pacote
+gerado por esta passada (`ionic/android/app/build/outputs/apk/debug/app-debug.apk`, 4.659.208 B,
+SHA-256 `4618f6a851f1d242509ca1e7073a3cab8784c08a9716abc2c3693087281191a5`): `aapt2 dump badging`
+devolve `application-icon-160/240/320/480/640` apontando para `res/mipmap-*-v4/ic_launcher.png`,
+sem nenhuma entrada `anydpi`; os dez PNGs extraídos do APK têm SHA-256 idêntico aos dez do
+`android/src/main/res/mipmap-*/`; e o `xxxhdpi` foi aberto no visor como imagem. Não sobrou nada de
+`foreground`/`anydpi` de lançador no zip — as duas únicas ocorrências de `foreground` são
+`res/color/abc_hint_foreground_*`, do AndroidX. `versionCode`/`versionName` seguem 4 / `1.0.3`.
+
+**Defeito 1 / D10 — barra de status e inseto de topo.** A causa é de camada, não de CSS: com
+`android.adjustMarginsForEdgeToEdge` ausente, `CapConfig.java:57` usa o default `"disable"` e
+`CapacitorWebView.edgeToEdgeHandler()` sai na primeira linha, antes de instalar o listener que
+aplica as margens — por isso o `env(safe-area-inset-top)` do `layout.css` chegava a zero mesmo com
+`viewport-fit=cover`. Somar o `env()` no CSS, sozinho, não consertaria nada. Então:
+
+- `ionic/capacitor.config.ts:7-12` passa a declarar `adjustMarginsForEdgeToEdge: 'auto'`. O ramo
+  `"auto"` só age em API 35 ou mais novo, que é exatamente o caso do Android 15 do lojista
+  (`targetSdk 35` em `ionic/android/variables.gradle:4`).
+- `ionic/src/theme/layout.css:48` soma `env(safe-area-inset-top, 0px)` ao `--padding-top` do
+  conteúdo dentro do bloco `@supports`, e `:356` faz o mesmo na regra de paisagem, que antes
+  anulava o termo ao reescrever `--padding-top: 0.75rem`.
+- `MainActivity.java` ficou com 16 linhas: não foi acrescentado `enableEdgeToEdge()` nem
+  `setDecorFitsSystemWindows`, porque as margens do Capacitor somadas a um inseto aplicado duas
+  vezes produziriam espaço duplo. Decisão declarada, não omissão.
+
+Prova no artefato: `assets/capacitor.config.json` dentro do APK novo carrega
+`"adjustMarginsForEdgeToEdge": "auto"`, e a folha `assets/public/assets/index-Q3iZZACR.css` contém
+`--padding-top: calc(1rem + env(safe-area-inset-top, 0px))` e `calc(.75rem + env(...))`. Em API 33 o
+comportamento não muda: lá o `env(safe-area-inset-top)` é `0px` medido, então `calc(1rem + 0px)`
+equivale ao `1rem` de antes. **NÃO EXECUTADO:** a foto do topo em Android 15 — a bancada não tem AVD
+de API 35; o que existe é o `eco-rel-33`.
+
+**Defeito 3 / D11 e D12 — abertura em estado de fábrica.** `OperacaoLocal.java:754-758` devolvia
+`Fonte.WIFI` quando `fonte_cobertura` não estava gravada; como a semeadura de `config`
+(`EsquemaBanco.java:391-407`) cria 12 chaves sem essa, o celular que sai da caixa abria na única
+fonte que não conta nada, sem botão de ação. O default passou a ser `BLUETOOTH`, com uma linha
+dizendo o porquê. Semear a chave de propósito não foi escolhido: o default na leitura cobre também
+os bancos que já existem e nunca gravaram a fonte.
+
+Na superfície do app, `ionic/src/App.tsx:261` mantém a opção `WIFI` na lista, mas `disabled`, e
+`:284-304` passa a ter dois ramos: com Bluetooth, o botão de iniciar/pausar/retomar de antes; com
+fonte de roteador gravada no aparelho, o botão `Usar leitura Bluetooth` (`action.useBluetooth`), que
+chama o próprio `selectSource('BLUETOOTH')`. Desvio declarado do remédio sugerido pelo laudo ("tirar
+a opção do seletor"): se a opção sumir, um aparelho que gravou `WIFI` mostra um valor que não existe
+na lista e continua sem nenhum botão — o estado travado que o defeito descreve. E foi reescrita a
+copy que mandava o lojista configurar o que o app não oferece: `pt-BR.ts:60` (`indicators.noRouter`)
+e `:65` (`report.noWifiSamples`) agora dizem que a contagem pelo roteador ainda não existe e que a
+leitura vem do Bluetooth. As telas legadas (`TelaCobertura.java:224`, `TelaOperacaoLocal.java:853`)
+continuam com o roteador no `spinner`; ficaram fora porque o defeito nomeado é a superfície React.
+
+**Gate da passada.** Web `npm test`: 23 casos, zero falhas. `tsc --noEmit` limpo e `vite build` ok
+(`dist/` = 11 arquivos, 486.853 B; `index-CtA_NsCM.js` 417.491 B; `index-Q3iZZACR.css` 40.928 B).
+JVM do módulo React/Android: **441** testes em 31 classes, zero falhas, erros ou pulos. JVM do módulo
+nativo: **440** em 30 classes, zero falhas, erros ou pulos. `assembleDebug` do módulo React:
+`BUILD SUCCESSFUL`. Nenhum caso de unidade novo foi acrescentado: a costura de `fonteConfigurada`
+exige `Context` e banco, ou seja, é perna instrumentada (`androidTest`), que não roda nesta bancada.
+O APK de debug da rodada anterior (4.376.334 B) foi sobrescrito por este build e não havia cópia
+byte-idêntica fora da árvore, então o delta de +282.874 B não está atribuído entrada a entrada —
+declarado como limitação desta medição. O que se atribui: as 10 entradas a menos no zip
+(455 → 445) são exatamente os 10 arquivos de template removidos.
+
+**Higiene medida.** `git diff --check` com saída vazia. `git ls-files --eol` devolve `i/lf` em todos
+os arquivos tocados; na árvore, `capacitor.config.ts`, `layout.css`, `App.tsx` e `BUILD.md` seguem
+CRLF e `pt-BR.ts` e `OperacaoLocal.java` seguem LF (como já estavam), sem mistura dentro de arquivo.
+Zero BOM, zero `U+FFFD`. ASCII puro preservado em `capacitor.config.ts`, `layout.css`, `App.tsx` e
+`OperacaoLocal.java` (zero bytes acima de 127, inclusive no comentário novo); os acentos de
+`pt-BR.ts` são o conteúdo do arquivo. Mensagem de commit em ASCII.
+
+**O que esta passada não fez.** Nenhuma etiqueta, nenhuma release, nenhum `versionCode`/`versionName`
+novo, nenhum toque em `dist/` publicado, na vitrine ou em `docs/index.html` (superfície do Site
+Builder), nenhuma alteração em repositório vizinho. Nenhum acesso a `E:` ou `E:\CC_KEYS`, nenhum
+comando no Railway, nada endereçado a `emulator-5556`, nenhuma mudança em WSL/Docker. Ficam para a
+próxima rodada do validator, com aparelho ou AVD: a foto do topo em Android 15 (Defeito 1), a
+primeira abertura em estado de fábrica depois do `pm clear` e o botão `Usar leitura Bluetooth` num
+aparelho que gravou a fonte do roteador (Defeito 3), e o lançador renderizado na gaveta (Defeito 2,
+cuja prova de byte está acima).
