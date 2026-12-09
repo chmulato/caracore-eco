@@ -3075,3 +3075,119 @@ origem), `ServicoTurnoLocal.java` (a batida de 30 s ja e o unico gatilho da escu
 `EcoCoveragePlugin.java` (ja manda `amostrasWifi` e `permanenciaMediaEstimadaMs` no pacote, `:287` e `:290`) e `TelaOperacaoLocal.java` (ja trata estimativa falsa). `AmostrasDeSessoes.java` e
 `FonteClientesWifiDoRegistro.java` continuam de pe como caminho de reserva -- so a docstring mudou,
 porque os dois sao citados no BUILD.md e em docs/00, docs/04 e ionic/README.
+
+### 10.31 Coerencia entre fonte, arquivo e tela: o marco vale nas duas e o cartao le a propria conta (09/12/2026)
+
+**O despacho.** Consolidar a coerencia das regras de negocio antes de uma versao maior, em quatro
+diretrizes obrigatorias: fidelidade ao proposito do app (medido ou estimado, sem mascarar ausencia
+de dado nem inventar continuidade), coerencia entre fontes e janelas -- com `amostrasBluetooth` em
+`OperacaoLocal.java` nomeado no texto --, alinhamento dominio x persistencia x tela
+(`coverageState.ts`, `App.tsx`, i18n) e escopo controlado com portoes verdes. A premissa do
+despacho confere: o HEAD da oficina na abertura e `b2bb552`, o commit da 10.30.
+
+**O que estava divergente.** A mesma regra tinha dois corpos em tres pontos, e os tres eram do
+mesimo gesto do operador.
+
+| Achado | Onde fechou | O que passou a valer |
+| --- | --- | --- |
+| O marco de zeramento cortava a medida so da rede | `RelatorioCobertura.java:391-399` e `:448-456` | as duas sobrecargas completas (`bluetoothObservado` e `wifi`) recebem `inicioContagem` e descartam amostra anterior a ele; o corte sai da consulta e entra no dominio, nas duas fontes |
+| Marco negativo nao tinha dono | `RelatorioCobertura.java:629-633` | `marcoValido` recusa com `"inicio de contagem invalido"`, a mensagem que `sessoesCobertura` (`:330-332`) ja usava: `zerar` nao produz instante menor ou igual a zero, entao negativo nao e "sem marco" |
+| A consulta de medida cortava o marco so para a rede | `OperacaoLocal.java:821-832` | `amostrasWifiMedidas` perdeu o `corte` de SQL e voltou a ter a leitura de `amostrasBluetooth` (`:773-786`): a volta da janela de silencio e identica nas duas, e o marco e do dominio |
+| A conta de amostras do Bluetooth existia no dominio e morria na ponte | `RelatorioCobertura.java:132`, `:152`, `:164`, `:192`; `EcoCoveragePlugin.java:291`; `ecoCoverage.ts:61` | `Resultado` traz `amostrasBluetooth` somada dos baldes, do mesmo jeito que `amostrasWifi`; o plugin manda as duas no pacote e o tipo do front declara as duas |
+| A frase honesta existia so para a rede | `coverageState.ts:95-113`; `coverage-state.test.mjs:155-195` | `stayWithoutContinuousStretch` le a conta da propria fonte (`amostrasWifi` ou `amostrasBluetooth`) e as duas dizem `duration.noContinuousStretch` quando ha medida gravada e nenhum trecho continuo deu media |
+
+**Por que o corte migrou para o dominio.** A 10.30 registrou a assimetria e deixou para outro lote
+("Corrigir o lado do Bluetooth fica para outro lote"). O lado do Bluetooth nao teve como corrigir
+na consulta: `OperacaoLocal` e Android puro, sem costura de teste -- nenhuma unidade exercita
+`zerarContagem` contra `relatorioBluetooth`. Levar o corte para `RelatorioCobertura` o torna
+executavel pela cartilha, poe a regra num lugar so e apaga a copia que a 10.30 criou em
+`amostrasWifiMedidas`. O resultado e o mesmo nos dois caminhos: se todas as amostras do periodo sao
+anteriores ao marco, o relatorio devolve vazio em vez de descer para as sessoes de etiqueta -- que
+nao sao cortadas pelo marco e fariam o zeramento *aumentar* o numero.
+
+**Prova vermelha, medida em dois instrumentos fora da arvore versionada** (`ionic/out/qa-coerencia/`,
+`out/` e barrado no `.gitignore`).
+
+- Cartao de permanencia: `red.mjs` transpila os dois `coverageState.ts` (o do blob de `HEAD` e o da
+  arvore) e roda a mesma massa de sete paineis. Divergencia no artefato publicado: **1** caso
+  ("BLUETOOTH com medida e permanencia zero", esperado `true`, publicado devolve `false`); na arvore:
+  **0**. Saida 0 do instrumento, que so sai 0 quando o publicado diverge e a arvore nao.
+- Cartilha Java: `red-java.sh` extrai os 47 arquivos do pacote `dominio` de `b2bb552` por
+  `git archive` e compila o `RelatorioCoberturaTest` novo contra eles. `EXITCODE=1`, **10** erros
+  "no suitable method" (as sobrecargas de 6 argumentos nao existiam) e **2** "symbol: variable
+  amostrasBluetooth". A assercao nova nao roda sobre o artifact publicado: ela nem compila, e o
+  compilador nomeia o simbolo ausente.
+
+**Portoes reexecutados na arvore, todos com zero falha.**
+
+- `ferramentas\rodar-testes-unitarios.bat`: `OK (522 tests)` em 8,088 s -- PORTAO VERDE, saida 0.
+  Eram 519 na 10.30; entraram 3 casos, todos em `RelatorioCoberturaTest`.
+- `ferramentas\validar-esquema.bat`: 26 provas no banco, zero falhas, PORTAO VERDE, saida 0.
+- `ferramentas\validar-camada-dados.bat`: 101 verificacoes, 505 remessas ao sqlite3, 771 ordens
+  escritas, zero falhas, PORTAO VERDE, saida 0.
+- `ferramentas\validar-canal-atualizacao.bat`: 10 verificacoes, zero falhas, PORTAO VERDE, saida 0.
+- `npm test` (ionic): 35 de 35, zero falhas, 5,74 s. O mesmo numero de casos da 10.30 -- o que
+  mudou dentro foi a massa do cartao de permanencia, que passou a cobrar as duas fontes.
+- `npm run build` (ionic): `tsc --noEmit` sem erro e `vite build` com 207 modulos em 4,66 s,
+  `index-BioAxj8-.js` de 422.072 B e CSS de 41.195 B. Saida 0.
+- `npx cap sync android`: 0,253 s, saida 0. Nenhum arquivo rastreado mudou de conteudo.
+- Gradle `android/` (legado): `testDebugUnitTest` -- **522** testes em **38** classes, zero falhas,
+  zero erros, zero pulos (XML de 10:51:40 desta corrida); `compileDebugAndroidTestJavaWithJavac`
+  tambem. `BUILD SUCCESSFUL in 46s`, 29 tarefas (6 executadas, 23 em dia), saida 0.
+- Gradle `ionic/android` (canonico): `:app:testDebugUnitTest` -- **523** testes em **39** classes,
+  zero falhas, zero erros, zero pulos (XML de 10:52:53 desta corrida); `:app:compileDebugJavaWithJavac`
+  e `:app:compileDebugAndroidTestJavaWithJavac` tambem. `BUILD SUCCESSFUL in 52s`, 54 tarefas (9
+  executadas, 9 do cache, 36 em dia), saida 0. Eram 520 em 39 classes na 10.30.
+
+**O que ficou integro.**
+
+- Os dois orcamentos continuam os dois `90_000L` e as duas cadencias continuam `30_000L`
+  (`ServicoTurnoLocal.java:59` e `ServicoLeituraBluetooth.java:29`). Esta onda nao mexeu em numero
+  de janela: mexeu em quem corta a amostra.
+- `App.tsx` nao foi tocado. O cartao de permanencia ja chamava `stayWithoutContinuousStretch`
+  (`:341-343`) e o grafico ja trata o vazio das duas fontes por `chart.empty` (`:78-80`); a
+  contradicao estava na decisao, nao na tela.
+- `pt-BR.ts` nao ganhou chave: a frase honesta ja existia (`duration.noContinuousStretch`) e o teste
+  continua cobrando que ela nao repita `duration.empty`.
+- `TelaOperacaoLocal.java` (painel nativo) continua com o circulo por balde em `:973-979` porque o
+  painel nao passa pelo pacote do plugin; ele ja dizia a verdade antes desta onda.
+- O caminho de reserva por sessao de etiqueta (`RelatorioCobertura.bluetooth`, `AmostrasDeSessoes`,
+  `FonteClientesWifiDoRegistro`) continua de pe, sem corte de marco proprio: e outra fonte de dado,
+  e a decisao de quando ele entra no relatorio principal e do dono.
+
+**A regra que passa a valer para a proxima versao.** Quatro frases, cada uma com um dono so:
+
+1. *Zerar contagem* corta a medida no dominio, nas duas fontes, com a mesma mensagem de recusa --
+   nenhuma consulta volta acarregar esse corte.
+2. Todo `Resultado` entrega a conta de amostras da sua propria fonte. Se o dominio soma, o pacote
+   manda e o front declara; contador que para na ponte e contador que nao existe.
+3. A frase do cartao le a conta da fonte que o cartao mostra. Conta da outra fonte nao empresta.
+4. Medida gravada com permanencia zero se diz "sem periodo continuo"; so ausencia de amostra se diz
+   "sem dados". As duas frases nao podem dizer a mesma coisa, e o teste cobra isso.
+
+**Higiene medida.** Sete arquivos no lote (`git status --porcelain`: 7 `M`, nenhum untracked).
+Zero bytes nao-ASCII nos sete; zero `U+FFFD`; zero BOM; final de linha preservado arquivo a arquivo
+(LF nos seis de sempre -- `OperacaoLocal.java` 971 LF, `RelatorioCobertura.java` 643 LF,
+`RelatorioCoberturaTest.java` 722 LF, `EcoCoveragePlugin.java` 327 LF, `coverageState.ts` 124 LF,
+`coverage-state.test.mjs` 219 LF; CRLF em `ecoCoverage.ts`, 98 CR e 98 LF, como era antes do toque
+de uma linha). `git diff --check` limpo (saida 0); os avisos `LF will be replaced by CRLF` sao do
+`autocrlf` da casa, nao do lote. O paragrafo desta secao foi escrito em ASCII puro.
+
+**Isolamento medido.** Os oito vizinhos nomeados no despacho seguem limpos e em `master`:
+`caracore-pdv` `1e520f9`, `caracore-ink` `e6cadfa`, `caracore-hub` `1819a1e`, `caracore-mascote`
+`2615099`, `caracore-site` `de30f7b`, `caracore-retro` `236bf08`, `caracore-loja` `0ccfcda` e
+`caracore-wiki` `469bb92` -- `git status --porcelain` com 0 linhas em todos. A pasta
+`caracore-cso-transportes` (`d0a91a5`, 0 linhas) existe e tambem esta limpa; a 10.30 disse que nao
+havia pasta `cso-transportes` em `D:\onedrive\dev` e o nome certo e `caracore-cso-transportes`.
+Fora do recorte, `caracore-gasparzinho` ja estava com 6 linhas modificadas antes desta onda e nao
+foi aberto por ela. Sem tag, sem release, sem commit: o lote fica local e o envio e pedido proprio.
+
+**O que esta onda nao prova.**
+
+- As pernas de aparelho tocadas na 10.30 (`LeituraRedeRealInstrumentadoTest` R-1 a R-4 e a limpeza
+  de `TelaOperacaoLocalInstrumentadoTest`) continuam compilando sem executa: nao ha aparelho
+  autorizado nesta ronda e nada foi enderecado a `emulator-5556`.
+- O corte do marco foi provado no dominio, com amostra de mentira. No arquivo real
+  (`inventario_amostra`) a conta depende de o `zerar` gravar o marco antes da primeira amostra do
+  periodo -- o que a cartilha cobre pela semente, mas nao em loja.
+- A cadencia da escuta numa loja real continua sem medida, igual na 10.30.

@@ -129,6 +129,7 @@ public final class RelatorioCobertura {
         public final double medianaMs;
         public final int picoEstacoesWifi;
         public final int amostrasWifi;
+        public final int amostrasBluetooth;
         public final int picoDispositivosBluetooth;
         public final long permanenciaMediaEstimadaMs;
         private final List<Long> duracoes;
@@ -148,6 +149,7 @@ public final class RelatorioCobertura {
             long soma = 0L;
             int picoWifi = 0;
             int amostras = 0;
+            int amostrasBluetooth = 0;
             int picoBluetooth = 0;
             long somaDispositivoMs = 0L;
             List<Long> duracoesFechadas = new ArrayList<Long>();
@@ -159,6 +161,7 @@ public final class RelatorioCobertura {
                 soma += balde.somaDuracaoMs;
                 picoWifi = Math.max(picoWifi, balde.picoEstacoesWifi);
                 amostras += balde.amostrasWifi;
+                amostrasBluetooth += balde.amostrasBluetooth;
                 picoBluetooth = Math.max(picoBluetooth, balde.picoDispositivosBluetooth);
                 somaDispositivoMs += balde.somaDispositivoMs;
                 duracoesFechadas.addAll(balde.duracoes);
@@ -186,6 +189,7 @@ public final class RelatorioCobertura {
             medianaMs = EstatisticaResidencia.percentil(duracoes, 0.50);
             picoEstacoesWifi = picoWifi;
             amostrasWifi = amostras;
+            this.amostrasBluetooth = amostrasBluetooth;
             picoDispositivosBluetooth = picoBluetooth;
             permanenciaMediaEstimadaMs = passagens == 0 ? 0L : somaDispositivoMs / passagens;
         }
@@ -369,22 +373,30 @@ public final class RelatorioCobertura {
     public static Resultado bluetoothObservado(List<AmostraBluetooth> amostras, Periodo periodo,
             long referencia, TimeZone fuso) {
         return bluetoothObservado(amostras, periodo, referencia, fuso,
-                ORCAMENTO_INTERVALO_BLUETOOTH_MS);
+                ORCAMENTO_INTERVALO_BLUETOOTH_MS, 0L);
     }
 
     /**
-     * Mesma resumacao com o orcamento de intervalo declarado por quem le. Quem tem o
-     * observador na ma o diz o orcamento que a propria janela de silencio dele impoe;
-     * sem isso o relatorio estima com um teto que nenhum observador prometeu.
+     * Mesma resumacao com o orcamento de intervalo declarado por quem le e com o marco
+     * de zeramento da contagem. Quem tem o observador na ma o diz o orcamento que a
+     * propria janela de silencio dele impoe; sem isso o relatorio estima com um teto
+     * que nenhum observador prometeu.
+     *
+     * O marco e o instante em que o operador zerou a contagem: amostra escrita antes
+     * dele nao volta a contar so porque o periodo do relatorio e mais largo. E a mesma
+     * regra que o relatorio de sessoes ja obedecia, agora nas duas fontes medidas --
+     * antes so a rede local obedecia, e o Bluetooth continuava somando o que estava
+     * no arquivo antes do zeramento.
      */
     public static Resultado bluetoothObservado(List<AmostraBluetooth> amostras, Periodo periodo,
-            long referencia, TimeZone fuso, long orcamentoIntervaloMs) {
+            long referencia, TimeZone fuso, long orcamentoIntervaloMs, long inicioContagem) {
         orcamentoValido(orcamentoIntervaloMs);
+        marcoValido(inicioContagem);
         List<Balde> baldes = baldes(periodo, referencia, fuso);
         if (amostras != null) {
             List<AmostraBluetooth> ordenadas = new ArrayList<AmostraBluetooth>();
             for (AmostraBluetooth amostra : amostras) {
-                if (amostra != null) {
+                if (amostra != null && amostra.instante >= inicioContagem) {
                     ordenadas.add(amostra);
                 }
             }
@@ -419,7 +431,7 @@ public final class RelatorioCobertura {
      * estima permanencia somente se a fonte tambem informar novas conexoes.
      */
     public static Resultado wifi(List<AmostraWifi> amostras, Periodo periodo, long referencia, TimeZone fuso) {
-        return wifi(amostras, periodo, referencia, fuso, ORCAMENTO_INTERVALO_WIFI_MS);
+        return wifi(amostras, periodo, referencia, fuso, ORCAMENTO_INTERVALO_WIFI_MS, 0L);
     }
 
     /**
@@ -428,15 +440,20 @@ public final class RelatorioCobertura {
      * Bluetooth aplicado a fonte de rede, a escuta da loja podia registrar amostras e
      * ainda devolver permanencia zero: o cartao dizia "sem dados" em cima de medida
      * que existia no arquivo.
+     *
+     * O marco de zeramento tem aqui o mesmo efeito que no Bluetooth: medida gravada
+     * antes do zeramento nao volta a contar. As duas fontes leem a mesma tabela e
+     * agora devolvem a mesma regra para o mesmo gesto do operador.
      */
     public static Resultado wifi(List<AmostraWifi> amostras, Periodo periodo, long referencia,
-            TimeZone fuso, long orcamentoIntervaloMs) {
+            TimeZone fuso, long orcamentoIntervaloMs, long inicioContagem) {
         orcamentoValido(orcamentoIntervaloMs);
+        marcoValido(inicioContagem);
         List<Balde> baldes = baldes(periodo, referencia, fuso);
         if (amostras != null) {
             List<AmostraWifi> ordenadas = new ArrayList<AmostraWifi>();
             for (AmostraWifi amostra : amostras) {
-                if (amostra != null) {
+                if (amostra != null && amostra.instante >= inicioContagem) {
                     ordenadas.add(amostra);
                 }
             }
@@ -601,6 +618,17 @@ public final class RelatorioCobertura {
     private static void orcamentoValido(long orcamentoIntervaloMs) {
         if (orcamentoIntervaloMs <= 0L) {
             throw new IllegalArgumentException("orcamento de intervalo deve ser positivo");
+        }
+    }
+
+    /**
+     * Marco negativo nao e "sem marco": e um instante que nenhum zeramento produz,
+     * porque {@code zerar} recusa instante menor ou igual a zero. Recusa com a mesma
+     * mensagem do relatorio de sessoes, para o gesto do operador ter uma regra so.
+     */
+    private static void marcoValido(long inicioContagem) {
+        if (inicioContagem < 0L) {
+            throw new IllegalArgumentException("inicio de contagem invalido");
         }
     }
 

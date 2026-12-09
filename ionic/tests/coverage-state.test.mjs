@@ -29,6 +29,7 @@ const dashboard = (over = {}) => ({
   bluetoothDesired: false,
   wifiListening: false,
   amostrasWifi: 0,
+  amostrasBluetooth: 0,
   ...over
 });
 
@@ -151,29 +152,37 @@ test('an older package without the state field still cannot lie about a running 
     'reading.blocked');
 });
 
-test('the stay card does not say "sem dados" when the network did measure', () => {
-  // D26: a escuta de rede grava uma amostra por janela. Quando a permanencia sai zero,
-  // "Sem dados" diria que nada foi medido -- e foi. A tela troca a frase, sem inventar numero.
-  const comAmostraSemPreenchimento = dashboard({
+test('the stay card does not say "sem dados" when the reader did measure', () => {
+  // D26 e coerencia entre fontes: as duas gravam uma amostra por batida e estimam a
+  // permanencia pela mesma regra. Quando a medida sai zero, "Sem dados" diria que nada
+  // foi medido -- e foi. A tela troca a frase nas duas fontes, sem inventar numero.
+  assert.equal(stayWithoutContinuousStretch(dashboard({
     source: 'WIFI', amostrasWifi: 3, permanenciaMediaEstimadaMs: 0
-  });
-  assert.equal(stayWithoutContinuousStretch(comAmostraSemPreenchimento), true);
+  })), true);
+  assert.equal(stayWithoutContinuousStretch(dashboard({
+    source: 'BLUETOOTH', amostrasBluetooth: 3, permanenciaMediaEstimadaMs: 0
+  })), true);
 
-  const comAmostraEPreenchimento = dashboard({
+  assert.equal(stayWithoutContinuousStretch(dashboard({
     source: 'WIFI', amostrasWifi: 3, permanenciaMediaEstimadaMs: 60_000
-  });
-  assert.equal(stayWithoutContinuousStretch(comAmostraEPreenchimento), false);
+  })), false);
+  assert.equal(stayWithoutContinuousStretch(dashboard({
+    source: 'BLUETOOTH', amostrasBluetooth: 3, permanenciaMediaEstimadaMs: 60_000
+  })), false);
 
   // Sem amostra nenhuma o "Sem dados" continua sendo a frase certa: nada foi medido.
   assert.equal(stayWithoutContinuousStretch(dashboard({
     source: 'WIFI', amostrasWifi: 0, permanenciaMediaEstimadaMs: 0
   })), false);
-  // A fonte Bluetooth nao traz conta de amostra no painel, entao a carta dela fica intacta.
   assert.equal(stayWithoutContinuousStretch(dashboard({
-    source: 'BLUETOOTH', amostrasWifi: 0, permanenciaMediaEstimadaMs: 0
+    source: 'BLUETOOTH', amostrasBluetooth: 0, permanenciaMediaEstimadaMs: 0
+  })), false);
+  // A conta da outra fonte nao empresta: cada cartao le a sua propria contagem.
+  assert.equal(stayWithoutContinuousStretch(dashboard({
+    source: 'WIFI', amostrasWifi: 0, amostrasBluetooth: 4, permanenciaMediaEstimadaMs: 0
   })), false);
   assert.equal(stayWithoutContinuousStretch(dashboard({
-    source: 'BLUETOOTH', permanenciaMediaEstimadaMs: 0
+    source: 'BLUETOOTH', amostrasWifi: 4, amostrasBluetooth: 0, permanenciaMediaEstimadaMs: 0
   })), false);
   assert.equal(stayWithoutContinuousStretch(null), false);
   assert.equal(stayWithoutContinuousStretch(undefined), false);

@@ -58,6 +58,7 @@ export interface CoverageDashboard {
   picoBluetooth: number;
   picoWifi: number;
   amostrasWifi: number;
+  amostrasBluetooth: number;
   points: CoveragePoint[];
 }
 

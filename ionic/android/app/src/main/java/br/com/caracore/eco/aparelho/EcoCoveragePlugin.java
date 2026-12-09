@@ -288,6 +288,7 @@ public final class EcoCoveragePlugin extends Plugin {
         resposta.put("picoBluetooth", resultado.picoDispositivosBluetooth);
         resposta.put("picoWifi", resultado.picoEstacoesWifi);
         resposta.put("amostrasWifi", resultado.amostrasWifi);
+        resposta.put("amostrasBluetooth", resultado.amostrasBluetooth);
 
         JSArray pontos = new JSArray();
         for (RelatorioCobertura.Ponto ponto : resultado.pontos) {

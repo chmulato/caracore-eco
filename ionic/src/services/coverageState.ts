@@ -93,20 +93,23 @@ function actionKey(state: ReadingState, source: CoverageDashboard['source']): Re
 }
 
 /**
- * A rede local mediu amostras e nenhum trecho continuo deu media de permanencia.
- * "Sem dados" leria como "nada foi medido", enquanto o corpo do cartao conta as
- * amostras da escuta; as duas frases juntas se contradizem.
+ * Medida gravada sem trecho continuo nao e "sem dados": o corpo do cartao conta as
+ * amostras, e as duas frases precisam concordar.
  *
- * So a rede local entra aqui porque so ela tem a contagem de amostras no pacote que o
- * aparelho devolve (`amostrasWifi`); o cartao do Bluetooth nao tem essa parelha e
- * continua dizendo "Sem dados" quando nao ha estimativa. Fica aqui, e nao na tela,
- * para que o cartao de permanencia nao diga o contrario do cartao de amostras.
+ * Vale para as duas fontes porque as duas entregam a sua contagem de amostras no
+ * pacote do aparelho (`amostrasWifi` e `amostrasBluetooth`) e estimam permanencia pela
+ * mesma regra de area sob a curva. Antes so a rede local entrava aqui, e o cartao do
+ * Bluetooth dizia "Sem dados" em cima de medida que estava no arquivo, enquanto o
+ * cartao de passagens da mesma fonte contava o que foi observado.
  */
 export function stayWithoutContinuousStretch(
   dashboard: CoverageDashboard | null | undefined
 ): boolean {
-  if (!dashboard || dashboard.source !== 'WIFI') return false;
-  return dashboard.amostrasWifi > 0 && dashboard.permanenciaMediaEstimadaMs <= 0;
+  if (!dashboard) return false;
+  const amostras = dashboard.source === 'WIFI'
+    ? dashboard.amostrasWifi
+    : dashboard.amostrasBluetooth;
+  return amostras > 0 && dashboard.permanenciaMediaEstimadaMs <= 0;
 }
 
 /**

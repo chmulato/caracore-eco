@@ -477,10 +477,10 @@ public class RelatorioCoberturaTest {
 
         RelatorioCobertura.Resultado dentroDaJanela = RelatorioCobertura.wifi(amostras,
                 RelatorioCobertura.Periodo.DIA, inicio + lacuna, UTC,
-                ObservadorRedeWifi.JANELA_SEM_SINAL_MS + 60_000L);
+                ObservadorRedeWifi.JANELA_SEM_SINAL_MS + 60_000L, 0L);
         RelatorioCobertura.Resultado foraDaJanela = RelatorioCobertura.wifi(amostras,
                 RelatorioCobertura.Periodo.DIA, inicio + lacuna, UTC,
-                RelatorioCobertura.ORCAMENTO_INTERVALO_BLUETOOTH_MS);
+                RelatorioCobertura.ORCAMENTO_INTERVALO_BLUETOOTH_MS, 0L);
 
         assertEquals(lacuna, dentroDaJanela.permanenciaMediaEstimadaMs);
         assertEquals(0L, foraDaJanela.permanenciaMediaEstimadaMs);
@@ -520,18 +520,109 @@ public class RelatorioCoberturaTest {
 
         for (long orcamento : new long[] { 0L, -1L }) {
             try {
-                RelatorioCobertura.wifi(wifi, RelatorioCobertura.Periodo.DIA, inicio, UTC, orcamento);
+                RelatorioCobertura.wifi(wifi, RelatorioCobertura.Periodo.DIA, inicio, UTC,
+                        orcamento, 0L);
                 fail("a rede local nao pode estimar com orcamento " + orcamento);
             } catch (IllegalArgumentException esperado) {
                 assertEquals("orcamento de intervalo deve ser positivo", esperado.getMessage());
             }
             try {
                 RelatorioCobertura.bluetoothObservado(bluetooth,
-                        RelatorioCobertura.Periodo.DIA, inicio, UTC, orcamento);
+                        RelatorioCobertura.Periodo.DIA, inicio, UTC, orcamento, 0L);
                 fail("o Bluetooth nao pode estimar com orcamento " + orcamento);
             } catch (IllegalArgumentException esperado) {
                 assertEquals("orcamento de intervalo deve ser positivo", esperado.getMessage());
             }
+        }
+    }
+
+    /**
+     * O gesto do operador tem uma regra so nas duas fontes: zerar a contagem corta a
+     * medida gravada antes do marco. Antes so a rede local obedecia -- o relatorio da
+     * rede cortava a leitura no arquivo e o do Bluetooth continuava somando o que
+     * estava la, com o mesmo periodo e o mesmo arquivo.
+     *
+     * O corte vale tambem para a estimativa: emendar a area sob a curva de uma amostra
+     * anterior ao zeramento com uma posterior inventaria continuidade que o operador
+     * mandou embora.
+     */
+    @Test
+    public void marcoDeZeramentoCortaAMedidaNasDuasFontes() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        long marco = inicio + 10 * MEIO_MINUTO;
+        List<RelatorioCobertura.AmostraWifi> wifi = Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(marco - MEIO_MINUTO, 2, 1),
+                new RelatorioCobertura.AmostraWifi(marco, 3, 1));
+        List<RelatorioCobertura.AmostraBluetooth> bluetooth = Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(marco - MEIO_MINUTO, 2, 1),
+                new RelatorioCobertura.AmostraBluetooth(marco, 3, 1));
+
+        RelatorioCobertura.Resultado redeSemMarco = RelatorioCobertura.wifi(wifi,
+                RelatorioCobertura.Periodo.DIA, inicio + HORA, UTC,
+                ObservadorRedeWifi.JANELA_SEM_SINAL_MS, 0L);
+        RelatorioCobertura.Resultado redeZerada = RelatorioCobertura.wifi(wifi,
+                RelatorioCobertura.Periodo.DIA, inicio + HORA, UTC,
+                ObservadorRedeWifi.JANELA_SEM_SINAL_MS, marco);
+        RelatorioCobertura.Resultado bluetoothZerada = RelatorioCobertura.bluetoothObservado(
+                bluetooth, RelatorioCobertura.Periodo.DIA, inicio + HORA, UTC,
+                ObservadorBluetooth.JANELA_SEM_SINAL_MS, marco);
+
+        assertEquals(2, redeSemMarco.totalPassagens);
+        assertEquals(2, redeSemMarco.amostrasWifi);
+        assertTrue("sem marco a area sob a curva e creditada",
+                redeSemMarco.temPermanenciaMediaEstimada());
+        assertEquals(1, redeZerada.totalPassagens);
+        assertEquals(1, redeZerada.amostrasWifi);
+        assertFalse(redeZerada.temPermanenciaMediaEstimada());
+        assertEquals(0L, redeZerada.permanenciaMediaEstimadaMs);
+        assertEquals(1, bluetoothZerada.totalPassagens);
+        assertEquals(1, bluetoothZerada.amostrasBluetooth);
+        assertFalse(bluetoothZerada.temPermanenciaMediaEstimada());
+    }
+
+    /**
+     * As duas fontes entregam a sua contagem de amostras no resultado. O cartao do
+     * Bluetooth precisava dela para nao dizer "Sem dados" em cima de medida gravada: o
+     * dominio ja contava por faixa e so nao somava no resultado, e o pacote do
+     * aparelho nao tinha o que mandar para a tela.
+     */
+    @Test
+    public void asDuasFontesEntregamAContagemDasAmostrasNoResultado() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 2, 0),
+                new RelatorioCobertura.AmostraBluetooth(inicio + MEIO_MINUTO, 3, 0),
+                new RelatorioCobertura.AmostraBluetooth(inicio + 2 * MEIO_MINUTO, 0, 0)),
+                RelatorioCobertura.Periodo.DIA, inicio + HORA, UTC,
+                ObservadorBluetooth.JANELA_SEM_SINAL_MS, 0L);
+
+        assertEquals(3, resultado.amostrasBluetooth);
+        assertEquals("sem nova deteccao nao ha passagem para dividir a area",
+                0, resultado.totalPassagens);
+        assertFalse(resultado.temPermanenciaMediaEstimada());
+        assertEquals(0, resultado.amostrasWifi);
+    }
+
+    /** Marco negativo nao e "sem marco": e um instante que nenhum zeramento produz. */
+    @Test
+    public void marcoDeZeramentoNegativoERecusadoNasDuasFontes() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        try {
+            RelatorioCobertura.wifi(Arrays.asList(new RelatorioCobertura.AmostraWifi(inicio, 1, 1)),
+                    RelatorioCobertura.Periodo.DIA, inicio, UTC,
+                    ObservadorRedeWifi.JANELA_SEM_SINAL_MS, -1L);
+            fail("a rede local nao pode contar com marco negativo");
+        } catch (IllegalArgumentException esperado) {
+            assertEquals("inicio de contagem invalido", esperado.getMessage());
+        }
+        try {
+            RelatorioCobertura.bluetoothObservado(
+                    Arrays.asList(new RelatorioCobertura.AmostraBluetooth(inicio, 1, 1)),
+                    RelatorioCobertura.Periodo.DIA, inicio, UTC,
+                    ObservadorBluetooth.JANELA_SEM_SINAL_MS, -1L);
+            fail("o Bluetooth nao pode contar com marco negativo");
+        } catch (IllegalArgumentException esperado) {
+            assertEquals("inicio de contagem invalido", esperado.getMessage());
         }
     }
 

@@ -735,7 +735,8 @@ public final class OperacaoLocal {
         List<RelatorioCobertura.AmostraBluetooth> amostras = amostrasBluetooth(intervalo);
         if (!amostras.isEmpty()) {
             return RelatorioCobertura.bluetoothObservado(amostras, periodo, referencia,
-                    projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs());
+                    projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs(),
+                    bancoCobertura.inicioContagem());
         }
 
         String zona = normalizar(zonaFiltro);
@@ -765,7 +766,8 @@ public final class OperacaoLocal {
             RelatorioCobertura.Periodo periodo, long referencia) {
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         return RelatorioCobertura.bluetoothObservado(amostrasBluetooth(intervalo), periodo,
-                referencia, projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs());
+                referencia, projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs(),
+                bancoCobertura.inicioContagem());
     }
 
     private List<RelatorioCobertura.AmostraBluetooth> amostrasBluetooth(long[] intervalo) {
@@ -797,9 +799,11 @@ public final class OperacaoLocal {
             long referencia) throws IOException {
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         long orcamento = observadorRedeWifi.janelaSemSinalMs();
+        long marco = bancoCobertura.inicioContagem();
         List<RelatorioCobertura.AmostraWifi> medidas = amostrasWifiMedidas(intervalo);
         if (!medidas.isEmpty()) {
-            return RelatorioCobertura.wifi(medidas, periodo, referencia, projetor.fusoAtual(), orcamento);
+            return RelatorioCobertura.wifi(medidas, periodo, referencia, projetor.fusoAtual(),
+                    orcamento, marco);
         }
         FonteClientesWifi fonte;
         synchronized (this) {
@@ -807,24 +811,24 @@ public final class OperacaoLocal {
         }
         if (fonte == null) {
             return RelatorioCobertura.wifi(new ArrayList<RelatorioCobertura.AmostraWifi>(),
-                    periodo, referencia, projetor.fusoAtual(), orcamento);
+                    periodo, referencia, projetor.fusoAtual(), orcamento, marco);
         }
         List<RelatorioCobertura.AmostraWifi> amostras = fonte.consultarAmostras(intervalo[0], intervalo[1]);
-        return RelatorioCobertura.wifi(amostras, periodo, referencia, projetor.fusoAtual(), orcamento);
+        return RelatorioCobertura.wifi(amostras, periodo, referencia, projetor.fusoAtual(),
+                orcamento, marco);
     }
 
     /**
      * A medida gravada pela escuta da rede local, com a mesma volta de uma janela de
-     * silencio para o relatorio creditar a area que comecou antes do periodo. O marco
-     * de zeramento da contagem corta a leitura: sessao anterior ao marco nao volta a
-     * contar so porque o periodo do relatorio e mais largo.
+     * silencio para o relatorio creditar a area que comecou antes do periodo. A leitura
+     * e identica a do Bluetooth ({@link #amostrasBluetooth}): quem corta o que o
+     * operador zerou e o dominio, nas duas fontes, e nao esta consulta.
      */
     private List<RelatorioCobertura.AmostraWifi> amostrasWifiMedidas(long[] intervalo) {
-        long corte = Math.max(intervalo[0], bancoCobertura.inicioContagem());
         List<Executor.Fila> linhas = banco.consultar("SELECT instante, em_curso, pendentes"
                 + " FROM inventario_amostra WHERE codigo_zona = "
                 + EsquemaBanco.texto(AMOSTRA_WIFI) + " AND instante >= "
-                + Math.max(corte, intervalo[0] - ObservadorRedeWifi.JANELA_SEM_SINAL_MS)
+                + Math.max(0L, intervalo[0] - ObservadorRedeWifi.JANELA_SEM_SINAL_MS)
                 + " AND instante <= " + intervalo[1] + " ORDER BY instante");
         List<RelatorioCobertura.AmostraWifi> amostras =
                 new ArrayList<RelatorioCobertura.AmostraWifi>();
