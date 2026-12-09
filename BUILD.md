@@ -2770,7 +2770,7 @@ A certidao declara a continuidade da chave e o que **nao** foi medido nesta rond
 palavras da entrega.
 
 **Central de Downloads (`caracore-loja`).** `docs/eco/` recebeu o APK (byte a byte igual ao asset da
-release, `cmp` = 0), a certidao e um `SHA256SUMS.txt` de 3 linhas (269 B) somando os tres pacotes
+release, `cmp` = 0), a certidao e um `SHA256SUMS.txt` de 3 linhas (267 B) somando os tres pacotes
 servidos (1.0.1, 1.0.3 e 1.0.4). As paginas passam a servir a `1.0.4` como versao publicada
 (`docs/eco/index.html`, `docs/download.html` -- cartao, indice e ficha --,
 `docs/assets/data/produtos.json`, `docs/index.html`, `docs/mapa.html` e `docs/roadmap.html`), e a
@@ -2783,3 +2783,27 @@ anteriores (inclusive a migracao v3 -> v4 do `eco_cobertura.db`) nao foi executa
 (certificado medido) e do encadeamento `onUpgrade`, que aqui so foi lido; nao ha XML de teste de
 aparelho para ele. A vitrine `docs/index.html` deste repositorio segue dizendo `1.0.3` (custodia do
 Site Builder) e o espelho da wiki tambem (repo vizinho, intocado).
+
+### 10.25 Publicacao da v1.0.4 (2026-12-09)
+
+**Etiqueta e release.** A etiqueta anotada `v1.0.4` (objeto
+`12a79d37328c2a2b594ce6fcf0374c03946f3af8`) aponta para `d5f8e38`. A release publica fica em
+`https://github.com/chmulato/caracore-eco/releases/tag/v1.0.4`, publicada em
+`2026-12-09T05:19:03Z` e marcada `Latest`, com tres assets: `caracore-eco-1.0.4.apk`
+(3.411.536 B), `CERT-FINGERPRINT-1.0.4.txt` (5.466 B) e `SHA256SUMS.txt` (89 B, uma linha,
+so o pacote da etiqueta). O asset foi baixado de volta do GitHub e o `sha256sum -c` conferiu
+`ddc487c09e96874de93afd5a5784ec3e24ddf19a6b3f618cdf57601d6830b4c3`.
+
+**Central servida.** `caracore-loja` em `5aa7962`, com o Pages construido para esse SHA.
+Medido em 09/12/2026 com cache-buster: `https://download.caracore.com.br/eco/` HTTP 200
+(20.898 B) e `download.html` HTTP 200 (122.153 B), os dois citando a `1.0.4`; o APK servido tem
+3.411.536 B e SHA-256 `ddc487c0...6830b4c3` (igual ao `dist/` e ao asset da release); a
+certidao servida tem 5.466 B; o `SHA256SUMS.txt` servido tem 267 B com as tres linhas, e o
+`sha256sum -c` deu 3/3 OK nos tres APKs baixados do proprio servidor.
+
+**Canal.** `https://api.caracore.com.br/releases/eco/latest.json` ja anuncia `version: 1.0.4`
+com a URL e o SHA novos (manifesto plano; o aviso dentro do aplicativo segue sem aparecer
+ate existir o envelope assinado).
+
+**Pendencia declarada.** `caracore-wiki` segue citando a `1.0.3` -- repo vizinho, custodia de
+outra frente, intocado nesta ronda.
