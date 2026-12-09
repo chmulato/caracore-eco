@@ -3191,3 +3191,111 @@ foi aberto por ela. Sem tag, sem release, sem commit: o lote fica local e o envi
   (`inventario_amostra`) a conta depende de o `zerar` gravar o marco antes da primeira amostra do
   periodo -- o que a cartilha cobre pela semente, mas nao em loja.
 - A cadencia da escuta numa loja real continua sem medida, igual na 10.30.
+
+### 10.32 As quatro acoes da esteira do Pages sobem para node24 e o `.nojekyll` fica no artefato (09/12/2026)
+
+**O despacho.** Corrigir o aviso de Node.js 20 em `.github/workflows/deploy-pages.yml`, subindo
+`actions/checkout@v4` a versao que roda em Node 24, com portoes verdes, sem tag nem release. O
+segundo despacho autorizou o commit, o push em `master` e o acompanhamento da esteira ate o
+veredito. A premissa confere: o HEAD na abertura e `8e6c78d`, o commit da 10.31.
+
+**Por que quatro linhas e nao uma.** O aviso nomeava quatro acoes no mesmo arquivo, e subir
+`actions/checkout` sozinho nao apagaria nenhuma das outras. A versao de cada salto foi medida no
+`action.yml` do proprio repositorio oficial (campo `runs.using`), nunca deduzida pela numeracao da
+tag -- a mesma regua do lote node24 do Gaspar. Foi escolhida a maior versao minima em node24, e
+nao a mais recente: `actions/checkout` tambem tem `v6` e `v7.0.1` em node24, e o `v5` e o degrau
+mais curto que resolve o aviso.
+
+| Linha | Antes | Depois | O que o `action.yml` da tag declara |
+| --- | --- | --- | --- |
+| `:30` | `actions/checkout@v4` | `@v5` | v4 = `node20`; v5 = `node24` (a tag `v5` aponta `fbc6f399`) |
+| `:53` | `actions/configure-pages@v5` | `@v6` | v5 = `node20`; v6 = `node24` (`45bfe019`, lancamento v6.0.0) |
+| `:56` | `actions/upload-pages-artifact@v3` | `@v5` | composite nos dois; o v3 chama `upload-artifact@v4`, cujo pino v4.6.2 e `node20`, e o v5 pinna `upload-artifact@bbbca2dd...`, o v7.0.0, `node24` |
+| `:65` | `actions/deploy-pages@v4` | `@v5` | v4 = `node20`; v5 = `node24` (`368f8252`, lancamento v5.0.1) |
+
+**A pegadinha do `v5`, e a linha que carrega.** `actions/upload-pages-artifact@v5` passou a excluir
+arquivos que comecam com ponto (`--exclude=.[^/]*` no `tar`, nos tres sistemas) quando
+`include-hidden-files` nao vale `'true'`; o `v3` nao tinha essa linha em nenhum dos tres blocos.
+O repo tem `docs/.nojekyll` rastreado e o proprio passo "Montar o sitio" exige que ele exista no
+artefato (`deploy-pages.yml:43`). Sem correcao o portao ficaria verde e o arquivo sumiria do
+pacote publicado. Medido com o tar do runner (GNU tar 1.35) sobre o `docs/` real, nos dois modos:
+**0** ocultos no artefato sem a linha e **1** com ela. Por isso `include-hidden-files: 'true'`
+(`:61`) e linha carregada, e nao enfeite -- ela mantem o artefato identico ao de antes.
+
+A compatibilidade das duas entradas e da saida que o arquivo usa foi conferida no `action.yml` de
+cada tag nova: `deploy-pages@v5` segue expondo `page_url` (usada em `environment.url`, `:27`) e
+`upload-pages-artifact@v5` segue aceitando `path` (`:58`).
+
+**Portoes.** Nenhum portao local mede este arquivo: a cartilha Java e os testes do Ionic nao leem
+YAML de esteira, e o `actionlint` nao esta instalado na maquina. O que deu para medir em local:
+
+- YAML parseado (`yaml.safe_load`): 5 passos, e o `with` do passo de envio vale
+  `{'path': '_site', 'include-hidden-files': 'true'}` -- string, nao booleano.
+- `grep 'uses:'` na arvore: exatamente 4 ocorrencias, todas nas tags medidas acima. O repo tem um
+  unico workflow; `git ls-files '.github/*'` devolve o YAML mais dois `.instructions.md`.
+- Simulacao do passo de arquivamento com o tar do runner, nos dois modos de `include-hidden-files`.
+- O run da esteira, que e o unico portao que fecha a conta: `48326186896`, `completed`/`success`,
+  criado `14:37:51Z` e atualizado `14:38:12Z` (21 s), lido pelo campo `status` e nao pelo exit
+  code do escutador.
+
+**Prova vermelha e verde, nos dois logs.**
+
+- Run anterior `48319632883` (SHA `8e6c78d`, acoes em node20), linha 276:
+  `##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being
+  forced to run on Node.js 24: actions/checkout@v4, actions/configure-pages@v5,
+  actions/deploy-pages@v4, actions/upload-artifact@v4`. As quatro nomeadas sao exatamente as que
+  subiram, inclusive `upload-artifact@v4`, que so aparece como pino interno do composite.
+- Run novo `48326186896` (SHA `fb16cfa`): **0** ocorrencias de
+  `node.js 20|node20|FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` nas 276 linhas do log.
+- As versoes executadas no log novo, lidas de `Run actions/...`: `checkout@v5`,
+  `configure-pages@v6`, `upload-pages-artifact@v5`,
+  `upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f` e `deploy-pages@v5`.
+
+**O `.nojekyll` no pacote publicado, provado no artefato e nao so no log.** O artefato do run novo
+foi baixado (`github-pages/artifact.tar`, 1 884 160 B) e o `tar -tf` devolve 19 entradas, das
+quais 15 arquivos -- a mesma contagem que o passo imprime (`md: 0`, `html: 1`, `total: 15`) -- com
+`./.nojekyll` na segunda linha. O arquivo tambem aparece na linha 202 do log, que e a saida do
+`tar -cvf` dentro do passo de arquivamento do composite. E o comparativo: o `diff` entre as listas
+do artefato de `8e6c78d` e de `fb16cfa` deu **identicas**, entao a linha nova nao acrescentou nem
+tirou nada -- ela so impediu a perda. O sitio no ar responde `200` com 32 736 bytes e a pagina do
+Eco no titulo conferido no HTML baixado; o Pages esta `built` em `https://eco.caracore.com.br/`
+com origem `master/docs`.
+
+**Commit e envio.** `fb16cfaa715b5d8f59cbc30616f2ee9f0614384e`, numstat `7/4`, um unico arquivo.
+Push `8e6c78d..fb16cfa` sem `--force`; `HEAD == origin/master == fb16cfa` e `origin/HEAD` no
+mesmo. A mensagem tem 1757 bytes com `0` byte acima de 127, sem BOM e sem `U+FFFD`, conferida por
+`LC_ALL=C grep -nP '[^\x00-\x7F]'`, que saiu 1. O blob gravado no commit mede 1980 bytes, `0` CR
+e `65` LF, igual a arvore: o final de linha nao mudou. `git status --porcelain` vazio depois do
+commit. A frase final da 10.31 ("sem commit: o lote fica local e o envio e pedido proprio") foi
+vencida pelo proprio commit `8e6c78d` e nao foi reescrita aqui.
+
+**Higiene medida.** O YAML tem 1980 bytes, `0` CR, `65` LF, sem BOM, `0` `U+FFFD` e `0` byte acima
+de 127 -- ASCII puro como estava. `git diff --check` limpo (saida 0); o aviso
+`LF will be replaced by CRLF` e do `autocrlf` da casa, nao do lote. Os arquivos desta onda
+(`ferramentas/out/log-node24.txt`, `log-node20-antes.txt`, `mensagem-node24.txt`) caem sob
+`.gitignore:46` (`out/`) e nao entraram no commit. O paragrafo desta secao foi escrito em ASCII
+puro e esta insercao e pura: nada da 10.31 foi apagado.
+
+**Isolamento medido.** Os nove vizinhos seguem limpos e em `master`, com os mesmos HEADs que a
+10.31 registrou: `caracore-pdv` `1e520f9`, `caracore-ink` `e6cadfa`, `caracore-hub` `1819a1e`,
+`caracore-mascote` `2615099`, `caracore-site` `de30f7b`, `caracore-retro` `236bf08`,
+`caracore-loja` `0ccfcda`, `caracore-wiki` `469bb92` e `caracore-cso-transportes` `d0a91a5` --
+`git status --porcelain` com 0 linhas em todos. Sem tag nova: as cinco etiquetas locais e as
+remotas tem os mesmos nomes (`v1.0.0`, `v1.0.1`, `v1.0.3`, `v1.0.4`, `v1.0.5`; as entradas `^{}`
+do `ls-remote` sao referencia descascada, e nao etiqueta), `git tag --points-at fb16cfa` devolve
+`0` e a release `CaraCore Eco 1.0.5` segue `Latest`, nao-draft e nao-prerelease.
+
+**Residuo declarado.** O log novo ainda traz duas linhas de
+`[DEP0040] DeprecationWarning: The punycode module is deprecated`. Nao e o aviso da plataforma
+sobre Node 20: e o nucleo do Node avisando que um modulo interno esta de saida, emitido por uma
+dependencia da propria acao. E o mesmo residuo que o Portao do Gaspar mostrava depois do salto
+para node24, e fica fora deste recorte.
+
+**O que esta onda nao prova.**
+
+- A esteira do Pages dispara com qualquer push em `master` (`build_type=workflow`, sem filtro de
+  caminho), entao todo commit neste repo republica a vitrine. Esta onda publicou de proposito; um
+  lote de codigo futuro vai publicar junto sem que ninguem peca.
+- O aviso foi medido em dois runs, um antes e um depois. Nao foi medido se as esteiras dos nove
+  vizinhos estao limpas: cada repo tem os proprios workflows.
+- Quantas vezes a vitrine muda por dia continua sem medida.
