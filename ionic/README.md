@@ -109,6 +109,7 @@ no fim deste arquivo.)**
 **(Vencido em 09/12/2026: este modulo React esta em `1.0.4`/codigo 5 e o modulo nativo
 legado segue em `1.0.2`/codigo 3. O pacote nao esta publicado: sem etiqueta, sem release
 e sem assinatura. Ver BUILD.md 10.23.)**
+**(Vencido na mesma data: este modulo React passou a `1.0.5`/codigo 6; a 1.0.4 foi publicada como `v1.0.4` e a 1.0.5 como `v1.0.5`. Ver BUILD.md 10.25 e 10.26.)**
 O `applicationId` continua `br.com.caracore.eco`; atualizar sem perder dados
 exige o mesmo certificado da instalacao anterior. A ativacao explicita da assinatura
 foi preservada; o caminho relativo foi corrigido na preparacao D4 abaixo.
@@ -770,6 +771,8 @@ lida, criada ou trocada, e nenhum `app-release.apk` novo foi gerado.
 `dist/caracore-eco-1.0.4.apk` tem 3.411.536 bytes, SHA-256 `ddc487c0…0b4c3`,
 `versionCode 5`, e e o `Latest` da release `v1.0.4`; a 1.0.3 passa a versao
 anterior. Ver `BUILD.md` 10.24.
+
+**Publicado em 09/12/2026 (retrato seguinte):** `dist/caracore-eco-1.0.5.apk` tem 3.413.956 bytes, SHA-256 `eda0e7db…8b4a46c`, `versionCode 6`, e e o `Latest` da release `v1.0.5`; a 1.0.4 passa a versao anterior. A camada web embarcada segue a da Rodada 12 (`index-CaB4XmUD.js`, 421,85 kB). Ver `BUILD.md` 10.26.
 
 Em `d08194d` os **dois** modulos declaravam codigo 4. O modulo legado voltou a
 3/`1.0.2` (o numero do pacote assinado em 05/12) e o React ficou como dono do

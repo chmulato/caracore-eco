@@ -2875,3 +2875,59 @@ acentos; zero `U+FFFD` e zero BOM nos 17 arquivos; final de linha preservado por
 **`ServicoTurnoLocal.java`: lido e nao alterado.** A batida de 30 s ja e o unico gatilho da escuta de
 rede (`:63-79`), entao o que faltava nao era motor e sim leitura: o estado de negocio agora consome
 `ultimoTickEmMs()` em vez de adivinhar pelo que a interface mostra.
+
+### 10.26 Ronda da 1.0.5: versao, portoes, assinatura e o contrato em dist (2026-12-09)
+
+**O que pediu a ronda.** A versao subsequente por cima da 1.0.4, com a camada web da Rodada 12
+(a maquina de estados da leitura, commit `55034e7`) sincronizada dentro do pacote. O dono pediu,
+nesta ordem, versao, assinatura, publicacao e registro.
+
+**Versao.** `ionic/android/app/build.gradle:27-32`: `versionCode 6` / `versionName "1.0.5"`. O
+modulo legado `android/` segue em `1.0.2`/codigo 3, de proposito: `applicationId` e assinatura
+sao os mesmos e codigo igual faria um pacote substituir o outro. O proximo codigo livre passa a
+ser 7.
+
+**Camada web.** `npm run cap:android:sync` compilou `tsc --noEmit` + `vite build` (207 modulos,
+`index-CaB4XmUD.js` de 421.850 bytes) e sincronizou: os 11 arquivos de `ionic/dist` estao byte a
+byte em `assets/public` (`cmp` = 11 iguais / 0 diferentes, mais os dois arquivos de 0 bytes que o
+proprio Capacitor escreve). O bundle contem `readingState` -- a maquina de estados da Rodada 12
+embarcada, nao so a fonte.
+
+**Portoes na arvore do commit.** Todos com zero falha:
+
+| Portao | Resultado |
+| --- | --- |
+| cartilha de dominio (`ferramentas\rodar-testes-unitarios.bat`) | `OK (515 tests)`, PORTAO VERDE, 66,63 s |
+| Gradle `android/` (legado) `testDebugUnitTest --rerun-tasks` | BUILD SUCCESSFUL; XML: 38 classes / 515 testes / 0 falhas / 0 erros / 0 pulos |
+| Gradle `ionic/android` (canonico) `testDebugUnitTest --rerun-tasks` | BUILD SUCCESSFUL em 17m; XML: 39 classes / 516 testes / 0 falhas / 0 erros / 0 pulos |
+| `npm test` (web) | 34/34, 0 falhas |
+
+**Assinatura.** `./gradlew assembleRelease -PecoAssinarRelease=true` no `ionic/android`:
+BUILD SUCCESSFUL, `app-release.apk` de 3.413.956 bytes. A senha do cofre foi lida pelo proprio
+Gradle de `android/keystore.properties` (gitignored); nada foi digitado, copiado ou impresso.
+
+**Medido no pacote assinado** (build-tools 35.0.0):
+
+- `aapt2 dump badging`: `versionCode='6' versionName='1.0.5'`, `package br.com.caracore.eco`,
+  minSdk 24 / targetSdk 35; 15 `<uses-permission>`, entre elas `ACCESS_WIFI_STATE` e
+  `CHANGE_WIFI_MULTICAST_STATE` (a escuta do segmento Wi-Fi)
+- `apksigner verify --verbose --print-certs`: `Verifies`; v2 = true, v1/v3/v3.1/v4 = false;
+  1 signer; certificado `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- o
+  MESMO da 1.0.0, 1.0.1, 1.0.3 e 1.0.4 (a saida integral vai na certidao)
+- `zipalign -c 4` = 0
+- `unzip -l`: 439 arquivos; `classes.dex` de 7.310.860 bytes (1.0.4: 7.306.668, +4.192)
+- delta de tamanho: 3.413.956 B contra 3.411.536 B da 1.0.4 = **+2.420 B**
+- SHA-256 do APK: `eda0e7db97229474ebebfc72700eaafc722a41d1a0eef00852b6bf5328b4a46c`
+
+**O que o `dist/` carrega.** `dist/caracore-eco-1.0.5.apk` (byte a byte igual ao `app-release.apk`
+do build, `cmp` = 0), `dist/CERT-FINGERPRINT-1.0.5.txt` (LF, 5.953 bytes, com a saida integral do
+`apksigner`; as linhas da saida real conferidas contra a certidao: 0 fora) e
+`dist/SHA256SUMS.txt` reconstruido pelo script da casa (`ferramentas\gera-checksums.ps1`): 5
+linhas, 445 bytes, `sha256sum -c` = 5/5 OK (1.0.0, 1.0.1, 1.0.3, 1.0.4 e 1.0.5). O `.gitignore`
+ganhou a excecao nominal `!dist/CERT-FINGERPRINT-1.0.5.txt`.
+
+**Nao provado nesta ronda.** Instalar a 1.0.5 por cima da 1.0.4 num aparelho e abrir com dados
+anteriores (incluindo o banco de cobertura em esquema 4) nao foi executado: o despacho veda
+`emulator-5556` e nao ha aparelho fisico nesta oficina. A continuidade depende da mesma chave
+(certificado medido) e do `versionCode` maior (6 > 5). A publicacao (etiqueta, release, Central,
+gateway) e registrada na secao seguinte, neste mesmo arquivo.
