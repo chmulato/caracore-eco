@@ -12,9 +12,14 @@ expoe; nao garante detectar cada telefone nem identificar uma pessoa. A
 permanencia observada e uma estimativa. Wi-Fi informa o estado deste aparelho,
 mas nao a lista de clientes da loja: a contagem e a permanencia Wi-Fi vem das
 varreduras de estacoes gravadas no registro local de sessoes, lidas por
-`FonteClientesWifiDoRegistro` desde 08/12/2026 (BUILD.md 10.21). Sem adaptador
-autorizado de roteador alimentando esse registro, nada e simulado: a opcao
-Wi-Fi da tela permanece desligada e o grafico fica vazio.
+`FonteClientesWifiDoRegistro` desde 08/12/2026 (BUILD.md 10.21). Desde a segunda
+passada do mesmo dia (BUILD.md 10.22) quem alimenta esse registro e o proprio
+aparelho da loja: a cada batida do turno ele fica uma janela curta de orelha no
+segmento local e anota os enderecos que se anunciaram sozinhos, sem pedir
+varredura e sem escanear porta. Nada e simulado: o celular da loja nunca entra na
+propria conta, e quando a escuta nao aconteceu a tela diz o motivo em vez de
+mostrar zero. A opcao Wi-Fi da tela esta ligada e o grafico comeca a preencher na
+primeira janela em que alguem se anuncia.
 
 Fonte e periodo usam seletores nativos com rotulos associados. Trocar a fonte
 ou pausar o Bluetooth preserva o periodo do relatorio. Respostas antigas nao

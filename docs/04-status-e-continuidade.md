@@ -877,6 +877,13 @@ sozinho) esta em `docs/00-alinhamento-produto-e-arquitetura.md`, secao 6.2. **No
 (BUILD.md 10.21):** a fonte de rede deixou de ser ausente por padrao -- `OperacaoLocal` nasce com
 `FonteClientesWifiDoRegistro`, que le as sessoes do proprio banco de cobertura. A alavanca continua
 sem efeito na tela enquanto nao houver quem registre a varredura das estacoes em producao.
+**Superado em 08/12/2026, segunda passada (BUILD.md 10.22):** passou a existir quem registre -- a
+batida do turno (`ServicoTurnoLocal`) chama `baterLeituraRede` do `OperacaoLocal`, que ouve os
+anuncios do segmento local numa janela curta num fio proprio ("eco-rede") e entrega o que ouviu a
+`registrarEstacoesWifi`. A opcao Wi-Fi da tela deixou de estar desligada. Continua valido, e agora
+nomeado na tela: o que se conta e o que o segmento anunciou, porque o Android nao expoe a lista de
+clientes da rede a app comum (medido no `android.jar` das APIs 35 e 36); quando a escuta nao
+acontece, a tela diz o motivo em vez de mostrar zero.
 
 ## Lote D2 a D6 do laudo e diretriz do Eco Validator (06/12/2026)
 

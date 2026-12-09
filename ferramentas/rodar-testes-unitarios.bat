@@ -113,10 +113,11 @@ for /f "delims=" %%f in ('dir /b /s "%COMUM%\*.java"') do (
     set "P=%%f"
     echo !P:\=/!>> "%LISTA%"
 )
-rem O pacote "aparelho" precisa do SDK, mas estes dois arquivos nao importam nada do
-rem Android: o contrato da fonte de rede e a leitura do registro local de sessoes. Sem
-rem eles na lista, a cartilha do aparelho nasce vermelha por simbolo ausente.
-for %%f in (FonteClientesWifi.java FonteClientesWifiDoRegistro.java) do (
+rem O pacote "aparelho" precisa do SDK, mas estes quatro arquivos nao importam nada do
+rem Android: o contrato da fonte de rede, a leitura do registro local de sessoes, o
+rem contrato da escuta passiva e a sua cartilha de janela/endereco proprio. Sem eles na
+rem lista, a cartilha do aparelho nasce vermelha por simbolo ausente.
+for %%f in (FonteClientesWifi.java FonteClientesWifiDoRegistro.java EscutaDeAnuncios.java LeitorRedeLocal.java) do (
     if not exist "%APARELHO%\%%f" (
         echo [FALHA] nao encontrei %APARELHO%\%%f
         exit /b 2

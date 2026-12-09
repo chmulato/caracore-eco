@@ -140,6 +140,8 @@ public final class OperacaoLocal {
     private long ultimoTickEmMs;
     private RelatorioCobertura.Fonte fonteCobertura;
     private FonteClientesWifi fonteClientesWifi;
+    private LeitorRedeLocal leitorRede;
+    private volatile boolean escutaRedeEmVoo;
     private String estadoBluetooth = "Bluetooth ainda nao iniciado";
     private boolean bluetoothAtivo;
     private boolean leituraBluetoothDesejada;
@@ -166,6 +168,7 @@ public final class OperacaoLocal {
                         return bancoCobertura.inicioContagem();
                     }
                 });
+        this.leitorRede = new LeitorRedeLocal(new EscutaAnunciosMulticast(this.contexto));
         this.banco = banco;
         this.projetor = projetor;
         this.recomposer = recomposer;
@@ -249,6 +252,64 @@ public final class OperacaoLocal {
 
     public EstadoWifiLocal estadoWifiLocal() {
         return EstadoWifiLocal.consultar(contexto);
+    }
+
+    /** Troca a escuta do segmento local por outra (bancada, ou adaptador do roteador). */
+    public synchronized void configurarLeitorRede(LeitorRedeLocal leitor) {
+        if (leitor == null) {
+            throw new IllegalArgumentException("o leitor de rede local e obrigatorio");
+        }
+        leitorRede = leitor;
+    }
+
+    /**
+     * A batida do turno pergunta se e a hora de ouvir a rede. Devolve em
+     * milissegundos, sempre: quem espera o fim da janela e o fio "eco-rede", nunca o
+     * relogio da tela -- do mesmo jeito que a conferencia do canal faz.
+     *
+     * So escuta com a fonte de rede selecionada. Com o Bluetooth de volta na frente,
+     * a escuta para sozinha, e as sessoes ja gravadas continuam no banco: a loja nao
+     * perde o que contou porque mudou de fonte.
+     */
+    public synchronized void baterLeituraRede(long agora) {
+        if (fonteCobertura != RelatorioCobertura.Fonte.WIFI || escutaRedeEmVoo) {
+            return;
+        }
+        escutaRedeEmVoo = true;
+        final LeitorRedeLocal leitor = leitorRede;
+        final long inicioDaJanela = agora;
+        Thread fio = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                escutarRedeLocal(leitor, inicioDaJanela);
+            }
+        }, "eco-rede");
+        fio.setDaemon(true);
+        fio.start();
+    }
+
+    /** Roda no fio da escuta: ouve a janela e so entao grava a amostra no ciclo. */
+    private void escutarRedeLocal(LeitorRedeLocal leitor, long inicioDaJanela) {
+        try {
+            LeitorRedeLocal.Resultado amostra = leitor.varrer();
+            if (!amostra.escutou()) {
+                return;
+            }
+            long fimDaJanela = Math.max(inicioDaJanela, System.currentTimeMillis());
+            registrarEstacoesWifi(amostra.aparelhos(), fimDaJanela);
+        } finally {
+            escutaRedeEmVoo = false;
+        }
+    }
+
+    /** O que a escuta de rede viu por ultimo, ou por que nao viu. Nada de endereco aqui. */
+    public String estadoLeituraRede() {
+        return leitorRede.estadoParaExibir();
+    }
+
+    /** true quando a ultima janela de escuta aconteceu; e o sinal da tela, nao o texto dela. */
+    public boolean escutaRedeAtiva() {
+        return leitorRede.escutaAtiva();
     }
 
     /** O identificador bruto nao e gravado; somente seu hash temporario da sessao aberta e persistido. */

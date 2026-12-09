@@ -64,6 +64,9 @@ public final class EcoCoveragePlugin extends Plugin {
                 if (fonte == RelatorioCobertura.Fonte.WIFI) {
                     pararBluetooth(operacao);
                     operacao.informarEstadoBluetooth("Leitura Bluetooth pausada: fonte Wi-Fi selecionada");
+                    // Primeira escuta imediata, sem esperar a proxima batida do turno.
+                    // Devolve em milissegundos: quem ouve a janela e o fio "eco-rede".
+                    operacao.baterLeituraRede(agora);
                     resolverFonte(call);
                 } else {
                     solicitarPermissoesBluetooth(call);
@@ -239,6 +242,8 @@ public final class EcoCoveragePlugin extends Plugin {
         }
         resposta.put("wifiRadioEnabled", wifi.radioLigado);
         resposta.put("wifiConnected", wifi.conectado);
+        resposta.put("wifiListening", operacao.escutaRedeAtiva());
+        resposta.put("wifiStatus", operacao.estadoLeituraRede());
         resposta.put("totalPassagens", resultado.totalPassagens);
         resposta.put("visitasNaMedia", resultado.visitasNaMedia);
         resposta.put("saidasInferidas", resultado.saidasInferidas);

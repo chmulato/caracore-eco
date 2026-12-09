@@ -19,9 +19,10 @@ import {
   setBluetoothActive
 } from './services/ecoCoverage';
 import type { CoverageDashboard, CoveragePoint, CoverageSource, ReportPeriod } from './services/ecoCoverage';
+import { readingIndicator } from './services/coverageState';
 import { LocalizedLabel, useTranslation } from './i18n';
 import type { TranslationKey, Translator } from './i18n/core';
-import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice } from './i18n/native';
+import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice, localizeWifiStatus } from './i18n/native';
 
 const periods: { value: ReportPeriod; label: TranslationKey }[] = [
   { value: 'DIA', label: 'period.day' },
@@ -200,24 +201,17 @@ function App() {
   const passageValue = dashboard
     ? isBluetooth ? dashboard.totalPassagens : dashboard.picoWifi
     : null;
-  const averageLabel = t(isBluetooth ? 'indicators.stay' : 'indicators.routerStay');
+  const averageLabel = t(isBluetooth ? 'indicators.stay' : 'indicators.networkStay');
   const averageValue = dashboard?.permanenciaMediaEstimadaMs ?? 0;
   const sourceState = !nativeAvailable
     ? t('source.androidOnly')
     : dashboard
       ? dashboard.source === 'BLUETOOTH'
         ? localizeBluetoothStatus(dashboard.bluetoothStatus, t)
-        : t('source.wifiState', {
-          radio: t(dashboard.wifiRadioEnabled ? 'source.radioOn' : 'source.radioOff'),
-          connection: t(dashboard.wifiConnected ? 'source.connected' : 'source.disconnected')
-        })
+        : localizeWifiStatus(dashboard.wifiStatus, t)
       : t('source.loading');
   const wifiWithoutSamples = dashboard?.source === 'WIFI' && dashboard.amostrasWifi === 0;
-  const networkSource = dashboard?.source === 'WIFI';
-  const readingActive = networkSource ? !wifiWithoutSamples : !!dashboard?.bluetoothActive;
-  const readingBadge = networkSource
-    ? (readingActive ? 'reading.networkActive' : 'reading.networkIdle')
-    : (dashboard?.bluetoothActive ? 'reading.active' : 'reading.stopped');
+  const reading = readingIndicator(dashboard);
 
   return (
     <IonPage>
@@ -237,8 +231,8 @@ function App() {
                 <LocalizedLabel id="dashboard.intro" />
               </p>
             </div>
-            <span className={`setup-badge ${readingActive ? 'is-active' : ''}`} role="status">
-              {t(readingBadge)}
+            <span className={`setup-badge ${reading.active ? 'is-active' : ''}`} role="status">
+              {t(reading.badgeKey)}
             </span>
           </header>
 
@@ -263,7 +257,7 @@ function App() {
                 }}
               >
                 <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
-                <option value="WIFI" disabled><LocalizedLabel id="source.wifiRouter" /></option>
+                <option value="WIFI"><LocalizedLabel id="source.wifiLocal" /></option>
               </select>
             </div>
 
@@ -319,8 +313,8 @@ function App() {
                 {isBluetooth
                   ? t('indicators.bluetoothNotice')
                   : dashboard?.amostrasWifi
-                    ? t('indicators.routerSamples', { count: dashboard.amostrasWifi })
-                    : t('indicators.noRouter')}
+                    ? t('indicators.networkSamples', { count: dashboard.amostrasWifi })
+                    : t('indicators.noNetworkSamples')}
               </IonCardContent>
             </IonCard>
 

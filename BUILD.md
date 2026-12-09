@@ -2499,3 +2499,123 @@ continuidade, tabela de bancos por versao e nota do relatorio de 24 horas) e `io
 de leitura honesta), porque "nenhuma implementacao de `FonteClientesWifi` mora em `src/main`" e "banco
 na versao 3" deixaram de ser verdade com este lote. Correcao de ancora da ronda 10.20:
 `ionic/src/theme/layout.css:47` (o texto dizia `:48`).
+
+### 10.22 A escuta de rede entra no ciclo real: o aparelho ouve o segmento em vez de pedir a lista (08/12/2026, noite)
+
+Despacho do dono (lote B sobre a oficina `caracore-eco`): implementar e conectar as classes existentes no
+fluxo real de execucao -- uma implementacao concreta de `FonteClientesWifi` fora de `androidTest`, o
+registro real no `BancoSessoesCobertura` para as duas fontes e a opcao Wi-Fi reabilitada na interface --
+com teste unitario e de integracao, higiene, **um** commit limpo e `git push`, sem etiqueta e sem
+release. Premissa corrigida na abertura da ronda: o despacho nomeia a base `a31b19f`, mas o `HEAD` medido
+era `f4133d2` (10.21), cujo pai **e** o `a31b19f`; o trabalho seguiu para frente, sem reset.
+
+**O que a plataforma devolve, medido antes de escrever codigo.** No `android.jar` das API 35 e 36 usadas
+por este build nao existe lista publica de clientes conectados: `getConnectedClients` e `WifiClient` nao
+estao na superficie publica e `TetheringManager` nao aparece entre as classes publicas. O unico caminho
+publico e `getScanResults()`, que lista **pontos de acesso** -- e a regra da casa
+(`docs/03-inventario-regras-negocio.md:77-82`) probe contar ponto de acesso como cliente. Um `startScan()`
+ainda gastaria o orcamento de varredura do `ScanThrottleGuard` (4 varreduras / 2 min em frente) e
+devolveria resultado velho carimbado como novo. Entao o lote nao pede nada a rede: escuta.
+
+**Tres arquivos novos.** `aparelho/EscutaDeAnuncios.java:20` e o contrato sem SDK: `enum Motivo` (`:24`,
+`RADIO_DESLIGADO`, `SEM_CONEXAO_WIFI`, `RECUSADA_PELO_SISTEMA`, `FALHA_DE_REDE`),
+`final class Indisponivel extends IOException` (`:36`) com `motivo()` (`:47`), e `anunciar(long janelaMs)`
+(`:56`). A regra gravada no javadoc e a do lote: lista vazia **e** fato ("ninguem se anunciou"), recusa
+tem de lancar `Indisponivel` -- nao se devolve zero para o que nao aconteceu.
+`aparelho/LeitorRedeLocal.java:26` e a cola testavel na JVM: `JANELA_PADRAO_MS = 5_000L` (`:32`),
+`Resultado` com `escutou()` / `aparelhos()` / `estado()` (`:35`), `interface EnderecosProprios` (`:64`) e
+`DaPlataforma` (`:70`, pula placa desligada e loopback). `varrer()` (`:124`) primeiro le o endereco
+proprio e, se ele falhar, recusa com `ESTADO_SEM_ENDERECO_PROPRIO` (`:90`) **antes** de abrir janela;
+depois chama `escuta.anunciar(janelaMs)`, deduplica, apara e exclui o proprio endereco, e publica
+`ultimoEstado`/`escutaOk` em campos volatile (`:161`, `:166`, `:176`).
+`aparelho/EscutaAnunciosMulticast.java:49` e a producao: `224.0.0.251` (`:52`) na porta `5353` (`:55`),
+pacote de 512 B so para ler a origem (`:58`), `anunciar` (`:72`) confere radio e conexao
+(`EstadoWifiLocal`), adquire `MulticastLock("eco-rede")`, entra no grupo e acumula
+`pacote.getAddress()` ate o prazo; corpo nunca e guardado.
+
+**Fio no ciclo que ja existia.** O coracao e o `ServicoTurnoLocal`, que da batida a cada 30 s
+(`ServicoTurnoLocal.java:59`, `PASSO_MS`) e passa a chamar `baterLeituraRede(agora)` na batida (`:72`).
+`OperacaoLocal.baterLeituraRede` (`OperacaoLocal.java:274`) so age com a fonte `WIFI` escolhida e sem
+escuta em voo (`:275`), e lanca a daemon nomeada `eco-rede`; o trabalho cai em `escutarRedeLocal` (`:292`),
+que devolve sem gravar nada se `!amostra.escutou()` (`:294`) e senao registra no banco com o fim da janela
+(`:299` -> `registrarEstacoesWifi`, `:354`), liberando a marca em `finally` (`:301`). O leitor nasce no
+construtor (`:143`, `:171`) e ha duas portas de teste: `configurarLeitorRede` (`:258`) e o
+`configurarFonteClientesWifi` (`:249`), que ja era a costura da API autorizada de roteador. No modulo
+React, `EcoCoveragePlugin.setSource` da a primeira batida ao trocar de fonte (`:69`) e o `dashboard`
+devolve `wifiListening` (`:245`) e `wifiStatus` (`:246`). A permissao nova e normal, nao de runtime:
+`CHANGE_WIFI_MULTICAST_STATE` nos dois manifestos (`android/src/main/AndroidManifest.xml:58`,
+`ionic/android/app/src/main/AndroidManifest.xml:19`).
+
+**Interface: a opcao Wi-Fi voltou, com o estado em vez do zero.** `ionic/src/services/coverageState.ts:19`
+concentra `readingIndicator(dashboard)`, que decide o selo por fonte -- na de rede pelo `wifiListening`
+recem-criado, no Bluetooth pelo ciclo do turno. `ionic/src/i18n/native.ts:75` traduz a frase vinda do
+Java: sete mensagens fixas (`:44`) mais a regex `Escuta local ativa; N aparelho(s)...`, que vira
+`wifi.active` com a contagem; texto desconhecido passa sem maquiagem. `ionic/src/App.tsx:211` mostra a
+frase na tela e `:214` usa o seletor; a `<option value="WIFI">` (`:260`) sai de `disabled` com o rotulo
+`source.wifiLocal` ("Wi-Fi da rede local"). Renomes desta pasada: `source.wifiRouter` -> `source.wifiLocal`;
+`indicators.routerStay`/`routerSamples`/`noRouter` -> `networkStay`/`networkSamples`/`noNetworkSamples`
+(`pt-BR.ts:61`, `:64`, `:65`), porque a fonte deixou de ser o roteador; `report.noWifiSamples` (`:70`) e as
+frases `wifi.*` (`:43-50`); o campo morto `wifiActive` (zero leitores medidos) deu lugar a `wifiListening`
+em `ecoCoverage.ts` e no payload Java.
+
+**A assimetria que ensinou o teste de integracao.** `BancoSessoesCobertura.consultar` le so
+`sessao_cobertura` (sessoes **fechadas**), enquanto a presenca viva mora em `presenca_aberta`; por isso o
+grafico do painel via `FonteClientesWifiDoRegistro`/`AmostrasDeSessoes` so mostra numero depois que a
+sessao fecha, e o fechamento exige `instante - ultimoSinal >= ObservadorRedeWifi.JANELA_SEM_SINAL_MS`
+(90 s). Sessao aberta de duracao zero e descartada por `RelatorioCobertura.sessoesCobertura`. Os casos
+instrumentados foram escritos contra essa leitura, nao contra a intuicao: batida em `agora`, em
+`agora + MINUTO` e o fechamento em `agora + 3 * MINUTO`, com pico e amostras conferidos em `relatorioWifi`
+e as passagens em andamento em `relatorioSessoesCobertura`.
+
+**Testes.** `android/src/test/java/br/com/caracore/eco/aparelho/LeitorRedeLocalTest.java` (novo, 13
+casos na JVM com `EscutaFalsa` e `EnderecosFalsos`): deduplicacao e ordem, exclusao do endereco proprio,
+linha em branco e nula, janela passada literal ao contrato, construtor padrao usando
+`JANELA_PADRAO_MS`, amostra vazia mas escutada continua sendo fato, os quatro `Motivo` devolvem frases
+distintas (assercado contra `Motivo.values().length`), `IOException` generico nao vaza texto nem
+endereco, falha do endereco proprio impede abrir janela (`janelasPedidas` vazio) e os guardas do
+construtor. `android/src/androidTest/java/br/com/caracore/eco/aparelho/LeituraRedeRealInstrumentadoTest.java`
+(novo, 4 casos) dirige o `OperacaoLocal` com thread real e SQLite real: R-1 duas estacoes entram, ficam e
+saem e viram duas sessoes fechadas com a `presenca_aberta` zerada; R-2 com a fonte Bluetooth nenhuma
+janela e aberta e nada e gravado; R-3 o endereco proprio nao vira linha; R-4 a recusa mostra o motivo,
+nao apaga a presenca aberta e nao fabrica sessao fechada. Cartilha da casa
+`ferramentas\rodar-testes-unitarios.bat`: **`OK (493 tests)`** / `PORTAO VERDE` / `EXITCODE=0` (antes 480;
+os 4 arquivos sem Android entraram na lista do `:116-119`). JVM do modulo nativo: **493** em 36 classes,
+zero falhas/erros/pulos. JVM do modulo React/Android (`ionic/android`): **494** em 37 classes, zero
+falhas/erros/pulos. Web: `node --test` com **29** casos (eram 24), zero falhas -- `coverage-state.test.mjs`
+sao 3 novos e `i18n.test.mjs` ganhou 2; `tsc --noEmit` exit 0 e `vite build` ok.
+
+**Correcao de compilacao achada pelo empacotamento.** O `assembleRelease` pegou o que o debug nao pegou:
+`NetworkInterface.getByName` langa `SocketException` e o `interfaceDoWifi` so tratava `SecurityException`
+-- `error: unreported exception SocketException`. Agora a placa inacessivel tambem devolve `null`
+(`EscutaAnunciosMulticast.java:143`) e o soquete segue no padrao do sistema, que e o proprio segmento.
+
+**Pacote.** `:assembleDebug` e `:assembleRelease` `BUILD SUCCESSFUL`: `caracore-eco-debug.apk` 409.773 B e
+`caracore-eco-release-unsigned.apk` 280.322 B (sem `-PecoAssinarRelease`, para nao tocar em chave). A
+prova de que o codigo vai no app e no `dex`: no `classes3.dex` estao `LeitorRedeLocal` (10 nomes de
+classe), `EscutaAnunciosMulticast` (2) e `EscutaDeAnuncios` (7), somando 11 / 3 / 8 ocorrencias pelas
+cinco entradas `.dex`. O `app-debug.apk` do modulo Ionic (4.744.741 B) compilou o `EcoCoveragePlugin` com
+os dois campos novos.
+
+**Higiene medida.** `git diff --check` sem saida. Nos 21 arquivos do lote (14 alterados, 7 novos), na
+arvore de disco: zero `U+FFFD`, zero BOM e EOL uniforme dentro de cada arquivo -- CRLF puro em `App.tsx`,
+`BUILD.md`, `ionic/README.md`, `ecoCoverage.ts`, `android/src/main/AndroidManifest.xml`,
+`rodar-testes-unitarios.bat` e nos dois `docs/*.md`; LF puro nos 6 `.java` e nos demais `.ts`/`.mjs`/`.xml`.
+A comparacao com o blob do `HEAD` nao vale como prova de EOL: sem `.gitattributes` e com
+`core.autocrlf=true` o indice guarda LF, entao a medicao e feita na arvore. Todo texto novo deste lote
+e ASCII: os 6 `.java`, o `.mjs` novo e as 120 linhas de `BUILD.md` deste lote tem zero bytes acima de
+127. As unicas linhas adicionadas com acento sao 12 de texto de interface em `pt-BR.ts` e 5 alternancias
+acentuadas do `i18n.test.mjs`; os dois arquivos ja viviam assim. Mensagem de commit em ASCII.
+
+**O que esta pasada nao provou.** A execucao instrumentada dos 4 casos novos exige aparelho ou AVD e nao
+foi pedida: o que eles afirmam sobre janela, expiracao de 90 s e recusa continua **NAO EXECUTADO** -- e
+compilado (`compileDebugAndroidTestJavaWithJavac` com exit 0 nos dois modulos). Tambem nao medido: se o
+segmento real de uma loja anuncia algo (roteador com isolamento de clientes e aparelho que nao anunciam
+ficam fora, e a escuta devolve lista vazia como fato). Quem precisa do total do roteador continua com a
+injecao pela API autorizada em `configurarFonteClientesWifi` (`OperacaoLocal.java:249`) -- decisao do dono,
+fora deste lote. Nenhuma etiqueta, nenhuma release, nenhum `versionCode`/`versionName`, nada publicado.
+Nenhum acesso a `E:` ou `E:\CC_KEYS`, nenhum comando no Railway, nada enderecado a `emulator-5556`,
+nenhuma mudanca em WSL/Docker, nenhum toque em `docs/index.html` (superficie do Site Builder) e nada da
+superficie de release/assinatura (superficie do Release Builder). Docs de estado realinhados com nota
+datada em `docs/00-alinhamento-produto-e-arquitetura.md` (bloco "O que ainda nao existe"),
+`docs/04-status-e-continuidade.md` (a alavanca agora tem efeito) e `ionic/README.md` (a opcao Wi-Fi da
+tela esta ligada e o que ela mostra quando a escuta recusa).

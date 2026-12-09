@@ -25,7 +25,7 @@ for (const name of ['pt-BR.ts', 'core.ts', 'index.tsx', 'native.ts']) {
 }
 const { createTranslator, translate, resolveLocale } = await import(pathToFileURL(join(directory, 'core.js')));
 const { LocalizedLabel, I18nProvider, useTranslation } = await import(pathToFileURL(join(directory, 'index.js')));
-const { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice } =
+const { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice, localizeWifiStatus } =
   await import(pathToFileURL(join(directory, 'native.js')));
 
 const renderLabel = (id, values) => renderToStaticMarkup(createElement(LocalizedLabel, { id, values }));
@@ -186,9 +186,27 @@ test('network reading offers both states and an action instead of a missing feat
   const active = translate('reading.networkActive');
   const idle = translate('reading.networkIdle');
   assert.ok(active !== idle && active.length > 0 && idle.length > 0);
-  for (const guidance of [translate('indicators.noRouter'), translate('report.noWifiSamples')]) {
+  for (const guidance of [translate('indicators.noNetworkSamples'), translate('report.noWifiSamples')]) {
     assert.ok(!/ainda n[ãa]o (est[áa] dispon[íi]vel|conta)/.test(guidance), guidance);
   }
   assert.ok(translate('report.noWifiSamples').includes(translate('action.useBluetooth')),
     'a orienta[çc][ãa]o da rede precisa apontar para a tecla que existe');
+});
+
+test('a leitura da rede local vira frase de balcao, nunca endereco', () => {
+  assert.equal(localizeWifiStatus('Escuta local ativa; 4 aparelho(s) na ultima amostra', translate),
+    'Escuta da rede local ativa: 4 aparelho(s) se anunciaram na última amostra.');
+  assert.equal(localizeWifiStatus('Escuta local ativa; nenhum aparelho se anunciou na ultima amostra', translate),
+    'Escuta da rede local ativa: nenhum aparelho se anunciou na última amostra.');
+  assert.equal(localizeWifiStatus('Wi-Fi indisponivel: o radio esta desligado', translate),
+    'Contagem por Wi-Fi indisponível: o rádio do celular está desligado.');
+  assert.equal(localizeWifiStatus('Wi-Fi indisponivel: a conexao ativa nao e Wi-Fi', translate),
+    'Contagem por Wi-Fi indisponível: o celular não está conectado a uma rede Wi-Fi.');
+  assert.equal(localizeWifiStatus('Escuta local da rede ainda nao comecou', translate),
+    'A escuta da rede local ainda não começou nesta sessão.');
+});
+
+test('uma linha nova do aparelho chega inteira em vez de sumir da tela', () => {
+  assert.equal(localizeWifiStatus('circunstancia que esta traducao ainda nao conhece', translate),
+    'circunstancia que esta traducao ainda nao conhece');
 });

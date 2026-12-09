@@ -66,6 +66,10 @@ public final class ServicoTurnoLocal extends Service {
             long agora = System.currentTimeMillis();
             EcoAplicacao aplicacao = (EcoAplicacao) getApplication();
             aplicacao.operacao().inspecionarTempo(agora);
+            // Fonte de rede selecionada: a mesma batida manda ouvir o segmento local.
+            // Devolve em milissegundos -- quem espera a janela de escuta e o fio
+            // "eco-rede", nunca este relogio.
+            aplicacao.operacao().baterLeituraRede(agora);
             // Ficha 2 do canal: a mesma batida pergunta se chegou a janela de
             // conferir versao nova. Devolve em milissegundos -- quem fala com a
             // rede e o fio do contato, nunca este relogio.

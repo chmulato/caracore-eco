@@ -291,6 +291,16 @@ endereco.
   segue ausente e a fonte autorizada de estacoes da loja: `registrarEstacoesWifi` (`:293`) grava
   a varredura no registro de sessoes, mas nenhum codigo de producao a chama -- sem adaptador de
   roteador, a opcao Wi-Fi da tela continua desligada e nada na interface promete o contrario.
+  **Superado de novo em 08/12/2026, segunda passada (BUILD.md 10.22):** existe implementacao de
+  producao que alimenta o registro sem nenhum adaptador de roteador -- `LeitorRedeLocal` ouve os
+  anuncios que os proprios aparelhos fazem no segmento local (`EscutaAnunciosMulticast`) e a batida
+  do turno (`ServicoTurnoLocal` -> `baterLeituraRede`) entrega o que ouviu a `registrarEstacoesWifi`.
+  A opcao Wi-Fi da tela foi ligada na mesma passada. Nada aqui mudou de ideia sobre a lista de
+  clientes: o Android nao expoe essa lista a app comum (medido no `android.jar` das APIs 35 e 36),
+  entao o que a loja ve e o que o segmento anunciou, com a recusa nomeada quando a escuta nao
+  aconteceu. As ancora desta secao apontam para o `OperacaoLocal` de antes da passada; no arquivo
+  de hoje o campo esta em `:142`, `configurarFonteClientesWifi` em `:249` e `registrarEstacoesWifi`
+  em `:354` -- o texto citado nao mudou de conteudo, so de numero de linha.
 
 ## 7. Modelo de dados local (SQLite)
 

@@ -27,6 +27,8 @@ export interface CoverageDashboard {
   updateUrl: string | null;
   wifiRadioEnabled: boolean;
   wifiConnected: boolean;
+  wifiListening: boolean;
+  wifiStatus: string;
   totalPassagens: number;
   visitasNaMedia: number;
   saidasInferidas: number;

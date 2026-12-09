@@ -41,6 +41,16 @@ const channelMessages: Readonly<Record<string, TranslationKey>> = {
   'anuncio assinado pela casa nesta consulta': 'update.signed'
 };
 
+const wifiMessages: Readonly<Record<string, TranslationKey>> = {
+  'Escuta local da rede ainda nao comecou': 'wifi.notStarted',
+  'Escuta local ativa; nenhum aparelho se anunciou na ultima amostra': 'wifi.activeEmpty',
+  'Wi-Fi indisponivel: o radio esta desligado': 'wifi.radioOff',
+  'Wi-Fi indisponivel: a conexao ativa nao e Wi-Fi': 'wifi.notConnected',
+  'Wi-Fi indisponivel: o Android recusou a escuta do segmento local': 'wifi.refused',
+  'Wi-Fi indisponivel: a escuta do segmento local falhou': 'wifi.failed',
+  'Wi-Fi indisponivel: o Android nao revelou o endereco do proprio aparelho': 'wifi.noOwnAddress'
+};
+
 function knownMessage(text: string, messages: Readonly<Record<string, TranslationKey>>, t: Translator): string {
   return Object.prototype.hasOwnProperty.call(messages, text) ? t(messages[text]) : text;
 }
@@ -61,8 +71,13 @@ export function localizeBluetoothStatus(text: string, t: Translator): string {
   return error ? t('bluetooth.bleError', { code: error[1] }) : knownMessage(text, bluetoothMessages, t);
 }
 
-function channelPart(text: string, t: Translator): string {
-  const minutes = /^canal: proximo contato em (\d+) min$/.exec(text);
+/** Estado da escuta do segmento local: a frase nativa vira texto da loja, sem endereco. */
+export function localizeWifiStatus(text: string, t: Translator): string {
+  const anunciados = /^Escuta local ativa; (\d+) aparelho\(s\) na ultima amostra$/.exec(text);
+  return anunciados ? t('wifi.active', { count: anunciados[1] }) : knownMessage(text, wifiMessages, t);
+}
+
+function channelPart(text: string, t: Translator): string {  const minutes = /^canal: proximo contato em (\d+) min$/.exec(text);
   return minutes ? t('channel.nextContact', { minutes: minutes[1] }) : knownMessage(text, channelMessages, t);
 }
 
