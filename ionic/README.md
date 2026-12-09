@@ -766,6 +766,11 @@ lida, criada ou trocada, e nenhum `app-release.apk` novo foi gerado.
 | `ionic/android/app/build.gradle` (canonico) | 1.0.3 | 4 | APK medido acima |
 | proximo codigo livre | - | 5 | - |
 
+**Publicado em 09/12/2026 (retrato novo; a tabela acima e o estado de 08/12):**
+`dist/caracore-eco-1.0.4.apk` tem 3.411.536 bytes, SHA-256 `ddc487c0…0b4c3`,
+`versionCode 5`, e e o `Latest` da release `v1.0.4`; a 1.0.3 passa a versao
+anterior. Ver `BUILD.md` 10.24.
+
 Em `d08194d` os **dois** modulos declaravam codigo 4. O modulo legado voltou a
 3/`1.0.2` (o numero do pacote assinado em 05/12) e o React ficou como dono do
 4/`1.0.3`. Nenhum codigo publicado foi reusado (1, 2 e 3 pertencem a 1.0.0,

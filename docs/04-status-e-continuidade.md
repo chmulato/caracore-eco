@@ -1100,7 +1100,8 @@ Regra: o dono do ciclo e `ionic/android/`; o modulo legado mantem o numero do pa
 entregou, porque `applicationId` e assinatura sao os mesmos e codigo igual faz um pacote
 substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existia no repositorio
 **(vencido em 09/12/2026: o modulo React passou a `1.0.4`/codigo 5 e o proximo codigo livre
-a 6; o pacote nao esta publicado -- ver BUILD.md 10.23)**. A vitrine nao foi tocada. A vitrine ja esta
+a 6; o pacote nao esta publicado -- ver BUILD.md 10.23; e foi publicado no mesmo dia como
+`v1.0.4`, 3.411.536 bytes e SHA-256 `ddc487c0…0b4c3` -- ver BUILD.md 10.24)**. A vitrine nao foi tocada. A vitrine ja esta
 na **1.0.3**: em 08/12 a ficha aponta para `1.0.3`/codigo 4 (3.388.829 bytes, SHA-256
 `12608f4bc73e2346040c5b07ec799145ea8fcfa27969fd98512c18256f03c9f4`), a `1.0.1` segue listada
 como versao anterior e o aviso da proxima versao esta em 30/12/2026. Medido sem alterar pagina

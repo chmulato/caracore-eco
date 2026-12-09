@@ -2696,7 +2696,90 @@ commit limpo, `git push` e a esteira `deploy-pages.yml` acompanhada ate concluir
 `docs/` atual, que continua dizendo `1.0.3` -- e isso e verdade: **`1.0.4` nao esta publicado**
 (nem assinatura, nem etiqueta, nem release, nem arquivo no servidor de download). Escrever "1.0.4
 publico" na pagina com o pacote fora do ar seria promessa falsa, do tipo que a casa proibe.
+**(Vencido em 09/12/2026: a `1.0.4` foi assinada e publicada como `v1.0.4`, com a Central
+atualizada -- ver 10.24. A vitrine deste repo, `docs/index.html`, segue dizendo `1.0.3` e agora
+esta desatualizada frente ao publicado; ela e superficie do Site Builder e ficou fora desta
+ronda.)**
 
 **Continua sem prova.** Instalar `1.0.4` por cima de `1.0.3` num aparelho (preservacao de dados entre
 versoes) exige o certificado da casa e um aparelho fisico; assinatura de release, etiqueta e release
 seguem com o dono / Release Builder.
+
+### 10.24 A `1.0.4` assinada e publicada: release `v1.0.4`, Central de Downloads e o contrato em `dist` (09/12/2026)
+
+Despacho do dono (lote Release Builder sobre a oficina `caracore-eco`, a partir de HEAD
+`16bd36a379ec`): assinar e publicar o pacote `1.0.4`/codigo 5 com a chave da casa, validar o
+SHA-256, criar a etiqueta e a release, atualizar os metadados de download para que
+`download.caracore.com.br` sirva a `1.0.4` no lugar de "so a 1.0.3", registrar aqui e enviar ao
+remoto. Sem Railway, sem `emulator-5556`, sem mudanca em WSL/Docker e sem copiar, versionar ou
+imprimir a keystore: `android/keystore.properties` existe no disco e e lido pelo Gradle; o caminho
+`E:\CC_KEYS\...` nunca foi aberto por este agente.
+
+**O pacote, medido no arquivo final.** Build da arvore limpa de `16bd36a`:
+`npm run cap:android:sync` (exit 0; `index-BJvbBvNW.js`, 419.307 B) e, em `ionic/android`,
+`./gradlew assembleRelease -PecoAssinarRelease=true` (`BUILD SUCCESSFUL`). O APK assinado foi copiado
+para `dist/caracore-eco-1.0.4.apk` e a copia confere byte a byte (`cmp` = 0).
+
+| Campo | Valor medido |
+| --- | --- |
+| Tamanho | 3.411.536 B |
+| SHA-256 | `ddc487c09e96874de93afd5a5784ec3e24ddf19a6b3f618cdf57601d6830b4c3` |
+| Pacote / versao | `br.com.caracore.eco` · `versionCode 5` · `versionName 1.0.4` (`aapt2 dump badging`) |
+| minSdk / targetSdk | 24 / 35 |
+| Assinatura | APK Signature Scheme v2 (v1 desligada), 1 signer (`apksigner verify`) |
+| Certificado | SHA-256 `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- a mesma da 1.0.0, 1.0.1 e 1.0.3 |
+| Alinhamento | `zipalign -c 4` = 0 |
+| Conteudo | 439 arquivos; `classes*.dex` somam 7.306.668 B |
+| Permissoes | 15 linhas `<uses-permission>` no manifesto final; a unica nova frente a 1.0.3 e `CHANGE_WIFI_MULTICAST_STATE` |
+| Camada web | os 11 arquivos de `ionic/dist` byte a byte dentro do APK, mais os 2 `cordova*.js` vazios que o Capacitor grava |
+| Canal | 26 classes distintas de `br/com/caracore/eco/atualizacao/` no dex, com a SPKI Ed25519 embutida |
+| Rastreio | `META-INF/version-control-info.textproto` = `generate_error_reason: NO_SUPPORTED_VCS_FOUND` (igual a 1.0.3) |
+
+**Delta 1.0.3 -> 1.0.4, medido nos dois APKs de `dist/`.** 3.388.829 -> 3.411.536 B (+22.707 B);
+449 -> 439 arquivos (saem 10 icones de template do lancador e entram as mipmaps do mascote); dex
+7.292.196 -> 7.306.668 B (+14.472 B). O codigo andou nestes commits:
+
+- `e99bb33` -- escuta passiva do segmento Wi-Fi na batida de 30 s (janelas de 5 s, anuncios mDNS em
+  224.0.0.251:5353 com `MulticastLock`; a opcao WIFI volta a tela). A API 35/36 nao entrega a lista
+  de clientes ao app; quando o aparelho nao ouve, a tela nomeia o motivo em vez de inventar zero.
+- `f4133d2` -- sessoes reais das duas fontes (Bluetooth e Wi-Fi), coluna `fonte` em
+  `presenca_aberta` e `eco_cobertura.db` v3 -> v4 (`ALTER` guardado pela checagem da coluna); a
+  primeira `FonteClientesWifi` de producao. O `caracore_eco.db` (v1) segue intocado.
+- `a31b19f` -- defeitos D1-D3 da 8a rodada do Eco Validator (mipmaps do mascote no lancador,
+  `adjustMarginsForEdgeToEdge: "auto"` e o padrao inicial da fonte).
+- `16bd36a` -- empacotador canonico em `1.0.4`/codigo 5 e pacote web compilado e sincronizado
+  (ronda 10.23).
+
+**Portoes desta ronda, na arvore do commit** (depois do `assembleRelease` nao houve toque em codigo;
+o diff da ronda e `dist/`, `.gitignore` e docs):
+
+| Instrumento | Resultado |
+| --- | --- |
+| Cartilha do dominio (`ferramentas/rodar-testes-unitarios.bat`) | `OK (493 tests)`, `PORTAO VERDE` |
+| `android/` legado, `testDebugUnitTest --rerun-tasks` | 36 classes / **493** testes / 0 / 0 / 0 |
+| `ionic/android/`, `testDebugUnitTest --rerun-tasks` | 37 classes / **494** testes / 0 / 0 / 0 |
+| `npm test` (web) | 29/29 |
+
+O legado so mediu com `ANDROID_HOME` apontado no processo: na primeira tentativa o Gradle parou em
+`SDK location not found` porque esse modulo nao tem `local.properties` (o `ionic/android` tem). Nao
+foi falha de teste nem de codigo.
+
+**O que o `dist/` carrega.** `dist/caracore-eco-1.0.4.apk`, `dist/CERT-FINGERPRINT-1.0.4.txt` (nova
+excecao no `.gitignore`, arquivo LF) e `dist/SHA256SUMS.txt` com 4 linhas (`sha256sum -c` = 4/4 OK).
+A certidao declara a continuidade da chave e o que **nao** foi medido nesta ronda, com as mesmas
+palavras da entrega.
+
+**Central de Downloads (`caracore-loja`).** `docs/eco/` recebeu o APK (byte a byte igual ao asset da
+release, `cmp` = 0), a certidao e um `SHA256SUMS.txt` de 3 linhas (269 B) somando os tres pacotes
+servidos (1.0.1, 1.0.3 e 1.0.4). As paginas passam a servir a `1.0.4` como versao publicada
+(`docs/eco/index.html`, `docs/download.html` -- cartao, indice e ficha --,
+`docs/assets/data/produtos.json`, `docs/index.html`, `docs/mapa.html` e `docs/roadmap.html`), e a
+frase do canal foi corrigida: a build **tem** o cliente, mas o aviso de novidade nao aparece porque
+o gateway serve manifesto plano sem envelope assinado -- nao porque o cliente falte.
+
+**Nao provado nesta ronda.** Instalar a `1.0.4` por cima da `1.0.3` num aparelho e abrir com dados
+anteriores (inclusive a migracao v3 -> v4 do `eco_cobertura.db`) nao foi executado: o despacho veda
+`emulator-5556` e nao ha aparelho fisico nesta oficina. A continuidade depende da mesma chave
+(certificado medido) e do encadeamento `onUpgrade`, que aqui so foi lido; nao ha XML de teste de
+aparelho para ele. A vitrine `docs/index.html` deste repositorio segue dizendo `1.0.3` (custodia do
+Site Builder) e o espelho da wiki tambem (repo vizinho, intocado).
