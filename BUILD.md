@@ -2931,3 +2931,42 @@ anteriores (incluindo o banco de cobertura em esquema 4) nao foi executado: o de
 `emulator-5556` e nao ha aparelho fisico nesta oficina. A continuidade depende da mesma chave
 (certificado medido) e do `versionCode` maior (6 > 5). A publicacao (etiqueta, release, Central,
 gateway) e registrada na secao seguinte, neste mesmo arquivo.
+
+## 10.27 Publicacao da 1.0.5 (09/12/2026)
+
+**Etiqueta.** `v1.0.5` anotada, objeto `2e1d7a8312a2d8e708c11fc935ef5c4d986b2b1c`, apontando o
+commit de registro `e50460a64f48ba816786ff67c18f399736ffee29`; enviada com
+`git push origin v1.0.5` e `git ls-remote --tags origin v1.0.5` devolve o mesmo objeto.
+
+**Release.** https://github.com/chmulato/caracore-eco/releases/tag/v1.0.5, publica (nao rascunho,
+nao pre-release) e marcada Latest; criada em 2026-12-09T11:29:50Z. Ativos com os nomes exatos:
+
+| ativo | bytes | conferencia |
+|-------|-------|-------------|
+| `caracore-eco-1.0.5.apk` | 3.413.956 | SHA-256 `eda0e7db97229474ebebfc72700eaafc722a41d1a0eef00852b6bf5328b4a46c` |
+| `CERT-FINGERPRINT-1.0.5.txt` | 5.953 | `cmp` = 0 contra `dist/` |
+| `SHA256SUMS.txt` | 89 | soma so o APK da etiqueta; `sha256sum -c` = OK |
+
+Re-baixado com `gh release download v1.0.5`: `sha256sum -c SHA256SUMS.txt` = OK e `cmp` = 0 contra
+`dist/` para o APK e a certidao; o `SHA256SUMS.txt` do ativo e identico ao arquivo enviado.
+
+**Central (caracore-loja).** Commit `30d4b5df28a4df624ce5ab219b077a7e8f85948b`
+(`release: publica a 1.0.5 do Eco na central`), enviado `5aa7962..30d4b5d`, `0/0`; Pages construido
+no mesmo SHA (2026-12-09T11:44:19Z). Provas do que esta no ar, com `curl` e cache-buster:
+
+- `eco/caracore-eco-1.0.5.apk` = 200, 3.413.956 bytes, SHA-256 `eda0e7db…8b4a46c` e `cmp` = 0
+  contra `dist/` (byte a byte);
+- `eco/CERT-FINGERPRINT-1.0.5.txt` = 200, 5.953 bytes, `cmp` = 0;
+- `eco/SHA256SUMS.txt` = 200, 356 bytes, 4 linhas (1.0.1, 1.0.3, 1.0.4 e 1.0.5), igual ao
+  arquivo commitado; na pasta baixada, a linha da 1.0.5 confere;
+- `eco/` mostra a 1.0.5 no titulo, nos botoes e na ficha (tamanho 3.413.956 e hash `eda0e7db…`);
+  `download.html` traz `data-title="CaraCore Eco v1.0.5"` e nenhum v1.0.4 como oferta atual;
+  `produtos.json` traz `"versao": "v1.0.5"`; `index.html`, `mapa.html` e `roadmap.html` anunciam a
+  v1.0.5 com a 1.0.4, a 1.0.3 e a 1.0.1 como versoes anteriores.
+
+**Gateway.** `https://api.caracore.com.br/releases/eco/latest.json` = 200 com `version` 1.0.5,
+`downloadUrl` para o ativo da etiqueta e `sha256` `eda0e7db…8b4a46c` — derivado da release, sem
+passo manual.
+
+**Nao provado.** A instalacao da 1.0.5 por cima da 1.0.4 no aparelho continua nao ensaiada (mesma
+ressalva de 10.26). A wiki (caracore-wiki) ainda cita a 1.0.3 e nao foi tocada nesta ronda.
