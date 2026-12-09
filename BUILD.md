@@ -3318,6 +3318,11 @@ para node24, e fica fora deste recorte.
 
 ### 10.33 Prova de vida nas duas fontes, soltura segura na saida e gravacao antes da parada (09/12/2026, rodada 13)
 
+**Marcador de superacao (09/12/2026, as 17:10).** Os numeros de portao desta secao sao da rodada
+reexecutada do zero depois do conserto do newline final dos dois arquivos novos. A primeira rodada,
+na arvore do `907a249`, fechou o mesmo placar e os logs dela ficam preservados em
+`ferramentas/out/regua-onda3/`; o que o conserto mudou esta no bloco datado no fim da secao.
+
 **O despacho.** Onda 3 do laudo da Rodada 13, em tres pernas: o estado de saude da leitura tem de
 refletir sinal real de vida ou de encerramento nas duas fontes (Bluetooth e rede local), sem mascarar
 falha nem travamento silencioso; recursos, registros e estados de ciclo de vida tem de ser liberados
@@ -3352,41 +3357,52 @@ parada e o `onDestroy`, e a presenca que continua aberta sumia junto com ele.
 | Botao sem destino | `EcoCoveragePlugin.java:169-172` e `ServicoLeituraBluetooth.java:149-160` | `iniciarBluetooth` deixa de retornar em silencio com o servico de pe sem medida, e o `onStartCommand` volta a agendar a amostragem; parar e ligar de novo disputaria o ciclo de vida com o Android e o pedido poderia ser consumido pela instancia que esta morrendo |
 | Tela e ponte web | `pt-BR.ts:40`, `:64` e `:113-115`; `native.ts:25-27` e `:54`; `ecoCoverage.ts:20`; `coverageState.ts:19-24` e `:47-53` | cinco chaves novas no catalogo e no mapeamento nativo (`reading.guidance.engineStalled`, `wifi.failedUnexpected`, `bluetooth.sampleFailed`, `bluetooth.stopPersistFailed`, `bluetooth.shutdownIncomplete`) e `MOTOR_SEM_AMOSTRA` na ponte: a pilula nova nomeia o passo que falta em vez de mostrar "ativa" |
 
-**Portoes reexecutados na arvore, todos com zero falha.** Os logs ficam em `ferramentas/out/regua-onda3/`,
-que o git ignora; os sha256 citados sao os 12 primeiros caracteres de cada log.
+**Portoes reexecutados do zero na arvore com o conserto do newline, todos com zero falha.** Os logs
+ficam em `ferramentas/out/regua-onda3-newline/`, que o git ignora; os sha256 citados sao os 12
+primeiros caracteres de cada log.
 
-- `ferramentas\rodar-testes-unitarios.bat`: `OK (541 tests)` em 8,499 s -- PORTAO VERDE, saida 0.
+- `ferramentas\rodar-testes-unitarios.bat`: `OK (541 tests)`, `Time: 8,803` -- PORTAO VERDE, saida 0.
   Eram 527 na base `b572ddd`; entraram 14 casos (9 de `EncerramentoSeguroTest`, 3 de
-  `LeitorRedeLocalTest`, 2 de `EstadoDaLeituraTest`). Log `15c4f97051b7`, mtime 16:34:32.
+  `LeitorRedeLocalTest`, 2 de `EstadoDaLeituraTest`), e o nome da classe nova aparece na lista
+  `[2/2] rodando:` do log. Log `6ed74dbd9025`, mtime 17:06:05.
 - `ferramentas\validar-esquema.bat`: 26 provas no banco, zero falhas, PORTAO VERDE, saida 0. Log
-  `4b788cce62c2`, mtime 16:29:51.
-- `ferramentas\validar-camada-dados.bat`: `verificacoes: 101 | falhas: 0`, PORTAO VERDE, saida 0. Log
-  `a02099f8abc1`, mtime 16:30:23.
-- `ferramentas\validar-canal-atualizacao.bat`: sete sub-portoes verdes, zero falhas em todos; o do
-  canal soma `147` e os demais `30`, `26`, `10`, `10` e `9`. Log `57b17c95e347`, mtime 16:35:36.
-- `npm test` (ionic): 38 de 38, zero falhas, 6,22 s. Eram 36 na base. Log `e40d8ec57360`, mtime 16:34:43.
+  `4b788cce62c2`, mtime 17:06:22 -- **byte-identico ao log da primeira rodada**, o que mostra que
+  este portao nao le os bytes que o conserto mudou.
+- `ferramentas\validar-camada-dados.bat`: `verificacoes: 101 | falhas: 0`, PORTAO VERDE, saida 0.
+  Log `a02099f8abc1`, mtime 17:07:15 -- tambem byte-identico ao da primeira rodada.
+- `ferramentas\validar-canal-atualizacao.bat`: sete PORTAO VERDE e zero PORTAO VERMELHO; as linhas
+  de contagem somam `30`, `147`, `26`, `9`, `10` e `10`. Log `10c6d845ba28`, mtime 17:07:58.
+- `npm test` (ionic): 38 de 38, zero falhas, `duration_ms 7864.6722` (7,86 s). Eram 36 na base.
+  Log `c45e554db08a`, mtime 17:08:13.
 - `npx tsc --noEmit`: saida 0 e **zero bytes** de log -- o sha256 `e3b0c44298fc` e o do vazio
-  conhecido, o que prova a saida vazia em vez de apenas ausencia de erro.
-- `npx vite build`: 207 modulos transformados, 4,75 s. Log `e341859cddd3`, mtime 16:34:59.
-- `npx cap sync android`: 0,206 s, saida 0. Log `5a42a0c933db`, mtime 16:35:04. Nenhum arquivo
-  rastreado mudou: os ativos sincronizados em `ionic/android/app/src/main/assets` nao sao rastreados.
-- Gradle `android/` (legado), `--rerun-tasks testDebugUnitTest`: BUILD SUCCESSFUL em 19 s,
+  conhecido, o que prova a saida vazia em vez de apenas ausencia de erro. Identico nas duas rodadas.
+- `npx vite build`: 207 modulos transformados, `built in 8.41s` (8,41 s). Log `9c48d343222a`,
+  mtime 17:08:42.
+- `npx cap sync android`: `Sync finished in 0.499s`, saida 0. Log `f7aa2043e2e0`, mtime 17:08:51.
+  Nenhum arquivo rastreado mudou: os ativos sincronizados em `ionic/android/app/src/main/assets`
+  nao sao rastreados.
+- Gradle `android/` (legado), `--rerun-tasks testDebugUnitTest`: BUILD SUCCESSFUL em 29 s,
   `20 actionable tasks: 20 executed`, **541 testes em 39 classes, zero falhas, zero erros, zero
-  pulos**. Execucao provada por mtime, nao por exit code: os XML das 39 suites com marca 16:32:35 e
-  225 classes recompiladas as 16:32:33, ambos antes do `date` da conferencia (16:32:41). Log
-  `bcd609668253`, mtime 16:36:47.
-- Gradle `ionic/android` (canonico), `--rerun-tasks testDebugUnitTest`: BUILD SUCCESSFUL em 43 s,
+  pulos**. Execucao provada por mtime, nao por exit code: XML das 39 suites as 17:09:26, 225
+  classes de producao as 17:09:06 e 70 de teste as 17:09:09, todos dentro da janela da corrida,
+  marcada antes e depois (17:08:58-17:09:28). Log `c4e083ca1e9b`, mtime 17:09:28.
+- Gradle `ionic/android` (canonico), `--rerun-tasks testDebugUnitTest`: BUILD SUCCESSFUL em 34 s,
   `49 actionable tasks: 49 executed`, **542 testes em 40 classes, zero falhas, zero erros, zero
-  pulos**. Um teste a mais que o legado, e o nome dele foi medido comparando as duas listas de
-  suites: `com.getcapacitor.myapp.ExampleUnitTest`, que so existe neste projeto. XML com marca
-  16:36:22 e 222 classes as 16:36:03, antes do `date` da conferencia (16:36:52). Log `f9a1dfa1714e`,
-  mtime 16:36:23.
-- Os dois Gradle rodam com `ANDROID_HOME` apontando para o SDK da maquina; `local.properties` nao foi
-  criado. `EncerramentoSeguro.class` existe nos dois `build/intermediates/javac`, o que prova que o
-  arquivo novo compila nos dois projetos e nao so na cartilha.
-- As duas rodadas de portao foram reexecutadas por inteiro depois de um ultimo ajuste no lote (a
-  frase de falha da gravacao na parada, que entrou no meio da tarde): a tabela acima e da segunda
-  rodada, a que corresponde aos bytes commitados.
+  pulos**. Um teste a mais que o legado, e o nome dele foi medido pelo arquivo
+  `TEST-com.getcapacitor.myapp.ExampleUnitTest.xml`, que so existe neste projeto. XML as 17:10:06,
+  222 classes de producao as 17:09:52 e 67 de teste as 17:09:54, dentro da janela
+  (17:09:33-17:10:08). Log `6f25d14b59ad`, mtime 17:10:07.
+- Os dois Gradle rodam com `ANDROID_HOME` apontando para o SDK da maquina; `local.properties` nao
+  foi criado. `EncerramentoSeguro.class` existe nos dois `build/intermediates/javac`, o que prova
+  que o arquivo novo compila nos dois projetos e nao so na cartilha. Os contores de classes (225 e
+  222) sao os mesmos da primeira rodada, como esperado de um conserto que acrescenta um byte.
+- Os contadores dos XML foram lidos por **nome de atributo** (`tests`, `skipped`, `failures` e
+  `errors`) com `ElementTree`, nao por posicao: regex posicional devolve zero neste repo.
+- A primeira rodada ficou preservada em `ferramentas/out/regua-onda3/`; foi a comparacao sha256
+  entre as duas pastas que diz quais logs fecharam byte-identicos.
+- Dentro da propria onda do `907a249` os portoes ja tinham sido reexecutados uma vez, depois do
+  ultimo ajuste do lote (a frase de falha da gravacao na parada). Esse historico e da primeira
+  rodada e nao se confunde com a reexecucao desta correcao.
 
 **Contagem de testes medida na base e na arvore, nao estimada.** `@Test` na arvore de
 `android/src/test/java`: 527 na base `b572ddd`, em 38 arquivos, e 541 agora, em 39 arquivos. Blocos
@@ -3432,16 +3448,27 @@ antes do `git add` e o 18o e o CRLF acima, declarado em vez de ignorado. O lote 
 `coverage-state.test.mjs`; os acentos ficam onde o acento e o conteudo (`pt-BR.ts`, que ganhou tres
 linhas com byte alto, de 95 para 97 no blob do commit, e `i18n.test.mjs`, de 33 para 34).
 
-**Residuo de higiene do proprio lote, declarado.** Dois dos arquivos novos desta onda --
-`EncerramentoSeguro.java` (107 newlines, ultimo byte `}`) e `EncerramentoSeguroTest.java` (179
-newlines, ultimo byte `}`) -- foram gravados **sem newline final**, contra a pratica da casa: dos 166
-arquivos rastreados de `.java`, `.ts`, `.tsx` e `.mjs`, 163 terminam com newline. Nada quebrou -- os
-dois compilam nos dois Gradle e os 9 casos do `EncerramentoSeguroTest` rodam -- e o `git diff --check`
-nao sinaliza isso, mas e desvio meu. Fica registrado aqui e **nao foi corrigido de passagem**, porque
-mudar esses bytes depois dos portoes anularia a medicao acima e exigiria reexecuta-los do zero, em
-pedido proprio. O terceiro caso da varredura, `PoliticaDeLeituraBluetoothTest.java`, **ja** terminava
-sem newline na base `b572ddd` (ultimo byte `}`): e pre-existente, e a edicao de `1/1` desta onda nao o
-criou. Ha ainda um byte `0d` solto dentro de um caminho de portao: em `BUILD.md:2862` na arvore e
+**Correcao datada de 09/12/2026, as 17:05-17:10: o newline final dos dois arquivos novos.** A onda
+gravou `EncerramentoSeguro.java` (107 newlines, ultimo byte `}`) e `EncerramentoSeguroTest.java`
+(179 newlines, ultimo byte `}`) **sem newline final**, contra a pratica da casa: dos 166 arquivos
+rastreados de `.java`, `.ts`, `.tsx` e `.mjs`, 163 terminavam com newline. Nada quebrou por isso
+-- os dois compilavam nos dois Gradle e os 9 casos do `EncerramentoSeguroTest` rodavam -- e o
+`git diff --check` nao sinalizava, mas era desvio meu. Ele foi declarado aqui na primeira versao
+desta secao e **nao corrigido de passagem**, porque mudar esses bytes depois dos portoes anulava
+a medicao registrada e exigia reexecuta-los do zero, em pedido proprio. O dono pediu exatamente
+isso, e os portoes acima sao dessa reexecucao: um byte acrescentado a cada arquivo, com os
+primeiros N bytes byte-identicos ao que estava la. `EncerramentoSeguro.java` foi de 3902 para
+3903 bytes, sha256 `9111cf37ef0ec639` para `344fc947fa889415`; `EncerramentoSeguroTest.java` foi
+de 7319 para 7320 bytes, `68f6d957490d2e9b` para `3d4eb75502cc9927`. O censo da casa subiu de
+163 para **165 de 166**. O unico que resta sem newline final e `PoliticaDeLeituraBluetoothTest.java`,
+que **ja** terminava assim na base `b572ddd` (ultimo byte `}`): e pre-existente, e a edicao de
+`1/1` desta onda nao o criou. Higiene re-medida nos dois depois do conserto: sem BOM (os tres
+primeiros bytes sao `pac`, de `package`), `0` caracteres `U+FFFD`, `0` CR (LF puro), `0` byte
+acima de 127 e `git diff --check` saida `0`. No `git diff` cada arquivo passou a mostrar `1/1`,
+que e o marcador de "sem newline no fim" virando linha normal.
+
+**Residuo de higiene que continua de pe, declarado e nao corrigido.**
+Ha ainda um byte `0d` solto dentro de um caminho de portao: em `BUILD.md:2862` na arvore e
 em `:2860` no blob da base `b572ddd`, os bytes sao `ferramentas` + `0d` + `odar-testes-
 unitarios.bat`, entao o comando ali escrito nao e o que a casa roda e falta um byte no meio do
 nome. Esta no blob da base tambem, fica fora das duas regioes desta onda e foi lido e deixado
