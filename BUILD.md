@@ -751,13 +751,29 @@ recomposto depois do reinício é **igual** ao que a tela mostrava antes. Casos 
 `reafirmacaoComAVisitaAbertaContaEmendaMasNaoCobraBuraco`.
 
 **P-7 — os cinco portões no SHA empacotado.** Worktree no commit do pacote, `cd` na raiz e:
-`validar-camada-dados.bat` (96/0), `rodar-testes-unitarios.bat` (`OK (251 tests)` -- a
-régua era `239` antes de entrar `DescodificadorBase64Test`, 12 casos, e os 251 foram
-remedidos nesta casa em 29/11 às 17:24 no `ferramentas/out/v7b-unitarios.log`),
-`compilar-e-rodar-bancada.bat` (66/0), `validar-esquema.bat` (26 provas / zero falhas),
-`validar-canal-atualizacao.bat` (132/0). Esperado: os cinco verdes **no commit do artefato**, com o
-`git rev-parse HEAD` e o `sha256sum` de cada log no relatório — placar de ontem não vale para o pacote
-de hoje.
+`validar-camada-dados.bat`, `rodar-testes-unitarios.bat`, `compilar-e-rodar-bancada.bat`,
+`validar-esquema.bat` e `validar-canal-atualizacao.bat`. Esperado: os cinco verdes **no commit do
+artefato**, com o `git rev-parse HEAD` e o `sha256sum` de cada log no relatório — placar de ontem
+não vale para o pacote de hoje. A régua foi re-medida em 09/12/2026 no `5fcc8ca`, a ponta do tronco
+depois da vitrine da 1.0.5, rodando da raiz do repositório; os cinco fecharam verdes e o canal
+voltou a 147/0 depois de a vitrine devolver o cartão padronizado:
+
+| Portão | Denominador | Placar medido | Log e mtime (09/12/2026) |
+|---|---|---|---|
+| `rodar-testes-unitarios.bat` | cartilha do domínio | `OK (522 tests)` | `regua-p7/unitarios.log`, 12:40:32 |
+| `validar-esquema.bat` | provas no banco | `26` provas, `0` falhas | `regua-p7/esquema.log`, 12:40:37 |
+| `validar-camada-dados.bat` | verificações da camada | `101`, `0` falhas | `regua-p7/camada.log`, 12:41:14 |
+| `compilar-e-rodar-bancada.bat` | histerese e conta de residência | `66`, `0` falhas | `regua-p7/bancada.log`, 12:41:20 |
+| `validar-canal-atualizacao.bat` | 7 sub-portões, o do canal somando 147 | `147`, `0` falhas | `regua-p7/canal.log`, 12:41:52 |
+
+Os caminhos são relativos a `ferramentas/out/`, que o git ignora; os sha256 dos cinco logs nesta
+mesma medida foram unitários `568eecbbe9c9`, esquema `12c47b735757`, camada `4312ef608b81`,
+bancada `48217270b8b2` e canal `aa2ed77d5378`. Os denominadores de 29/11 ficam como história: a
+cartilha ia de `239` para `251` quando entrou `DescodificadorBase64Test` (12 casos, remedido em
+29/11 às 17:24 no `ferramentas/out/v7b-unitarios.log`) e hoje é `522`; a camada ia de `96/0` para
+`101/0`; e o canal ia de `132/0` para `147/0` quando o cartão passou a ler a própria conta. O placar
+é do código -- esta regravação é só de documento, então os portões acima rodaram no código do
+`5fcc8ca` e nenhum byte dele muda com este parágrafo.
 
 **P-8 — canal com a chave real.** `latest.json` no gateway respondendo com corpo íntegro, assinatura
 conferida no aparelho, pacote adulterado desaparecendo da pasta (V-51) e a âncora da loja recusando
