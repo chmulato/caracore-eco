@@ -81,6 +81,15 @@ public final class ObservadorBluetooth {
         this.janelaSemSinalMs = janelaSemSinalMs;
     }
 
+    /**
+     * A janela que esta instancia usa para encerrar uma presencia. O relatorio le
+     * desta instancia e nao de um literal proprio, para que o teto da estimativa de
+     * permanencia continue sendo a janela que este observador de fato promete.
+     */
+    public long janelaSemSinalMs() {
+        return janelaSemSinalMs;
+    }
+
     public synchronized boolean observar(String identificadorEfemero, long instante) {
         if (identificadorEfemero == null || identificadorEfemero.trim().length() == 0 || instante < 0) {
             throw new IllegalArgumentException("identificador efemero obrigatorio");

@@ -2993,3 +2993,85 @@ esta no ar:
 
 A secao 10.28 registra a publicacao da rodada com a Central ainda servindo as quatro linhas; esta
 secao supersede esse ponto. A wiki (caracore-wiki) segue citando a 1.0.3 e nao foi tocada.
+
+### 10.30 A medida da escuta entra no relatorio e o orcamento e de cada fonte (09/12/2026, rodada 13)
+
+**O que esta onda fechou.** Dois achados. Na fonte de rede local (`WIFI`) a janela de escuta media
+a sua propria contagem a cada batida do turno e jogava esse numero fora: o relatorio vivia de
+reconstrucao a partir dos instantes de inicio de sessao, uma amostra por visita em vez de uma
+amostra por escuta, e o cartao de permanencia devolvia zero em cima de medida que existia. E o teto
+da estimativa era um literal unico de 90 s -- o numero do Bluetooth -- aplicado igual as duas
+fontes. Agora a escuta da rede grava a medida no arquivo com marca propria, o relatorio le essa
+medida primeiro, e o teto de intervalo deixa de ser numero do relatorio para ser a janela de
+silencio do observador que produziu as amostras.
+
+**Os achados e onde cada um fechou.**
+
+| Achado | Onde fechou | O que passou a valer |
+| --- | --- | --- |
+| D25 (medida no arquivo) | `OperacaoLocal.java:112` e `:384-385` | a marca `__COBERTURA_WIFI__` em `inventario_amostra`, uma amostra por janela de escuta, so agregado -- nem endereco nem identidade, igual ao `__COBERTURA_BLUETOOTH__` |
+| D25 (relatorio) | `OperacaoLocal.java:796-814` e `:822-836` | `relatorioWifi` le a medida gravada primeiro e so desce para `FonteClientesWifiDoRegistro` quando o periodo nao tem medida nenhuma; e o mesmo padrao que `relatorioBluetooth` ja usava, com a volta de uma janela de silencio e o marco de zeramento da contagem |
+| D26 (orcamento por fonte) | `RelatorioCobertura.java:26-28`, `:380-382`, `:432-434` e `:577-581` | `ORCAMENTO_INTERVALO_BLUETOOTH_MS` e `ORCAMENTO_INTERVALO_WIFI_MS`, cada um a janela de silencio da propria fonte; as duas sobrecargas com orcamento declarado e `orcamentoValido` (`:601-605`) recusam orcamento zero ou negativo em vez de zerar o cartao de proposito |
+| D26 (leitura da fonte) | `ObservadorBluetooth.java:89-91` e `ObservadorRedeWifi.java:79-81` | o relatorio le `janelaSemSinalMs()` da instancia em vez de carregar uma copia privada do numero; `OperacaoLocal.java:738` e `:768` passam a janela do observador de Bluetooth |
+| D26 (tela) | `coverageState.ts:95-110`, `App.tsx:338-344` e `pt-BR.ts:8` | `stayWithoutContinuousStretch` troca "Sem dados" por `duration.noContinuousStretch` quando a rede mediu amostra e nenhum trecho continuo deu media; so a rede entra, porque so ela traz a contagem de amostras no pacote |
+
+**Portoes reexecutados na arvore, todos com zero falha.**
+
+- `ferramentas\rodar-testes-unitarios.bat`: `OK (519 tests)` em 8,261 s -- PORTAO VERDE, saida 0.
+  Eram 515 na 10.26; entraram 4 casos (3 de `RelatorioCoberturaTest`, 1 de
+  `ContagemRedeIntegracaoTest`).
+- `ferramentas\validar-esquema.bat`: 26 provas no banco, zero falhas, saida 0.
+- `ferramentas\validar-camada-dados.bat`: 101 verificacoes, zero falhas, PORTAO VERDE, saida 0.
+- `ferramentas\validar-canal-atualizacao.bat`: 10 verificacoes, zero falhas, PORTAO VERDE, saida 0.
+- `npm test` (ionic): 35 de 35, zero falhas, 5,06 s. Eram 34 na 10.26.
+- `npx tsc --noEmit`: saida 0, sem erro. `vite build`: 207 modulos, 3,50 s, `index-60OOcrIo.js` de
+  422.048 B (era 421.850 B na 10.27) e CSS de 41.195 B.
+- `npx cap sync android`: 1,492 s, saida 0. Nenhum arquivo rastreado mudou: os ativos
+  sincronizados em `ionic/android/app/src/main/assets` e `ionic/dist` nao sao rastreados.
+- Gradle `android/` (legado): `testDebugUnitTest` -- 519 testes em 38 classes, zero falhas, zero
+  erros, zero pulos; `compileDebugAndroidTestJavaWithJavac` tambem, BUILD SUCCESSFUL em 51 s.
+- Gradle `ionic/android`: `:app:testDebugUnitTest` -- 520 testes em 39 classes, zero falhas, zero
+  erros, zero pulos; `:app:compileDebugJavaWithJavac` e `:app:compileDebugAndroidTestJavaWithJavac`
+  BUILD SUCCESSFUL em 51 s. Eram 516 em 39 classes na 10.26.
+
+**Por que a marca nova nao pede migracao.** `ProjetorBanco.purgarVencidas` (`:403-413`) apaga
+`inventario_amostra` por `instante` e sem olhar a marca, e o indice
+`idx_inventario_amostra_onde(codigo_zona, instante)` (`EsquemaBanco.java:228`) ja da o recorte por
+origem que a leitura nova precisa. O que muda e so o valor de uma coluna que ja existia.
+
+**O que esta onda nao prova.**
+
+- As duas pernas de aparelho tocadas (`LeituraRedeRealInstrumentadoTest` R-1 a R-4 e a limpeza de
+  `TelaOperacaoLocalInstrumentadoTest`) **compilam e nao foram executadas**: nao ha aparelho
+  autorizado nesta ronda e nada foi enderecado a `emulator-5556`. O numero de `amostrasWifi` = 3 e
+  a permanencia de R-1 continuam por provar no aparelho de verdade.
+- A cadencia da escuta numa loja real nao foi medida. O R-1 usa uma escuta de mentira com endereco
+  de mentira; o que ele prova e o fio, nao o radio. O alcance do segmento continua sendo da bancada.
+- Os dois orcamentos dao o mesmo numero hoje: `ObservadorBluetooth.JANELA_SEM_SINAL_MS` e
+  `ObservadorRedeWifi.JANELA_SEM_SINAL_MS` sao os dois `90_000L` (`:17` e `:27`). O que o D26 muda
+  nao e o valor, e de quem e o numero -- o cartao deixa de dizer "sem dados" por causa do D25, que e
+  o que faz a medida entrar no relatorio. O D26 impede que o numero volte a ser copia privada e
+  obrigao o relatorio a ler a janela de quem mediu.
+- Assimetria pre-existente, lida e deixada onde esta: `amostrasBluetooth` (`OperacaoLocal.java:771`)
+  consulta por instante e **nao** aplica o marco de zeramento da contagem, enquanto a nova
+  `amostrasWifiMedidas` aplica. Corrigir o lado do Bluetooth fica para outro lote.
+- As premissas do despacho que a medida desmentiu: o HEAD da oficina e `25a1232`, nao `f045f22`
+  (este e ancestral, e o delta e um commit so de docs -- 6/6 no BUILD.md e 1/1 no ionic/README.md);
+  "Rodada 13" nao tem uma ocorrencia no repo e o BUILD.md cita so a rodada 12; e o teto de 90 s nao
+  foi "desenhado para a cadencia do Bluetooth" -- 90 s e a janela de silencio, propositadamente
+  igual nas duas fontes, e as duas amostram a cada batida de 30 s (`ServicoTurnoLocal.java:59`).
+- `cso-transportes` nao existe como pasta em `D:\onedrive\dev`, entao o isolamento ali nao e
+  mensuravel nesta maquina.
+
+**Higiene medida.** Zero bytes nao-ASCII nos dez arquivos Java tocados; `coverageState.ts`,
+`App.tsx` e `coverage-state.test.mjs` seguem em zero; `pt-BR.ts` e o arquivo de copy e ganhou uma
+linha com acento (93 -> 94 linhas com byte alto); zero `U+FFFD` e zero BOM nos 14 arquivos;
+final de linha preservado por arquivo (CRLF em `App.tsx`, 435 CR e 435 LF; LF nos demais, como
+eram); `git diff --check` limpo (os avisos `LF will be replaced by CRLF` sao do `autocrlf` da casa,
+nao do lote).
+
+**Lido e nao alterado.** `ProjetorBanco.java` (`registrarAmostraCobertura` ja e generico quanto a
+origem), `ServicoTurnoLocal.java` (a batida de 30 s ja e o unico gatilho da escuta),
+`EcoCoveragePlugin.java` (ja manda `amostrasWifi` e `permanenciaMediaEstimadaMs` no pacote, `:287` e `:290`) e `TelaOperacaoLocal.java` (ja trata estimativa falsa). `AmostrasDeSessoes.java` e
+`FonteClientesWifiDoRegistro.java` continuam de pe como caminho de reserva -- so a docstring mudou,
+porque os dois sao citados no BUILD.md e em docs/00, docs/04 e ionic/README.

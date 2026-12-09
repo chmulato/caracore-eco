@@ -119,6 +119,10 @@ public class TelaOperacaoLocalInstrumentadoTest {
                 }
                 arquivo.executar("DELETE FROM inventario_amostra WHERE codigo_zona = "
                         + EsquemaBanco.texto(OperacaoLocal.AMOSTRA_BLUETOOTH));
+                // A rede local passou a gravar amostra na mesma tabela, com marca propria.
+                // Sem isto a medida de um caso anterior sobra para o caso seguinte.
+                arquivo.executar("DELETE FROM inventario_amostra WHERE codigo_zona = "
+                        + EsquemaBanco.texto(OperacaoLocal.AMOSTRA_WIFI));
                 arquivo.executar("DELETE FROM config WHERE chave = "
                         + EsquemaBanco.texto(EsquemaBanco.CHAVE_MODO_SONO));
             }

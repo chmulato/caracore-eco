@@ -5,6 +5,7 @@ export const ptBR = {
   'period.week': 'Esta semana',
   'period.month': 'Este mês',
   'duration.empty': 'Sem dados',
+  'duration.noContinuousStretch': 'Sem período contínuo ainda',
   'duration.lessThanMinute': 'Menos de 1 min',
   'duration.minutes': '{minutes} min',
   'duration.hours': '{hours} h',

@@ -14,7 +14,18 @@ import java.util.TimeZone;
 /** Agregacoes por periodo para o relatorio de cobertura. */
 public final class RelatorioCobertura {
 
-    private static final long INTERVALO_MAXIMO_ESTIMAVEL_MS = 90_000L;
+    /**
+     * Orcamento de intervalo de cada fonte, um por fonte e nenhum compartilhado. O
+     * teto nao e um numero do relatorio: e a propria janela de silencio da fonte,
+     * porque passado ela o observador ja encerrou a presencia e creditar o intervalo
+     * inteiro inventaria tempo de quem foi embora. Era um literal unico com o numero
+     * do Bluetooth, aplicado igual as duas fontes -- hoje os dois dao o mesmo numero,
+     * e o que muda e de quem e o numero: cada relatorio le a janela do observador que
+     * produziu as amostras, em vez de carregar uma copia privada que pode divergir.
+     */
+    public static final long ORCAMENTO_INTERVALO_BLUETOOTH_MS =
+            ObservadorBluetooth.JANELA_SEM_SINAL_MS;
+    public static final long ORCAMENTO_INTERVALO_WIFI_MS = ObservadorRedeWifi.JANELA_SEM_SINAL_MS;
     private static final long HORA_MS = 60L * 60L * 1000L;
     private static final long JANELA_DIA_MS = 24L * HORA_MS;
 
@@ -357,6 +368,18 @@ public final class RelatorioCobertura {
      */
     public static Resultado bluetoothObservado(List<AmostraBluetooth> amostras, Periodo periodo,
             long referencia, TimeZone fuso) {
+        return bluetoothObservado(amostras, periodo, referencia, fuso,
+                ORCAMENTO_INTERVALO_BLUETOOTH_MS);
+    }
+
+    /**
+     * Mesma resumacao com o orcamento de intervalo declarado por quem le. Quem tem o
+     * observador na ma o diz o orcamento que a propria janela de silencio dele impoe;
+     * sem isso o relatorio estima com um teto que nenhum observador prometeu.
+     */
+    public static Resultado bluetoothObservado(List<AmostraBluetooth> amostras, Periodo periodo,
+            long referencia, TimeZone fuso, long orcamentoIntervaloMs) {
+        orcamentoValido(orcamentoIntervaloMs);
         List<Balde> baldes = baldes(periodo, referencia, fuso);
         if (amostras != null) {
             List<AmostraBluetooth> ordenadas = new ArrayList<AmostraBluetooth>();
@@ -382,7 +405,8 @@ public final class RelatorioCobertura {
                             balde.picoDispositivosBluetooth, amostra.dispositivosPresentes);
                 }
                 if (anterior != null) {
-                    somarResidenciaObservada(baldes, anterior, amostra, intervalo[0], intervalo[1]);
+                    somarResidenciaObservada(baldes, anterior, amostra,
+                            intervalo[0], intervalo[1], orcamentoIntervaloMs);
                 }
                 anterior = amostra;
             }
@@ -395,6 +419,19 @@ public final class RelatorioCobertura {
      * estima permanencia somente se a fonte tambem informar novas conexoes.
      */
     public static Resultado wifi(List<AmostraWifi> amostras, Periodo periodo, long referencia, TimeZone fuso) {
+        return wifi(amostras, periodo, referencia, fuso, ORCAMENTO_INTERVALO_WIFI_MS);
+    }
+
+    /**
+     * A rede local tem orcamento proprio, porque a janela que segura uma presenca e a
+     * que decide ate onde dois instantes descrevem a mesma visita. Com o teto do
+     * Bluetooth aplicado a fonte de rede, a escuta da loja podia registrar amostras e
+     * ainda devolver permanencia zero: o cartao dizia "sem dados" em cima de medida
+     * que existia no arquivo.
+     */
+    public static Resultado wifi(List<AmostraWifi> amostras, Periodo periodo, long referencia,
+            TimeZone fuso, long orcamentoIntervaloMs) {
+        orcamentoValido(orcamentoIntervaloMs);
         List<Balde> baldes = baldes(periodo, referencia, fuso);
         if (amostras != null) {
             List<AmostraWifi> ordenadas = new ArrayList<AmostraWifi>();
@@ -423,7 +460,7 @@ public final class RelatorioCobertura {
                             new AmostraBluetooth(anterior.instante, anterior.estacoesVistas, 0),
                             new AmostraBluetooth(amostra.instante, amostra.estacoesVistas,
                                     amostra.novasPassagens),
-                            intervalo[0], intervalo[1]);
+                            intervalo[0], intervalo[1], orcamentoIntervaloMs);
                 }
                 anterior = amostra;
             }
@@ -538,9 +575,9 @@ public final class RelatorioCobertura {
     }
 
     private static void somarResidenciaObservada(List<Balde> baldes, AmostraBluetooth anterior,
-            AmostraBluetooth atual, long inicioPeriodo, long fimPeriodo) {
+            AmostraBluetooth atual, long inicioPeriodo, long fimPeriodo, long orcamentoIntervaloMs) {
         long intervaloMs = atual.instante - anterior.instante;
-        if (intervaloMs <= 0L || intervaloMs > INTERVALO_MAXIMO_ESTIMAVEL_MS
+        if (intervaloMs <= 0L || intervaloMs > orcamentoIntervaloMs
                 || anterior.dispositivosPresentes == 0) {
             return;
         }
@@ -554,6 +591,16 @@ public final class RelatorioCobertura {
             if (sobreposicao > 0L) {
                 balde.somaDispositivoMs += anterior.dispositivosPresentes * sobreposicao;
             }
+        }
+    }
+
+    /**
+     * Orcamento zero ou negativo nao e "estimativa apertada": e o cartao de
+     * permanencia zerado de proposito, com duas amostras reais no arquivo. Recusa.
+     */
+    private static void orcamentoValido(long orcamentoIntervaloMs) {
+        if (orcamentoIntervaloMs <= 0L) {
+            throw new IllegalArgumentException("orcamento de intervalo deve ser positivo");
         }
     }
 

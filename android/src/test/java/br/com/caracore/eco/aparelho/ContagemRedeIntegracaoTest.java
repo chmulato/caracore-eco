@@ -1,6 +1,7 @@
 package br.com.caracore.eco.aparelho;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -27,6 +28,12 @@ public class ContagemRedeIntegracaoTest {
     private static final long JANELA = ObservadorRedeWifi.JANELA_SEM_SINAL_MS;
     private static final String WIFI = RelatorioCobertura.Fonte.WIFI.name();
     private static final TimeZone FUSO = TimeZone.getTimeZone("UTC");
+    /**
+     * A batida do turno. Nao vem de ServicoTurnoLocal.PASSO_MS porque essa classe e um
+     * Service e a cartilha de mesa (rodar-testes-unitarios.bat) compila so os arquivos
+     * do pacote "aparelho" que nao importam nada do Android.
+     */
+    private static final long PASSO_TURNO_MS = 30_000L;
 
     private static final class RegistroDeMemoria implements FonteClientesWifiDoRegistro.Registro {
         private final Map<String, ObservadorBluetooth.PresencaPersistida> abertas =
@@ -161,6 +168,48 @@ public class ContagemRedeIntegracaoTest {
         assertEquals(2, resultado.totalPassagens);
         assertEquals(2, resultado.picoEstacoesWifi);
         assertEquals(2, resultado.amostrasWifi);
+    }
+
+    /**
+     * D25: a escuta mede uma amostra por janela e e essa medida que vai para o
+     * relatorio. Tres janelas na cadencia do turno dao area sob a contagem e, portanto,
+     * permanencia; a reconstrucao dos inicios de sessao tem uma amostra so e devolve
+     * zero -- e era dela que o cartao da loja dizia "sem dados" com medida no arquivo.
+     * As duas correntes leem a mesma varredura, para a diferenca ser a cadencia e nao
+     * a estacao.
+     */
+    @Test
+    public void medidaDaEscutaDaPermanenciaENaReconstrucaoNaoDa() throws Exception {
+        ObservadorRedeWifi rede = new ObservadorRedeWifi();
+        RegistroDeMemoria registro = new RegistroDeMemoria();
+        long abertura = fechamentoDeUmDiaRedondo() - 3L * PASSO_TURNO_MS;
+        List<RelatorioCobertura.AmostraWifi> medidas =
+                new ArrayList<RelatorioCobertura.AmostraWifi>();
+
+        for (int volta = 0; volta < 3; volta++) {
+            ObservadorRedeWifi.Amostra varredura =
+                    rede.varrer(Arrays.asList("Estacao-A"), abertura + volta * PASSO_TURNO_MS);
+            registro.sincronizar(WIFI, varredura.sessoesEncerradas, rede.exportarPresencas());
+            rede.confirmarEncerradas(varredura.sessoesEncerradas.size());
+            medidas.add(varredura.amostra);
+        }
+
+        long fechamento = abertura + 3L * PASSO_TURNO_MS;
+        RelatorioCobertura.Resultado daMedida = RelatorioCobertura.wifi(medidas,
+                RelatorioCobertura.Periodo.DIA, fechamento, FUSO);
+        RelatorioCobertura.Resultado daReconstrucao = RelatorioCobertura.wifi(
+                new FonteClientesWifiDoRegistro(registro)
+                        .consultarAmostras(abertura - 86_400_000L, fechamento),
+                RelatorioCobertura.Periodo.DIA, fechamento, FUSO);
+
+        assertEquals(3, daMedida.amostrasWifi);
+        assertEquals(1, daMedida.totalPassagens);
+        assertTrue("a medida da escuta da numero no cartao", daMedida.temPermanenciaMediaEstimada());
+        assertEquals(2L * PASSO_TURNO_MS, daMedida.permanenciaMediaEstimadaMs);
+        assertEquals(1, daReconstrucao.amostrasWifi);
+        assertFalse("a reconstrucao dos inicios de sessao nao da numero",
+                daReconstrucao.temPermanenciaMediaEstimada());
+        assertEquals(0L, daReconstrucao.permanenciaMediaEstimadaMs);
     }
 
     @Test

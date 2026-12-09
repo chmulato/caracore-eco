@@ -3,6 +3,7 @@ package br.com.caracore.eco.dominio;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.Arrays;
 import java.util.Calendar;
@@ -458,6 +459,80 @@ public class RelatorioCoberturaTest {
 
         assertEquals(90_000L, limite.permanenciaMediaEstimadaMs);
         assertEquals(0L, acima.permanenciaMediaEstimadaMs);
+    }
+
+    /**
+     * D26: o teto da estimativa e a janela de silencio da propria fonte, declarada por
+     * quem le. Uma lacuna que a janela da rede segura nao pode ser cortada pelo numero
+     * do Bluetooth -- e era assim que a escuta da loja gravava amostra e o cartao de
+     * permanencia devolvia zero.
+     */
+    @Test
+    public void orcamentoDaRedeLocalSegueAJanelaDoObservadorDeRede() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        long lacuna = 120_000L;
+        List<RelatorioCobertura.AmostraWifi> amostras = Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(inicio, 1, 1),
+                new RelatorioCobertura.AmostraWifi(inicio + lacuna, 0, 0));
+
+        RelatorioCobertura.Resultado dentroDaJanela = RelatorioCobertura.wifi(amostras,
+                RelatorioCobertura.Periodo.DIA, inicio + lacuna, UTC,
+                ObservadorRedeWifi.JANELA_SEM_SINAL_MS + 60_000L);
+        RelatorioCobertura.Resultado foraDaJanela = RelatorioCobertura.wifi(amostras,
+                RelatorioCobertura.Periodo.DIA, inicio + lacuna, UTC,
+                RelatorioCobertura.ORCAMENTO_INTERVALO_BLUETOOTH_MS);
+
+        assertEquals(lacuna, dentroDaJanela.permanenciaMediaEstimadaMs);
+        assertEquals(0L, foraDaJanela.permanenciaMediaEstimadaMs);
+        assertFalse(foraDaJanela.temPermanenciaMediaEstimada());
+        assertEquals(1, foraDaJanela.totalPassagens);
+    }
+
+    /** A sobrecarga sem orcamento declarado continua usando a janela da rede local. */
+    @Test
+    public void wifiSemOrcamentoDeclaradoCortaNaJanelaDaRedeLocal() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        RelatorioCobertura.Resultado limite = RelatorioCobertura.wifi(Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(inicio, 1, 1),
+                new RelatorioCobertura.AmostraWifi(
+                        inicio + ObservadorRedeWifi.JANELA_SEM_SINAL_MS, 0, 0)),
+                RelatorioCobertura.Periodo.DIA,
+                inicio + ObservadorRedeWifi.JANELA_SEM_SINAL_MS, UTC);
+        RelatorioCobertura.Resultado acima = RelatorioCobertura.wifi(Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(inicio, 1, 1),
+                new RelatorioCobertura.AmostraWifi(
+                        inicio + ObservadorRedeWifi.JANELA_SEM_SINAL_MS + 1L, 0, 0)),
+                RelatorioCobertura.Periodo.DIA,
+                inicio + ObservadorRedeWifi.JANELA_SEM_SINAL_MS + 1L, UTC);
+
+        assertEquals(ObservadorRedeWifi.JANELA_SEM_SINAL_MS, limite.permanenciaMediaEstimadaMs);
+        assertEquals(0L, acima.permanenciaMediaEstimadaMs);
+    }
+
+    /** Orcamento zero nao e estimativa apertada: e o cartao zerado de proposito. Recusa. */
+    @Test
+    public void orcamentoDeIntervaloNaoPositivoERecusadoNasDuasFontes() {
+        long inicio = instante(2026, Calendar.MARCH, 3, 0, 0);
+        List<RelatorioCobertura.AmostraWifi> wifi = Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(inicio, 1, 1));
+        List<RelatorioCobertura.AmostraBluetooth> bluetooth = Arrays.asList(
+                new RelatorioCobertura.AmostraBluetooth(inicio, 1, 1));
+
+        for (long orcamento : new long[] { 0L, -1L }) {
+            try {
+                RelatorioCobertura.wifi(wifi, RelatorioCobertura.Periodo.DIA, inicio, UTC, orcamento);
+                fail("a rede local nao pode estimar com orcamento " + orcamento);
+            } catch (IllegalArgumentException esperado) {
+                assertEquals("orcamento de intervalo deve ser positivo", esperado.getMessage());
+            }
+            try {
+                RelatorioCobertura.bluetoothObservado(bluetooth,
+                        RelatorioCobertura.Periodo.DIA, inicio, UTC, orcamento);
+                fail("o Bluetooth nao pode estimar com orcamento " + orcamento);
+            } catch (IllegalArgumentException esperado) {
+                assertEquals("orcamento de intervalo deve ser positivo", esperado.getMessage());
+            }
+        }
     }
 
     @Test

@@ -19,7 +19,7 @@ import {
   setBluetoothActive
 } from './services/ecoCoverage';
 import type { CoverageDashboard, CoveragePoint, CoverageSource, ReportPeriod } from './services/ecoCoverage';
-import { readingIndicator } from './services/coverageState';
+import { readingIndicator, stayWithoutContinuousStretch } from './services/coverageState';
 import { LocalizedLabel, useTranslation } from './i18n';
 import type { TranslationKey, Translator } from './i18n/core';
 import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice, localizeWifiStatus } from './i18n/native';
@@ -335,7 +335,13 @@ function App() {
             <IonCard className="indicator-card">
               <IonCardHeader>
                 <IonCardSubtitle>{averageLabel}</IonCardSubtitle>
-                <IonCardTitle>{formatDuration(averageValue, t)}</IonCardTitle>
+                {/* Medida gravada sem trecho continuo nao e "sem dados": o corpo do
+                    cartao conta as amostras, e as duas frases precisam concordar. */}
+                <IonCardTitle>
+                  {stayWithoutContinuousStretch(dashboard)
+                    ? t('duration.noContinuousStretch')
+                    : formatDuration(averageValue, t)}
+                </IonCardTitle>
               </IonCardHeader>
               <IonCardContent>
                 <LocalizedLabel id="indicators.estimateNotice" />

@@ -6,10 +6,15 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * Reconstrui amostras agregadas a partir de sessoes ja registradas. E o caminho da
- * fonte Wi-Fi que le o registro local: cada inicio de sessao vira uma amostra com a
- * quantidade de estacoes presentes naquele instante e o numero de passagens abertas
- * exatamente ali.
+ * Reconstrui amostras agregadas a partir de sessoes ja registradas. E o caminho de
+ * reserva da fonte Wi-Fi: cada inicio de sessao vira uma amostra com a quantidade de
+ * estacoes presentes naquele instante e o numero de passagens abertas exatamente ali.
+ *
+ * Desde 09/12/2026 ele nao e mais o caminho principal. A escuta da rede local mede a
+ * sua propria contagem a cada janela e grava no arquivo ({@code AMOSTRA_WIFI}); o
+ * relatorio le essa medida primeiro e so desce para esta reconstrucao quando o
+ * periodo nao tem medida nenhuma. A diferenca e de cadencia: uma amostra por visita,
+ * nao uma amostra por escuta -- e era dela que saia o cartao de permanencia zerado.
  *
  * Sessao invalida ou sem identidade nao gera amostra: contagem que nao aconteceu
  * nao pode aparecer no pico do grafico.

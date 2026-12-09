@@ -111,7 +111,8 @@ public class LeituraRedeRealInstrumentadoTest {
     /**
      * R-1: a batida com a fonte de rede escolhida atravessa o fio, enche o arquivo e
      * devolve numero nos dois relatorios. Duas estacoes que chegam e saem viram duas
-     * sessoes de um minuto, com pico duas e uma amostra na serie do painel.
+     * sessoes de um minuto, com pico duas e uma amostra por janela de escuta na serie
+     * do painel -- a medida da escuta, nao a reconstrucao dos inicios de sessao.
      */
     @Test
     public void r1_a_batida_de_rede_grava_no_arquivo_e_os_dois_relatorios_leem_o_mesmo_numero()
@@ -153,7 +154,10 @@ public class LeituraRedeRealInstrumentadoTest {
                 RelatorioCobertura.Periodo.DIA, agora + 3 * MINUTO);
         assertEquals("o painel le o mesmo arquivo", 2, doPainel.picoEstacoesWifi);
         assertEquals(2, doPainel.totalPassagens);
-        assertEquals(1, doPainel.amostrasWifi);
+        assertEquals("uma amostra por janela de escuta, nao uma por inicio de sessao",
+                3, doPainel.amostrasWifi);
+        assertTrue("a permanencia sai da medida da escuta e nao de reconstrucao",
+                doPainel.temPermanenciaMediaEstimada());
 
         Log.i(TAG, "r1 sessoes=" + dasSessoes.totalPassagens + " pico=" + doPainel.picoEstacoesWifi
                 + " amostras=" + doPainel.amostrasWifi);

@@ -102,6 +102,14 @@ public final class OperacaoLocal {
     public static final String ZONA_RECINTO = "SALAO";
     public static final String ZONA_CAIXA = "CAIXA";
     public static final String AMOSTRA_BLUETOOTH = "__COBERTURA_BLUETOOTH__";
+    /**
+     * A marca da mesma tabela para a medida que a escuta da rede local fez. As duas
+     * fontes gravam so contagem agregada em {@code inventario_amostra} e se separa
+     * uma da outra por esta marca: o relatorio de uma nunca le a amostra da outra.
+     * Marca nova nao exige migracao de esquema, porque a tabela ja tem indice por
+     * (codigo_zona, instante) e a retencao apaga por instante, sem olhar a marca.
+     */
+    public static final String AMOSTRA_WIFI = "__COBERTURA_WIFI__";
 
     /**
      * O teto usado fora de qualquer turno cadastrado. Mesmo numero do
@@ -359,6 +367,11 @@ public final class OperacaoLocal {
      * Varredura autorizada do equipamento de rede: presenca, fluxo e permanencia com
      * deduplicacao por janela de silencio. So conta com a fonte de rede selecionada,
      * para a leitura nao seguir gravando sessoes de uma fonte que o operador deixou de lado.
+     *
+     * A contagem que a propria janela mediu vai para o arquivo junto com as sessoes.
+     * Ela era calculada e jogada fora, e o relatorio da rede vivia de reconstrucao a
+     * partir dos instantes de inicio de sessao -- uma amostra por visita, nao uma por
+     * escuta. Aqui entra so agregado, igual ao Bluetooth: nem endereco nem identidade.
      */
     public synchronized void registrarEstacoesWifi(List<String> estacoes, long instante) {
         if (fonteCobertura != RelatorioCobertura.Fonte.WIFI) {
@@ -368,6 +381,8 @@ public final class OperacaoLocal {
         bancoCobertura.sincronizarSessoes(RelatorioCobertura.Fonte.WIFI.name(),
                 amostra.sessoesEncerradas, observadorRedeWifi.exportarPresencas());
         observadorRedeWifi.confirmarEncerradas(amostra.sessoesEncerradas.size());
+        projetor.registrarAmostraCobertura(AMOSTRA_WIFI, amostra.amostra.instante,
+                amostra.amostra.estacoesVistas, amostra.amostra.novasPassagens);
     }
 
     public synchronized RelatorioCobertura.Resultado relatorioSessoesCobertura(
@@ -720,7 +735,7 @@ public final class OperacaoLocal {
         List<RelatorioCobertura.AmostraBluetooth> amostras = amostrasBluetooth(intervalo);
         if (!amostras.isEmpty()) {
             return RelatorioCobertura.bluetoothObservado(amostras, periodo, referencia,
-                    projetor.fusoAtual());
+                    projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs());
         }
 
         String zona = normalizar(zonaFiltro);
@@ -750,7 +765,7 @@ public final class OperacaoLocal {
             RelatorioCobertura.Periodo periodo, long referencia) {
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         return RelatorioCobertura.bluetoothObservado(amostrasBluetooth(intervalo), periodo,
-                referencia, projetor.fusoAtual());
+                referencia, projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs());
     }
 
     private List<RelatorioCobertura.AmostraBluetooth> amostrasBluetooth(long[] intervalo) {
@@ -768,19 +783,56 @@ public final class OperacaoLocal {
         return amostras;
     }
 
+    /**
+     * O relatorio da rede local le primeiro a medida que a propria escuta gravou
+     * ({@link #AMOSTRA_WIFI}), uma amostra por janela de escuta. O caminho derivado
+     * dos inicios de sessao so desce quando o arquivo ainda nao tem medida nenhuma
+     * neste periodo -- e era exatamente o contrario antes: a medida existia na
+     * varredura, era jogada fora, e o painel vivia de reconstrucao.
+     *
+     * Os dois caminhos devolvem amostra agregada; nenhum dos dois traz identidade de
+     * aparelho, e a marca no arquivo separa a rede do Bluetooth.
+     */
     public RelatorioCobertura.Resultado relatorioWifi(RelatorioCobertura.Periodo periodo,
             long referencia) throws IOException {
+        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
+        long orcamento = observadorRedeWifi.janelaSemSinalMs();
+        List<RelatorioCobertura.AmostraWifi> medidas = amostrasWifiMedidas(intervalo);
+        if (!medidas.isEmpty()) {
+            return RelatorioCobertura.wifi(medidas, periodo, referencia, projetor.fusoAtual(), orcamento);
+        }
         FonteClientesWifi fonte;
         synchronized (this) {
             fonte = fonteClientesWifi;
         }
         if (fonte == null) {
             return RelatorioCobertura.wifi(new ArrayList<RelatorioCobertura.AmostraWifi>(),
-                    periodo, referencia, projetor.fusoAtual());
+                    periodo, referencia, projetor.fusoAtual(), orcamento);
         }
-        long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         List<RelatorioCobertura.AmostraWifi> amostras = fonte.consultarAmostras(intervalo[0], intervalo[1]);
-        return RelatorioCobertura.wifi(amostras, periodo, referencia, projetor.fusoAtual());
+        return RelatorioCobertura.wifi(amostras, periodo, referencia, projetor.fusoAtual(), orcamento);
+    }
+
+    /**
+     * A medida gravada pela escuta da rede local, com a mesma volta de uma janela de
+     * silencio para o relatorio creditar a area que comecou antes do periodo. O marco
+     * de zeramento da contagem corta a leitura: sessao anterior ao marco nao volta a
+     * contar so porque o periodo do relatorio e mais largo.
+     */
+    private List<RelatorioCobertura.AmostraWifi> amostrasWifiMedidas(long[] intervalo) {
+        long corte = Math.max(intervalo[0], bancoCobertura.inicioContagem());
+        List<Executor.Fila> linhas = banco.consultar("SELECT instante, em_curso, pendentes"
+                + " FROM inventario_amostra WHERE codigo_zona = "
+                + EsquemaBanco.texto(AMOSTRA_WIFI) + " AND instante >= "
+                + Math.max(corte, intervalo[0] - ObservadorRedeWifi.JANELA_SEM_SINAL_MS)
+                + " AND instante <= " + intervalo[1] + " ORDER BY instante");
+        List<RelatorioCobertura.AmostraWifi> amostras =
+                new ArrayList<RelatorioCobertura.AmostraWifi>();
+        for (Executor.Fila linha : linhas) {
+            amostras.add(new RelatorioCobertura.AmostraWifi(
+                    linha.longo(0), linha.inteiro(1), linha.inteiro(2)));
+        }
+        return amostras;
     }
 
     /** As zonas do arquivo, para o seletor da tela montar "Todas" + cada uma delas. */

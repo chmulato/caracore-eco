@@ -72,6 +72,15 @@ public final class ObservadorRedeWifi {
     }
 
     /**
+     * A janela que esta instancia usa para encerrar uma presencia. Quem le o relatorio
+     * precisa dela para nao estimar permanencia com um teto que este observador nao
+     * prometeu: o orcamento de intervalo e a propria janela, fonte por fonte.
+     */
+    public long janelaSemSinalMs() {
+        return janelaSemSinalMs;
+    }
+
+    /**
      * Registra uma estacao da varredura. Devolve true quando ela abre passagem nova.
      * Identificador vazio ou instante negativo sao recusa: sem identidade nao ha
      * sessao a abrir, e a janela de silencio nao pode ser calculada contra o nada.

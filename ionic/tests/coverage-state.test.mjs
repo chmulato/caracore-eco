@@ -18,7 +18,8 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2015, module: ts.ModuleKind.ESNext }
 });
 await writeFile(join(directory, 'coverageState.js'), outputText);
-const { readingIndicator } = await import(pathToFileURL(join(directory, 'coverageState.js')));
+const { readingIndicator, stayWithoutContinuousStretch } = await import(
+  pathToFileURL(join(directory, 'coverageState.js')));
 
 const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
 
@@ -148,6 +149,40 @@ test('an older package without the state field still cannot lie about a running 
   // Rede sem janela aberta num pacote velho: nao inventa "nunca iniciado".
   assert.equal(readingIndicator(dashboard({ source: 'WIFI', wifiListening: false })).badgeKey,
     'reading.blocked');
+});
+
+test('the stay card does not say "sem dados" when the network did measure', () => {
+  // D26: a escuta de rede grava uma amostra por janela. Quando a permanencia sai zero,
+  // "Sem dados" diria que nada foi medido -- e foi. A tela troca a frase, sem inventar numero.
+  const comAmostraSemPreenchimento = dashboard({
+    source: 'WIFI', amostrasWifi: 3, permanenciaMediaEstimadaMs: 0
+  });
+  assert.equal(stayWithoutContinuousStretch(comAmostraSemPreenchimento), true);
+
+  const comAmostraEPreenchimento = dashboard({
+    source: 'WIFI', amostrasWifi: 3, permanenciaMediaEstimadaMs: 60_000
+  });
+  assert.equal(stayWithoutContinuousStretch(comAmostraEPreenchimento), false);
+
+  // Sem amostra nenhuma o "Sem dados" continua sendo a frase certa: nada foi medido.
+  assert.equal(stayWithoutContinuousStretch(dashboard({
+    source: 'WIFI', amostrasWifi: 0, permanenciaMediaEstimadaMs: 0
+  })), false);
+  // A fonte Bluetooth nao traz conta de amostra no painel, entao a carta dela fica intacta.
+  assert.equal(stayWithoutContinuousStretch(dashboard({
+    source: 'BLUETOOTH', amostrasWifi: 0, permanenciaMediaEstimadaMs: 0
+  })), false);
+  assert.equal(stayWithoutContinuousStretch(dashboard({
+    source: 'BLUETOOTH', permanenciaMediaEstimadaMs: 0
+  })), false);
+  assert.equal(stayWithoutContinuousStretch(null), false);
+  assert.equal(stayWithoutContinuousStretch(undefined), false);
+
+  assert.ok(catalog.includes("'duration.noContinuousStretch'"),
+    'a frase nova precisa de texto no catalogo');
+  assert.notEqual(catalog.match(/'duration\.noContinuousStretch': '([^']*)'/)[1],
+    catalog.match(/'duration\.empty': '([^']*)'/)[1],
+    'as duas frases nao podem dizer a mesma coisa');
 });
 
 test('every key the interface can emit exists in the catalog', async () => {

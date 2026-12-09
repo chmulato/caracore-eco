@@ -14,6 +14,12 @@ import br.com.caracore.eco.dominio.SessaoCobertura;
  * local. Assim o relatorio mostra contagem e permanencia reais quando existe registro,
  * e zero quando nao existe, sem inventar leitura.
  *
+ * E o caminho de reserva da rede local, nao mais o unico: a medida que a propria
+ * escuta grava em {@code inventario_amostra} tem preferencia no relatorio
+ * ({@link OperacaoLocal#relatorioWifi}). Esta fonte continua existindo porque e ela
+ * que le o registro por sessao quando o periodo ainda nao tem medida gravada, e porque
+ * e a porta de entrada da API autorizada do roteador, que o aparelho nao tem.
+ *
  * O recorte obedece o marco de zeramento da contagem: sessao anterior ao marco nao
  * volta a contar so porque o periodo do relatorio e mais largo.
  */
