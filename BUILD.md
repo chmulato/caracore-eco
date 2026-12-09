@@ -2958,7 +2958,8 @@ no mesmo SHA (2026-12-09T11:44:19Z). Provas do que esta no ar, com `curl` e cach
   contra `dist/` (byte a byte);
 - `eco/CERT-FINGERPRINT-1.0.5.txt` = 200, 5.953 bytes, `cmp` = 0;
 - `eco/SHA256SUMS.txt` = 200, 356 bytes, 4 linhas (1.0.1, 1.0.3, 1.0.4 e 1.0.5), igual ao
-  arquivo commitado; na pasta baixada, a linha da 1.0.5 confere;
+  arquivo commitado; na pasta baixada, a linha da 1.0.5 confere (superado pela 10.28, no mesmo
+  dia: a Central passou a servir so a 1.0.5);
 - `eco/` mostra a 1.0.5 no titulo, nos botoes e na ficha (tamanho 3.413.956 e hash `eda0e7db…`);
   `download.html` traz `data-title="CaraCore Eco v1.0.5"` e nenhum v1.0.4 como oferta atual;
   `produtos.json` traz `"versao": "v1.0.5"`; `index.html`, `mapa.html` e `roadmap.html` anunciam a
@@ -2970,3 +2971,25 @@ passo manual.
 
 **Nao provado.** A instalacao da 1.0.5 por cima da 1.0.4 no aparelho continua nao ensaiada (mesma
 ressalva de 10.26). A wiki (caracore-wiki) ainda cita a 1.0.3 e nao foi tocada nesta ronda.
+
+## 10.28 Central com oferta unica do Eco (09/12/2026)
+
+A pedido do dono, a Central (caracore-loja) deixou de servir versoes anteriores do Eco: so a 1.0.5
+fica para download; a 1.0.4, a 1.0.3 e a 1.0.1, as certidoes delas e o `CERT-FINGERPRINT.txt`
+medido na 1.0.0 sairam de `docs/eco/` e continuam nas releases do GitHub (as tres tem APK e
+certidao publicados). Commit `0ccfcda706680bf1f802c9ee804d8aa605ae8b1c`
+(`release: central do Eco serve so a 1.0.5; anteriores ficam nas releases do GitHub`), enviado
+`30d4b5d..0ccfcda`, `0/0`; Pages construido no mesmo SHA (2026-12-09T12:29:20Z). Provas do que
+esta no ar:
+
+- 7 URLs antigas = **404** (`eco/caracore-eco-1.0.4.apk`, `1.0.3`, `1.0.1`,
+  `eco/CERT-FINGERPRINT-1.0.4.txt`, `1.0.3`, `1.0.1` e `eco/CERT-FINGERPRINT.txt`);
+- a 1.0.5 = 200 com 3.413.956 bytes, SHA-256 `eda0e7db…8b4a46c` e `cmp` = 0 contra `dist/`;
+- `eco/SHA256SUMS.txt` = 200 com 89 bytes e 1 linha; na pasta baixada, `sha256sum -c` = OK;
+- as paginas servidas nao tem link para pacote antigo (0 ocorrencias em `eco/index.html` e 0 em
+  `download.html`), declaram "so a atual e servida aqui" e oferecem o link
+  "Versoes anteriores (GitHub)";
+- o gateway segue 200 com `version` 1.0.5 e o mesmo `sha256`.
+
+A secao 10.27 registra a publicacao da rodada com a Central ainda servindo as quatro linhas; esta
+secao supersede esse ponto. A wiki (caracore-wiki) segue citando a 1.0.3 e nao foi tocada.
