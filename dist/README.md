@@ -11,12 +11,14 @@ dono. O pacote de teste fica em `android/build/`, fora desta pasta.
 | `caracore-eco-1.0.3.apk` | pacote de release assinado em 08/12/2026 (`versionCode 4`, casca React/Capacitor), **mesma chave** do 1.0.0 e do 1.0.1 | existe em `dist/` (gitignored) **e** na release pública `v1.0.3` (etiqueta anotada `f857e04` → commit `33893d8`, publicada às 11:40Z) |
 | `caracore-eco-1.0.4.apk` | pacote de release assinado em 09/12/2026 (`versionCode 5`, casca React/Capacitor, escuta mDNS do segmento Wi-Fi), **mesma chave** do 1.0.0, do 1.0.1 e do 1.0.3 | existe em `dist/` (gitignored) **e** na release pública `v1.0.4` (etiqueta anotada sobre o commit de registro, publicada em 09/12/2026) |
 | `caracore-eco-1.0.5.apk` | pacote de release assinado em 09/12/2026 (`versionCode 6`, casca React/Capacitor, máquina de estados da leitura da Rodada 12), **mesma chave** das anteriores | existe em `dist/` (gitignored) **e** na release pública `v1.0.5` (etiqueta anotada sobre o commit de registro, publicada em 09/12/2026) |
+| `caracore-eco-1.0.6.apk` | pacote de release assinado em 09/12/2026 (`versionCode 7`, casca React/Capacitor, prova de vida nas duas fontes de leitura da Rodada 13), **mesma chave** das anteriores | existe em `dist/` (gitignored) **e** na release pública `v1.0.6` (etiqueta anotada sobre o commit de registro, publicada em 09/12/2026) |
 | `SHA256SUMS.txt` | soma dos arquivos de release baixáveis | existe e está versionado desde `28712ec` |
 | `CERT-FINGERPRINT.txt` | impressão do certificado de release | existe e está versionado desde `28712ec` |
 | `CERT-FINGERPRINT-1.0.1.txt` | certidão da 1.0.1 (chave inalterada, prova no aparelho) | medida em 30/11/2026; versionada desde `6c4f190` e anexada à release `v1.0.1` |
 | `CERT-FINGERPRINT-1.0.3.txt` | certidão da 1.0.3 (chave inalterada; upgrade 1.0.1 -> 1.0.3 medido com dados preservados) | medida em 08/12/2026; versionada e anexada à release `v1.0.3`, com exceção nominal própria no `.gitignore` |
 | `CERT-FINGERPRINT-1.0.4.txt` | certidão da 1.0.4 (chave inalterada; upgrade 1.0.3 -> 1.0.4 não executado em aparelho, declarado) | medida em 09/12/2026; versionada e anexada à release `v1.0.4`, com exceção nominal própria no `.gitignore` |
 | `CERT-FINGERPRINT-1.0.5.txt` | certidão da 1.0.5 (chave inalterada; upgrade 1.0.4 -> 1.0.5 não executado em aparelho, declarado) | medida em 09/12/2026; versionada e anexada à release `v1.0.5`, com exceção nominal própria no `.gitignore` |
+| `CERT-FINGERPRINT-1.0.6.txt` | certidão da 1.0.6 (chave inalterada; upgrade 1.0.5 -> 1.0.6 não executado em aparelho, declarado) | medida em 09/12/2026; versionada e anexada à release `v1.0.6`, com exceção nominal própria no `.gitignore` |
 | `SHA256SUMS-bancada.txt` | soma do APK de teste fora de dist/; não é manifesto de release | sim |
 | `README.md` | este contrato | sim |
 

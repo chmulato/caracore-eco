@@ -3516,3 +3516,121 @@ seguir o caminho do botao ate o plugin (`:209`, `actionKey` fora de `action.paus
 - Esta secao e de documento: nenhum byte de codigo mudou depois dos portoes medidos acima, entao o
   placar registrado aqui e do codigo do `907a249`, e o blob do `BUILD.md` deste commit nao entra em
   nenhuma build.
+
+### 10.34 Ronda da 1.0.6: versao, portoes, assinatura e o contrato em dist (2026-12-09)
+
+**O que pediu a ronda.** A versao subsequente por cima da 1.0.5, com a camada web da Rodada 13
+(prova de vida nas duas fontes de leitura, liberacao segura de recursos em `finally` e gravacao
+do estado antes da parada) sincronizada dentro do pacote, o `SHA256SUMS.txt` e o `latest.json` do
+canal alinhados a versao publicada e a higiene final do lote. A ordem nomeou o tronco `907a249`;
+a ponta medida foi `bba6e0a` -- `907a249` e ancestral, cinco commits atras, e a arvore estava
+`0/0` com `origin/master`. O desvio foi declarado, nao houve rollback e a ronda seguiu da ponta.
+A "Regra < 6" citada na ordem nao tem definicao neste repositorio nem nas memorias da casa; o que
+foi honrado no lugar esta na secao "Isolamento" abaixo.
+
+**Versao.** `ionic/android/app/build.gradle:27-28`: `versionCode 7` / `versionName "1.0.6"`. O
+modulo legado `android/` segue em `1.0.2`/codigo 3, de proposito: `applicationId` e assinatura sao
+os mesmos e codigo igual faria um pacote substituir o outro. O proximo codigo livre passa a ser 8.
+O arquivo mantem CRLF (104 CR antes e depois do lote) e o delta foi 3 linhas inseridas / 3
+removidas; o congelado `c8002beaf75ef43e1e0d3e9151134082c41a88b1ae2c15e567423ce45e5c6b0a` foi
+conferido com `sha256sum -c` antes e depois dos portoes.
+
+**Camada web.** `npm run cap:android:sync` rodou as 18:19:22 (mtime identico ao segundo em
+`ionic/dist` e em `ionic/android/app/src/main/assets/public`). Os 11 arquivos de `ionic/dist`
+estao byte a byte em `assets/public` (sha256 confere 11/11, 0 diferentes), mais os dois arquivos
+que o proprio Capacitor escreve (`cordova.js`, `cordova_plugins.js`). O bundle e
+`index-DcUIbASP.js` de 423.421 bytes e contem `MOTOR_SEM_AMOSTRA` (1 ocorrencia), o motivo novo
+da Rodada 13, alem de `readingState` e `readingReason` da Rodada 12.
+
+**Portoes na arvore do commit.** Todos com EXITCODE=0 e zero falhas, serial na mesma arvore
+(`versionCode 7` / `versionName 1.0.6`); portao e empacotador nunca concorrentes:
+
+| Portao | Resultado | Janela local |
+| --- | --- | --- |
+| esquema do banco (`ferramentas\validar-esquema.bat`) | PORTAO VERDE, 26 provas, 0 falhas | 18:20:35 -- 18:20:45 |
+| camada de dados (`validar-camada-dados.bat`) | PORTAO VERDE, 101 verificacoes, 0 falhas (505 remessas ao sqlite3, 771 ordens escritas) | 18:20:45 -- 18:21:36 |
+| cartilha de dominio (`rodar-testes-unitarios.bat`) | `OK (541 tests)`, PORTAO VERDE | 18:21:36 -- 18:21:57 |
+| canal de atualizacao (`validar-canal-atualizacao.bat`) | PORTAO VERDE, 7 sub-portoes, 10 verificacoes, 0 falhas | 18:21:57 -- 18:22:31 |
+| bancada (`compilar-e-rodar-bancada.bat`) | PORTAO VERDE, 66 verificacoes, 0 falhas | 18:22:31 -- 18:22:38 |
+| `npm test` (web) | 38/38, 0 falhas | 18:22:38 -- 18:22:51 |
+| Gradle `android/` (legado) `testDebugUnitTest --rerun-tasks` | BUILD SUCCESSFUL; XML: 39 classes / 541 testes / 0 falhas / 0 erros / 0 pulos | 18:23:41 -- 18:24:08 |
+| Gradle `ionic/android` (canonico) `testDebugUnitTest --rerun-tasks` | BUILD SUCCESSFUL; XML: 40 classes / 542 testes / 0 falhas / 0 erros / 0 pulos | 18:24:08 -- 18:24:50 |
+| empacotamento `assembleRelease -PecoAssinarRelease=true` | BUILD SUCCESSFUL; `app-release.apk` de 3.417.188 bytes | 18:24:50 -- 18:25:40 |
+
+A primeira passada do driver fechou os tres Gradle com rc 1 ("SDK location not found"): nao ha
+`local.properties` no `android/` nem no `ionic/android/` e `ANDROID_HOME` vinha vazio no shell.
+A segunda passada exportou `ANDROID_HOME`/`ANDROID_SDK_ROOT` para o SDK do usuario e os tres
+fecharam 0; nenhum arquivo do repositorio foi criado para isso.
+
+**Assinatura.** `./gradlew assembleRelease -PecoAssinarRelease=true` no `ionic/android`: a senha
+do cofre foi lida pelo proprio processo do Gradle a partir de `android/keystore.properties`
+(gitignored). Nada foi digitado, gravado em arquivo novo, passado por linha de comando, colocado
+em variavel de ambiente ou impresso em log. Por decisao explicita do dono nesta ronda o Gradle
+foi autorizado a ler o cofre no lugar; antes do build o caminho apontado por `keystore.properties`
+foi conferido por existencia, com um unico stat, sem ler conteudo. O par privado segue na
+custodia do dono, fora deste repositorio.
+
+**Medido no pacote assinado** (build-tools 35.0.0):
+
+- `aapt2 dump badging`: `versionCode='7' versionName='1.0.6'`, `package br.com.caracore.eco`,
+  minSdk 24 / targetSdk 35 / compileSdk 35; 15 `<uses-permission>`, entre elas
+  `ACCESS_WIFI_STATE` e `CHANGE_WIFI_MULTICAST_STATE` (a escuta do segmento Wi-Fi da Rodada 12) e
+  `BLUETOOTH_SCAN` com `neverForLocation`
+- `apksigner verify --verbose --print-certs`: `Verifies`; v2 = true, v1/v3/v3.1/v4 = false;
+  1 signer; certificado `5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c` -- o
+  MESMO da 1.0.0, 1.0.1, 1.0.3, 1.0.4 e 1.0.5 (a saida integral vai na certidao)
+- `zipalign -c 4` = 0
+- `unzip -l`: 439 arquivos, 8.620.760 bytes descomprimidos; `classes.dex` de 7.317.984 bytes
+  (1.0.5: 7.310.860, +7.124)
+- delta de tamanho: 3.417.188 B contra 3.413.956 B da 1.0.5 = **+3.232 B**
+- SHA-256 do APK: `57a04d27d22610d80de65202c377f6290a97ad034fc985941ec4706c992c6b03`
+
+**O que o `dist/` carrega.** `dist/caracore-eco-1.0.6.apk` (byte a byte igual ao `app-release.apk`
+do build, `cmp` = 0; gitignored), `dist/CERT-FINGERPRINT-1.0.6.txt` (LF puro, 7.326 bytes, 0 bytes
+altos, sem BOM, com a saida integral do `apksigner`; as linhas da saida real conferidas contra a
+certidao: 0 fora) e `dist/SHA256SUMS.txt` reconstruido pelo script da casa
+(`ferramentas\gera-checksums.ps1`): 6 linhas, 534 bytes, `sha256sum -c` = 6/6 OK (1.0.0, 1.0.1,
+1.0.3, 1.0.4, 1.0.5 e 1.0.6). O `.gitignore` ganhou a excecao nominal `!dist/CERT-FINGERPRINT-1.0.6.txt`
+(LF preservado, 0 CR) e `dist/README.md` ganhou as duas linhas do 1.0.6 (2 inseridas / 0 removidas,
+CRLF 219/219). Os retratos de versao foram atualizados em `docs/04-status-e-continuidade.md`
+(canonico 1.0.6/7, proximo codigo livre 8, nota datada da 1.0.6; 4 inseridas / 3 removidas) e em
+`ionic/README.md` (nota vencida da 1.0.6 e paragrafo publicado; 8 inseridas / 0 removidas).
+
+**Canal de atualizacao, medido antes da publicacao.** O app le
+`https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json`
+(`PlanejadorDeCanal.java:91`). Essa URL devolve **404**: o `latest` aponta a v1.0.5, que nao traz
+`latest.json`. O manifesto assinado da 1.0.1 (`versionCode 2`) existe apenas na pagina da etiqueta
+`v1.0.1` (200) e nao e mais servido pelo caminho fixo; o desalinhamento descrito na ordem
+("o `latest.json` ainda declarava 1.0.1 enquanto a vitrine entregava 1.0.5") ja nao se serve por
+la. O gateway `https://api.caracore.com.br/releases/eco/latest.json` devolve 200 com `version`
+1.0.5, `downloadUrl` da etiqueta e o mesmo `sha256` -- derivado da release, sem passo manual. O app
+so aceita manifesto com assinatura Ed25519 da chave privada do dono (`VerificadorDeCanal`
+confere a assinatura sobre os bytes do `payload`; a publica esta embutida em
+`ChaveDoCanal.CHAVE_PUBLICA_BASE64`), e a privada mora em `E:\CC_KEYS\eco\eco-channel.pem`, cuja
+leitura esta vedada por esta ordem. Por decisao do dono nesta ronda o canal fica 404 e a entrega e
+o manifesto pronto: payload canonico da 1.0.6 gravado fora do git
+(`ferramentas/out/regua-106/payload.bin`, com o envelope de exemplo ao lado) e o comando de
+assinatura e de anexo na release escrito para o dono rodar. Nesta ronda nada foi assinado, nenhum
+`latest.json` entrou no repositorio e nenhuma chave foi copiada.
+
+**Isolamento.** O `BUILD.md` desta ronda foi commitado sem o hunk da frente `regua-p7b`
+(`@@ -757,3 +757,3 @@`, `@@ -763,5 +763,5 @@` e `@@ -770,7 +770,9 @@`, 17 inseridas / 15
+removidas na arvore): o blob foi montado de `HEAD:BUILD.md` mais a secao nova, gravado com
+`git hash-object -w` e colocado no indice com `git update-index --cacheinfo`, sem `git add` do
+arquivo inteiro; a frente outra permanece intacta na arvore e fora deste commit. O CR isolado do
+arquivo (linha 2862) ja existia em `HEAD:BUILD.md` -- 1 CR antes e 1 depois -- e nao foi mexido.
+Vizinhos medidos um a um com `git status --porcelain`: `0` alteracoes em `caracore-loja`,
+`caracore-wiki`, `caracore-pdv`, `caracore-ink`, `caracore-hub`, `caracore-mascote`,
+`caracore-gasparzinho`, `caracore-site`, `caracore-retro` e `caracore-cso-transportes`. Ao todo
+sao 36 repos vizinhos medidos; 35 fecharam com `0` e o unico com qualquer alteracao e
+`caracore-ru`, que traz um `BUILD.md` nao rastreado (4.027 bytes, mtime 12:53:03, anterior ao
+inicio da ronda as 18:20) -- alheio a esta ronda, declarado e nao tocado. `E:` nao foi lido alem do
+unico stat autorizado pelo dono; nenhum comando no Railway; `emulator-5556` nao enderecado; WSL e
+Docker nao alterados.
+
+**Nao provado nesta ronda.** Instalar a 1.0.6 por cima da 1.0.5 num aparelho e abrir com dados
+anteriores (banco de cobertura em esquema 4) nao foi executado: o despacho veda `emulator-5556` e
+nao ha aparelho fisico nesta oficina. A continuidade depende da mesma chave (certificado medido) e
+do `versionCode` maior (7 > 6). A Central (`caracore-loja`) segue servindo so a 1.0.5 e nao foi
+tocada; mover a oferta e pedido proprio do dono. A wiki nao foi tocada. A publicacao (etiqueta,
+release e provas do que foi para o ar) e registrada na secao seguinte, neste mesmo arquivo.

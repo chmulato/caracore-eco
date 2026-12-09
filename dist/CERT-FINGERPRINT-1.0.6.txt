@@ -1,0 +1,142 @@
+CaraCore Eco - impressao digital do certificado de release (1.0.6)
+================================================================
+
+Pacote: caracore-eco-1.0.6.apk (3417188 bytes)
+  versionCode 7 / versionName 1.0.6
+  applicationId br.com.caracore.eco (igual ao 1.0.0, ao 1.0.1, ao 1.0.3, ao
+  1.0.4 e ao 1.0.5, de proposito: o modulo legado android/ segue em 1.0.2 /
+  codigo 3 para nao substituir este pacote)
+  activity de abertura: br.com.caracore.eco.MainActivity (casca React/Capacitor)
+  minSdk 24 / targetSdk 35 / compileSdk 35
+  permissoes declaradas: 15 linhas <uses-permission>, as mesmas 15 da 1.0.5
+
+Medido em: 09/12/2026, no pacote gravado fora do git em
+ionic/android/app/build/outputs/apk/release/app-release.apk (mesmos bytes do
+espelho dist/caracore-eco-1.0.6.apk, `cmp` = 0, e do espelho que esta
+certidao acompanha como anexo da release v1.0.6). A soma deste pacote esta na
+linha de SHA256SUMS.txt das duas pastas.
+
+A camada web embarcada e a da Rodada 13: prova de vida nas duas fontes de
+leitura (Bluetooth e rede local), liberacao segura de recursos em blocos
+`finally` e gravacao do estado antes da parada. O bundle e
+`assets/public/assets/index-DcUIbASP.js` (423.421 bytes), byte a byte igual ao
+`ionic/dist` desta rodada (11 de 11 arquivos iguais por `cmp`; os dois
+arquivos do Cordova que o proprio Capacitor escreve nao tem contraparte local).
+O bundle traz `MOTOR_SEM_AMOSTRA`, o motivo novo da Rodada 13 (1 ocorrencia),
+e continua trazendo `readingState`/`readingReason` da Rodada 12.
+
+Como este pacote foi assinado
+
+  Rota da casa nesta rodada, no modulo canonico ionic/android:
+
+    npm run cap:android:sync
+    ./gradlew assembleRelease -PecoAssinarRelease=true
+
+  A senha do cofre foi lida pelo proprio processo do Gradle a partir do
+  arquivo local de custodia android/keystore.properties, que nao entra no git.
+  Nenhuma senha foi digitada nesta rota, gravada em arquivo novo, passada por
+  linha de comando, colocada em variavel de ambiente ou impressa em log.
+
+  Por ordem explicita do dono nesta rodada, o Gradle foi autorizado a ler o
+  cofre no lugar (a ordem vedava acessar E:, e a pergunta foi feita antes do
+  build). Antes do build o caminho apontado por keystore.properties foi
+  conferido por existencia, com um unico stat, sem ler conteudo. O cofre nao
+  foi copiado, versionado nem impresso por ferramenta alguma: aqui ha so a
+  impressao publica do certificado. O par privado segue na custodia do dono,
+  fora deste repositorio (E:\CC_KEYS\eco-release-keys\caracore-eco-release.p12).
+
+Comando que gerou os numeros (build-tools 35.0.0):
+
+  "%LOCALAPPDATA%\Android\Sdk\build-tools\35.0.0\apksigner.bat" verify --verbose --print-certs app-release.apk
+
+Saida, integral:
+
+  Verifies
+  Verified using v1 scheme (JAR signing): false
+  Verified using v2 scheme (APK Signature Scheme v2): true
+  Verified using v3 scheme (APK Signature Scheme v3): false
+  Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+  Verified using v4 scheme (APK Signature Scheme v4): false
+  Verified for SourceStamp: false
+  Number of signers: 1
+  Signer #1 certificate DN: CN=Christian Vladimir Uhdre Mulato, OU=Cara Core Informatica, O=Cara Core Informatica, L=Campo Largo, ST=PR, C=BR
+  Signer #1 certificate SHA-256 digest: 5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+  Signer #1 certificate SHA-1 digest: 8b79e187e4a0a48af45374b152e47a3251f35c57
+  Signer #1 certificate MD5 digest: 3144df35dafe22d038b495c3823b9f3c
+  Signer #1 key algorithm: RSA
+  Signer #1 key size (bits): 2048
+  Signer #1 public key SHA-256 digest: d3dec1c1c7051cbdf5819b6354af27db8eac188613e45f034bfe143ef21ebf99
+  Signer #1 public key SHA-1 digest: 612b2f149868001639836c1a4de54131393bf4fc
+  Signer #1 public key MD5 digest: a61b6b2c88fa123f6946350cb85cc075
+
+Esquema de assinatura: v2 apenas, 1 signer - o mesmo perfil do 1.0.0, do
+1.0.1, do 1.0.3, do 1.0.4 e do 1.0.5 publicados. Alinhamento: zipalign -c 4 = 0.
+Arquivo: 439 entradas no `unzip -l`; classes.dex de 7.317.984 bytes (1.0.5:
+7.310.860, +7.124). Delta de tamanho do pacote: 3.417.188 B contra 3.413.956 B
+da 1.0.5 = +3.232 B.
+
+O par de numeros que a equipe de eventos confere:
+
+  SHA-256 do pacote  57a04d27d22610d80de65202c377f6290a97ad034fc985941ec4706c992c6b03
+                     (mesmos 64 caracteres da linha de SHA256SUMS.txt)
+  SHA-256 da chave   5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+
+Certificado: o MESMO da 1.0.0, da 1.0.1, da 1.0.3, da 1.0.4 e da 1.0.5
+publicadas -- a impressao acima e identica, digito a digito, as medidas
+anteriores. Os detalhes do certificado publico (serial 81AD25974C38FB0B,
+validade 29/11/2026 -> 16/04/2054, algoritmo SHA386withRSA RSA 2048, alias
+caracore-eco) estao registrados em CERT-FINGERPRINT-1.0.1.txt; por serem o
+mesmo certificado, valem integralmente aqui.
+
+Continuidade com o 1.0.5 (a razao de ser desta chave)
+
+  O Android recusa instalar por cima um pacote assinado com chave diferente.
+  O upgrade 1.0.5 -> 1.0.6 NAO foi executado em aparelho nesta rodada: nao
+  houve aparelho fisico e o despacho veda enderecar emulator-5556. O que
+  garante a atualizacao limpa e o certificado identico ao da 1.0.5 (impressao
+  acima) e o versionCode maior (7 > 6). O ultimo upgrade medido em aparelho foi
+  1.0.1 -> 1.0.3 em 08/12/2026 (AVD eco-rel-33, API 33): "Success", 16/16
+  linhas preservadas e eco_cobertura.db com user_version = 3. A 1.0.6 nao
+  declara migracao nova de esquema; o ensaio 1.0.5 -> 1.0.6 sobre banco v4
+  segue como pendencia declarada.
+
+  A 1.0.5 nao foi alterada nem removida
+
+  dist/caracore-eco-1.0.5.apk segue 3413956 bytes e SHA-256
+  eda0e7db97229474ebebfc72700eaafc722a41d1a0eef00852b6bf5328b4a46c
+
+  A mesma linha que ja estava no SHA256SUMS.txt. A release v1.0.5 e a certidao
+  dela seguem publicadas e intocadas.
+
+Como conferir antes de instalar
+
+  Windows, na pasta do arquivo baixado:
+    certutil -hashfile caracore-eco-1.0.6.apk SHA256
+  Linux / Git Bash:
+    sha256sum -c SHA256SUMS.txt
+  Se o SHA-256 do pacote ou a impressao da chave diferirem do publicado aqui:
+  nao instalar, apagar o arquivo e avisar o suporte (suporte@caracore.com.br).
+
+Onde baixar
+
+  Central (anexo da release oficial):
+    https://github.com/chmulato/caracore-eco/releases/download/v1.0.6/caracore-eco-1.0.6.apk
+  Loja da casa (endereco canonico, AINDA 404 nesta rodada):
+    https://download.caracore.com.br/eco/caracore-eco-1.0.6.apk
+
+  O endereco da loja esta declarado como esperado, nao como medido: a Central
+  (caracore-loja) esta fora do lote desta ordem, que vedou alteracao nos
+  repositorios vizinhos, e ela segue servindo so a 1.0.5 (medido em
+  09/12/2026: 1.0.5 = 200 com 3413956 bytes; 1.0.6 = 404). Mover a oferta da
+  Central e pedido proprio do dono.
+
+  O canal de atualizacao do app (latest.json) segue 404 nesta rodada: o app
+  so aceita manifesto com assinatura Ed25519 da chave privada do dono, que
+  mora em E:\CC_KEYS\eco\eco-channel.pem e cuja leitura esta vedada por esta
+  ordem. O payload pronto e o comando de assinatura ficam gravados fora do git
+  (ferramentas/out/regua-106/), e o gateway
+  https://api.caracore.com.br/releases/eco/latest.json deriva da release sem
+  passo manual.
+
+Ferramentas da corrida (lidas no repositorio): Gradle 8.11.1 (wrapper de
+ionic/android), AGP 8.7.2, compileSdk 35, build-tools 35.0.0.

@@ -110,6 +110,7 @@ no fim deste arquivo.)**
 legado segue em `1.0.2`/codigo 3. O pacote nao esta publicado: sem etiqueta, sem release
 e sem assinatura. Ver BUILD.md 10.23.)**
 **(Vencido na mesma data: este modulo React passou a `1.0.5`/codigo 6; a 1.0.4 foi publicada como `v1.0.4` e a 1.0.5 como `v1.0.5`. Ver BUILD.md 10.25, 10.27 e 10.28.)**
+**(Vencido na mesma data, segunda vez: este modulo React passou a `1.0.6`/codigo 7; o pacote foi assinado e publicado como `v1.0.6`. Ver BUILD.md 10.34.)**
 O `applicationId` continua `br.com.caracore.eco`; atualizar sem perder dados
 exige o mesmo certificado da instalacao anterior. A ativacao explicita da assinatura
 foi preservada; o caminho relativo foi corrigido na preparacao D4 abaixo.
@@ -773,6 +774,13 @@ lida, criada ou trocada, e nenhum `app-release.apk` novo foi gerado.
 anterior. Ver `BUILD.md` 10.24.
 
 **Publicado em 09/12/2026 (retrato seguinte):** `dist/caracore-eco-1.0.5.apk` tem 3.413.956 bytes, SHA-256 `eda0e7db…8b4a46c`, `versionCode 6`, e e o `Latest` da release `v1.0.5`; a 1.0.4 passa a versao anterior. A camada web embarcada segue a da Rodada 12 (`index-CaB4XmUD.js`, 421,85 kB). Ver `BUILD.md` 10.26.
+
+**Publicado em 09/12/2026 (retrato seguinte):** `dist/caracore-eco-1.0.6.apk` tem
+3.417.188 bytes, SHA-256 `57a04d27...992c6b03`, `versionCode 7`, e passou a ser o
+`Latest` da release `v1.0.6`; a 1.0.5 passa a versao anterior. A camada web
+embarcada e a da Rodada 13 (`index-DcUIbASP.js`, 423.421 bytes, com
+`MOTOR_SEM_AMOSTRA`). O canal `latest.json` segue 404 nesta rodada, com o payload
+pronto fora do git. Ver `BUILD.md` 10.34.
 
 Em `d08194d` os **dois** modulos declaravam codigo 4. O modulo legado voltou a
 3/`1.0.2` (o numero do pacote assinado em 05/12) e o React ficou como dono do

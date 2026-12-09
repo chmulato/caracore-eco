@@ -67,6 +67,7 @@ dist/*
 !dist/CERT-FINGERPRINT-1.0.3.txt
 !dist/CERT-FINGERPRINT-1.0.4.txt
 !dist/CERT-FINGERPRINT-1.0.5.txt
+!dist/CERT-FINGERPRINT-1.0.6.txt
 *.apk
 
 # ============================================================================
