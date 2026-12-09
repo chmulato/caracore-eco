@@ -1093,12 +1093,14 @@ lido nos proprios pacotes:
 | `dist/caracore-eco-1.0.3.apk` | 1.0.3 | 4 | publicado, Latest (`v1.0.3`, 08/12/2026) |
 | `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, so no disco |
 | `android/build.gradle` (legado) | 1.0.2 | 3 | igual ao pacote 1.0.2 |
-| `ionic/android/app/build.gradle` | 1.0.3 | 4 | **canonico do ciclo** |
-| proximo codigo livre | -- | 5 | -- |
+| `ionic/android/app/build.gradle` | 1.0.4 | 5 | **canonico do ciclo** (09/12/2026) |
+| proximo codigo livre | -- | 6 | -- |
 
 Regra: o dono do ciclo e `ionic/android/`; o modulo legado mantem o numero do pacote que
 entregou, porque `applicationId` e assinatura sao os mesmos e codigo igual faz um pacote
-substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existe no repositorio. A vitrine ja esta
+substituir o outro. `versionName "1.0.4"` ou 1.0.5 nao existia no repositorio
+**(vencido em 09/12/2026: o modulo React passou a `1.0.4`/codigo 5 e o proximo codigo livre
+a 6; o pacote nao esta publicado -- ver BUILD.md 10.23)**. A vitrine nao foi tocada. A vitrine ja esta
 na **1.0.3**: em 08/12 a ficha aponta para `1.0.3`/codigo 4 (3.388.829 bytes, SHA-256
 `12608f4bc73e2346040c5b07ec799145ea8fcfa27969fd98512c18256f03c9f4`), a `1.0.1` segue listada
 como versao anterior e o aviso da proxima versao esta em 30/12/2026. Medido sem alterar pagina

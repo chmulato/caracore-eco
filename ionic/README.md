@@ -106,6 +106,9 @@ Os modulos Android React e nativo estao configurados como `1.0.3`
 **(Vencido em 08/12/2026: so este modulo React esta em `1.0.3`/codigo 4; o
 modulo nativo legado voltou a `1.0.2`/codigo 3. Ver a secao "Lote de 08/12/2026"
 no fim deste arquivo.)**
+**(Vencido em 09/12/2026: este modulo React esta em `1.0.4`/codigo 5 e o modulo nativo
+legado segue em `1.0.2`/codigo 3. O pacote nao esta publicado: sem etiqueta, sem release
+e sem assinatura. Ver BUILD.md 10.23.)**
 O `applicationId` continua `br.com.caracore.eco`; atualizar sem perder dados
 exige o mesmo certificado da instalacao anterior. A ativacao explicita da assinatura
 foi preservada; o caminho relativo foi corrigido na preparacao D4 abaixo.

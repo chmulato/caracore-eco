@@ -22,10 +22,10 @@ android {
         applicationId "br.com.caracore.eco"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Empacotador canonico da 1.0.3; o modulo legado android/ ficou em
+        // Empacotador canonico da 1.0.4; o modulo legado android/ ficou em
         // codigo 3 para nao substituir este pacote no mesmo applicationId.
-        versionCode 4
-        versionName "1.0.3"
+        versionCode 5
+        versionName "1.0.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

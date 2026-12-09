@@ -2200,13 +2200,15 @@ era idêntico ao do Ionic, medido com `git show d08194d:android/build.gradle`). 
 | `dist/caracore-eco-1.0.3.apk` | 1.0.3 | 4 | publicado, *Latest* (`v1.0.3`, 08/12/2026) |
 | `android/build/outputs/apk/release/caracore-eco-release.apk` | 1.0.2 | 3 | assinado, só no disco (§10.17) |
 | `android/build.gradle` (legado) | 1.0.2 | 3 | alinhado ao pacote 1.0.2 |
-| `ionic/android/app/build.gradle` | 1.0.3 | 4 | **empacotador canônico** |
-| próximo livre | -- | 5 | registro para o próximo bump |
+| `ionic/android/app/build.gradle` | 1.0.4 | 5 | **empacotador canônico** (09/12/2026) |
+| próximo livre | -- | 6 | registro para o próximo bump |
 
 Regra escrita nos dois arquivos: **o dono do ciclo é `ionic/android/`**; o módulo legado mantém o
 número do pacote que ele realmente entregou (3), porque `applicationId` e assinatura são os mesmos
-e código igual faz um pacote substituir o outro. Não existe `versionName "1.0.4"` nem 1.0.5 no
-repositório. A vitrine já está na **1.0.3**: em 08/12/2026 a ficha aponta para `1.0.3`/código 4
+e código igual faz um pacote substituir o outro. Não existia `versionName "1.0.4"` nem 1.0.5 no
+repositório **(vencido em 09/12/2026: o empacotador canônico passou a `1.0.4`/código 5 e o
+próximo livre passou a 6; o pacote continua sem etiqueta, sem release e sem assinatura --
+ver §10.23)**. A vitrine, que e custodia do Site Builder, nao foi tocada nesta ronda. A vitrine já está na **1.0.3**: em 08/12/2026 a ficha aponta para `1.0.3`/código 4
 (3.388.829 bytes, SHA-256 `12608f4b…6f03c9f4`), a `1.0.1` segue listada como versão anterior e o aviso
 da próxima versão está em 30/12/2026. Medido sem alterar a página: a release pública `v1.0.3` não é
 rascunho e o asset traz esse digest, `https://download.caracore.com.br/eco/` devolve 200 com o mesmo
@@ -2619,3 +2621,82 @@ superficie de release/assinatura (superficie do Release Builder). Docs de estado
 datada em `docs/00-alinhamento-produto-e-arquitetura.md` (bloco "O que ainda nao existe"),
 `docs/04-status-e-continuidade.md` (a alavanca agora tem efeito) e `ionic/README.md` (a opcao Wi-Fi da
 tela esta ligada e o que ela mostra quando a escuta recusa).
+
+### 10.23 A versao subsequente: empacotador canonico em `1.0.4`/codigo 5, pacote compilado e sincronizado (09/12/2026)
+
+Despacho do dono (lote C sobre a oficina `caracore-eco`): incrementar a versao subsequente de forma
+coerente no projeto, gerar a build web + `npx cap sync android` + a compilacao Android para o pacote
+ficar 100% sincronizado, atualizar a vitrine/publicacao do Eco no repositorio (`deploy-pages.yml`,
+pagina e artefato disponiveis para download), validar com zero falhas, higiene, **um** commit limpo e
+`git push` -- sem etiqueta/release fora da regra da casa e sem tocar em `E:`/`E:\CC_KEYS`, Railway,
+`emulator-5556` ou WSL/Docker.
+
+**O numero.** `ionic/android/app/build.gradle:27-28` passa de `versionCode 4` / `versionName "1.0.3"`
+para `versionCode 5` / `versionName "1.0.4"` (3 linhas: o comentario e os dois numeros). O codigo 5
+era o "proximo livre" ja registrado na tabela de 10.19 -- o bump pegou a fila, nao inventou numero.
+Medido no pacote construido (`aapt2 dump badging`): `package: name='br.com.caracore.eco'
+versionCode='5' versionName='1.0.4'`. O modulo legado `android/` **nao se move**: continua em
+`1.0.2`/codigo 3, porque a regra de 10.19 manda que o dono do ciclo seja `ionic/android/` e que
+codigo igual faz um pacote substituir o outro sob o mesmo `applicationId`. A frase "nao existia
+`versionName 1.0.4`" foi vencida por esta ronda e recebeu nota datada nos tres lugares que a diziam:
+`BUILD.md:2203` (a tabela) e `:2208-2211`, `docs/04-status-e-continuidade.md:1096` e `:1101-1102`,
+`ionic/README.md:109`.
+
+**Sincronia do pacote, medida.** `npm run cap:android:sync` (que e `tsc --noEmit && vite build && cap
+sync android`) saiu com exit 0 e o bundle web e `index-BJvbBvNW.js` (419,31 kB). Os 11 arquivos de
+`ionic/dist` (488.669 B) estao byte a byte dentro de `ionic/android/app/src/main/assets/public` --
+`diff -r` dos conteudos comuns devolve zero -- e o proprio Capacitor escreve mais dois arquivos
+vazios (`cordova.js`, `cordova_plugins.js`, 0 bytes cada), entao a pasta tem 13 arquivos com a mesma
+soma de bytes.
+`assets/public` e gitignored (`ionic/android/.gitignore:96`): o que entra no APK e o que o disco tem
+no momento do build, e um clone limpo regenera com o mesmo comando -- nada de artefato web
+versionado.
+
+**Portoes desta ronda, na arvore do commit.**
+
+- Cartilha do dominio (`cmd //c ferramentas\rodar-testes-unitarios.bat`, da raiz): `OK (493 tests)`,
+  `PORTAO VERDE`, `PORTAO_EXIT=0`.
+- Modulo legado `android/` (Gradle, JDK 21 + `ANDROID_HOME`): `BUILD SUCCESSFUL`, com
+  `testDebugUnitTest` **UP-TO-DATE** -- nenhum `.java` mudou nesta ronda, entao o veredito e o do lote
+  B; o XML no disco marca 36 classes / 493 testes / 0 falhas / 0 erros. `NATIVO_EXIT=0`.
+- Modulo canonico `ionic/android/` (Gradle): `BUILD SUCCESSFUL`, 37 classes / **494** testes /
+  0 falhas / 0 pulos (XML no disco).
+- `npm test` (`node --test` no modulo web): `# tests 29` / `# pass 29` / `# fail 0`, `NPM_EXIT=0`.
+- `tsc --noEmit` e `vite build`: exit 0 e build ok (dentro do `cap:android:sync`).
+- `assembleDebug`: `BUILD SUCCESSFUL`; `app-debug.apk` 4.401.280 B (ionic) e
+  `caracore-eco-debug.apk` 409.773 B (legado).
+- `assembleRelease`: `BUILD SUCCESSFUL`; `app-release-unsigned.apk` 3.403.344 B -- **sem assinatura**,
+  pelo motivo declarado abaixo.
+
+**Delta de tamanho declarado.** O `app-debug.apk` de 08/12 media 4.744.741 B e o de hoje 4.401.280 B
+(-343.461 B). As tres linhas de versao nao explicam a diferenca e a causa **nao foi medida**. A
+hipotese nomeada: a ronda 10.22 nao pediu `cap sync` e nao rodou, entao o `assets/public` do disco
+podia estar com bundle web velho no build de 08/12. Hoje a igualdade com `dist` esta provada; a do
+build velho nao da para provar porque o APK foi sobrescrito.
+
+**A metade "publicar o pacote na vitrine" e o que a regra da casa barra.** Tres coisas escritas
+impedem, e nenhuma foi furada:
+
+1. `.gitignore` barra `*.apk` em qualquer nivel, e o proprio comentario diz que o binario "nasce numa
+   release (pedido explicito do dono)". `deploy-pages.yml:36` copia `docs/` inteiro menos `*.md` --
+   nao ha como o artefato do Pages carregar o APK sem mexer nas duas regras.
+2. `BUILD.md` §6 (Fronteira de release, 29/11/2026): criar chave, assinar o manifesto de atualizacao,
+   publicar a release e alimentar o catalogo do gateway sao atos do Release Builder; "O Eco Builder
+   nao acessa chave privada Ed25519 ... e nao publica pacote nenhum". O `android/keystore.properties`
+   existe no disco (186 B, medido por `stat`, nunca lido) e `-PecoAssinarRelease` **nao** foi passado.
+3. `BUILD.md` §9 (Fronteira de custodia, 29/11/2026): a vitrine publica (`docs/index.html` e qualquer
+   pagina ou ativo comercial) e de custodia **exclusiva do Site Builder**. A pagina foi lida e nao
+   alterada; este commit nao tem `.html` nem `.css`. Os links de download dela apontam para
+   `https://download.caracore.com.br/...` e para a release `v1.0.3` no GitHub -- hosts fora desta
+   oficina, pela Regra de Isolamento.
+
+**O que foi feito no lugar.** Versao incrementada no empacotador canonico, pacote web compilado,
+sincronizado e compilado nos dois modulos Android, docs de estado realinhados com nota datada, um
+commit limpo, `git push` e a esteira `deploy-pages.yml` acompanhada ate concluir. Ela republica o
+`docs/` atual, que continua dizendo `1.0.3` -- e isso e verdade: **`1.0.4` nao esta publicado**
+(nem assinatura, nem etiqueta, nem release, nem arquivo no servidor de download). Escrever "1.0.4
+publico" na pagina com o pacote fora do ar seria promessa falsa, do tipo que a casa proibe.
+
+**Continua sem prova.** Instalar `1.0.4` por cima de `1.0.3` num aparelho (preservacao de dados entre
+versoes) exige o certificado da casa e um aparelho fisico; assinatura de release, etiqueta e release
+seguem com o dono / Release Builder.
