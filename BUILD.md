@@ -3634,3 +3634,135 @@ nao ha aparelho fisico nesta oficina. A continuidade depende da mesma chave (cer
 do `versionCode` maior (7 > 6). A Central (`caracore-loja`) segue servindo so a 1.0.5 e nao foi
 tocada; mover a oferta e pedido proprio do dono. A wiki nao foi tocada. A publicacao (etiqueta,
 release e provas do que foi para o ar) e registrada na secao seguinte, neste mesmo arquivo.
+
+### 10.35 Publicacao da 1.0.6: etiqueta, release, provas dos ativos e o estado do canal (2026-12-09)
+
+**O que esta secao registra.** A continuacao da 10.34: o que foi para o ar nesta ronda, com as
+provas de cada numero, e o estado medido do canal de atualizacao depois da publicacao. Nada aqui
+foi assinado por esta frente: a chave privada do canal (`E:\CC_KEYS\eco\eco-channel.pem`) segue
+vedada, e o passo de assinatura e anexo do `latest.json` e do dono (comandos na secao "Canal" e no
+arquivo de passagem fora do git).
+
+**Etiqueta e commit.** Commit `7a19c107c703b47a7d0a2920b8872f040e8dc4cb` ("release: assina a
+1.0.6/codigo 7 com a camada web da rodada 13 e registra o contrato em dist"), 8 arquivos, 279
+insercoes / 6 remocoes, mensagem em ASCII puro conferida por byte antes do `commit -F`. Etiqueta
+anotada `v1.0.6` sobre ele, objeto `137af03ad004e14ab1e41126be13f42d434d992c`. Push dos dois refs:
+`bba6e0a..7a19c10 master -> master` e `* [new tag] v1.0.6 -> v1.0.6`; depois,
+`git rev-list --left-right --count origin/master...HEAD` = `0 0` e `git ls-remote origin` traz os
+dois hashes citados. O hunk da frente `regua-p7b` no `BUILD.md` nao entrou neste commit nem no
+seguinte: o blob foi montado de `HEAD:BUILD.md` + a secao nova (`git hash-object -w --stdin`) e
+colocado no indice com `git update-index --cacheinfo`, sem `git add` do arquivo inteiro, e a secao
+foi anexada a arvore byte a byte igual a do blob para a frente outra nao perde o registro.
+
+**Release publica.** `v1.0.6` em https://github.com/chmulato/caracore-eco/releases/tag/v1.0.6 --
+criada `2026-12-09T21:37:11Z`, publicada `2026-12-09T21:39:57Z`, `isDraft` false, `isPrerelease`
+false, `targetCommitish` master. `gh api repos/chmulato/caracore-eco/releases/latest` devolve
+`tag_name = v1.0.6`: o selo *Latest* trocou de lado e a 1.0.5 passou a versao anterior.
+
+| Ativo | Tamanho | SHA-256 | Prova |
+| --- | --- | --- | --- |
+| `caracore-eco-1.0.6.apk` | 3.417.188 B | `57a04d27d22610d80de65202c377f6290a97ad034fc985941ec4706c992c6b03` | `sha256sum -c` OK e `cmp` = 0 contra `dist/` |
+| `CERT-FINGERPRINT-1.0.6.txt` | 7.326 B | `f2c664692bfa55f9898c19b9c90b8d8ca6d5e64cc1020345f81bf4ebc4f18302` | `cmp` = 0 contra `dist/` |
+| `SHA256SUMS.txt` | 89 B | `8536d9f1a9660f5b6e15e376d0a4b222a8522b9094c0b199dd241afabe4b9105` | uma linha, so o APK desta etiqueta, LF |
+
+Os tres ativos foram **baixados de volta** (`gh release download v1.0.6 -D`), e na pasta do
+download o `sha256sum -c SHA256SUMS.txt` devolveu `caracore-eco-1.0.6.apk: OK` (exit 0); os dois
+`cmp` contra `dist/` fecharam 0. O corpo da release traz a mesma tabela e as mesmas ressalvas da
+certidao (upgrade em aparelho nao ensaiado, canal 404, Central so com a 1.0.5).
+
+**Corrigido no caminho, declarado.** O primeiro `gh release create` subiu a soma com o nome do
+arquivo local (`SHA256SUMS-release.txt`), enquanto a tabela do proprio corpo ja anunciava
+`SHA256SUMS.txt`. O ativo foi apagado (`gh release delete-asset --yes`) e reenviado com o nome
+canonico da casa; a soma e os bytes nao mudaram (89 B, mesmo hash). E por isso que `publishedAt`
+(`21:39:57Z`) e posterior a `createdAt` (`21:37:11Z`). O `payload` do canal usa o `publishedAt`
+medido depois, nao o do primeiro passo.
+
+**Canal de atualizacao, medido depois da publicacao.**
+
+- Gateway `https://api.caracore.com.br/releases/eco/latest.json` -> **200**, 1.898 bytes, 6 campos:
+  `appId eco`, `version 1.0.6`, `downloadUrl .../releases/download/v1.0.6/caracore-eco-1.0.6.apk`,
+  `sha256 57a04d27...992c6b03`, `mandatory false`. Deriva sozinho da release, sem passo manual: o
+  desalinhamento nomeado na ordem (manifesto declarando a versao velha enquanto a vitrine entregava
+  outra) esta eliminado nesta porta.
+- Caminho fixo do app (`PlanejadorDeCanal.enderecoDoManifesto`, `:91`) -> **302** ate
+  `.../releases/download/v1.0.6/latest.json` e **404**: a release nova ainda nao traz o ativo
+  `latest.json`. E o estado escolhido pelo dono nesta ronda ("deixar 404 e entregar o manifesto
+  pronto"), porque assinar exige a chave privada vedada.
+- O manifesto assinado velho foi medido, nao presumido: o ativo `latest.json` da etiqueta `v1.0.1`
+  (657 bytes, ainda 200 na pagina da etiqueta) declara `versionCode 2`, `versionName 1.0.1`,
+  `apkUrl .../v1.0.1/caracore-eco-1.0.1.apk`, `sha256 9aded617...e930ddfa`, `sizeBytes 226192`,
+  `publishedAt 2026-12-05T22:10:19Z`, `minVersionCode 1` e uma assinatura Ed25519 real. Ele nao e
+  mais servido pelo caminho fixo do app, que agora cai na v1.0.6 sem `latest.json`.
+
+**Payload pronto da 1.0.6** (`ferramentas/out/regua-106/payload.bin`, fora do git; a pasta inteira
+cai no `.gitignore` pela regra `out/`): 531 bytes, uma linha, ASCII, chaves na ordem do contrato --
+`appId eco`, `channel stable`, `versionCode 7`, `versionName 1.0.6`, `apkUrl`,
+`sha256 57a04d27...992c6b03`, `sizeBytes 3417188`, `publishedAt 2026-12-09T21:39:57Z`,
+`minVersionCode 6`, `releaseNotes` (189 chars).
+
+- **O parser do proprio app aceitou.** `SondaManifestoPronto` compilado contra as classes do build
+  de release do modulo canonico (`ionic/android/app/build/intermediates/javac/release/...`,
+  mtime 18:25) devolveu `[ACEITO pelo parser do app]` com os dez campos lidos e
+  `publicadoEm = 2026-12-09T21:39:57Z (1796852397000 ms)`, exit 0. A sonda nao le chave e nao abre
+  soquete.
+- **O endereco anunciado existe.** `curl -L` no `apkUrl` do payload -> **200**, 3.417.188 bytes
+  baixados e `sha256 57a04d27...992c6b03`, exatamente o par declarado no manifesto (URL final:
+  `release-assets.githubusercontent.com`, com `filename=caracore-eco-1.0.6.apk`).
+- **Host escolhido, com motivo.** `github.com` esta na lista da casa
+  (`ManifestoEco.HOSTS_DO_PACOTE`, `:68-73`) e a ancora `FichaDaLoja.ancorarNaLoja` so se aplica ao
+  host da loja; o unico anuncio assinado ja publicado pela casa (o ativo `latest.json` da v1.0.1)
+  usou o mesmo host. O nome no endereco e o canonico (`caracore-eco-1.0.6.apk`, regra de
+  `FichaDaLoja.nomeDoPacote`). **Defeito achado e corrigido antes de qualquer assinatura:** a
+  primeira versao do gerador montava `.../v1.0.6/1.0.6.apk` (faltava o prefixo do pacote), o que
+  o parser admitiria e o download devolveria 404; o gerador agora aborta se o arquivo lido nao
+  tiver o nome canonico, se o endereco nao terminar nele ou se trouxer `?`/`#`.
+- **Variante pela loja, declarada e nao usada.** O contrato de `dist/README.md` descreve o
+  `apkUrl` apontando para `https://download.caracore.com.br/eco/caracore-eco-1.0.6.apk`; esse
+  endereco esta **404** nesta ronda (1.0.5 = 200), porque a Central guarda o pacote em
+  `caracore-loja/docs/eco/` e la so existe o 1.0.5 (conferido com um `find` de leitura, sem
+  alteracao). Apontar o anuncio para la antes de o espelho existir seria prometer arquivo que nao
+  se baixa; mover a oferta e pedido proprio do dono, em outro repositorio.
+
+**Higiene do lote.** `git diff --check` com rc 0 e sem erro de espaco (so os avisos
+pre-existentes "LF will be replaced by CRLF" do `.gitignore` e do `dist/SHA256SUMS.txt`, do
+`autocrlf=true` sem `.gitattributes`); `0` caracteres `U+FFFD` no lote; a certidao e o `README` de
+`dist/` mantem o EOL de cada arquivo (LF puro na certidao, CRLF 219/219 no `dist/README.md`); os
+arquivos novos fora do git (`payload.bin`, `corpo-release.md`, `SHA256SUMS.txt` da release,
+`LEIA-ME-canal-1.0.6.txt`, `monta-envelope.py`) foram medidos um a um: sem BOM, 0 CR, ASCII puro,
+0 `U+FFFD`. A chave publica do canal, ja embutida em `ChaveDoCanal.java:50`, foi gravada como
+`pub-canal.der` (44 bytes) e `pub-canal.pem` na pasta de trabalho e `openssl pkey -pubin -noout
+-text` a le como `ED25519 Public-Key` -- so a publica, nunca a privada.
+
+**Esteira.** `.github/workflows/deploy-pages.yml` ("Publicar a vitrine do Eco") rodou no push de
+`7a19c10`: run `48411291932`, `success`, unico job, `21:37:50Z` -> `21:38:09Z` (19 s). O workflow
+nao tem filtro de `paths`, entao o proximo commit de docs tambem o dispara. A vitrine publicada
+(`https://eco.caracore.com.br`, 200; `chmulato.github.io/caracore-eco/` = 301) continua anunciando
+"Versao atual: 1.0.5." e `docs/index.html` na arvore tambem: **nao foi tocada**, porque a ficha dela
+liga o `download.caracore.com.br/eco/caracore-eco-1.0.6.apk`, que esta 404, e a casa nao publica
+pagina que promete arquivo inexistente (sessao 10 do instrumento do canal). Mover a vitrine e a
+Central e pedido proprio do dono.
+
+**Isolamento.** 38 pastas com `.git` em `D:\onedrive\dev` medidas com `git status --porcelain`:
+**35 fecharam com `0`**. As tres com qualquer alteracao: `caracore-eco` (1 = o hunk da frente
+`regua-p7b`, nao meu, preservado), `caracore-ru` (o `BUILD.md` nao rastreado de sempre, 4.027
+bytes, mtime 12:53:03) e `caracore-pdv` -- esta ultima **nova nesta ronda**: 89 insercoes em
+`docs/arquitetura/DECISOES_GA_V4.md`, mtime `18:42:52`, posterior ao commit desta frente
+(`18:36`). E sessao paralela de outra oficina, alheia a esta ronda: declarada, nao revertida e nao
+tocada. `E:` nao foi lido alem do unico stat do cofre de assinatura do APK autorizado pelo dono na
+10.34; nenhum comando no Railway (o 200 do gateway e leitura de URL publica); `emulator-5556` nao
+enderecado; WSL e Docker nao alterados; `caracore-loja` apenas lido.
+
+**Passagem para o dono** (`ferramentas/out/regua-106/LEIA-ME-canal-1.0.6.txt`, fora do git): os
+quatro comandos que faltam -- `openssl pkeyutl -sign -rawin` com a chave do canal, `openssl
+pkeyutl -verify -rawin -pubin` contra `pub-canal.pem` (esperado "Verify operation returned OK"),
+`python monta-envelope.py` (grava `latest.json` de uma linha e aborta se a assinatura nao tiver 64
+bytes ou o corpo passar de 64 KiB, o teto de `VerificadorDeCanal`) e `gh release upload v1.0.6
+ferramentas/out/regua-106/latest.json`. Depois do anexo, o caminho fixo do app deve devolver 200;
+antes, 404 (medido).
+
+**Nao provado nesta ronda.** Instalar a 1.0.6 por cima da 1.0.5 num aparelho e abrir com dados
+anteriores (continua como na 10.34: sem aparelho fisico e com `emulator-5556` vedado). A
+aceitacao ponta a ponta de um manifesto assinado pelo app (envelope conferido por
+`VerificadorDeCanal.doApp()`) nao pode ser medida aqui: depende da assinatura que e do dono. O
+espelho na Central e o ponteiro da vitrine seguem na 1.0.5. Nenhum `latest.json` entrou no
+repositorio nesta ronda e nenhuma chave foi copiada, versionada ou impressa.
