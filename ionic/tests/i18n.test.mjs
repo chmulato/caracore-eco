@@ -181,3 +181,14 @@ test('required and cached notice stays distinct from a fresh optional update', (
   assert.equal(localizeUpdateNotice('CaraCore Eco 2.0 precisa ser instalado | ultimo numero conferido neste aparelho; o canal nao respondeu agora', translate),
     'CaraCore Eco 2.0 precisa ser instalado | último número conferido neste aparelho; o canal não respondeu agora');
 });
+
+test('network reading offers both states and an action instead of a missing feature', () => {
+  const active = translate('reading.networkActive');
+  const idle = translate('reading.networkIdle');
+  assert.ok(active !== idle && active.length > 0 && idle.length > 0);
+  for (const guidance of [translate('indicators.noRouter'), translate('report.noWifiSamples')]) {
+    assert.ok(!/ainda n[ãa]o (est[áa] dispon[íi]vel|conta)/.test(guidance), guidance);
+  }
+  assert.ok(translate('report.noWifiSamples').includes(translate('action.useBluetooth')),
+    'a orienta[çc][ãa]o da rede precisa apontar para a tecla que existe');
+});

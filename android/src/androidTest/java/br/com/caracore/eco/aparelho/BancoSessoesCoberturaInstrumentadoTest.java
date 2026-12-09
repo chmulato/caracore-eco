@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 import br.com.caracore.eco.dominio.SessaoCobertura;
+import br.com.caracore.eco.dominio.ChaveDeSessao;
 import br.com.caracore.eco.dominio.ObservadorBluetooth;
 
 /** Contexto alvo: o teste escreve no mesmo diretorio de banco que a producao usa. */
@@ -202,7 +203,7 @@ public class BancoSessoesCoberturaInstrumentadoTest {
     }
 
     @Test
-    public void bancoDoAppGravaNoDiretorioDaAplicacaoESobeParaAVersaoTres() {
+    public void bancoDoAppGravaNoDiretorioDaAplicacaoESobeParaAVersaoQuatro() {
         Context contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
         SQLiteDatabase legado = contexto.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null);
@@ -223,10 +224,17 @@ public class BancoSessoesCoberturaInstrumentadoTest {
         try {
             assertEquals(contexto.getDatabasePath("eco_cobertura.db").getParent(),
                     contexto.getDatabasePath(nome).getParent());
-            assertEquals(3L, escalar(banco, "PRAGMA user_version"));
+            assertEquals(4L, escalar(banco, "PRAGMA user_version"));
             assertEquals(10L, banco.inicioContagem());
             assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
             assertEquals(0L, escalar(banco, "SELECT COUNT(*) FROM presenca_aberta"));
+            try (Cursor colunas = banco.getReadableDatabase().rawQuery(
+                    "SELECT * FROM presenca_aberta LIMIT 0", null)) {
+                assertArrayEquals(new String[] {"chave", "id_sessao", "fonte", "entrada", "ultimo_sinal"},
+                        colunas.getColumnNames());
+            }
+            assertEquals("o salto da versao 2 nao pode aplicar o ALTER duas vezes", 1,
+                    colunasChamadasFonte(banco));
         } finally {
             banco.close();
             contexto.deleteDatabase(nome);
@@ -296,6 +304,62 @@ public class BancoSessoesCoberturaInstrumentadoTest {
             banco.close();
             contexto.deleteDatabase(nome);
         }
+    }
+
+    @Test
+    public void duasFontesDaMesmaEstacaoNaoDisputamAPresencaAberta() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        BancoSessoesCobertura banco = new BancoSessoesCobertura(contexto, nome);
+        String bruto = "ESTACAO-DE-TESTE-01";
+        try {
+            String chaveBluetooth = ChaveDeSessao.pseudonimo(bruto);
+            String chaveRede = ChaveDeSessao.pseudonimo("WIFI", bruto);
+            banco.sincronizarBluetooth(Collections.<SessaoCobertura>emptyList(), Arrays.asList(
+                    new ObservadorBluetooth.PresencaPersistida(chaveBluetooth, "sessao-b", 1L, 2L)));
+            banco.sincronizarSessoes("WIFI", Collections.<SessaoCobertura>emptyList(), Arrays.asList(
+                    new ObservadorBluetooth.PresencaPersistida(chaveRede, "sessao-w", 3L, 4L)));
+
+            assertEquals("as duas fontes ocupam linhas diferentes", 2L,
+                    escalar(banco, "SELECT COUNT(*) FROM presenca_aberta"));
+            assertEquals(1, banco.presencasAbertas().size());
+            assertEquals(chaveBluetooth, banco.presencasAbertas().get(0).chave);
+            assertEquals(1, banco.presencasAbertas("WIFI").size());
+            assertEquals(chaveRede, banco.presencasAbertas("WIFI").get(0).chave);
+
+            banco.sincronizarSessoes("WIFI", Collections.<SessaoCobertura>emptyList(), Arrays.asList(
+                    new ObservadorBluetooth.PresencaPersistida(chaveRede, "sessao-w", 3L, 9L)));
+            assertEquals("regravar a mesma estacao nao pode dobrar a linha", 2L,
+                    escalar(banco, "SELECT COUNT(*) FROM presenca_aberta"));
+            assertEquals(9L, banco.presencasAbertas("WIFI").get(0).ultimoSinal);
+
+            banco.sincronizarSessoes("WIFI", Arrays.asList(
+                    new SessaoCobertura(3L, 9L, true, false, "sessao-w", chaveRede)),
+                    Collections.<ObservadorBluetooth.PresencaPersistida>emptyList());
+            assertEquals(1L, escalar(banco, "SELECT COUNT(*) FROM presenca_aberta"));
+            assertEquals("encerrar a rede nao pode tocar na presenca do bluetooth", 1,
+                    banco.presencasAbertas().size());
+            assertTrue(banco.presencasAbertas("WIFI").isEmpty());
+            assertEquals(1, banco.consultar("WIFI", 0L, 10L).size());
+            assertEquals(0, banco.consultar("BLUETOOTH", 0L, 10L).size());
+        } finally {
+            banco.close();
+            contexto.deleteDatabase(nome);
+        }
+    }
+
+    private static int colunasChamadasFonte(BancoSessoesCobertura banco) {
+        int encontradas = 0;
+        try (Cursor cursor = banco.getReadableDatabase()
+                .rawQuery("PRAGMA table_info(presenca_aberta)", null)) {
+            int rotulo = cursor.getColumnIndex("name");
+            while (rotulo >= 0 && cursor.moveToNext()) {
+                if ("fonte".equals(cursor.getString(rotulo))) {
+                    encontradas++;
+                }
+            }
+        }
+        return encontradas;
     }
 
     private static long escalar(BancoSessoesCobertura banco, String sql) {

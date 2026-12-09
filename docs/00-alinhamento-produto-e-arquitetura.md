@@ -284,6 +284,13 @@ endereco.
   (medido em 03/12/2026; as unicas fontes vivas estao na cartilha instrumentada
   `TelaOperacaoLocalInstrumentadoTest:337/375/400`). O Wi-Fi da cobertura e hoje contrato pronto
   e fonte ausente: ligar a alavanca sem adaptador injetado nao muda numero nenhum na tela.
+  **Superado em parte em 08/12/2026 (BUILD.md 10.21):** `src/main` ja tem
+  `aparelho/FonteClientesWifiDoRegistro.java`, que le as sessoes de rede do banco local, e o
+  construtor do `OperacaoLocal` ja a liga (campo `OperacaoLocal.java:142`, ligacao em `:157`,
+  injetavel por `configurarFonteClientesWifi` em `:246`, ramo sem fonte em `:681-684`). O que
+  segue ausente e a fonte autorizada de estacoes da loja: `registrarEstacoesWifi` (`:293`) grava
+  a varredura no registro de sessoes, mas nenhum codigo de producao a chama -- sem adaptador de
+  roteador, a opcao Wi-Fi da tela continua desligada e nada na interface promete o contrario.
 
 ## 7. Modelo de dados local (SQLite)
 

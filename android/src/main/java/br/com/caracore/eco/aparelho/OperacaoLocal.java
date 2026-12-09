@@ -20,6 +20,7 @@ import br.com.caracore.eco.dominio.AgendaPeriodos;
 import br.com.caracore.eco.dominio.AvaliadorAlerta;
 import br.com.caracore.eco.dominio.MotorResidencia;
 import br.com.caracore.eco.dominio.ObservadorBluetooth;
+import br.com.caracore.eco.dominio.ObservadorRedeWifi;
 import br.com.caracore.eco.dominio.PainelDeGestao;
 import br.com.caracore.eco.dominio.PeriodoOperacao;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
@@ -125,6 +126,7 @@ public final class OperacaoLocal {
     private final Context contexto;
     private final BancoSessoesCobertura bancoCobertura;
     private final ObservadorBluetooth observadorBluetooth;
+    private final ObservadorRedeWifi observadorRedeWifi;
 
     private final String linhaDaAbertura;
     private final long[] corteDeRetencao;
@@ -149,6 +151,21 @@ public final class OperacaoLocal {
         this.bancoCobertura = new BancoSessoesCobertura(this.contexto);
         this.observadorBluetooth = new ObservadorBluetooth();
         this.observadorBluetooth.restaurarPresencas(this.bancoCobertura.presencasAbertas());
+        this.observadorRedeWifi = new ObservadorRedeWifi();
+        this.observadorRedeWifi.restaurarPresencas(this.bancoCobertura
+                .presencasAbertas(RelatorioCobertura.Fonte.WIFI.name()));
+        this.fonteClientesWifi = new FonteClientesWifiDoRegistro(
+                new FonteClientesWifiDoRegistro.Registro() {
+                    @Override
+                    public List<SessaoCobertura> consultar(String fonte, long inicio, long fim) {
+                        return bancoCobertura.consultar(fonte, inicio, fim);
+                    }
+
+                    @Override
+                    public long inicioContagem() {
+                        return bancoCobertura.inicioContagem();
+                    }
+                });
         this.banco = banco;
         this.projetor = projetor;
         this.recomposer = recomposer;
@@ -268,6 +285,21 @@ public final class OperacaoLocal {
         persistirEstadoBluetooth(amostra);
     }
 
+    /**
+     * Varredura autorizada do equipamento de rede: presenca, fluxo e permanencia com
+     * deduplicacao por janela de silencio. So conta com a fonte de rede selecionada,
+     * para a leitura nao seguir gravando sessoes de uma fonte que o operador deixou de lado.
+     */
+    public synchronized void registrarEstacoesWifi(List<String> estacoes, long instante) {
+        if (fonteCobertura != RelatorioCobertura.Fonte.WIFI) {
+            return;
+        }
+        ObservadorRedeWifi.Amostra amostra = observadorRedeWifi.varrer(estacoes, instante);
+        bancoCobertura.sincronizarSessoes(RelatorioCobertura.Fonte.WIFI.name(),
+                amostra.sessoesEncerradas, observadorRedeWifi.exportarPresencas());
+        observadorRedeWifi.confirmarEncerradas(amostra.sessoesEncerradas.size());
+    }
+
     public synchronized RelatorioCobertura.Resultado relatorioSessoesCobertura(
             RelatorioCobertura.Fonte fonte, RelatorioCobertura.Periodo periodo, long referencia) {
         long inicio = bancoCobertura.inicioContagem();
@@ -276,6 +308,8 @@ public final class OperacaoLocal {
                 bancoCobertura.consultar(fonte.name(), Math.max(inicio, intervalo[0]), intervalo[1]);
         if (fonte == RelatorioCobertura.Fonte.BLUETOOTH) {
             sessoes.addAll(observadorBluetooth.sessoesParaRelatorio(referencia));
+        } else if (fonte == RelatorioCobertura.Fonte.WIFI) {
+            sessoes.addAll(observadorRedeWifi.sessoesParaRelatorio(referencia));
         }
         return RelatorioCobertura.sessoesCobertura(
                 sessoes, fonte, periodo, referencia, projetor.fusoAtual(), inicio);
@@ -305,6 +339,8 @@ public final class OperacaoLocal {
                 bancoCobertura.consultar(fonte.name(), inicio, agora);
         if (fonte == RelatorioCobertura.Fonte.BLUETOOTH) {
             sessoes.addAll(observadorBluetooth.sessoesParaRelatorio(agora));
+        } else if (fonte == RelatorioCobertura.Fonte.WIFI) {
+            sessoes.addAll(observadorRedeWifi.sessoesParaRelatorio(agora));
         }
         int contagem = 0;
         long primeiroInstante = inicio > 0L ? inicio : -1L;

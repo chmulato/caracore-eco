@@ -8,14 +8,15 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.util.ArrayList;
 import java.util.List;
 
-import br.com.caracore.eco.dominio.SessaoCobertura;
 import br.com.caracore.eco.dominio.ObservadorBluetooth;
+import br.com.caracore.eco.dominio.RelatorioCobertura;
+import br.com.caracore.eco.dominio.SessaoCobertura;
 
 /** Banco independente: nao altera o esquema v1 da operacao anterior. */
 final class BancoSessoesCobertura extends SQLiteOpenHelper {
 
     /** Versao deste arquivo (eco_cobertura.db), separada da versao do esquema v1 da operacao. */
-    static final int VERSAO = 3;
+    static final int VERSAO = 4;
 
     BancoSessoesCobertura(Context contexto) {
         this(contexto, "eco_cobertura.db");
@@ -51,6 +52,16 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
             criarPresencasAbertas(banco);
             versao = 3;
         }
+        if (versao < 4 && nova >= 4) {
+            // Vindo de um v3 de verdade a tabela ja existe sem a coluna; vindo de v1 ou v2 ela
+            // acabou de ser criada no formato novo, e repetir o ALTER derrubaria a migracao.
+            if (!temColunaFonte(banco)) {
+                banco.execSQL("ALTER TABLE presenca_aberta ADD COLUMN fonte TEXT NOT NULL"
+                        + " DEFAULT 'BLUETOOTH'");
+                banco.execSQL("CREATE INDEX idx_presenca_fonte ON presenca_aberta(fonte)");
+            }
+            versao = 4;
+        }
         if (versao != nova) {
             throw new IllegalStateException("migracao de cobertura nao implementada: " + anterior + " -> " + nova);
         }
@@ -63,9 +74,22 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
 
     private static void criarPresencasAbertas(SQLiteDatabase banco) {
         banco.execSQL("CREATE TABLE presenca_aberta ("
-                + "chave TEXT PRIMARY KEY, id_sessao TEXT NOT NULL UNIQUE,"
-                + "entrada INTEGER NOT NULL, ultimo_sinal INTEGER NOT NULL,"
+                + "chave TEXT PRIMARY KEY, id_sessao TEXT NOT NULL UNIQUE, fonte TEXT NOT NULL"
+                + " DEFAULT 'BLUETOOTH', entrada INTEGER NOT NULL, ultimo_sinal INTEGER NOT NULL,"
                 + "CHECK (ultimo_sinal >= entrada))");
+        banco.execSQL("CREATE INDEX idx_presenca_fonte ON presenca_aberta(fonte)");
+    }
+
+    private static boolean temColunaFonte(SQLiteDatabase banco) {
+        try (Cursor cursor = banco.rawQuery("PRAGMA table_info(presenca_aberta)", null)) {
+            int coluna = cursor.getColumnIndex("name");
+            while (coluna >= 0 && cursor.moveToNext()) {
+                if ("fonte".equals(cursor.getString(coluna))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     void registrar(String fonte, List<SessaoCobertura> sessoes) {
@@ -86,24 +110,30 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
 
     void sincronizarBluetooth(List<SessaoCobertura> encerradas,
             List<ObservadorBluetooth.PresencaPersistida> abertas) {
+        sincronizarSessoes(RelatorioCobertura.Fonte.BLUETOOTH.name(), encerradas, abertas);
+    }
+
+    /** Grava o estado de uma fonte: as sessoes encerradas e as presencas que seguem abertas. */
+    void sincronizarSessoes(String fonte, List<SessaoCobertura> encerradas,
+            List<ObservadorBluetooth.PresencaPersistida> abertas) {
         SQLiteDatabase banco = getWritableDatabase();
         banco.beginTransaction();
         try {
             for (SessaoCobertura sessao : encerradas) {
                 banco.execSQL("INSERT OR IGNORE INTO sessao_cobertura"
                                 + " (fonte, entrada, saida, valida, id_sessao)"
-                                + " VALUES ('BLUETOOTH', ?, ?, ?, ?)",
-                        new Object[] {sessao.entrada, sessao.saida,
+                                + " VALUES (?, ?, ?, ?, ?)",
+                        new Object[] {fonte, sessao.entrada, sessao.saida,
                                 sessao.valida ? 1 : 0, sessao.idSessao});
                 if (sessao.chavePersistencia != null) {
-                    banco.delete("presenca_aberta", "chave = ?",
-                            new String[] {sessao.chavePersistencia});
+                    banco.delete("presenca_aberta", "chave = ? AND fonte = ?",
+                            new String[] {sessao.chavePersistencia, fonte});
                 }
             }
             for (ObservadorBluetooth.PresencaPersistida presenca : abertas) {
                 banco.execSQL("INSERT OR REPLACE INTO presenca_aberta"
-                                + " (chave, id_sessao, entrada, ultimo_sinal) VALUES (?, ?, ?, ?)",
-                        new Object[] {presenca.chave, presenca.idSessao,
+                                + " (chave, id_sessao, fonte, entrada, ultimo_sinal) VALUES (?, ?, ?, ?, ?)",
+                        new Object[] {presenca.chave, presenca.idSessao, fonte,
                                 presenca.entrada, presenca.ultimoSinal});
             }
             banco.setTransactionSuccessful();
@@ -113,10 +143,15 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
     }
 
     List<ObservadorBluetooth.PresencaPersistida> presencasAbertas() {
+        return presencasAbertas(RelatorioCobertura.Fonte.BLUETOOTH.name());
+    }
+
+    List<ObservadorBluetooth.PresencaPersistida> presencasAbertas(String fonte) {
         List<ObservadorBluetooth.PresencaPersistida> presencas =
                 new ArrayList<ObservadorBluetooth.PresencaPersistida>();
         try (Cursor cursor = getReadableDatabase().rawQuery(
-                "SELECT chave, id_sessao, entrada, ultimo_sinal FROM presenca_aberta", null)) {
+                "SELECT chave, id_sessao, entrada, ultimo_sinal FROM presenca_aberta"
+                        + " WHERE fonte = ?", new String[] {fonte})) {
             while (cursor.moveToNext()) {
                 presencas.add(new ObservadorBluetooth.PresencaPersistida(
                         cursor.getString(0), cursor.getString(1), cursor.getLong(2), cursor.getLong(3)));

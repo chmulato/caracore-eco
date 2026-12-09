@@ -2320,7 +2320,7 @@ aplica as margens — por isso o `env(safe-area-inset-top)` do `layout.css` cheg
 - `ionic/capacitor.config.ts:7-12` passa a declarar `adjustMarginsForEdgeToEdge: 'auto'`. O ramo
   `"auto"` só age em API 35 ou mais novo, que é exatamente o caso do Android 15 do lojista
   (`targetSdk 35` em `ionic/android/variables.gradle:4`).
-- `ionic/src/theme/layout.css:48` soma `env(safe-area-inset-top, 0px)` ao `--padding-top` do
+- `ionic/src/theme/layout.css:47` soma `env(safe-area-inset-top, 0px)` ao `--padding-top` do
   conteúdo dentro do bloco `@supports`, e `:356` faz o mesmo na regra de paisagem, que antes
   anulava o termo ao reescrever `--padding-top: 0.75rem`.
 - `MainActivity.java` ficou com 16 linhas: não foi acrescentado `enableEdgeToEdge()` nem
@@ -2378,3 +2378,124 @@ próxima rodada do validator, com aparelho ou AVD: a foto do topo em Android 15 
 primeira abertura em estado de fábrica depois do `pm clear` e o botão `Usar leitura Bluetooth` num
 aparelho que gravou a fonte do roteador (Defeito 3), e o lançador renderizado na gaveta (Defeito 2,
 cuja prova de byte está acima).
+
+### 10.21 Nucleo real de contagem: presenca por fonte, chave com dominio e a primeira implementacao de `FonteClientesWifi` (08/12/2026, noite)
+
+Despacho do dono: implementar o nucleo de contagem das duas fontes (Bluetooth e Wi-Fi/rede), com o
+registro real de sessoes (presenca, fluxo e permanencia com deduplicacao por janela), teste unitario
+e de integracao, higiene, **um** commit limpo e `git push` -- sem etiqueta, sem release, sem tocar
+em repositorio vizinho.
+
+**O que faltava para a contagem ser real.** A tabela de presenca nao tinha dimensao de fonte:
+`presenca_aberta(chave, id_sessao, entrada, ultimo_sinal)` com `chave PRIMARY KEY` (estado anterior no
+`f24a2e1`), entao a mesma estacao vista pelo Bluetooth e pela rede ocupava a mesma linha e a segunda
+escrita apagava a primeira. `FonteClientesWifi` nao tinha nenhuma implementacao em `src/main` -- o
+unico caminho vivo era o ramo "sem fonte" do `OperacaoLocal`, que devolve lista vazia. E a
+deduplicacao por janela de tempo so existia no `ObservadorBluetooth`: nao havia observador de rede.
+
+**Chave com dominio de fonte.** `android/src/main/java/br/com/caracore/eco/dominio/ChaveDeSessao.java:17`
+concentra o pseudonimo: `pseudonimo(String)` (`:26`) e SHA-256 dos bytes UTF-8 em hex minusculo --
+literalmente a formula que estava inline no `ObservadorBluetooth`, o que preserva os bancos ja
+instalados -- e `pseudonimo(fonte, identificador)` (`:31`) e o hash de `fonte + U+0000 + identificador`,
+com o separador que impede que Bluetooth e rede da mesma estacao virem a mesma linha.
+`dominio/ObservadorBluetooth.java:181-182` passa a delegar. A prova de nao-perda nao e a funcao nova
+contra si mesma: o vetor `b74a63215e8238b06a09ff6b8ccd7d3a49650a849dc5d228b933774c0518ef17` esta pinado
+em `ChaveDeSessaoTest` saido de um `new ObservadorBluetooth().observar(...)` real.
+
+**Observador de rede.** `dominio/ObservadorRedeWifi.java:25` espelha o de Bluetooth com a mesma
+`JANELA_SEM_SINAL_MS = 90_000L` (`:27`, usada no construtor sem argumento `:64`) para as duas fontes
+serem comparaveis: `observar` (`:79`) emenda a sessao se o sinal cai dentro da janela e abre outra fora
+dela; `varrer(List<String>, long)` (`:101`) ignora linha nula ou em branco; `amostrar` (`:112`) fecha o
+que expirou e devolve a amostra; `confirmarEncerradas` (`:121`) recusa quantidade fora do intervalo;
+`sessoesParaRelatorio` (`:128`) soma o historico as presencas em andamento; `exportarPresencas` (`:143`)
+e `restaurarPresencas` (`:158`) reaproveitam `ObservadorBluetooth.PresencaPersistida`, entao o
+checkpoint e um so. A classe cria `SessaoCobertura`, nunca uma `Leitura` com `Tecnologia.WIFI`: a regra
+de privacidade do `MotorDeResidencia` continua intacta.
+
+**Do registro ao relatorio.** `dominio/AmostrasDeSessoes.java:17` converte sessoes em amostras
+agregadas: um ponto por `entrada` distinta (TreeSet, ordem crescente), `presentes` contando as sessoes
+que cobrem o instante e `novas` contando as que comecam ali, so sessoes validas, lista devolvida
+imutavel. `aparelho/FonteClientesWifiDoRegistro.java:20` e a primeira implementacao de
+`FonteClientesWifi` fora de `androidTest`: define o contrato `Registro` (`:25`), corta o inicio no marco
+ativo (`:44`, `Math.max(inicio, registro.inicioContagem())`) e nem consulta o banco se a janela inteira
+e anterior ao marco.
+
+**Banco: v3 para v4.** `aparelho/BancoSessoesCobertura.java:19` sobe `VERSAO` para 4 e o passo novo
+(`:55-64`) e protegido por `temColunaFonte` (`:83`, iterando `PRAGMA table_info(presenca_aberta)`):
+vindo de um v3 real a coluna falta e o `ALTER TABLE ... ADD COLUMN fonte TEXT NOT NULL DEFAULT
+'BLUETOOTH'` mais o `idx_presenca_fonte` rodam; vindo de v1 ou v2 a tabela acabou de ser criada no
+formato novo pela rotina de v3 (`criarPresencasAbertas`, `:75`), e repetir o `ALTER` derrubaria a
+migracao inteira -- por isso o `if`. O caso instrumentado
+`BancoSessoesCoberturaInstrumentadoTest.bancoDoAppGravaNoDiretorioDaAplicacaoESobeParaAVersaoQuatro`
+prova as duas rotas (v2 -> v4 sem `ALTER` duplo e `user_version` 4 no fim). Toda escrita passou a
+carregar a fonte: `sincronizarSessoes` (`:117`) faz `INSERT OR REPLACE` com `fonte` e apaga por
+`chave = ? AND fonte = ?`; `sincronizarBluetooth` (`:113`) virou atalho dela; `presencasAbertas()`
+(`:146`) le a do Bluetooth e `presencasAbertas(fonte)` (`:149`) a que for pedida; `consultar` (`:163`)
+filtra `WHERE fonte = ? AND saida > ? AND entrada < ?`.
+
+**Fio no `OperacaoLocal`.** campo `observadorRedeWifi` (`aparelho/OperacaoLocal.java:129`), criacao e
+restauracao das presencas de rede na abertura (`:154-156`) e ligacao da fonte no construtor
+(`:157-167`), sem precisar de injecao. `registrarEstacoesWifi(List<String>, long)` (`:293`) e a entrada
+unica e tem porta: se a fonte escolhida nao e `WIFI`, nao grava linha nenhuma; depois varre, sincroniza
+e confirma (`:297-300`). `selecionarFonteCobertura` (`:237`) grava a escolha e o relatorio por sessoes
+(`:312`, `:343`) soma as sessoes do observador de rede quando a fonte e `WIFI`.
+
+**UI.** `ionic/src/App.tsx:216-219` separam o que e leitura ativa por fonte: na de rede o selo e
+`reading.networkActive` / `reading.networkIdle` conforme existam varreduras no periodo, no Bluetooth
+continua `reading.active` / `reading.stopped`; o selo do cabecalho (`:240-241`) passou a usar esses dois
+eixos em vez de so `bluetoothActive`, que na fonte de rede deixava a tela dizendo "Leitura parada" com
+a leitura de rede ligada. `pt-BR.ts:30-31` traz as duas frases novas e `:62`, `:67`, `:73` foram
+reescritas para dizer de onde vem o numero (varreduras registradas no aparelho) e o que fazer quando nao
+ha nenhuma (tocar em `Usar leitura Bluetooth`, chave `action.useBluetooth` que existe na tela). A opcao
+`WIFI` do seletor (`App.tsx:266`) continua `disabled`, e isto e deliberado: nenhum codigo de producao
+chama `registrarEstacoesWifi`, entao habilitar a opcao levaria o lojista a uma tela que so mostra vazio.
+O `ionic/tests/i18n.test.mjs` agora trava esse contrato: os dois estados existem, nenhum texto promete o
+que o app nao tem, e a frase do grafico vazio aponta para um botao real.
+
+**Gate da passada.** Web: `npm test` com **24** casos, zero falhas. `tsc --noEmit` limpo; `vite build`
+ok -- `dist/` com 11 arquivos e 487.282 B, `index-VrPYjh1m.js` de 417.920 B na entrada e
+`index-Q3iZZACR.css` de 40.928 B inalterado. Cartilha da casa `ferramentas\rodar-testes-unitarios.bat`:
+**`OK (480 tests)`** / `PORTAO VERDE` (antes 440). JVM do modulo nativo (`android/`): **480** em 35
+classes, zero falhas/erros/pulos. JVM do modulo React/Android (`ionic/android`): **481** em 36 classes,
+zero falhas/erros/pulos. Os **+40** casos novos estao em 5 arquivos: `ChaveDeSessaoTest` 7,
+`ObservadorRedeWifiTest` 13, `AmostrasDeSessoesTest` 7, `FonteClientesWifiDoRegistroTest` 8,
+`ContagemRedeIntegracaoTest` 5. Empacotamento `:app:assembleDebug` `BUILD SUCCESSFUL`: o
+`app-debug.apk` de 4.659.208 B traz no `classes.dex` `ChaveDeSessao`, `ObservadorRedeWifi` (mais
+`$Amostra` e `$Presenca`), `AmostrasDeSessoes` e `FonteClientesWifiDoRegistro` (mais `$Registro`) -- as
+quatro classes novas vao no pacote, nao so no compile.
+
+**Ajuste de instrumento, nao de codigo.** O rodador da casa monta a lista de fontes por pacote e o
+pacote `aparelho` depende do SDK, entao os dois arquivos novos que **nao** importam nada do Android
+(`FonteClientesWifi.java` e `FonteClientesWifiDoRegistro.java`) entraram na lista do
+`ferramentas/rodar-testes-unitarios.bat`; sem eles a cartilha nascia vermelha com 23 "cannot find
+symbol". O `OK (480 tests)` acima ja e o resultado com o ajuste.
+
+**Perna instrumentada: compilada, nao executada.** Em `android/`, `:assembleDebug :assembleRelease
+:compileDebugAndroidTestJavaWithJavac` saiu com exit 0, o que prova que os dois arquivos `androidTest`
+editados (`BancoSessoesCoberturaInstrumentadoTest.java`, +66/-2, e `OperacaoLocalInstrumentadoTest.java`,
++59/-0) compilam contra o SDK real com a coluna `fonte` e o `ChaveDeSessao`. A execucao exige aparelho
+ou AVD e nao foi pedida nesta ronda, entao o que os casos afirmam sobre migracao v2 -> v4 e sobre as
+duas fontes na mesma estacao continua **NAO EXECUTADO**.
+
+**Higiene medida.** `git diff --check` sem saida de whitespace. Nos 23 arquivos do lote (14 alterados e 9
+novos), medidos nos blobs indexados: zero `U+FFFD`, zero BOM, e `CR = 0` exceto onde o CRLF ja era o
+formato do arquivo antes do
+lote (`App.tsx`, `BUILD.md`, `ionic/README.md`, os tres `docs/*.md` e `rodar-testes-unitarios.bat`) --
+sem mistura dentro de arquivo. Java em ASCII puro nos 14 arquivos `.java` do lote (zero bytes acima de
+127, inclusive nos comentarios); os unicos bytes acima de 127 estao em `BUILD.md`, nos tres `docs/*.md`,
+em `ionic/README.md`, em `pt-BR.ts` e nas alternancias `n[aa]o` com acento opcional do
+`i18n.test.mjs` -- arquivo que ja tinha 26 linhas assim no `f24a2e1`. Mensagem de commit em ASCII.
+
+**O que esta passada nao fez.** Nenhuma etiqueta, nenhuma release, nenhum `versionCode`/`versionName`
+novo, nada publicado. Nenhuma inventao de contrato de roteador: quem alimenta `registrarEstacoesWifi`
+em producao e decisao do dono, e ate ela existir a fonte de rede so conta o que o proprio aparelho
+registrou. As telas legadas (`TelaCobertura.java:224`, `TelaOperacaoLocal.java:853`) continuam com o
+roteador no `spinner`, fora do escopo nomeado. Nenhum acesso a `E:` ou `E:\CC_KEYS`, nenhum comando no
+Railway, nada enderecado a `emulator-5556`, nenhuma mudanca em WSL/Docker, nenhum toque em
+`docs/index.html` (superficie do Site Builder) e nada da superficie de release/assinatura (superficie
+do Release Builder). Docs de estado realinhados com nota datada em `docs/00` (bloco "O que ainda nao
+existe"), `docs/03` (inventario do banco separado), `docs/04` (tres lugares: restriicao de
+continuidade, tabela de bancos por versao e nota do relatorio de 24 horas) e `ionic/README.md` (bloco
+de leitura honesta), porque "nenhuma implementacao de `FonteClientesWifi` mora em `src/main`" e "banco
+na versao 3" deixaram de ser verdade com este lote. Correcao de ancora da ronda 10.20:
+`ionic/src/theme/layout.css:47` (o texto dizia `:48`).

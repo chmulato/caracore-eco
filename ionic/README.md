@@ -10,9 +10,11 @@ grafica usam os resultados locais do dominio.
 Bluetooth observa somente anuncios e dispositivos descobriveis que o Android
 expoe; nao garante detectar cada telefone nem identificar uma pessoa. A
 permanencia observada e uma estimativa. Wi-Fi informa o estado deste aparelho,
-mas nao a lista de clientes da loja: para contagem e permanencia Wi-Fi e
-necessaria uma implementacao autorizada de `FonteClientesWifi`, ainda nao
-configurada.
+mas nao a lista de clientes da loja: a contagem e a permanencia Wi-Fi vem das
+varreduras de estacoes gravadas no registro local de sessoes, lidas por
+`FonteClientesWifiDoRegistro` desde 08/12/2026 (BUILD.md 10.21). Sem adaptador
+autorizado de roteador alimentando esse registro, nada e simulado: a opcao
+Wi-Fi da tela permanece desligada e o grafico fica vazio.
 
 Fonte e periodo usam seletores nativos com rotulos associados. Trocar a fonte
 ou pausar o Bluetooth preserva o periodo do relatorio. Respostas antigas nao
@@ -790,7 +792,8 @@ A prova nao e leitura de codigo: e procura do nome do arquivo dentro do
 Quem tem a 1.0.1 instalada tem **um** banco: `caracore_eco.db`, esquema v1
 (`EsquemaBanco.java:39` e `:42`, `EcoBanco.java:52,55`). O arquivo
 `eco_cobertura.db` nasce com o codigo que declara `BancoSessoesCobertura`
-(`VERSAO = 3`, `BancoSessoesCobertura.java:18,21`) na primeira abertura do
+(`VERSAO = 3`, `BancoSessoesCobertura.java:18,21` ate 07/12/2026; `VERSAO = 4` em
+`:19,22` desde 08/12/2026, BUILD.md 10.21) na primeira abertura do
 pacote que o contem, e o esquema da operacao nao subiu com a versao. As
 expectativas de "dois bancos" valem para a 1.0.2 e para a 1.0.3, nao para a
 1.0.1.

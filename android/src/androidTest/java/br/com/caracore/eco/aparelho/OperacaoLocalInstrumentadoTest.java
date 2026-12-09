@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import br.com.caracore.eco.dados.EsquemaBanco;
 import br.com.caracore.eco.dados.Executor;
+import br.com.caracore.eco.dominio.RelatorioCobertura;
 
 import org.junit.After;
 import org.junit.Before;
@@ -266,7 +267,65 @@ public class OperacaoLocalInstrumentadoTest {
                 + contar("sessao WHERE saida_em IS NULL"));
     }
 
+    /**
+     * E5: o fio da rede so grava quando o operador escolheu a rede. A varredura
+     * chamada com a fonte Bluetooth ligada nao pode escrever linha nenhuma, e a
+     * mesma estacao registrada pela rede abre uma unica linha de presenca aberta,
+     * sem tocar na do Bluetooth.
+     */
+    @Test
+    public void e5_a_fonte_de_rede_grava_so_quando_o_fio_escolhido() {
+        long agora = System.currentTimeMillis();
+        apagarOBancoDeCobertura();
+        OperacaoLocal operacao = OperacaoLocal.abrir(contexto);
+        BancoSessoesCobertura banco = new BancoSessoesCobertura(contexto);
+        try {
+            operacao.registrarEstacoesWifi(java.util.Arrays.asList("ESTACAO-QA-1"), agora);
+            assertEquals("com a fonte Bluetooth escolhida a rede nao abre sessao", 0,
+                    banco.presencasAbertas("WIFI").size());
+            assertEquals(0, banco.consultar("WIFI", agora - HORA, agora + HORA).size());
+
+            operacao.selecionarFonteCobertura(RelatorioCobertura.Fonte.WIFI, agora);
+            operacao.registrarEstacoesWifi(java.util.Arrays.asList("ESTACAO-QA-1"), agora);
+            assertEquals("a varredura precisa virar presenca aberta", 1,
+                    banco.presencasAbertas("WIFI").size());
+            assertEquals("e nao pode encostar na linha do Bluetooth", 0,
+                    banco.presencasAbertas().size());
+
+            operacao.registrarEstacoesWifi(java.util.Arrays.asList("ESTACAO-QA-1"), agora + MINUTO);
+            assertEquals("revarrer emenda a visita em vez de abrir outra linha", 1,
+                    banco.presencasAbertas("WIFI").size());
+
+            RelatorioCobertura.Resultado relatorio = operacao.relatorioSessoesCobertura(
+                    RelatorioCobertura.Fonte.WIFI, RelatorioCobertura.Periodo.DIA, agora + MINUTO);
+            assertEquals(RelatorioCobertura.Fonte.WIFI, relatorio.fonte);
+            assertEquals(1, relatorio.totalPassagens);
+            assertEquals(1, relatorio.sessoesEmAndamento);
+            assertEquals(MINUTO, relatorio.tempoMedioMs);
+
+            OperacaoLocal reaberto = OperacaoLocal.abrir(contexto);
+            reaberto.selecionarFonteCobertura(RelatorioCobertura.Fonte.WIFI, agora + 2 * MINUTO);
+            assertEquals("a reabertura reencontra a visita aberta da rede", 1,
+                    reaberto.relatorioSessoesCobertura(RelatorioCobertura.Fonte.WIFI,
+                            RelatorioCobertura.Periodo.DIA, agora + 2 * MINUTO).totalPassagens);
+
+            Log.i(TAG, "e5 passagens=" + relatorio.totalPassagens + " emAndamento="
+                    + relatorio.sessoesEmAndamento);
+        } finally {
+            banco.close();
+        }
+    }
+
     // ------------------------------------------------------------------ instrumentos
+
+    /** O fio de rede so prova alguma coisa com o arquivo de cobertura comecando zerado. */
+    private void apagarOBancoDeCobertura() {
+        String nome = "eco_cobertura.db";
+        contexto.deleteDatabase(nome);
+        File pasta = contexto.getDatabasePath(nome).getParentFile();
+        new File(pasta, nome + "-wal").delete();
+        new File(pasta, nome + "-shm").delete();
+    }
 
     /** A leitura do arquivo se faz por uma conexao propria, depois de o motor ter escrito. */
     private void abrirLeitura() {

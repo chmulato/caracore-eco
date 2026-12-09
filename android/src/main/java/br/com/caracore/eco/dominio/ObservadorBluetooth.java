@@ -1,7 +1,5 @@
 package br.com.caracore.eco.dominio;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -181,16 +179,6 @@ public final class ObservadorBluetooth {
     }
 
     private static String hashIdentificador(String identificador) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(identificador.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hexadecimal = new StringBuilder(digest.length * 2);
-            for (byte valor : digest) {
-                hexadecimal.append(String.format(java.util.Locale.ROOT, "%02x", valor & 0xff));
-            }
-            return hexadecimal.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 indisponivel", e);
-        }
+        return ChaveDeSessao.pseudonimo(identificador);
     }
 }

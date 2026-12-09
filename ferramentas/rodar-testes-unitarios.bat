@@ -46,6 +46,7 @@ set "DOMINIO=android\src\main\java\br\com\caracore\eco\dominio"
 set "DADOS=android\src\main\java\br\com\caracore\eco\dados"
 set "CANAL=android\src\main\java\br\com\caracore\eco\atualizacao"
 set "COMUM=android\src\main\java\br\com\caracore\eco\comum"
+set "APARELHO=android\src\main\java\br\com\caracore\eco\aparelho"
 set "OUT=ferramentas\out\unitarios"
 set "LISTA=%OUT%\fontes.txt"
 set "M2=%USERPROFILE%\.m2\repository"
@@ -110,6 +111,17 @@ for /f "delims=" %%f in ('dir /b /s "%CANAL%\*.java"') do (
 )
 for /f "delims=" %%f in ('dir /b /s "%COMUM%\*.java"') do (
     set "P=%%f"
+    echo !P:\=/!>> "%LISTA%"
+)
+rem O pacote "aparelho" precisa do SDK, mas estes dois arquivos nao importam nada do
+rem Android: o contrato da fonte de rede e a leitura do registro local de sessoes. Sem
+rem eles na lista, a cartilha do aparelho nasce vermelha por simbolo ausente.
+for %%f in (FonteClientesWifi.java FonteClientesWifiDoRegistro.java) do (
+    if not exist "%APARELHO%\%%f" (
+        echo [FALHA] nao encontrei %APARELHO%\%%f
+        exit /b 2
+    )
+    set "P=%APARELHO%\%%f"
     echo !P:\=/!>> "%LISTA%"
 )
 for /f "delims=" %%f in ('dir /b /s "%TESTROOT%\*Test.java"') do (

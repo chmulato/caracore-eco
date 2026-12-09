@@ -450,7 +450,9 @@ historicas onde descrevem a jornada anterior.
 - `EsquemaBanco.VERSAO` (`android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java:42`)
   deve permanecer `1`: e o numero do arquivo da jornada anterior,
   `caracore_eco.db`. A jornada nova nao mexe nele; usa `eco_cobertura.db`,
-  aberto por `BancoSessoesCobertura` com versao 3 do `SQLiteOpenHelper`. Os dois
+  aberto por `BancoSessoesCobertura` com versao 3 do `SQLiteOpenHelper` (superado
+  em 08/12/2026: `VERSAO = 4`, que acrescenta a coluna `fonte` em `presenca_aberta`
+  para as duas fontes nao disputarem a mesma linha; ver BUILD.md 10.21). Os dois
   arquivos coexistem no mesmo diretorio de banco do aplicativo, medido no emulador isolado
   em 05/12/2026 com `run-as br.com.caracore.eco`: `caracore_eco.db` com `PRAGMA user_version`
   1 e `eco_cobertura.db` com `PRAGMA user_version` 3. `docs/index.html` ficou fora do escopo e nao deve
@@ -871,7 +873,10 @@ Relatorio das ultimas 24 horas, semana e mes, sessao aberta com checkpoint, "Zer
 contagem" com marco restauravel e o par hash/privacidade nao foram tocados por esta onda.
 O que a onda documentou sobre as fontes de deteccao (Bluetooth com descoberta classica para
 aparelhos antigos, `FonteClientesWifi` injetada e ausente por padrao, `EstadoWifiLocal`
-sozinho) esta em `docs/00-alinhamento-produto-e-arquitetura.md`, secao 6.2.
+sozinho) esta em `docs/00-alinhamento-produto-e-arquitetura.md`, secao 6.2. **Nota de 08/12/2026
+(BUILD.md 10.21):** a fonte de rede deixou de ser ausente por padrao -- `OperacaoLocal` nasce com
+`FonteClientesWifiDoRegistro`, que le as sessoes do proprio banco de cobertura. A alavanca continua
+sem efeito na tela enquanto nao houver quem registre a varredura das estacoes em producao.
 
 ## Lote D2 a D6 do laudo e diretriz do Eco Validator (06/12/2026)
 
@@ -1116,8 +1121,10 @@ conclusao do paragrafo. A versao exibida no aparelho vem do pacote
 
 Quem tem a 1.0.1 instalada tem **um** banco (`caracore_eco.db`, `EsquemaBanco.java:39`,
 `VERSAO = 1` em `:42`, apelido em `EcoBanco.java:52,55`). O `eco_cobertura.db` nasce com
-o codigo que declara `BancoSessoesCobertura` (`VERSAO = 3`, `BancoSessoesCobertura.java:18`,
-nome em `:21`) na primeira abertura do pacote que o contem. A expectativa de "dois bancos"
+o codigo que declara `BancoSessoesCobertura` (`VERSAO = 3` ate 07/12/2026, em
+`BancoSessoesCobertura.java:18`; `VERSAO = 4` em `:19` desde 08/12/2026, BUILD.md 10.21,
+nome em `:21` no codigo antigo e em `:22` no de hoje) na primeira abertura do pacote que o
+contem. A expectativa de "dois bancos"
 vale da 1.0.2 para cima, nao para a 1.0.1; os destinos 1 e 3 continuam sendo os medidos no
 roteiro D4 do `ionic/README.md` (passos 3 a 7), onde a ordem e medir a origem em vez de
 presumir. A ultima linha da tabela e de 08/12 e foi medida no pacote publicado, nao deduzida:
@@ -1163,7 +1170,8 @@ D4 do `ionic/README.md` e dono (Release Builder).
 
 - Preservar o esquema v1 do `caracore_eco.db` (`EsquemaBanco.VERSAO = 1`) e nao
   migrar o arquivo da jornada anterior por engano; a jornada nova vive sozinha em
-  `eco_cobertura.db`, versao 3 do `SQLiteOpenHelper`.
+  `eco_cobertura.db`, versao 3 do `SQLiteOpenHelper` ate 07/12/2026 e versao 4 desde
+  08/12/2026 (coluna `fonte` em `presenca_aberta`; BUILD.md 10.21).
 - Prova instrumentada de banco usa `getInstrumentation().getTargetContext()`.
   Com `getContext()` o arquivo vai para o pacote de teste e o teste deixa de
   exercer o caminho real do aplicativo.

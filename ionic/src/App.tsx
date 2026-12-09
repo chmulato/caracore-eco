@@ -213,6 +213,11 @@ function App() {
         })
       : t('source.loading');
   const wifiWithoutSamples = dashboard?.source === 'WIFI' && dashboard.amostrasWifi === 0;
+  const networkSource = dashboard?.source === 'WIFI';
+  const readingActive = networkSource ? !wifiWithoutSamples : !!dashboard?.bluetoothActive;
+  const readingBadge = networkSource
+    ? (readingActive ? 'reading.networkActive' : 'reading.networkIdle')
+    : (dashboard?.bluetoothActive ? 'reading.active' : 'reading.stopped');
 
   return (
     <IonPage>
@@ -232,8 +237,8 @@ function App() {
                 <LocalizedLabel id="dashboard.intro" />
               </p>
             </div>
-            <span className={`setup-badge ${dashboard?.bluetoothActive ? 'is-active' : ''}`} role="status">
-              {t(dashboard?.bluetoothActive ? 'reading.active' : 'reading.stopped')}
+            <span className={`setup-badge ${readingActive ? 'is-active' : ''}`} role="status">
+              {t(readingBadge)}
             </span>
           </header>
 

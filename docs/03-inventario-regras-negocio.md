@@ -69,7 +69,8 @@ antigo, nao como validacao do novo objetivo.
   restauravel usa o mesmo banco e nao e copia de seguranca externa; dados
   anteriormente apagados nao podem ser recuperados.
 - O banco local separado `eco_cobertura.db` guarda sessoes encerradas e marcos
-  sem identificadores de aparelho. Sua migracao propria para a versao 3 inclui
+  sem identificadores de aparelho. Sua migracao propria para a versao 3 (e para a
+  4 desde 08/12/2026, que da uma linha de presenca por fonte; ver BUILD.md 10.21) inclui
   checkpoints de sessoes abertas; o `EsquemaBanco.VERSAO` do banco anterior
   permanece 1. O antigo
   comando de limpeza irreversivel de sessoes foi retirado da jornada.
