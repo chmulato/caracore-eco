@@ -27,7 +27,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checar o codigo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Montar o sitio sem os documentos internos
         run: |
@@ -50,13 +50,16 @@ jobs:
           fi
 
       - name: Configurar o Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Enviar o sitio
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+          # O v5 exclui arquivos que comecam com ponto por padrao; sem isto o
+          # .nojekyll, que o passo acima exige no artefato, ficaria de fora.
+          include-hidden-files: 'true'
 
       - name: Publicar
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
