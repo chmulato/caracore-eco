@@ -35,12 +35,16 @@ public class LeitorRedeLocalTest {
         final List<Long> janelasPedidas = new ArrayList<Long>();
         List<String> vistos = new ArrayList<String>();
         IOException falha;
+        RuntimeException falhaDePlataforma;
 
         @Override
         public List<String> anunciar(long janelaMs) throws IOException {
             janelasPedidas.add(Long.valueOf(janelaMs));
             if (falha != null) {
                 throw falha;
+            }
+            if (falhaDePlataforma != null) {
+                throw falhaDePlataforma;
             }
             return vistos;
         }
@@ -49,11 +53,15 @@ public class LeitorRedeLocalTest {
     private static final class EnderecosFalsos implements LeitorRedeLocal.EnderecosProprios {
         Set<String> meus = new LinkedHashSet<String>(Collections.singletonList(MEU_ENDERECO));
         IOException falha;
+        RuntimeException falhaDePlataforma;
 
         @Override
         public Set<String> ler() throws IOException {
             if (falha != null) {
                 throw falha;
+            }
+            if (falhaDePlataforma != null) {
+                throw falhaDePlataforma;
             }
             return meus;
         }
@@ -167,6 +175,63 @@ public class LeitorRedeLocalTest {
                 amostra.estado());
         assertFalse("o estado nao pode carregar endereco nem texto cru: " + amostra.estado(),
                 amostra.estado().contains("10.0.0.9"));
+    }
+
+    @Test
+    public void excecaoDePlataformaNaEscutaNaoEAmostraDeLojaVazia() {
+        // Prova de vida da fonte de rede: sem este braco a excecao escapava sem tocar
+        // em escutaOk nem em ultimoEstado, e a pilula continuava em "ativo" em cima de
+        // um leitor que ja tinha morrido.
+        EscutaFalsa escuta = new EscutaFalsa();
+        escuta.falhaDePlataforma = new IllegalStateException("o sistema parou de responder");
+        LeitorRedeLocal leitor = leitor(escuta, new EnderecosFalsos());
+
+        LeitorRedeLocal.Resultado amostra = leitor.varrer();
+
+        assertFalse("excecao de plataforma nao e loja vazia", amostra.escutou());
+        assertTrue("e nao sobra lista pela metade", amostra.aparelhos().isEmpty());
+        assertFalse("a frase nao pode dizer que a escuta esta de pe: " + amostra.estado(),
+                amostra.estado().contains("ativa"));
+        assertTrue("a frase tem de nomear a indisponibilidade: " + amostra.estado(),
+                amostra.estado().contains("indisponivel"));
+        assertNotEquals("e nao pode repetir a frase da falha de rede",
+                LeitorRedeLocal.estadoDoMotivo(EscutaDeAnuncios.Motivo.FALHA_DE_REDE), amostra.estado());
+        assertFalse("a escuta nao segue ativa", leitor.escutaAtiva());
+        assertTrue("a tentativa ficou registrada", leitor.algumaJanelaExecutada());
+        assertFalse("o texto cru do sistema nao pode aparecer na tela",
+                amostra.estado().contains("sistema"));
+    }
+
+    @Test
+    public void excecaoDePlataformaNosEnderecosPropriosNaoAbreAJanela() {
+        EscutaFalsa escuta = new EscutaFalsa();
+        EnderecosFalsos proprios = new EnderecosFalsos();
+        proprios.falhaDePlataforma = new NullPointerException("placa ausente");
+
+        LeitorRedeLocal.Resultado amostra = leitor(escuta, proprios).varrer();
+
+        assertFalse(amostra.escutou());
+        assertTrue("a frase tem de nomear a indisponibilidade: " + amostra.estado(),
+                amostra.estado().contains("indisponivel"));
+        assertTrue("e a janela nem chega a ser aberta: " + escuta.janelasPedidas,
+                escuta.janelasPedidas.isEmpty());
+        assertFalse("a frase nao pode carregar texto cru", amostra.estado().contains("placa"));
+    }
+
+    @Test
+    public void janelaBoaSeguidaDeExcecaoNaoDeixaAFraseVelhaDePe() {
+        EscutaFalsa escuta = new EscutaFalsa();
+        LeitorRedeLocal leitor = leitor(escuta, new EnderecosFalsos());
+        leitor.varrer();
+        assertTrue("a primeira janela foi boa", leitor.escutaAtiva());
+
+        escuta.falhaDePlataforma = new IllegalStateException("recuso do sistema");
+        LeitorRedeLocal.Resultado segunda = leitor.varrer();
+
+        assertFalse("a segunda janela nao herda o sinal de vida da primeira", leitor.escutaAtiva());
+        assertFalse(segunda.escutou());
+        assertFalse("a frase da janela boa anterior nao pode continuar valendo",
+                leitor.estadoParaExibir().contains("ativa"));
     }
 
     @Test

@@ -216,8 +216,21 @@ test('a leitura da rede local vira frase de balcao, nunca endereco', () => {
     'Contagem por Wi-Fi indisponível: o rádio do celular está desligado.');
   assert.equal(localizeWifiStatus('Wi-Fi indisponivel: a conexao ativa nao e Wi-Fi', translate),
     'Contagem por Wi-Fi indisponível: o celular não está conectado a uma rede Wi-Fi.');
+  assert.equal(localizeWifiStatus('Wi-Fi indisponivel: a escuta do segmento local falhou de forma inesperada', translate),
+    'Contagem por Wi-Fi indisponível: a escuta da rede local falhou de forma inesperada.');
   assert.equal(localizeWifiStatus('Escuta local da rede ainda nao comecou', translate),
     'A escuta da rede local ainda não começou nesta sessão.');
+});
+
+test('a parada que nao fecha limpa e dita na tela em vez de sumir', () => {
+  assert.equal(localizeBluetoothStatus('Leitura interrompida: falha ao gravar a amostra. Toque em retomar.', translate),
+    'Leitura interrompida: falha ao gravar a amostra. Toque em tentar de novo.');
+  assert.equal(localizeBluetoothStatus('Leitura interrompida: falha ao gravar a parada. Toque em retomar.', translate),
+    'Leitura interrompida: falha ao gravar a parada. Toque em tentar de novo.');
+  assert.equal(localizeBluetoothStatus('Leitura encerrada; o Android segurou parte da parada. Toque em retomar.', translate),
+    'Leitura encerrada; o Android segurou parte da parada. Toque em tentar de novo.');
+  // Sem texto no catalogo o tradutor devolve a propria chave: a igualdade acima so
+  // fecha quando as tres frases novas existem em pt-BR.ts.
 });
 
 test('uma linha nova do aparelho chega inteira em vez de sumir da tela', () => {

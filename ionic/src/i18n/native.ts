@@ -22,6 +22,9 @@ const bluetoothMessages: Readonly<Record<string, TranslationKey>> = {
   'Descoberta classica encerrada pelo sistema': 'bluetooth.discoveryEnded',
   'Leitura BLE solicitada; descoberta classica indisponivel': 'bluetooth.bleOnly',
   'Android nao iniciou a descoberta Bluetooth. Toque em retomar.': 'bluetooth.discoveryRefused',
+  'Leitura interrompida: falha ao gravar a amostra. Toque em retomar.': 'bluetooth.sampleFailed',
+  'Leitura interrompida: falha ao gravar a parada. Toque em retomar.': 'bluetooth.stopPersistFailed',
+  'Leitura encerrada; o Android segurou parte da parada. Toque em retomar.': 'bluetooth.shutdownIncomplete',
   'Leitura interrompida pelo Android. Toque em retomar.': 'bluetooth.interrupted'
 };
 
@@ -48,6 +51,7 @@ const wifiMessages: Readonly<Record<string, TranslationKey>> = {
   'Wi-Fi indisponivel: a conexao ativa nao e Wi-Fi': 'wifi.notConnected',
   'Wi-Fi indisponivel: o Android recusou a escuta do segmento local': 'wifi.refused',
   'Wi-Fi indisponivel: a escuta do segmento local falhou': 'wifi.failed',
+  'Wi-Fi indisponivel: a escuta do segmento local falhou de forma inesperada': 'wifi.failedUnexpected',
   'Wi-Fi indisponivel: o Android nao revelou o endereco do proprio aparelho': 'wifi.noOwnAddress'
 };
 

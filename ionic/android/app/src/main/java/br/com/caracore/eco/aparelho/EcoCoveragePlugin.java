@@ -167,9 +167,12 @@ public final class EcoCoveragePlugin extends Plugin {
     }
 
     private void iniciarBluetooth() {
-        if (operacao().bluetoothAtivo()) {
+        if (operacao().bluetoothAtivo() && operacao().provaDeVidaBluetooth(System.currentTimeMillis())) {
             return;
         }
+        // Servico de pe sem medida dentro do orcamento e o "tentar de novo" da pilula
+        // "motor sem amostra": o pedido desce para o onStartCommand, que reposta a
+        // amostragem. Sem isto o botao apareceria sem levar a lugar nenhum.
         Intent servico = new Intent(getContext(), ServicoLeituraBluetooth.class);
         operacao().informarEstadoBluetooth("Aguardando inicio da leitura Bluetooth");
         // A partir daqui o Android pode demorar uma batida para responder. Enquanto
@@ -237,11 +240,12 @@ public final class EcoCoveragePlugin extends Plugin {
         EstadoWifiLocal wifi = operacao.estadoWifiLocal();
         boolean relogioVivo = EstadoDaLeitura.relogioVivo(agora, operacao.ultimoTickEmMs());
         // O estado de negocio que a tela mostra: cada fonte tem a sua prova de que esta
-        // lendo, e o motivo nomeia o passo que falta quando nao esta.
+        // lendo, e o motivo nomeia o passo que falta quando nao esta. No Bluetooth a
+        // prova e a ultima medida dentro do orcamento, nao o booleano de "comecou".
         EstadoDaLeitura.Veredito leitura = fonte == RelatorioCobertura.Fonte.BLUETOOTH
                 ? EstadoDaLeitura.doBluetooth(operacao.leituraBluetoothDesejada(), operacao.escolhaFeita(),
-                        operacao.bluetoothAtivo(), temPermissoesBluetooth(),
-                        operacao.radioBluetoothLigado(),
+                        operacao.bluetoothAtivo(), operacao.provaDeVidaBluetooth(agora),
+                        temPermissoesBluetooth(), operacao.radioBluetoothLigado(),
                         operacao.aguardandoConfirmacaoDeInicio(agora))
                 : EstadoDaLeitura.daRedeLocal(operacao.escutaRedeAtiva(), operacao.escutaDeRedeEmVoo(),
                         operacao.algumaJanelaDeRedeExecutada(), relogioVivo, wifi.radioLigado, wifi.conectado);

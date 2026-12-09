@@ -127,6 +127,8 @@ public final class LeitorRedeLocal {
             meus = proprios.ler();
         } catch (IOException recusa) {
             return indisponivel(ESTADO_SEM_ENDERECO_PROPRIO);
+        } catch (RuntimeException falhaNaPlataforma) {
+            return indisponivel(estadoDoMotivo(EscutaDeAnuncios.Motivo.ESCUTA_FALHOU_INESPERADA));
         }
         if (meus == null) {
             return indisponivel(ESTADO_SEM_ENDERECO_PROPRIO);
@@ -138,6 +140,12 @@ public final class LeitorRedeLocal {
             return indisponivel(estadoDoMotivo(recusa.motivo()));
         } catch (IOException recusa) {
             return indisponivel(estadoDoMotivo(EscutaDeAnuncios.Motivo.FALHA_DE_REDE));
+        } catch (RuntimeException falhaNaoEsperada) {
+            // Toda janela tem de deixar registro. Sem este braco, uma excecao de
+            // plataforma escapava sem tocar em escutaOk nem em ultimoEstado: a frase
+            // da janela boa anterior seguia valendo e a tela dizia "ativo" em cima de
+            // um leitor que ja tinha morrido.
+            return indisponivel(estadoDoMotivo(EscutaDeAnuncios.Motivo.ESCUTA_FALHOU_INESPERADA));
         }
         Set<String> aparelhos = new LinkedHashSet<String>();
         if (vistos != null) {
@@ -191,6 +199,9 @@ public final class LeitorRedeLocal {
         }
         if (motivo == EscutaDeAnuncios.Motivo.RECUSADA_PELO_SISTEMA) {
             return "Wi-Fi indisponivel: o Android recusou a escuta do segmento local";
+        }
+        if (motivo == EscutaDeAnuncios.Motivo.ESCUTA_FALHOU_INESPERADA) {
+            return "Wi-Fi indisponivel: a escuta do segmento local falhou de forma inesperada";
         }
         return "Wi-Fi indisponivel: a escuta do segmento local falhou";
     }

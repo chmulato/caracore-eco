@@ -21,7 +21,7 @@ import org.junit.Test;
 public class EstadoDaLeituraTest {
 
     private static final EstadoDaLeitura.Veredito ATUALIZADO_LIGANDO =
-            EstadoDaLeitura.doBluetooth(true, true, false, true, true, true);
+            EstadoDaLeitura.doBluetooth(true, true, false, true, true, true, true);
 
     @Test
     public void celularRecemAtualizadoDizAguardandoAndroidEParadeRetomar() {
@@ -33,28 +33,56 @@ public class EstadoDaLeituraTest {
     @Test
     public void aparelhoNovoSemPedidoNaoDizPausado() {
         assertEquals(EstadoDaLeitura.Estado.NAO_INICIADO,
-                EstadoDaLeitura.doBluetooth(false, false, false, true, true, false).estado);
+                EstadoDaLeitura.doBluetooth(false, false, false, true, true, true, false).estado);
     }
 
     @Test
     public void pausaPedidaPeloLojistaContinuaPausadaDepoisDeReabrir() {
-        EstadoDaLeitura.Veredito pausado = EstadoDaLeitura.doBluetooth(false, true, false, true, true, false);
+        EstadoDaLeitura.Veredito pausado =
+                EstadoDaLeitura.doBluetooth(false, true, false, true, true, true, false);
         assertEquals(EstadoDaLeitura.Estado.PAUSADO_PELO_OPERADOR, pausado.estado);
         assertEquals(EstadoDaLeitura.Motivo.NENHUM, pausado.motivo);
     }
 
     @Test
     public void motorVivoEMAtivoMesmoQuandoONaoPediuMais() {
-        // O servico ainda esta de pe: a tela nao pode mentir que parou so porque a
+        // O servico ainda esta de pe e mediu: a tela nao pode mentir que parou so porque a
         // vontade gravada acabou de ser desligada (o stop ainda esta a caminho).
         assertEquals(EstadoDaLeitura.Estado.ATIVO,
-                EstadoDaLeitura.doBluetooth(false, true, true, true, true, false).estado);
+                EstadoDaLeitura.doBluetooth(false, true, true, true, true, true, false).estado);
+    }
+
+    @Test
+    public void motorDePeSemAmostraNaoDizLeituraAtiva() {
+        // Prova de vida do Bluetooth: o booleano "ativo" so diz que o servico nasceu.
+        // O fio de amostragem pode ter morrido numa excecao, e a pilula dizia "Leitura
+        // ativa" em cima de um aparelho que nao media nada.
+        EstadoDaLeitura.Veredito semAmostra =
+                EstadoDaLeitura.doBluetooth(false, true, true, false, true, true, false);
+        assertEquals(EstadoDaLeitura.Estado.BLOQUEADO_ACAO_NECESSARIA, semAmostra.estado);
+        assertEquals(EstadoDaLeitura.Motivo.MOTOR_SEM_AMOSTRA, semAmostra.motivo);
+        assertNotEquals(EstadoDaLeitura.Estado.ATIVO, semAmostra.estado);
+        assertNotEquals(EstadoDaLeitura.Estado.PAUSADO_PELO_OPERADOR, semAmostra.estado);
+    }
+
+    @Test
+    public void provaDeVidaCobreTresAmostrasEParaDepoisDisso() {
+        long agora = 1_700_000_000_000L;
+        assertTrue(EstadoDaLeitura.provaDeVida(agora, agora - EstadoDaLeitura.ORCAMENTO_PROVA_DE_VIDA_MS));
+        assertFalse(EstadoDaLeitura.provaDeVida(agora,
+                agora - EstadoDaLeitura.ORCAMENTO_PROVA_DE_VIDA_MS - 1L));
+        assertFalse("motor que nunca mediu nao da sinal de vida",
+                EstadoDaLeitura.provaDeVida(agora, 0L));
+        assertFalse("carimbo a frente do relogio nao e sinal de vida",
+                EstadoDaLeitura.provaDeVida(agora, agora + 1L));
+        assertEquals(3L, EstadoDaLeitura.ORCAMENTO_PROVA_DE_VIDA_MS / 30_000L);
     }
 
     @Test
     public void permissaoRecusadaNaoApagaAVontadeEITransformadaEmBloqueio() {
         // D20: a recusa da janela do Android nao e o lojista mandando pausar.
-        EstadoDaLeitura.Veredito semPermissao = EstadoDaLeitura.doBluetooth(true, true, false, false, true, false);
+        EstadoDaLeitura.Veredito semPermissao =
+                EstadoDaLeitura.doBluetooth(true, true, false, true, false, true, false);
         assertEquals(EstadoDaLeitura.Estado.BLOQUEADO_ACAO_NECESSARIA, semPermissao.estado);
         assertEquals(EstadoDaLeitura.Motivo.PERMISSAO_FALTANDO, semPermissao.motivo);
     }
@@ -62,13 +90,13 @@ public class EstadoDaLeituraTest {
     @Test
     public void bluetoothDesligadoNoAparelhoTemNomeProprio() {
         assertEquals(EstadoDaLeitura.Motivo.BLUETOOTH_DESLIGADO,
-                EstadoDaLeitura.doBluetooth(true, true, false, true, false, true).motivo);
+                EstadoDaLeitura.doBluetooth(true, true, false, true, true, false, true).motivo);
     }
 
     @Test
     public void semConfirmacaoNaoInventaQueOTurnoEstaVivo() {
         assertEquals(EstadoDaLeitura.Motivo.MOTOR_SEM_CONFIRMACAO,
-                EstadoDaLeitura.doBluetooth(true, true, false, true, true, false).motivo);
+                EstadoDaLeitura.doBluetooth(true, true, false, true, true, true, false).motivo);
     }
 
     @Test
@@ -76,11 +104,11 @@ public class EstadoDaLeituraTest {
         // Permissao falta antes do radio e antes da espera: e o unico passo que o
         // lojista consegue dar sem sair do app e voltar depois.
         assertEquals(EstadoDaLeitura.Motivo.PERMISSAO_FALTANDO,
-                EstadoDaLeitura.doBluetooth(true, true, false, false, false, true).motivo);
+                EstadoDaLeitura.doBluetooth(true, true, false, true, false, false, true).motivo);
         assertEquals(EstadoDaLeitura.Motivo.BLUETOOTH_DESLIGADO,
-                EstadoDaLeitura.doBluetooth(true, true, false, true, false, true).motivo);
+                EstadoDaLeitura.doBluetooth(true, true, false, true, true, false, true).motivo);
         assertEquals(EstadoDaLeitura.Motivo.AGUARDANDO_ANDROID,
-                EstadoDaLeitura.doBluetooth(true, true, false, true, true, true).motivo);
+                EstadoDaLeitura.doBluetooth(true, true, false, true, true, true, true).motivo);
     }
 
     @Test
@@ -117,12 +145,14 @@ public class EstadoDaLeituraTest {
         for (boolean desejada : new boolean[] {false, true}) {
             for (boolean registrada : new boolean[] {false, true}) {
                 for (boolean ativa : new boolean[] {false, true}) {
-                    for (boolean permissoes : new boolean[] {false, true}) {
-                        for (boolean radio : new boolean[] {false, true}) {
-                            for (boolean aguardando : new boolean[] {false, true}) {
-                                confereInvariantes(EstadoDaLeitura.doBluetooth(
-                                        desejada, registrada, ativa, permissoes, radio, aguardando), ativa,
-                                        desejada, registrada);
+                    for (boolean provaDeVida : new boolean[] {false, true}) {
+                        for (boolean permissoes : new boolean[] {false, true}) {
+                            for (boolean radio : new boolean[] {false, true}) {
+                                for (boolean aguardando : new boolean[] {false, true}) {
+                                    confereInvariantes(EstadoDaLeitura.doBluetooth(
+                                            desejada, registrada, ativa, provaDeVida, permissoes,
+                                            radio, aguardando), ativa, provaDeVida, desejada, registrada);
+                                }
                             }
                         }
                     }
@@ -162,9 +192,13 @@ public class EstadoDaLeituraTest {
     }
 
     private static void confereInvariantes(EstadoDaLeitura.Veredito veredito, boolean ativa,
-            boolean desejada, boolean registrada) {
+            boolean provaDeVida, boolean desejada, boolean registrada) {
         if (ativa) {
-            assertEquals(EstadoDaLeitura.Estado.ATIVO, veredito.estado);
+            // Motor de pe so e "ativo" com medida dentro do orcamento: sem isso a
+            // varredura deixaria passar a pilula que mentia sobre o fio de amostragem.
+            assertEquals(provaDeVida
+                    ? EstadoDaLeitura.Estado.ATIVO
+                    : EstadoDaLeitura.Estado.BLOQUEADO_ACAO_NECESSARIA, veredito.estado);
         } else if (desejada) {
             assertEquals(EstadoDaLeitura.Estado.BLOQUEADO_ACAO_NECESSARIA, veredito.estado);
         } else if (registrada) {

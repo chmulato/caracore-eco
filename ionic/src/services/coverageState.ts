@@ -21,6 +21,7 @@ export type ReadingGuidanceKey =
   | 'reading.guidance.bluetoothOff'
   | 'reading.guidance.waiting'
   | 'reading.guidance.engine'
+  | 'reading.guidance.engineStalled'
   | 'reading.guidance.clock'
   | 'reading.guidance.wifiRadio'
   | 'reading.guidance.wifiConnection'
@@ -49,6 +50,7 @@ const guidanceByReason: Record<ReadingReason, ReadingGuidanceKey | null> = {
   BLUETOOTH_DESLIGADO: 'reading.guidance.bluetoothOff',
   AGUARDANDO_ANDROID: 'reading.guidance.waiting',
   MOTOR_SEM_CONFIRMACAO: 'reading.guidance.engine',
+  MOTOR_SEM_AMOSTRA: 'reading.guidance.engineStalled',
   RELOGIO_DO_TURNO_PARADO: 'reading.guidance.clock',
   RADIO_WIFI_DESLIGADO: 'reading.guidance.wifiRadio',
   SEM_CONEXAO_WIFI: 'reading.guidance.wifiConnection',

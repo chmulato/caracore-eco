@@ -210,11 +210,32 @@ test('the stay card does not say "sem dados" when the reader did measure', () =>
     'as duas frases nao podem dizer a mesma coisa');
 });
 
+test('a motor that stopped measuring is named instead of shown as active', () => {
+  const semAmostra = readingIndicator(dashboard({
+    readingState: 'BLOQUEADO_ACAO_NECESSARIA',
+    readingReason: 'MOTOR_SEM_AMOSTRA',
+    bluetoothActive: true
+  }));
+  assert.equal(semAmostra.active, false);
+  assert.equal(semAmostra.badgeKey, 'reading.blocked');
+  assert.equal(semAmostra.tone, 'blocked');
+  assert.equal(semAmostra.actionKey, 'action.retry');
+  assert.equal(semAmostra.guidanceKey, 'reading.guidance.engineStalled');
+  const frase = catalog.match(/'reading\.guidance\.engineStalled': '([^']*)'/);
+  assert.ok(frase, 'a prova de vida parada precisa de texto no catalogo');
+  assert.notEqual(frase[1], catalog.match(/'reading\.guidance\.engine': '([^']*)'/)[1],
+    'motor sem confirmacao e motor sem amostra nao podem dizer a mesma coisa');
+  // A orientacao so pode apontar para a tecla que existe nesta pilula: "Tentar de novo".
+  const tecla = catalog.match(/'action\.retry': '([^']*)'/)[1].toLowerCase();
+  assert.ok(frase[1].toLowerCase().includes(tecla),
+    'a orientacao precisa nomear o passo que o botao faz');
+});
+
 test('every key the interface can emit exists in the catalog', async () => {
   const states = ['NAO_INICIADO', 'ATIVO', 'PAUSADO_PELO_OPERADOR', 'BLOQUEADO_ACAO_NECESSARIA'];
   const reasons = ['NENHUM', 'PERMISSAO_FALTANDO', 'BLUETOOTH_DESLIGADO', 'AGUARDANDO_ANDROID',
-    'MOTOR_SEM_CONFIRMACAO', 'RADIO_WIFI_DESLIGADO', 'SEM_CONEXAO_WIFI', 'RELOGIO_DO_TURNO_PARADO',
-    'ESCUTA_RECUSADA'];
+    'MOTOR_SEM_CONFIRMACAO', 'MOTOR_SEM_AMOSTRA', 'RADIO_WIFI_DESLIGADO', 'SEM_CONEXAO_WIFI',
+    'RELOGIO_DO_TURNO_PARADO', 'ESCUTA_RECUSADA'];
   const emitted = new Set(['reading.waiting']);
   const falha = readingIndicator(null, true);
   emitted.add(falha.badgeKey);

@@ -155,6 +155,10 @@ public final class OperacaoLocal {
     private volatile boolean escutaRedeEmVoo;
     private String estadoBluetooth = "Bluetooth ainda nao iniciado";
     private boolean bluetoothAtivo;
+    // O booleano acima so diz que o servico nasceu; so este carimbo diz que ele
+    // mediu alguma coisa dentro do orcamento. E a diferenca entre "ativo" e
+    // "ativo em cima de um fio de amostragem que parou".
+    private long ultimaAmostraBluetoothEmMs;
     private boolean leituraBluetoothDesejada;
     // A diferenca entre "ninguem escolheu ainda" e "escolheram e depois pausaram" nao
     // esta no valor da vontade (os dois sao false), e sim na chave existir no arquivo.
@@ -303,8 +307,19 @@ public final class OperacaoLocal {
                 escutarRedeLocal(leitor, inicioDaJanela);
             }
         }, "eco-rede");
-        fio.setDaemon(true);
-        fio.start();
+        boolean fioLigado = false;
+        try {
+            fio.setDaemon(true);
+            fio.start();
+            fioLigado = true;
+        } finally {
+            // O fio que nao liga devolve a bandeira: sem isto a tela fica travada em
+            // "escutando" para sempre depois de uma recusa do sistema, porque quem
+            // desliga a bandeira e o proprio fio que nunca chegou a rodar.
+            if (!fioLigado) {
+                escutaRedeEmVoo = false;
+            }
+        }
     }
 
     /** Roda no fio da escuta: ouve a janela e so entao grava a amostra no ciclo. */
@@ -340,6 +355,7 @@ public final class OperacaoLocal {
                 observadorBluetooth.confirmarEncerradas(
                         observadorBluetooth.sessoesEncerradasPendentes().size());
             }
+            carimbarProvaDeVida(instante);
         }
     }
 
@@ -351,6 +367,18 @@ public final class OperacaoLocal {
         persistirEstadoBluetooth(amostra);
         projetor.registrarAmostraCobertura(AMOSTRA_BLUETOOTH, amostra.instante,
                 amostra.dispositivosPresentes, amostra.novasPassagens);
+        carimbarProvaDeVida(instante);
+    }
+
+    /**
+     * Guarda a hora da ultima medida viva do Bluetooth: um sinal ouvido ou uma
+     * amostra gravada. A loja vazia a tres da manha continua medindo, entao a batida
+     * da amostragem vale como vida e nao apenas a passagem de alguem.
+     */
+    private void carimbarProvaDeVida(long instante) {
+        if (instante > ultimaAmostraBluetoothEmMs) {
+            ultimaAmostraBluetoothEmMs = instante;
+        }
     }
 
     private void persistirEstadoBluetooth(ObservadorBluetooth.Amostra amostra) {
@@ -456,10 +484,26 @@ public final class OperacaoLocal {
 
     public synchronized void marcarBluetoothAtivo(boolean ativo) {
         bluetoothAtivo = ativo;
+        if (ativo) {
+            // O motor de pe ainda nao mediu nada: sem este carimbo a primeira batida
+            // (que so chega depois do intervalo de amostragem) leria como "sem vida"
+            // e a tela acusaria travamento num servico recem-nascido.
+            ultimaAmostraBluetoothEmMs = System.currentTimeMillis();
+        }
     }
 
     public synchronized boolean bluetoothAtivo() {
         return bluetoothAtivo;
+    }
+
+    /**
+     * A prova de vida do Bluetooth para a pilula do painel: o motor mediu alguma
+     * coisa dentro do orcamento da casa, nao "o objeto disse que comecou". Quem
+     * chama e o plugin que monta o dashboard, e o orcamento mora no dominio para
+     * que a cartilha possa provar o numero sem aparelho.
+     */
+    public synchronized boolean provaDeVidaBluetooth(long agora) {
+        return EstadoDaLeitura.provaDeVida(agora, ultimaAmostraBluetoothEmMs);
     }
 
     /**

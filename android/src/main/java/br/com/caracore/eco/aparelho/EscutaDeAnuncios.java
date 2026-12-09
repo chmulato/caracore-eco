@@ -29,7 +29,14 @@ public interface EscutaDeAnuncios {
         /** O sistema negou ao app a abertura do receptor multicast. */
         RECUSADA_PELO_SISTEMA,
         /** O receptor abriu e falhou no meio da janela, sem motivo nomeavel. */
-        FALHA_DE_REDE
+        FALHA_DE_REDE,
+        /**
+         * A implementacao falhou de um jeito que nao e recusa nomeada: excecao de
+         * plataforma ou estado inesperado do sistema. Sem este motivo o leitor
+         * guardava a frase da janela boa anterior e a tela continuava dizendo
+         * "ativo" em cima de um leitor morto -- falha mascarada em vez de contada.
+         */
+        ESCUTA_FALHOU_INESPERADA
     }
 
     /** A escuta nao aconteceu. O motivo vira estado exibido; nunca vira contagem. */

@@ -95,7 +95,7 @@ public class PoliticaDeLeituraBluetoothTest {
                             continue;
                         }
                         EstadoDaLeitura.Motivo motivo = EstadoDaLeitura
-                                .doBluetooth(desejada, true, ativo, permissoes, radio, false).motivo;
+                                .doBluetooth(desejada, true, ativo, true, permissoes, radio, false).motivo;
                         assertFalse(motivo == EstadoDaLeitura.Motivo.PERMISSAO_FALTANDO
                                 || motivo == EstadoDaLeitura.Motivo.BLUETOOTH_DESLIGADO);
                     }

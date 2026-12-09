@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 
+import br.com.caracore.eco.dominio.EncerramentoSeguro;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
 /** Varredura BLE continua e descoberta classica limitada ao tempo permitido pelo Android. */
@@ -35,9 +36,21 @@ public final class ServicoLeituraBluetooth extends Service {
     private final Runnable amostrar = new Runnable() {
         @Override
         public void run() {
-            if (validarLeitura()) {
-                ((EcoAplicacao) getApplication()).operacao().amostrarBluetooth(System.currentTimeMillis());
-                agendador.postDelayed(this, INTERVALO_AMOSTRA_MS);
+            try {
+                if (validarLeitura()) {
+                    ((EcoAplicacao) getApplication()).operacao().amostrarBluetooth(System.currentTimeMillis());
+                }
+            } catch (RuntimeException falhaNaAmostra) {
+                // Uma amostra que falha nao pode matar o fio em silencio: o Android
+                // derrubaria o processo e a pilula continuaria dizendo "leitura ativa"
+                // em cima de um contador que nao mede nada. A parada e dita com nome.
+                encerrarLeitura("Leitura interrompida: falha ao gravar a amostra. Toque em retomar.");
+            } finally {
+                // Reagendar aqui, e nao no fim do try: quem decide se o fio continua e
+                // a leitura que segue de pe, e isto vale tambem quando a amostra falhou.
+                if (leituraIniciada) {
+                    agendador.postDelayed(this, INTERVALO_AMOSTRA_MS);
+                }
             }
         }
     };
@@ -134,7 +147,16 @@ public final class ServicoLeituraBluetooth extends Service {
             return START_NOT_STICKY;
         }
         if (leituraIniciada) {
-            return validarLeitura() ? START_STICKY : START_NOT_STICKY;
+            if (!validarLeitura()) {
+                return START_NOT_STICKY;
+            }
+            // O pedido que chega com o servico de pe e o "tentar de novo" da tela quando
+            // a pilula diz "motor sem amostra": repostar a amostragem e o que religa o
+            // fio que parou. Parar e ligar de novo disputaria o ciclo de vida com o
+            // Android, e o pedido poderia ser consumido pela instancia que esta morrendo.
+            agendador.removeCallbacks(amostrar);
+            agendador.post(amostrar);
+            return START_STICKY;
         }
         try {
             iniciarEmPrimeiroPlano();
@@ -304,8 +326,29 @@ public final class ServicoLeituraBluetooth extends Service {
         leituraIniciada = false;
         agendador.removeCallbacks(amostrar);
         agendador.removeCallbacks(iniciarDescoberta);
-        ((EcoAplicacao) getApplication()).operacao().marcarBluetoothAtivo(false);
-        informarEstado(motivo);
+        OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
+        // Gravar antes do stopSelf: o Android pode tirar o processo entre o pedido de
+        // parada e o onDestroy, e a presenca que continua aberta nao pode sumir junto
+        // com ele. Gravar duas vezes (aqui e no onDestroy) nao duplica sessao.
+        // A gravacao e um passo com nome porque ela pode falhar: se o banco recusar,
+        // a parada ainda tem de acontecer e a tela ainda tem de receber uma frase,
+        // senao o servico morre sem aviso e o lojista ve a pilula antiga.
+        EncerramentoSeguro.Relatorio relatorio = EncerramentoSeguro.executar(
+                new EncerramentoSeguro.Passo("gravacao do estado aberto", new Runnable() {
+                    @Override
+                    public void run() {
+                        operacao.interromperObservacaoBluetooth();
+                    }
+                }),
+                new EncerramentoSeguro.Passo("marca de leitura ativa", new Runnable() {
+                    @Override
+                    public void run() {
+                        operacao.marcarBluetoothAtivo(false);
+                    }
+                }));
+        informarEstado(relatorio.limpo()
+                ? motivo
+                : "Leitura interrompida: falha ao gravar a parada. Toque em retomar.");
         stopSelf();
     }
 
@@ -345,35 +388,65 @@ public final class ServicoLeituraBluetooth extends Service {
     public void onDestroy() {
         agendador.removeCallbacks(amostrar);
         agendador.removeCallbacks(iniciarDescoberta);
-        OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
+        final OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
         if (!encerrando && operacao.bluetoothAtivo()) {
             informarEstado("Leitura interrompida pelo Android. Toque em retomar.");
         }
         encerrando = true;
         leituraIniciada = false;
-        operacao.interromperObservacaoBluetooth();
-        operacao.marcarBluetoothAtivo(false);
-        if (leitorBle != null) {
-            try {
-                leitorBle.stopScan(retornoBle);
-            } catch (IllegalStateException | SecurityException e) {
-                // Radio desligado ou permissao retirada nao devem ocultar o motivo da parada.
-            }
+        // Gravar primeiro, soltar depois -- e soltar sempre. Cada passo e conferido
+        // separadamente para que uma gravacao que falhe nao deixe o radio acordado, o
+        // receptor registrado e a notificacao permanente na bandeja do lojista.
+        EncerramentoSeguro.Relatorio relatorio = EncerramentoSeguro.executar(
+                new EncerramentoSeguro.Passo("gravacao do estado aberto", new Runnable() {
+                    @Override
+                    public void run() {
+                        operacao.interromperObservacaoBluetooth();
+                    }
+                }),
+                new EncerramentoSeguro.Passo("varredura BLE", new Runnable() {
+                    @Override
+                    public void run() {
+                        if (leitorBle != null) {
+                            leitorBle.stopScan(retornoBle);
+                        }
+                    }
+                }),
+                new EncerramentoSeguro.Passo("descoberta classica", new Runnable() {
+                    @Override
+                    public void run() {
+                        if (adaptador != null && adaptador.isDiscovering()) {
+                            adaptador.cancelDiscovery();
+                        }
+                    }
+                }),
+                new EncerramentoSeguro.Passo("receptor de broadcast", new Runnable() {
+                    @Override
+                    public void run() {
+                        if (receptorRegistrado) {
+                            unregisterReceiver(receptorClassico);
+                            receptorRegistrado = false;
+                        }
+                    }
+                }),
+                new EncerramentoSeguro.Passo("notificacao permanente", new Runnable() {
+                    @Override
+                    public void run() {
+                        stopForeground(STOP_FOREGROUND_REMOVE);
+                    }
+                }),
+                new EncerramentoSeguro.Passo("marca de leitura ativa", new Runnable() {
+                    @Override
+                    public void run() {
+                        operacao.marcarBluetoothAtivo(false);
+                    }
+                }));
+        if (!relatorio.limpo()) {
+            // A saida nao fecha limpa: a tela diz isso em vez de fingir que parou. O
+            // nome de cada passo que falhou volta no relatorio, que e o que a cartilha
+            // confere; na tela entra a frase fixa, porque o texto do sistema nao e da loja.
+            informarEstado("Leitura encerrada; o Android segurou parte da parada. Toque em retomar.");
         }
-        if (adaptador != null) {
-            try {
-                if (adaptador.isDiscovering()) {
-                    adaptador.cancelDiscovery();
-                }
-            } catch (SecurityException e) {
-                // A limpeza preserva o diagnostico que orienta a retomada.
-            }
-        }
-        if (receptorRegistrado) {
-            unregisterReceiver(receptorClassico);
-            receptorRegistrado = false;
-        }
-        stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }
 

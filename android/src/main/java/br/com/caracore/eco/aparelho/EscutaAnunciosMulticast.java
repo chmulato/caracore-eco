@@ -116,8 +116,14 @@ public final class EscutaAnunciosMulticast implements EscutaDeAnuncios {
         } catch (SecurityException recusa) {
             throw new Indisponivel(EscutaDeAnuncios.Motivo.RECUSADA_PELO_SISTEMA);
         } finally {
-            fechar(soquete, grupo);
-            liberar(trava);
+            // Soltar um nao pode depender do outro. Se fechar o receptor falhar, a
+            // trava do multicast ainda precisa sair: sem ela o radio fica acordado
+            // depois da janela, que e justamente o custo que a trava aceita pagar.
+            try {
+                fechar(soquete, grupo);
+            } finally {
+                liberar(trava);
+            }
         }
     }
 
