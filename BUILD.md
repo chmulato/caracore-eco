@@ -3415,8 +3415,10 @@ byte-identicos a `907a249:BUILD.md`, o que exclui o hunk da outra frente por con
 nenhuma linha removida -- que e o numstat do commit. Contar o nome da frente no blob nao serviria de
 prova: esta propria secao o cita seis vezes, entao o que prova e o byte do prefixo e o zero de
 remocoes. Depois do commit, `git show --numstat HEAD` repete `172/0` em um unico arquivo e o
-`git diff -- BUILD.md` devolve **somente** o hunk `@@ -754,26 +754,28 @@`. O mtime da alteracao
-alheia (`2026-12-09 12:57:40`) nao se moveu.
+`git diff -- BUILD.md` devolve **somente** o hunk `@@ -754,26 +754,28 @@`, com `17/15`. O conteudo da
+frente alheia nao se moveu: `git diff 907a249 -- BUILD.md` na arvore devolve o hunk dela e o desta
+secao, e nada entre os dois. O mtime do arquivo se moveu, de `12:57:40` para `16:55:43`, porque
+anexar a secao e mexer no mesmo arquivo; o que ficou intocado e o byte do caminho dela.
 
 **Higiene medida.** Zero `U+FFFD` nos 18 arquivos do lote; zero BOM -- os tres primeiros bytes de
 cada arquivo sao conteudo (`pac`, `imp` e `exp`), nunca `efbbbf`; `git diff --check` limpo (saida 0),
