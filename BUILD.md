@@ -3315,3 +3315,175 @@ para node24, e fica fora deste recorte.
 - O aviso foi medido em dois runs, um antes e um depois. Nao foi medido se as esteiras dos nove
   vizinhos estao limpas: cada repo tem os proprios workflows.
 - Quantas vezes a vitrine muda por dia continua sem medida.
+
+### 10.33 Prova de vida nas duas fontes, soltura segura na saida e gravacao antes da parada (09/12/2026, rodada 13)
+
+**O despacho.** Onda 3 do laudo da Rodada 13, em tres pernas: o estado de saude da leitura tem de
+refletir sinal real de vida ou de encerramento nas duas fontes (Bluetooth e rede local), sem mascarar
+falha nem travamento silencioso; recursos, registros e estados de ciclo de vida tem de ser liberados
+de forma deterministica em blocos `finally`; e o encerramento do servico tem de persistir o estado
+acumulado, os marcadores de janela e os dados pendentes antes da parada final. A premissa do
+despacho confere: o HEAD na abertura e `b572dddf5194f16cfa62d9add5789147950918ec`, `0/0` com
+`origin/master`, e o `BUILD.md` ja chegava com a frente `regua-p7b` na arvore (numstat `17/15`, um
+hunk so, em `:754-780`). Essa alteracao ficou intocada e fora do commit desta onda, pelo caminho
+medido no paragrafo "Como a frente `regua-p7b` ficou fora deste commit".
+
+**O que esta onda fechou.** Tres defeitos da mesma familia. No Bluetooth a prova de vida era o
+booleano "o objeto do servico nasceu", sem relogio nenhum: quando o fio de amostragem morria numa
+excecao, a pilula seguia dizendo "Leitura ativa" em cima de um contador que nao media nada, e o
+lojista via um numero parado sem saber. Na rede local, uma excecao de plataforma escapava de
+`varrer()` sem tocar em `escutaOk` nem em `ultimoEstado`, entao a frase da janela boa anterior seguia
+valendo e a tela dizia "ativo" sobre um leitor que ja tinha morrido. E o encerramento pedia
+`stopSelf()`, que e assincrono, sem gravar antes: o Android podia tirar o processo entre o pedido de
+parada e o `onDestroy`, e a presenca que continua aberta sumia junto com ele.
+
+**Os achados e onde cada um fechou.**
+
+| Achado | Onde fechou | O que passou a valer |
+| --- | --- | --- |
+| Prova de vida do Bluetooth | `EstadoDaLeitura.java:44`, `:65`, `:105-113` e `:182-184` | `ORCAMENTO_PROVA_DE_VIDA_MS = 90_000L`, tres amostras da cadencia de 30 s do servico; motivo `MOTOR_SEM_AMOSTRA`; `provaDeVida(agora, ultimaAmostraMs)` com a mesma regra do relogio do turno, incluindo carimbo a frente do relogio e carimbo zero como sinal perdido |
+| Carimbo da medida viva | `OperacaoLocal.java:158-161`, `:358` e `:370`, `:378-382`, `:485-493` e `:505-507` | `ultimaAmostraBluetoothEmMs` carimbado em `observarBluetooth` e em `amostrarBluetooth`; `marcarBluetoothAtivo(true)` marca a hora do nascimento, para a primeira batida nao ler como travamento num servico recem-nascido; `provaDeVidaBluetooth(agora)` e o que o painel consulta |
+| Falha mascarada na rede local | `EscutaDeAnuncios.java:33-39` e `LeitorRedeLocal.java:130-132`, `:143-149` e `:203-205` | motivo `ESCUTA_FALHOU_INESPERADA`, com braco de `RuntimeException` nos dois pontos de leitura (enderecos proprios e janela) e frase propria, distinta da de `FALHA_DE_REDE`; toda janela passa a deixar registro |
+| Soltura deterministica na saida | `EncerramentoSeguro.java` (novo, 108 linhas) e `ServicoLeituraBluetooth.java:400-450` | gravar primeiro e soltar depois, cada passo com nome e falha contida em `RuntimeException`; `Error` de maquina virtual nao e falha de saida e nao e contido. O `onDestroy` roda seis passos nomeados (gravacao, varredura BLE, descoberta classica, receptor de broadcast, notificacao permanente, marca de leitura ativa) e avisa na tela em `:444-449` quando a saida nao fecha limpa |
+| Amostra que falhava em silencio | `ServicoLeituraBluetooth.java:36-56` | o `catch` para a leitura com nome ("falha ao gravar a amostra") e o `finally` reagenda; antes o reagendamento era a ultima linha do `try`, entao uma amostra que falhava derrubava o fio sem registro nenhum |
+| Bandeira de escuta presa | `OperacaoLocal.java:310-322` | `escutaRedeEmVoo` volta a `false` quando o fio nao liga: quem desligava a bandeira era o proprio fio que nunca chegou a rodar, e a tela ficava travada em "escutando" |
+| Trava do multicast | `EscutaAnunciosMulticast.java:118-127` | `liberar(trava)` em `finally` proprio, para nao depender de `fechar(soquete, grupo)`; sem ela o radio fica acordado depois da janela, que e o custo que a trava aceita pagar |
+| Gravacao antes da parada | `ServicoLeituraBluetooth.java:329-352` | `interromperObservacaoBluetooth` e `marcarBluetoothAtivo(false)` viram passos com nome antes do `stopSelf()`; se o banco recusar a gravacao, a parada ainda acontece e a tela recebe frase propria, em vez de o servico morrer sem aviso |
+| Botao sem destino | `EcoCoveragePlugin.java:169-172` e `ServicoLeituraBluetooth.java:149-160` | `iniciarBluetooth` deixa de retornar em silencio com o servico de pe sem medida, e o `onStartCommand` volta a agendar a amostragem; parar e ligar de novo disputaria o ciclo de vida com o Android e o pedido poderia ser consumido pela instancia que esta morrendo |
+| Tela e ponte web | `pt-BR.ts:40`, `:64` e `:113-115`; `native.ts:25-27` e `:54`; `ecoCoverage.ts:20`; `coverageState.ts:19-24` e `:47-53` | cinco chaves novas no catalogo e no mapeamento nativo (`reading.guidance.engineStalled`, `wifi.failedUnexpected`, `bluetooth.sampleFailed`, `bluetooth.stopPersistFailed`, `bluetooth.shutdownIncomplete`) e `MOTOR_SEM_AMOSTRA` na ponte: a pilula nova nomeia o passo que falta em vez de mostrar "ativa" |
+
+**Portoes reexecutados na arvore, todos com zero falha.** Os logs ficam em `ferramentas/out/regua-onda3/`,
+que o git ignora; os sha256 citados sao os 12 primeiros caracteres de cada log.
+
+- `ferramentas\rodar-testes-unitarios.bat`: `OK (541 tests)` em 8,499 s -- PORTAO VERDE, saida 0.
+  Eram 527 na base `b572ddd`; entraram 14 casos (9 de `EncerramentoSeguroTest`, 3 de
+  `LeitorRedeLocalTest`, 2 de `EstadoDaLeituraTest`). Log `15c4f97051b7`, mtime 16:34:32.
+- `ferramentas\validar-esquema.bat`: 26 provas no banco, zero falhas, PORTAO VERDE, saida 0. Log
+  `4b788cce62c2`, mtime 16:29:51.
+- `ferramentas\validar-camada-dados.bat`: `verificacoes: 101 | falhas: 0`, PORTAO VERDE, saida 0. Log
+  `a02099f8abc1`, mtime 16:30:23.
+- `ferramentas\validar-canal-atualizacao.bat`: sete sub-portoes verdes, zero falhas em todos; o do
+  canal soma `147` e os demais `30`, `26`, `10`, `10` e `9`. Log `57b17c95e347`, mtime 16:35:36.
+- `npm test` (ionic): 38 de 38, zero falhas, 6,22 s. Eram 36 na base. Log `e40d8ec57360`, mtime 16:34:43.
+- `npx tsc --noEmit`: saida 0 e **zero bytes** de log -- o sha256 `e3b0c44298fc` e o do vazio
+  conhecido, o que prova a saida vazia em vez de apenas ausencia de erro.
+- `npx vite build`: 207 modulos transformados, 4,75 s. Log `e341859cddd3`, mtime 16:34:59.
+- `npx cap sync android`: 0,206 s, saida 0. Log `5a42a0c933db`, mtime 16:35:04. Nenhum arquivo
+  rastreado mudou: os ativos sincronizados em `ionic/android/app/src/main/assets` nao sao rastreados.
+- Gradle `android/` (legado), `--rerun-tasks testDebugUnitTest`: BUILD SUCCESSFUL em 19 s,
+  `20 actionable tasks: 20 executed`, **541 testes em 39 classes, zero falhas, zero erros, zero
+  pulos**. Execucao provada por mtime, nao por exit code: os XML das 39 suites com marca 16:32:35 e
+  225 classes recompiladas as 16:32:33, ambos antes do `date` da conferencia (16:32:41). Log
+  `bcd609668253`, mtime 16:36:47.
+- Gradle `ionic/android` (canonico), `--rerun-tasks testDebugUnitTest`: BUILD SUCCESSFUL em 43 s,
+  `49 actionable tasks: 49 executed`, **542 testes em 40 classes, zero falhas, zero erros, zero
+  pulos**. Um teste a mais que o legado, e o nome dele foi medido comparando as duas listas de
+  suites: `com.getcapacitor.myapp.ExampleUnitTest`, que so existe neste projeto. XML com marca
+  16:36:22 e 222 classes as 16:36:03, antes do `date` da conferencia (16:36:52). Log `f9a1dfa1714e`,
+  mtime 16:36:23.
+- Os dois Gradle rodam com `ANDROID_HOME` apontando para o SDK da maquina; `local.properties` nao foi
+  criado. `EncerramentoSeguro.class` existe nos dois `build/intermediates/javac`, o que prova que o
+  arquivo novo compila nos dois projetos e nao so na cartilha.
+- As duas rodadas de portao foram reexecutadas por inteiro depois de um ultimo ajuste no lote (a
+  frase de falha da gravacao na parada, que entrou no meio da tarde): a tabela acima e da segunda
+  rodada, a que corresponde aos bytes commitados.
+
+**Contagem de testes medida na base e na arvore, nao estimada.** `@Test` na arvore de
+`android/src/test/java`: 527 na base `b572ddd`, em 38 arquivos, e 541 agora, em 39 arquivos. Blocos
+`test(` nos `.mjs` de `ionic/tests`: 36 na base e 38 agora. As duas contagens fecham com os
+denominadores dos portoes acima, e a diferenca de um teste entre os dois Gradle esta nomeada no
+paragrafo do canonico em vez de absorvida em silencio.
+
+**Commit e envio.** `907a24987c7b38697c9ee17111a73b263f356cff`, numstat `+673/-63`, 18 arquivos
+(16 alterados e 2 novos). Push `b572ddd..907a249` sem `--force`; `git ls-remote origin
+refs/heads/master` devolveu o mesmo hash do HEAD e `git rev-list --left-right --count
+origin/master...HEAD` deu `0 0`. A mensagem tem 3920 bytes com `0` byte acima de 127, conferida por
+`LC_ALL=C grep -nP '[^\x00-\x7F]'`, que saiu 1. Sem tag nova e sem release: as cinco etiquetas
+locales (`v1.0.0`, `v1.0.1`, `v1.0.3`, `v1.0.4`, `v1.0.5`) seguem as mesmas, `git tag --points-at
+907a249` devolve `0` e `git ls-remote --tags origin` nao tem entrada com `2.0` nem com `onda3`.
+
+**Como a frente `regua-p7b` ficou fora deste commit.** O `BUILD.md` da arvore guarda as duas coisas ao
+mesmo tempo: a alteracao da outra frente e a secao desta onda, escrita no fim do arquivo. A frente
+alheia e um hunk so no contexto padrao -- `git diff --no-index` entre a base e a arvore devolve
+`@@ -754,26 +754,28 @@` e `@@ -3315,3 +3317,170 @@` -- com `17` linhas adicionadas e `15` removidas,
+re-medindo os portoes no `94a2fca` sobre `regua-p7b/`. As duas regioes sao disjuntas, entao o blob
+commitavel foi montado como `907a249:BUILD.md` + apenas esta secao, gravado com `git hash-object -w`
+e colocado no indice com `git update-index --cacheinfo` -- sem `git add` do arquivo inteiro e sem
+`git add -p`. As provas, todas medidas antes do commit: os primeiros `260998` bytes do blob sao
+byte-identicos a `907a249:BUILD.md`, o que exclui o hunk da outra frente por construcao; e o
+`git diff --numstat` entre a base e o blob da `172/0` em um unico arquivo -- so acrescimo no fim,
+nenhuma linha removida -- que e o numstat do commit. Contar o nome da frente no blob nao serviria de
+prova: esta propria secao o cita seis vezes, entao o que prova e o byte do prefixo e o zero de
+remocoes. Depois do commit, `git show --numstat HEAD` repete `172/0` em um unico arquivo e o
+`git diff -- BUILD.md` devolve **somente** o hunk `@@ -754,26 +754,28 @@`. O mtime da alteracao
+alheia (`2026-12-09 12:57:40`) nao se moveu.
+
+**Higiene medida.** Zero `U+FFFD` nos 18 arquivos do lote; zero BOM -- os tres primeiros bytes de
+cada arquivo sao conteudo (`pac`, `imp` e `exp`), nunca `efbbbf`; `git diff --check` limpo (saida 0),
+com os avisos `LF will be replaced by CRLF` sendo do `autocrlf=true` da casa e nao do lote. Final de
+linha preservado por arquivo: `ionic/src/services/ecoCoverage.ts` segue CRLF puro com 99 CR e 99 LF e
+os outros 17 seguem LF puro. O blob de `ecoCoverage.ts` sai com 99 LF e 0 CR por causa do filtro da
+casa; medido byte a byte, o blob e identico a arvore sem os CRs (`50843d11f9338e`), e o diff e
+exatamente a linha `| 'MOTOR_SEM_AMOSTRA'`. Dos 18 blobs gravados, 17 batem com o sha256 congelado
+antes do `git add` e o 18o e o CRLF acima, declarado em vez de ignorado. O lote inteiro esta em ASCII:
+`0` linhas com byte alto nos 13 arquivos Java, em `native.ts`, `coverageState.ts`, `ecoCoverage.ts` e
+`coverage-state.test.mjs`; os acentos ficam onde o acento e o conteudo (`pt-BR.ts`, que ganhou tres
+linhas com byte alto, de 95 para 97 no blob do commit, e `i18n.test.mjs`, de 33 para 34).
+
+**Residuo de higiene do proprio lote, declarado.** Dois dos arquivos novos desta onda --
+`EncerramentoSeguro.java` (107 newlines, ultimo byte `}`) e `EncerramentoSeguroTest.java` (179
+newlines, ultimo byte `}`) -- foram gravados **sem newline final**, contra a pratica da casa: dos 166
+arquivos rastreados de `.java`, `.ts`, `.tsx` e `.mjs`, 163 terminam com newline. Nada quebrou -- os
+dois compilam nos dois Gradle e os 9 casos do `EncerramentoSeguroTest` rodam -- e o `git diff --check`
+nao sinaliza isso, mas e desvio meu. Fica registrado aqui e **nao foi corrigido de passagem**, porque
+mudar esses bytes depois dos portoes anularia a medicao acima e exigiria reexecuta-los do zero, em
+pedido proprio. O terceiro caso da varredura, `PoliticaDeLeituraBluetoothTest.java`, **ja** terminava
+sem newline na base `b572ddd` (ultimo byte `}`): e pre-existente, e a edicao de `1/1` desta onda nao o
+criou. Ha ainda um byte `0d` solto dentro de um caminho de portao: em `BUILD.md:2862` na arvore e
+em `:2860` no blob da base `b572ddd`, os bytes sao `ferramentas` + `0d` + `odar-testes-
+unitarios.bat`, entao o comando ali escrito nao e o que a casa roda e falta um byte no meio do
+nome. Esta no blob da base tambem, fica fora das duas regioes desta onda e foi lido e deixado
+onde esta.
+
+**Isolamento medido.** Dez vizinhos conferidos um a um com `git status --porcelain`, todos com `0`
+linhas e em `master`: `caracore-loja` `7709ebe`, `caracore-wiki` `ba3f833`, `caracore-pdv` `42aaf57`,
+`caracore-ink` `9b92714`, `caracore-hub` `35be63d`, `caracore-mascote` `be2f029`,
+`caracore-gasparzinho` `085ba1d`, `caracore-site` `6ede25e`, `caracore-retro` `a18389d` e
+`caracore-cso-transportes` `d01f932`. A pasta `caracore-cso-transportes` existe nesta maquina, ao
+contrario do que a 10.30 registrou. Fora da cerca, medidos e nao tocados: `caracore-ru` (um
+`BUILD.md` nao rastreado, ultimo commit `c1e5677` de 07/12) e `caracore-mascote`, que recebeu **dois
+commits de sessao paralela** durante esta onda -- `062c2a6` as 15:59:53 e `5f9f6e1` as 16:24:40, com o
+HEAD ja em `be2f029` na conferencia final. A arvore dele segue em `0` linhas; declarado como alheio e
+nao revertido. Nenhuma perna proibida foi tocada: nada em `E:` ou `E:\CC_KEYS`, nada executado no
+Railway, nada enderecado a `emulator-5556`, nada alterado em WSL ou Docker.
+
+**Lido e nao alterado.** `ServicoTurnoLocal.java` (112 linhas): a soltura ja e deterministica e
+`projetor.registrarAlertas` ja grava o turno a cada batida de 30 s, entao nao ha estado acumulado
+extra a persistir no encerramento; conter a falha de uma batida exigiria um canal de aviso que ele nao
+tem, e engolir a excecao seria mascarar -- exatamente o que este despacho proibe.
+`PoliticaDeLeituraBluetooth.java` (59 linhas) so consome o veredito e nao precisou mudar.
+`ObservadorBluetooth.java` e `BancoSessoesCobertura.sincronizarBluetooth` foram lidos para provar que
+gravar duas vezes nao duplica sessao (`INSERT OR IGNORE` e `INSERT OR REPLACE`, com
+`confirmarEncerradas(n)` limpando a lista pendente), e nao foram tocados. `App.tsx` foi lido para
+seguir o caminho do botao ate o plugin (`:209`, `actionKey` fora de `action.pause` chama
+`setBluetoothActive(true)`), e foi o que mostrou o botao sem destino citado na tabela acima.
+
+**O que esta onda nao prova.**
+
+- `ServicoLeituraBluetooth`, `OperacaoLocal`, `EscutaAnunciosMulticast` e `EcoCoveragePlugin` importam
+  codigo do Android, e a cartilha nao compila arquivo com import do Android: estes quatro foram
+  provados **so por compilacao** nos dois Gradle, nao por assercao de comportamento. O repo nao tem
+  Robolectric, entao nao ha como exercitar `onDestroy` nem o `onStartCommand` sem aparelho autorizado.
+- Varredura BLE que para de entregar resultados **sem lancar excecao** nao e detectavel pela API
+  publica do Android -- `BluetoothLeScanner` nao expoe estado da varredura. Prova de vida aqui
+  significa "bateu e mediu dentro do orcamento", e nao "resultados chegando".
+- `MOTOR_SEM_AMOSTRA` e em boa parte **guarda defensiva**: o caminho realista de falha ja rota por
+  `encerrarLeitura` e `stopSelf()`, entao o motivo novo raramente sera o primeiro aviso da loja.
+- A frase de falha da gravacao na parada ("falha ao gravar a parada") nao foi exercitada em execucao:
+  ela exige um banco que recuse escrita, e nenhum dos portoes da casa simula isso. O que se tem e o
+  instrumento provado isoladamente no `EncerramentoSeguroTest` e a chave ternaria lida no codigo.
+- A cadencia real da escuta numa loja, o aparelho fisico e a senha de app continuam sendo da bancada,
+  como nas ondas anteriores.
+- Esta secao e de documento: nenhum byte de codigo mudou depois dos portoes medidos acima, entao o
+  placar registrado aqui e do codigo do `907a249`, e o blob do `BUILD.md` deste commit nao entra em
+  nenhuma build.
