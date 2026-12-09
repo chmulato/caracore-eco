@@ -1,5 +1,7 @@
 package br.com.caracore.eco.aparelho;
 
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.Context;
 
 import java.io.IOException;
@@ -458,6 +460,28 @@ public final class OperacaoLocal {
 
     public synchronized boolean bluetoothAtivo() {
         return bluetoothAtivo;
+    }
+
+    /**
+     * O adaptador Bluetooth existe e esta ligado. Fato do aparelho, lido em um
+     * lugar so porque tres quem decide precisa dele: a politica que religa na
+     * abertura, o estado que a tela mostra e o servico que confere antes de
+     * coletar. Cada um com a sua copia e o comando diz "ligar" enquanto o
+     * diagnostico diz "radio desligado".
+     */
+    public boolean radioBluetoothLigado() {
+        Object servico = contexto.getSystemService(Context.BLUETOOTH_SERVICE);
+        if (!(servico instanceof BluetoothManager)) {
+            return false;
+        }
+        try {
+            BluetoothAdapter adaptador = ((BluetoothManager) servico).getAdapter();
+            return adaptador != null && adaptador.isEnabled();
+        } catch (SecurityException e) {
+            // Mesma defesa que o servico ja faz ao consultar o adaptador: sem
+            // permissao, dizer "desligado" segura o inicio em vez de lancar na tela.
+            return false;
+        }
     }
 
     /** A vontade do operador, que sobrevive ao processo: voltar a ligar quando o app reabrir. */

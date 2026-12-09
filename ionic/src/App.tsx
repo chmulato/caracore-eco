@@ -198,10 +198,12 @@ function App() {
   );
 
   // Pilula, botao e linha de orientacao saem do mesmo estado, calculado uma vez.
-  const reading = readingIndicator(dashboard);
+  const reading = readingIndicator(dashboard, Boolean(error) && !dashboard);
 
   const toggleBluetooth = () => {
-    if (!dashboard) return undefined;
+    // Sem relatorio nao ha leitura para pausar nem para iniciar: o botao vira a
+    // nova tentativa, porque o pedido que falhou e o unico passo disponivel.
+    if (!dashboard) return refresh();
     // Pausar so quando a leitura esta de pe. Em qualquer outro estado o botao pede
     // para ler, e o nativo decide o passo que falta (permissao, radio, reabrir).
     return requestDashboard(() => setBluetoothActive(reading.actionKey !== 'action.pause', period), true);
@@ -312,7 +314,7 @@ function App() {
                 disabled={loading || !nativeAvailable}
                 onClick={() => void selectSource('BLUETOOTH')}
               >
-                {t('action.useBluetooth')}
+                {t(reading.actionKey)}
               </IonButton>
             )}
           </section>

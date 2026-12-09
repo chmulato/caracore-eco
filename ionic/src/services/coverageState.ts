@@ -6,7 +6,8 @@ export type ReadingPillKey =
   | 'reading.active'
   | 'reading.networkActive'
   | 'reading.pausedByOperator'
-  | 'reading.blocked';
+  | 'reading.blocked'
+  | 'reading.loadFailed';
 
 export type ReadingActionKey =
   | 'action.start'
@@ -23,7 +24,8 @@ export type ReadingGuidanceKey =
   | 'reading.guidance.clock'
   | 'reading.guidance.wifiRadio'
   | 'reading.guidance.wifiConnection'
-  | 'reading.guidance.wifiRefused';
+  | 'reading.guidance.wifiRefused'
+  | 'reading.guidance.loadFailed';
 
 export interface ReadingIndicator {
   active: boolean;
@@ -58,11 +60,26 @@ const guidanceByReason: Record<ReadingReason, ReadingGuidanceKey | null> = {
  * owns the business state (EstadoDaLeitura.java) and sends it with the reason that
  * explains it; this file only turns those two names into catalog keys, so the pill,
  * the button and the guidance line can never disagree with each other.
+ *
+ * `falhaAoCarregar` is the load-failure fact. Without a dashboard and without an
+ * error the screen is waiting; with an error the request already failed, so the
+ * pill names the failure and the button becomes the retry instead of an
+ * "iniciar leitura" that has nothing to start.
  */
 export function readingIndicator(
-  dashboard: CoverageDashboard | null | undefined
+  dashboard: CoverageDashboard | null | undefined,
+  falhaAoCarregar = false
 ): ReadingIndicator {
   if (!dashboard) {
+    if (falhaAoCarregar) {
+      return {
+        active: false,
+        badgeKey: 'reading.loadFailed',
+        tone: 'blocked',
+        actionKey: 'action.retry',
+        guidanceKey: 'reading.guidance.loadFailed'
+      };
+    }
     return {
       active: false,
       badgeKey: 'reading.waiting',

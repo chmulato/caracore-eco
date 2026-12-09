@@ -222,7 +222,7 @@ public final class TelaOperacaoLocal extends Activity {
         PoliticaDeLeituraBluetooth.Decisao decisao = PoliticaDeLeituraBluetooth.decidir(
                 operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH,
                 operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(),
-                temPermissoesBluetooth());
+                temPermissoesBluetooth(), operacao.radioBluetoothLigado());
         if (decisao == PoliticaDeLeituraBluetooth.Decisao.INICIAR) {
             iniciarServicoBluetooth();
         } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.PARAR) {
@@ -234,6 +234,10 @@ public final class TelaOperacaoLocal extends Activity {
         } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO) {
             operacao.informarEstadoBluetooth(
                     "Leitura Bluetooth pausada pelo Android: toque em Retomar para devolver a permissao");
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.RADIO_DESLIGADO) {
+            // Mesmo literal que o servico usa ao encerrar e que a camada web
+            // traduz com o passo que falta (ionic/src/i18n/native.ts).
+            operacao.informarEstadoBluetooth("Bluetooth desligado no aparelho");
         }
         atualizadorTela.removeCallbacks(atualizarRelatorio);
         atualizadorTela.postDelayed(atualizarRelatorio, ServicoLeituraBluetooth.INTERVALO_AMOSTRA_MS);

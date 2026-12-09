@@ -43,6 +43,22 @@ test('the screen waiting for the device never claims a stopped reading', () => {
   });
 });
 
+test('a failed load is not the waiting state and its button retries', () => {
+  assert.deepEqual(readingIndicator(null, true), {
+    active: false,
+    badgeKey: 'reading.loadFailed',
+    tone: 'blocked',
+    actionKey: 'action.retry',
+    guidanceKey: 'reading.guidance.loadFailed'
+  });
+  assert.equal(readingIndicator(undefined, true).badgeKey, 'reading.loadFailed');
+  assert.equal(readingIndicator(null, false).badgeKey, 'reading.waiting');
+  const catalogo = catalog.match(/'reading\.loadFailed': '([^']*)'/);
+  assert.ok(catalogo, 'a pilula da falha precisa de texto no catalogo');
+  assert.notEqual(catalogo[1], catalog.match(/'reading\.waiting': '([^']*)'/)[1],
+    'esperar e falhar nao podem dizer a mesma coisa');
+});
+
 test('each business state gets its own pill, button and colour', () => {
   assert.deepEqual(readingIndicator(dashboard({ readingState: 'NAO_INICIADO' })), {
     active: false,
@@ -200,6 +216,10 @@ test('every key the interface can emit exists in the catalog', async () => {
     'MOTOR_SEM_CONFIRMACAO', 'RADIO_WIFI_DESLIGADO', 'SEM_CONEXAO_WIFI', 'RELOGIO_DO_TURNO_PARADO',
     'ESCUTA_RECUSADA'];
   const emitted = new Set(['reading.waiting']);
+  const falha = readingIndicator(null, true);
+  emitted.add(falha.badgeKey);
+  emitted.add(falha.actionKey);
+  emitted.add(falha.guidanceKey);
   for (const state of states) {
     for (const reason of reasons) {
       for (const src of ['BLUETOOTH', 'WIFI']) {

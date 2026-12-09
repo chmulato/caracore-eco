@@ -1,9 +1,6 @@
 package br.com.caracore.eco.aparelho;
 
 import android.Manifest;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothManager;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -158,16 +155,6 @@ public final class EcoCoveragePlugin extends Plugin {
                         == PackageManager.PERMISSION_GRANTED);
     }
 
-    /** O radio do Bluetooth esta ligado? Sem isso nenhum botao comeca a leitura. */
-    private boolean bluetoothRadioLigado() {
-        Object servico = getContext().getSystemService(Context.BLUETOOTH_SERVICE);
-        if (!(servico instanceof BluetoothManager)) {
-            return false;
-        }
-        BluetoothAdapter adaptador = ((BluetoothManager) servico).getAdapter();
-        return adaptador != null && adaptador.isEnabled();
-    }
-
     private void iniciarBluetooth(PluginCall call) {
         try {
             iniciarBluetooth();
@@ -203,11 +190,16 @@ public final class EcoCoveragePlugin extends Plugin {
         }
         PoliticaDeLeituraBluetooth.Decisao decisao = PoliticaDeLeituraBluetooth.decidir(
                 operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH,
-                operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(), permissoes);
+                operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(), permissoes,
+                operacao.radioBluetoothLigado());
         if (decisao == PoliticaDeLeituraBluetooth.Decisao.PARAR) {
             pararBluetooth(operacao);
         } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.AGUARDAR_PERMISSAO) {
             operacao.informarEstadoBluetooth("Permissoes ausentes. Toque em retomar para autorizar a leitura.");
+        } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.RADIO_DESLIGADO) {
+            // Mesmo literal que o servico usa ao encerrar e que a camada web
+            // traduz com o passo que falta (ionic/src/i18n/native.ts).
+            operacao.informarEstadoBluetooth("Bluetooth desligado no aparelho");
         } else if (decisao == PoliticaDeLeituraBluetooth.Decisao.INICIAR) {
             try {
                 iniciarBluetooth();
@@ -248,7 +240,8 @@ public final class EcoCoveragePlugin extends Plugin {
         // lendo, e o motivo nomeia o passo que falta quando nao esta.
         EstadoDaLeitura.Veredito leitura = fonte == RelatorioCobertura.Fonte.BLUETOOTH
                 ? EstadoDaLeitura.doBluetooth(operacao.leituraBluetoothDesejada(), operacao.escolhaFeita(),
-                        operacao.bluetoothAtivo(), temPermissoesBluetooth(), bluetoothRadioLigado(),
+                        operacao.bluetoothAtivo(), temPermissoesBluetooth(),
+                        operacao.radioBluetoothLigado(),
                         operacao.aguardandoConfirmacaoDeInicio(agora))
                 : EstadoDaLeitura.daRedeLocal(operacao.escutaRedeAtiva(), operacao.escutaDeRedeEmVoo(),
                         operacao.algumaJanelaDeRedeExecutada(), relogioVivo, wifi.radioLigado, wifi.conectado);
