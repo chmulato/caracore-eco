@@ -119,8 +119,13 @@ public final class ServicoLeituraBluetooth extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH
-                || !operacao.leituraBluetoothDesejada()) {
+        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH) {
+            // Fonte de rede na frente nao e o operador mandando pausar: e a fila que
+            // mudou. A vontade gravada continua de pe e volta com o Bluetooth.
+            encerrarLeitura("Leitura Bluetooth pausada: fonte Wi-Fi selecionada");
+            return START_NOT_STICKY;
+        }
+        if (!operacao.leituraBluetoothDesejada()) {
             encerrarLeitura("Leitura Bluetooth pausada pelo operador");
             return START_NOT_STICKY;
         }
@@ -267,8 +272,11 @@ public final class ServicoLeituraBluetooth extends Service {
             return false;
         }
         OperacaoLocal operacao = ((EcoAplicacao) getApplication()).operacao();
-        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH
-                || !operacao.leituraBluetoothDesejada()) {
+        if (operacao.fonteCobertura() != RelatorioCobertura.Fonte.BLUETOOTH) {
+            encerrarLeitura("Leitura Bluetooth pausada: fonte Wi-Fi selecionada");
+            return false;
+        }
+        if (!operacao.leituraBluetoothDesejada()) {
             encerrarLeitura("Leitura Bluetooth pausada pelo operador");
             return false;
         }

@@ -20,35 +20,156 @@ const { outputText } = ts.transpileModule(source, {
 await writeFile(join(directory, 'coverageState.js'), outputText);
 const { readingIndicator } = await import(pathToFileURL(join(directory, 'coverageState.js')));
 
+const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
+
 const dashboard = (over = {}) => ({
   source: 'BLUETOOTH',
   bluetoothActive: false,
+  bluetoothDesired: false,
   wifiListening: false,
   amostrasWifi: 0,
   ...over
 });
 
-test('each source proves it is reading in its own way', () => {
-  assert.deepEqual(readingIndicator(null), { active: false, badgeKey: 'reading.stopped' });
-  assert.deepEqual(readingIndicator(dashboard({ bluetoothActive: true })),
-    { active: true, badgeKey: 'reading.active' });
-  assert.deepEqual(readingIndicator(dashboard({ bluetoothActive: false })),
-    { active: false, badgeKey: 'reading.stopped' });
+test('the screen waiting for the device never claims a stopped reading', () => {
+  assert.deepEqual(readingIndicator(null), {
+    active: false,
+    badgeKey: 'reading.waiting',
+    tone: 'neutral',
+    actionKey: 'action.start',
+    guidanceKey: null
+  });
 });
 
-test('the network badge follows the listening window, not the chart', () => {
-  // Escuta de pe e periodo ainda sem amostra: a leitura esta ativa, o numero vem na
-  // proxima batida. O grafico vazio nao e prova de leitura parada.
-  assert.deepEqual(readingIndicator(dashboard({ source: 'WIFI', wifiListening: true })),
-    { active: true, badgeKey: 'reading.networkActive' });
-  // Radio desligado ou recusa do Android: parada, e o motivo vai na linha de estado.
-  assert.deepEqual(readingIndicator(dashboard({ source: 'WIFI', wifiListening: false, amostrasWifi: 12 })),
-    { active: false, badgeKey: 'reading.networkIdle' });
+test('each business state gets its own pill, button and colour', () => {
+  assert.deepEqual(readingIndicator(dashboard({ readingState: 'NAO_INICIADO' })), {
+    active: false,
+    badgeKey: 'reading.notStarted',
+    tone: 'neutral',
+    actionKey: 'action.start',
+    guidanceKey: null
+  });
+  assert.deepEqual(readingIndicator(dashboard({ readingState: 'ATIVO', bluetoothActive: true })), {
+    active: true,
+    badgeKey: 'reading.active',
+    tone: 'active',
+    actionKey: 'action.pause',
+    guidanceKey: null
+  });
+  assert.deepEqual(readingIndicator(dashboard({ readingState: 'PAUSADO_PELO_OPERADOR' })), {
+    active: false,
+    badgeKey: 'reading.pausedByOperator',
+    tone: 'neutral',
+    actionKey: 'action.resume',
+    guidanceKey: null
+  });
+  const pills = ['NAO_INICIADO', 'ATIVO', 'PAUSADO_PELO_OPERADOR', 'BLOQUEADO_ACAO_NECESSARIA']
+    .map((state) => readingIndicator(dashboard({ readingState: state })).badgeKey);
+  assert.equal(new Set(pills).size, pills.length, 'estado diferentes nao podem dividir a mesma pilula');
 });
 
-test('every badge the interface can emit exists in the catalog', async () => {
-  const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
-  for (const key of ['reading.active', 'reading.stopped', 'reading.networkActive', 'reading.networkIdle']) {
-    assert.ok(catalog.includes(`'${key}'`), `badge sem texto no catalogo: ${key}`);
+test('only an operator pause ever offers to resume', () => {
+  // O sintoma do laudo: aparelho recem-atualizado com o motor ligando aparecia como
+  // "Leitura parada" + "RETOMAR LEITURA". Nenhum estado que nao seja pausa pedida
+  // pode chegar nesse botao.
+  for (const state of ['NAO_INICIADO', 'ATIVO', 'BLOQUEADO_ACAO_NECESSARIA']) {
+    const reading = readingIndicator(dashboard({ readingState: state }));
+    assert.notEqual(reading.actionKey, 'action.resume', state);
+    assert.notEqual(reading.badgeKey, 'reading.pausedByOperator', state);
+  }
+});
+
+test('a blocked reading names the step that is missing', () => {
+  const guidance = {
+    PERMISSAO_FALTANDO: 'reading.guidance.permission',
+    BLUETOOTH_DESLIGADO: 'reading.guidance.bluetoothOff',
+    AGUARDANDO_ANDROID: 'reading.guidance.waiting',
+    MOTOR_SEM_CONFIRMACAO: 'reading.guidance.engine'
+  };
+  for (const [reason, key] of Object.entries(guidance)) {
+    const reading = readingIndicator(dashboard({
+      readingState: 'BLOQUEADO_ACAO_NECESSARIA',
+      readingReason: reason
+    }));
+    assert.equal(reading.badgeKey, 'reading.blocked', reason);
+    assert.equal(reading.tone, 'blocked', reason);
+    assert.equal(reading.actionKey, 'action.retry', reason);
+    assert.equal(reading.guidanceKey, key, reason);
+    assert.ok(catalog.includes(`'${key}'`), `orientacao sem texto no catalogo: ${key}`);
+  }
+  // Sem motivo nao ha o que orientar: a pilula continua dizendo que falta um passo.
+  assert.equal(readingIndicator(dashboard({
+    readingState: 'BLOQUEADO_ACAO_NECESSARIA',
+    readingReason: 'NENHUM'
+  })).guidanceKey, null);
+});
+
+test('the network badge follows the listening window and keeps its own button', () => {
+  assert.deepEqual(readingIndicator(dashboard({
+    source: 'WIFI', readingState: 'ATIVO', wifiListening: true
+  })), {
+    active: true,
+    badgeKey: 'reading.networkActive',
+    tone: 'active',
+    actionKey: 'action.useBluetooth',
+    guidanceKey: null
+  });
+  // Janela terminou e o relogio do turno parou: a leitura nao esta funcionando.
+  const clock = readingIndicator(dashboard({
+    source: 'WIFI', readingState: 'BLOQUEADO_ACAO_NECESSARIA', readingReason: 'RELOGIO_DO_TURNO_PARADO'
+  }));
+  assert.equal(clock.badgeKey, 'reading.blocked');
+  assert.equal(clock.guidanceKey, 'reading.guidance.clock');
+  assert.equal(clock.actionKey, 'action.useBluetooth');
+  // Radio desligado ou sem conexao tem nome, e o grafico vazio nao e prova de nada.
+  assert.equal(readingIndicator(dashboard({
+    source: 'WIFI', readingState: 'BLOQUEADO_ACAO_NECESSARIA', readingReason: 'RADIO_WIFI_DESLIGADO'
+  })).guidanceKey, 'reading.guidance.wifiRadio');
+  assert.equal(readingIndicator(dashboard({
+    source: 'WIFI', readingState: 'BLOQUEADO_ACAO_NECESSARIA', readingReason: 'SEM_CONEXAO_WIFI'
+  })).guidanceKey, 'reading.guidance.wifiConnection');
+  assert.equal(readingIndicator(dashboard({
+    source: 'WIFI', readingState: 'BLOQUEADO_ACAO_NECESSARIA', readingReason: 'ESCUTA_RECUSADA'
+  })).guidanceKey, 'reading.guidance.wifiRefused');
+  assert.equal(readingIndicator(dashboard({ source: 'WIFI', readingState: 'NAO_INICIADO' })).badgeKey,
+    'reading.notStarted');
+});
+
+test('an older package without the state field still cannot lie about a running reader', () => {
+  // D18: o motor esta de pe e a vontade gravada acabou de ser desligada. Sem o campo
+  // novo, a tela ainda tem de dizer "ativa" e oferecer pausar, nunca retomar.
+  const running = readingIndicator(dashboard({ bluetoothActive: true, bluetoothDesired: false }));
+  assert.equal(running.badgeKey, 'reading.active');
+  assert.equal(running.actionKey, 'action.pause');
+  // Vontade ligada e motor parado: bloqueado, e nao "retomar" como se fosse pausa.
+  const waiting = readingIndicator(dashboard({ bluetoothActive: false, bluetoothDesired: true }));
+  assert.equal(waiting.actionKey, 'action.retry');
+  assert.equal(waiting.badgeKey, 'reading.blocked');
+  // Rede sem janela aberta num pacote velho: nao inventa "nunca iniciado".
+  assert.equal(readingIndicator(dashboard({ source: 'WIFI', wifiListening: false })).badgeKey,
+    'reading.blocked');
+});
+
+test('every key the interface can emit exists in the catalog', async () => {
+  const states = ['NAO_INICIADO', 'ATIVO', 'PAUSADO_PELO_OPERADOR', 'BLOQUEADO_ACAO_NECESSARIA'];
+  const reasons = ['NENHUM', 'PERMISSAO_FALTANDO', 'BLUETOOTH_DESLIGADO', 'AGUARDANDO_ANDROID',
+    'MOTOR_SEM_CONFIRMACAO', 'RADIO_WIFI_DESLIGADO', 'SEM_CONEXAO_WIFI', 'RELOGIO_DO_TURNO_PARADO',
+    'ESCUTA_RECUSADA'];
+  const emitted = new Set(['reading.waiting']);
+  for (const state of states) {
+    for (const reason of reasons) {
+      for (const src of ['BLUETOOTH', 'WIFI']) {
+        const reading = readingIndicator(dashboard({
+          source: src, readingState: state, readingReason: reason
+        }));
+        emitted.add(reading.badgeKey);
+        emitted.add(reading.actionKey);
+        if (reading.guidanceKey) emitted.add(reading.guidanceKey);
+      }
+    }
+  }
+  assert.ok(emitted.size >= 15, `a tela emite poucas chaves: ${emitted.size}`);
+  for (const key of emitted) {
+    assert.ok(catalog.includes(`'${key}'`), `chave sem texto no catalogo: ${key}`);
   }
 });

@@ -3,6 +3,25 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 export type CoverageSource = 'BLUETOOTH' | 'WIFI';
 export type ReportPeriod = 'DIA' | 'SEMANA' | 'MES';
 
+/** O estado de negocio que o proprio aparelho calcula em EstadoDaLeitura.java. */
+export type ReadingState =
+  | 'NAO_INICIADO'
+  | 'ATIVO'
+  | 'PAUSADO_PELO_OPERADOR'
+  | 'BLOQUEADO_ACAO_NECESSARIA';
+
+/** O passo que falta quando a leitura nao esta andando. NENHUM acompanha os demais estados. */
+export type ReadingReason =
+  | 'NENHUM'
+  | 'PERMISSAO_FALTANDO'
+  | 'BLUETOOTH_DESLIGADO'
+  | 'AGUARDANDO_ANDROID'
+  | 'MOTOR_SEM_CONFIRMACAO'
+  | 'RADIO_WIFI_DESLIGADO'
+  | 'SEM_CONEXAO_WIFI'
+  | 'RELOGIO_DO_TURNO_PARADO'
+  | 'ESCUTA_RECUSADA';
+
 export interface CoveragePoint {
   inicio: number;
   fim: number;
@@ -22,6 +41,8 @@ export interface CoverageDashboard {
   bluetoothActive: boolean;
   bluetoothDesired: boolean;
   bluetoothStatus: string;
+  readingState?: ReadingState;
+  readingReason?: ReadingReason;
   channelStatus: string;
   updateNotice: string;
   updateUrl: string | null;

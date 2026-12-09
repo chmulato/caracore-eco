@@ -18,6 +18,7 @@ import br.com.caracore.eco.dados.ProjetorBanco;
 import br.com.caracore.eco.dados.RecomposerBanco;
 import br.com.caracore.eco.dominio.AgendaPeriodos;
 import br.com.caracore.eco.dominio.AvaliadorAlerta;
+import br.com.caracore.eco.dominio.EstadoDaLeitura;
 import br.com.caracore.eco.dominio.MotorResidencia;
 import br.com.caracore.eco.dominio.ObservadorBluetooth;
 import br.com.caracore.eco.dominio.ObservadorRedeWifi;
@@ -145,6 +146,10 @@ public final class OperacaoLocal {
     private String estadoBluetooth = "Bluetooth ainda nao iniciado";
     private boolean bluetoothAtivo;
     private boolean leituraBluetoothDesejada;
+    // A diferenca entre "ninguem escolheu ainda" e "escolheram e depois pausaram" nao
+    // esta no valor da vontade (os dois sao false), e sim na chave existir no arquivo.
+    private boolean escolhaFeita;
+    private long pedidoDeInicioEmMs;
 
     private OperacaoLocal(Context contexto, EcoBanco banco, ProjetorBanco projetor, RecomposerBanco recomposer,
             String linhaDaAbertura, long[] corteDeRetencao, boolean arquivoSemVisita,
@@ -219,6 +224,10 @@ public final class OperacaoLocal {
                 fonteConfigurada(configDaAbertura.get(EsquemaBanco.CHAVE_FONTE_COBERTURA)));
         operacao.leituraBluetoothDesejada =
                 "1".equals(configDaAbertura.get(EsquemaBanco.CHAVE_LEITURA_BLUETOOTH_DESEJADA));
+        // O que distingue o aparelho que ninguem mexeu do aparelho em pausa nao e o
+        // valor acima (os dois dao false) e o fato de a chave existir no arquivo.
+        operacao.escolhaFeita =
+                configDaAbertura.containsKey(EsquemaBanco.CHAVE_LEITURA_BLUETOOTH_DESEJADA);
         operacao.motor = motor;
         operacao.avaliador = new AvaliadorAlerta(acervo.regras, agendaDe(acervo.periodos),
                 LIMITE_FORA_DE_TURNO_MS);
@@ -449,6 +458,7 @@ public final class OperacaoLocal {
      */
     public synchronized void marcarLeituraBluetoothDesejada(boolean desejada, long agora) {
         leituraBluetoothDesejada = desejada;
+        escolhaFeita = true;
         projetor.leituraBluetoothAlterada(desejada, agora);
     }
 
@@ -460,6 +470,31 @@ public final class OperacaoLocal {
     /** Instante da ultima batida, ou 0 se o relogio ainda nao andou. */
     public long ultimoTickEmMs() {
         return ultimoTickEmMs;
+    }
+
+    /** Se alguem ja escolheu ler por Bluetooth: sem escolha, a tela nao diz "pausado". */
+    public synchronized boolean escolhaFeita() {
+        return escolhaFeita;
+    }
+
+    /** Anota que o pedido de inicio saiu e espera o Android confirmar o servico. */
+    public synchronized void marcarPedidoDeInicioBluetooth(long agora) {
+        pedidoDeInicioEmMs = agora;
+    }
+
+    /** O pedido de inicio ainda esta dentro da espera curta, ou ja perdeu a validade. */
+    public synchronized boolean aguardandoConfirmacaoDeInicio(long agora) {
+        return EstadoDaLeitura.aindaAguardando(agora, pedidoDeInicioEmMs);
+    }
+
+    /** A janela de escuta da rede esta aberta agora? O fio que a fecha nao passa pela tela. */
+    public boolean escutaDeRedeEmVoo() {
+        return escutaRedeEmVoo;
+    }
+
+    /** Alguma janela de escuta de rede foi tentada desde a abertura do arquivo? */
+    public boolean algumaJanelaDeRedeExecutada() {
+        return leitorRede.algumaJanelaExecutada();
     }
 
     /** Quantas linhas o projeto gravou no arquivo desde a abertura. */

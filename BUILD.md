@@ -2807,3 +2807,71 @@ ate existir o envelope assinado).
 
 **Pendencia declarada.** `caracore-wiki` segue citando a `1.0.3` -- repo vizinho, custodia de
 outra frente, intocado nesta ronda.
+
+### 10.26 A maquina de estados da leitura no balcao (09/12/2026, rodada 12)
+
+**O que esta onda fechou.** O laudo do Eco Validator de 09/12/2026 (11a rodada) achou que a tela
+dizia "Leitura parada" com botao "RETOMAR LEITURA" porque o rotulo saia da mistura de duas verdades
+diferentes -- se o motor esta vivo agora (variavel do processo) e o que o operador pediu (gravado no
+arquivo). Agora existe um dono do estado: `android/src/main/java/br/com/caracore/eco/dominio/EstadoDaLeitura.java`,
+dominio puro sem Android, com quatro estados (`NAO_INICIADO`, `ATIVO`, `PAUSADO_PELO_OPERADOR`,
+`BLOQUEADO_ACAO_NECESSARIA` -- :35-40), nove motivos nomeados (:43-53) e dois orcamentos (:29 e :32).
+O orcamento do relogio e de tres batidas do turno (`ServicoTurnoLocal.java:59` = `PASSO_MS = 30_000L`),
+e o da confirmacao cobre o `startForegroundService`, que devolve o servico depois da chamada, nao
+durante.
+
+**A chave que distingue os dois "false".** O fato novo que permite dizer "nunca iniciado" de "pausado"
+depois de reabrir o app nao e o valor da vontade, e a chave existir no arquivo:
+`EsquemaBanco.popularPadroes` semeia 11 ajustes e nunca escreve `leitura_bluetooth_desejada` (provado
+em `android/src/test/java/br/com/caracore/eco/dados/EsquemaBancoSementeTest.java`). De ai
+`OperacaoLocal.java:151` (`escolhaFeita`), lido na abertura em :229-230 e gravado em :461.
+
+**Os achados do laudo e onde cada um fechou.**
+
+| Achado | Onde fechou | O que passou a valer |
+| --- | --- | --- |
+| D17 (tela) | `ionic/src/services/coverageState.ts:37-54` | cinco realidades viraram quatro rotulos, cada um com cor propria (`is-active` / `is-blocked` / `is-neutral`, `ionic/src/theme/layout.css:125-145`) |
+| D18 (tela+nativo) | `coverageState.ts:62-93`, `App.tsx:201` e `:306` | pilula, cor, botao e linha de orientacao saem do mesmo objeto calculado uma vez; o botao so oferece "Pausar" quando o estado e `ATIVO` |
+| D19 (dominio) | `EcoCoveragePlugin.java:66-78` | escolher Wi-Fi nao zera mais a vontade gravada; voltar para Bluetooth escreve `true` de novo |
+| D20 (dominio) | `EcoCoveragePlugin.java:138-144` | recusar a janela de permissao nao grava mais `desejada=false`; o que muda e o passo que falta |
+| D21 (contrato) | `ServicoLeituraBluetooth.java:122-131` e `:275-281` | a frase "pausada pelo operador" so sai quando o operador parou; fonte de rede na frente tem frase propria |
+| D23 (trinco de rede) | `LeitorRedeLocal.java:170`, `OperacaoLocal.java:491-498`, `EstadoDaLeitura.java:121-140` | "lendo", "ainda sem amostra", "janela em andamento" e "nunca tentado" viraram fatos separados, e janela boa com relogio parado vira bloqueio, nao leitura ativa |
+| D22 (pacote) | nao tratado | declarado como residuo: as telas legadas continuam no dex porque a lista `include` de `ionic/android/app/build.gradle:58-69` e decorativa |
+| D24 (processo) | pernas de JVM executadas | as tres pernas de aparelho seguem nao executadas (abaixo) |
+
+**Portoes reexecutados na arvore, todos com zero falha.**
+
+- `ferramentasodar-testes-unitarios.bat`: `OK (515 tests)` em 45,352 s -- PORTAO VERDE. Eram 493;
+  entraram 22 casos (16 de `EstadoDaLeituraTest`, 4 de `EsquemaBancoSementeTest`, 2 de
+  `LeitorRedeLocalTest`).
+- `ferramentasalidar-esquema.bat`: 26 provas no banco, 0 falhas.
+- `ferramentasalidar-camada-dados.bat`: 101 verificacoes, 0 falhas (505 remessas ao sqlite3,
+  771 ordens escritas).
+- `ferramentasalidar-canal-atualizacao.bat`: 10 verificacoes, 0 falhas.
+- `npm test` (ionic): 34 de 34, 0 falhas, 98,768 s. Eram 29.
+- `npx tsc --noEmit`: sem erro. `vite build`: 207 modulos, 1m7s, `index-*.js` de 421,85 kB (era
+  419.307 B) e CSS de 41,20 kB -- dentro do teto da casa.
+- `npx cap sync android`: 6,964 s. Nenhum arquivo rastreado mudou: os ativos sincronizados em
+  `ionic/android/app/src/main/assets` nao sao rastreados, entao o lote continua em 17 arquivos.
+- Gradle `ionic/android`: `:app:testDebugUnitTest` -- 516 testes em 39 classes, 0 falhas, 0 erros;
+  `:app:compileDebugJavaWithJavac` e `:app:compileDebugAndroidTestJavaWithJavac` BUILD SUCCESSFUL.
+  Eram 494 em 37 classes.
+- Gradle `android/` (legado): `testDebugUnitTest` -- 515 testes em 38 classes, 0 falhas. Eram 493 em
+  36 classes.
+
+**O que esta onda nao prova.** As tres pernas de aparelho do laudo (C-11, C-12, C-13) seguem NAO
+EXECUTADAS: `ExampleInstrumentedTest.java` foi reescrito para o novo contrato (`assertWifiHandover`,
+`actionButtonLabel()`, `pillLabel()`, e as duas assercoes de rotulo que antes pinavam "Iniciar"/
+"Retomar" passaram a ler o estado) e compila, mas nada foi instalado em aparelho ou emulador nesta
+ronda. Por isso continua nao medido: o comportamento de `escolhaFeita` numa instalacao nova real, o
+pedido de permissoes do Android de verdade e o relogio do turno andando em fundo. A atualizacao
+1.0.3 -> 1.0.4 tambem segue nao provada.
+
+**Higiene medida.** Zero bytes nao-ASCII nos arquivos Java tocados; `coverageState.ts` voltou a zero
+depois de um "ambar" escrito por engano no comentario; `pt-BR.ts` e o arquivo de copy e ganhou 20
+acentos; zero `U+FFFD` e zero BOM nos 17 arquivos; final de linha preservado por arquivo (CRLF em
+`App.tsx`, `ecoCoverage.ts` e `layout.css`, LF nos demais, como ja eram); `git diff --check` limpo.
+
+**`ServicoTurnoLocal.java`: lido e nao alterado.** A batida de 30 s ja e o unico gatilho da escuta de
+rede (`:63-79`), entao o que faltava nao era motor e sim leitura: o estado de negocio agora consome
+`ultimoTickEmMs()` em vez de adivinhar pelo que a interface mostra.

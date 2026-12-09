@@ -176,6 +176,14 @@ function App() {
     };
   }, [nativeAvailable, refresh]);
 
+  // Pedido de leitura enviado e o celular ainda nao respondeu: a tela confere de novo
+  // em segundos, sem deixar o operador preso ao proximo ciclo de trinta segundos.
+  useEffect(() => {
+    if (dashboard?.readingReason !== 'AGUARDANDO_ANDROID') return undefined;
+    const timer = window.setTimeout(() => void refresh(true), 2_500);
+    return () => window.clearTimeout(timer);
+  }, [dashboard, refresh]);
+
   const selectPeriod = (value: ReportPeriod) => {
     if (value === period) return;
     requestSequence.current += 1;
@@ -189,10 +197,14 @@ function App() {
     requestDashboard(() => selectCoverageSource(source, period), true)
   );
 
+  // Pilula, botao e linha de orientacao saem do mesmo estado, calculado uma vez.
+  const reading = readingIndicator(dashboard);
+
   const toggleBluetooth = () => {
-    if (!dashboard) return;
-    const active = !dashboard.bluetoothActive;
-    return requestDashboard(() => setBluetoothActive(active, period), true);
+    if (!dashboard) return undefined;
+    // Pausar so quando a leitura esta de pe. Em qualquer outro estado o botao pede
+    // para ler, e o nativo decide o passo que falta (permissao, radio, reabrir).
+    return requestDashboard(() => setBluetoothActive(reading.actionKey !== 'action.pause', period), true);
   };
 
   const chartPoints = useMemo(() => dashboard?.points ?? [], [dashboard]);
@@ -211,7 +223,6 @@ function App() {
         : localizeWifiStatus(dashboard.wifiStatus, t)
       : t('source.loading');
   const wifiWithoutSamples = dashboard?.source === 'WIFI' && dashboard.amostrasWifi === 0;
-  const reading = readingIndicator(dashboard);
 
   return (
     <IonPage>
@@ -231,9 +242,14 @@ function App() {
                 <LocalizedLabel id="dashboard.intro" />
               </p>
             </div>
-            <span className={`setup-badge ${reading.active ? 'is-active' : ''}`} role="status">
-              {t(reading.badgeKey)}
-            </span>
+            <div className="reading-status">
+              <span className={`setup-badge is-${reading.tone}`} role="status">
+                {t(reading.badgeKey)}
+              </span>
+              {reading.guidanceKey && (
+                <p className="reading-guidance" role="status">{t(reading.guidanceKey)}</p>
+              )}
+            </div>
           </header>
 
           {!nativeAvailable && (
@@ -287,9 +303,7 @@ function App() {
                 disabled={loading || !nativeAvailable}
                 onClick={() => void toggleBluetooth()}
               >
-                {t(dashboard?.bluetoothActive
-                  ? 'action.pause'
-                  : dashboard?.bluetoothDesired ? 'action.resume' : 'action.start')}
+                {t(reading.actionKey)}
               </IonButton>
             ) : (
               <IonButton

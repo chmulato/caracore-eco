@@ -227,7 +227,7 @@ public class ExampleInstrumentedTest {
     }
 
     @Test
-    public void programmaticWifiSelectionPreservesWeekAndMonthAndClearsDesire() throws Exception {
+    public void programmaticWifiSelectionPreservesWeekMonthAndBluetoothDesire() throws Exception {
         for (String period : new String[] { "SEMANA", "MES" }) {
             setLocalChoice(RelatorioCobertura.Fonte.BLUETOOTH, true);
             refreshReact();
@@ -235,8 +235,8 @@ public class ExampleInstrumentedTest {
             JSONObject call = changeSelectProgrammatically("coverage-source", "WIFI",
                     "setSource", period);
             assertReport(call, period, "WIFI");
-            assertPaused(call);
-            assertLocalAndPersistedChoice(RelatorioCobertura.Fonte.WIFI, false);
+            assertWifiHandover(call);
+            assertLocalAndPersistedChoice(RelatorioCobertura.Fonte.WIFI, true);
             assertEquals(period, jsValue("document.querySelector('#report-period').value"));
         }
     }
@@ -359,7 +359,13 @@ public class ExampleInstrumentedTest {
         assertFalse(report.getBoolean("bluetoothActive"));
         assertFalse(report.getBoolean("bluetoothDesired"));
         assertLocalAndPersistedChoice(RelatorioCobertura.Fonte.BLUETOOTH, false);
-        assertTrue(jsTrue("document.querySelector('.action-button').textContent.includes('Iniciar')"));
+        String action = actionButtonLabel();
+        assertFalse("A reading that never started cannot offer to pause it: " + action,
+                action.contains("Pausar"));
+        assertTrue("The button has to name the step the operator can take: " + action,
+                action.contains("Iniciar") || action.contains("Retomar") || action.contains("Tentar"));
+        assertFalse("The pill cannot claim a running reading: " + pillLabel(),
+                pillLabel().contains("ativa"));
     }
 
     @Test
@@ -378,10 +384,22 @@ public class ExampleInstrumentedTest {
         assertFalse(report.getBoolean("bluetoothActive"));
         assertTrue(report.getBoolean("bluetoothDesired"));
         assertLocalAndPersistedChoice(RelatorioCobertura.Fonte.BLUETOOTH, true);
-        assertTrue(jsTrue("document.querySelector('.action-button').textContent.includes('Retomar')"));
+        assertEquals("A blocked reading asks to try again, not to resume a pause nobody made",
+                "Tentar de novo", actionButtonLabel());
+        assertTrue("Blocked reads are coloured differently from a running one: " + pillLabel(),
+                pillLabel().contains("falta um passo"));
+        assertTrue(jsTrue("document.querySelector('.reading-guidance').textContent.includes('permiss')"));
         assertTrue(jsTrue("document.querySelector('.source-panel').textContent.includes('permiss\\u00e3o')"));
         assertTrue(jsTrue("document.querySelector('.source-panel').textContent.includes('economia de bateria')"));
         assertNoPermissionWindow(InstrumentationRegistry.getInstrumentation().getUiAutomation());
+    }
+
+    private String actionButtonLabel() throws Exception {
+        return String.valueOf(jsValue("document.querySelector('.action-button').textContent")).trim();
+    }
+
+    private String pillLabel() throws Exception {
+        return String.valueOf(jsValue("document.querySelector('.setup-badge').textContent")).trim();
     }
 
     private void assertRejectedWithoutMutation(String method, JSONObject options,
@@ -503,6 +521,23 @@ public class ExampleInstrumentedTest {
         JSONObject value = successfulValue(call);
         assertFalse(value.getBoolean("bluetoothActive"));
         assertFalse(value.getBoolean("bluetoothDesired"));
+        await("Bluetooth reader must really stop", () -> onMain(() ->
+                !operation.bluetoothAtivo() && !serviceRunning(ServicoLeituraBluetooth.class)));
+    }
+
+    /**
+     * Choosing Wi-Fi parks the reader without erasing the operator's wish: the screen
+     * is on the network source, and going back to Bluetooth starts reading again.
+     */
+    private void assertWifiHandover(JSONObject call) throws Exception {
+        JSONObject value = successfulValue(call);
+        assertFalse(value.getBoolean("bluetoothActive"));
+        assertTrue("Wi-Fi selection must not clear the persisted Bluetooth desire",
+                value.getBoolean("bluetoothDesired"));
+        String readingState = value.getString("readingState");
+        assertTrue("The network source reports its own reading state, never an operator pause: "
+                + readingState, readingState.equals("ATIVO") || readingState.equals("NAO_INICIADO")
+                || readingState.equals("BLOQUEADO_ACAO_NECESSARIA"));
         await("Bluetooth reader must really stop", () -> onMain(() ->
                 !operation.bluetoothAtivo() && !serviceRunning(ServicoLeituraBluetooth.class)));
     }

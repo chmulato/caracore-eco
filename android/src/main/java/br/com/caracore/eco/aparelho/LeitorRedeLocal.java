@@ -162,6 +162,15 @@ public final class LeitorRedeLocal {
         return escutaOk;
     }
 
+    /**
+     * true quando pelo menos uma janela ja foi tentada desde a abertura. Serve para a
+     * tela nao chamar de "falha" o aparelho onde ninguem abriu a fonte de rede ainda:
+     * sem janela tentada nao ha o que ter recusado.
+     */
+    public boolean algumaJanelaExecutada() {
+        return !ESTADO_INICIAL.equals(ultimoEstado);
+    }
+
     /** A ultima frase da escuta, para a tela ler sem bloquear o fio do radio. */
     public String estadoParaExibir() {
         return ultimoEstado;

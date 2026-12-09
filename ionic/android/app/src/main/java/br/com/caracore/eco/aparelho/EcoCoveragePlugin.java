@@ -1,6 +1,9 @@
 package br.com.caracore.eco.aparelho;
 
 import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -21,6 +24,7 @@ import org.json.JSONObject;
 
 import br.com.caracore.eco.atualizacao.AvisoDeNovidade;
 import br.com.caracore.eco.atualizacao.ResultadoDaConferencia;
+import br.com.caracore.eco.dominio.EstadoDaLeitura;
 import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
@@ -60,8 +64,10 @@ public final class EcoCoveragePlugin extends Plugin {
                 OperacaoLocal operacao = operacao();
                 long agora = System.currentTimeMillis();
                 operacao.selecionarFonteCobertura(fonte, agora);
-                operacao.marcarLeituraBluetoothDesejada(fonte == RelatorioCobertura.Fonte.BLUETOOTH, agora);
                 if (fonte == RelatorioCobertura.Fonte.WIFI) {
+                    // Trocar de fonte nao e pedir para parar de ler. A vontade gravada
+                    // fica onde estava e volta com o Bluetooth na frente; o que para
+                    // agora e o servico, porque a fila de leitura passou a ser a rede.
                     pararBluetooth(operacao);
                     operacao.informarEstadoBluetooth("Leitura Bluetooth pausada: fonte Wi-Fi selecionada");
                     // Primeira escuta imediata, sem esperar a proxima batida do turno.
@@ -69,6 +75,7 @@ public final class EcoCoveragePlugin extends Plugin {
                     operacao.baterLeituraRede(agora);
                     resolverFonte(call);
                 } else {
+                    operacao.marcarLeituraBluetoothDesejada(true, agora);
                     solicitarPermissoesBluetooth(call);
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -130,7 +137,8 @@ public final class EcoCoveragePlugin extends Plugin {
             return;
         }
         if (!temPermissoesBluetooth()) {
-            operacao.marcarLeituraBluetoothDesejada(false, System.currentTimeMillis());
+            // Recusar a janela do Android nao e o lojista mandando pausar: a vontade
+            // fica gravada, e o que muda na tela e o passo que falta dar.
             operacao.informarEstadoBluetooth("Permissoes recusadas. Toque em iniciar para tentar novamente.");
             call.reject("Permissoes Bluetooth ou localizacao recusadas.", "PERMISSION_DENIED");
             return;
@@ -150,6 +158,16 @@ public final class EcoCoveragePlugin extends Plugin {
                         == PackageManager.PERMISSION_GRANTED);
     }
 
+    /** O radio do Bluetooth esta ligado? Sem isso nenhum botao comeca a leitura. */
+    private boolean bluetoothRadioLigado() {
+        Object servico = getContext().getSystemService(Context.BLUETOOTH_SERVICE);
+        if (!(servico instanceof BluetoothManager)) {
+            return false;
+        }
+        BluetoothAdapter adaptador = ((BluetoothManager) servico).getAdapter();
+        return adaptador != null && adaptador.isEnabled();
+    }
+
     private void iniciarBluetooth(PluginCall call) {
         try {
             iniciarBluetooth();
@@ -167,6 +185,9 @@ public final class EcoCoveragePlugin extends Plugin {
         }
         Intent servico = new Intent(getContext(), ServicoLeituraBluetooth.class);
         operacao().informarEstadoBluetooth("Aguardando inicio da leitura Bluetooth");
+        // A partir daqui o Android pode demorar uma batida para responder. Enquanto
+        // isso, a tela diz que esta esperando, e nao que o operador pediu pausa.
+        operacao().marcarPedidoDeInicioBluetooth(System.currentTimeMillis());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getContext().startForegroundService(servico);
         } else {
@@ -193,8 +214,11 @@ public final class EcoCoveragePlugin extends Plugin {
             } catch (IllegalStateException | SecurityException e) {
                 operacao.informarEstadoBluetooth("Android nao permitiu retomar. Tente pelo botao de leitura.");
             }
-        } else if (!operacao.leituraBluetoothDesejada() && !operacao.bluetoothAtivo()) {
-            operacao.informarEstadoBluetooth("Leitura Bluetooth pausada. Toque em iniciar para ler.");
+        } else if (!operacao.leituraBluetoothDesejada() && !operacao.bluetoothAtivo()
+                && operacao.escolhaFeita()) {
+            // So pode dizer "pausada" quem um dia pediu para ler. No aparelho onde
+            // ninguem mexeu, a frase da abertura continua valendo.
+            operacao.informarEstadoBluetooth("Leitura Bluetooth pausada. Toque em retomar para ler.");
         }
     }
 
@@ -214,10 +238,20 @@ public final class EcoCoveragePlugin extends Plugin {
     private JSObject dashboard(RelatorioCobertura.Periodo periodo) throws IOException {
         OperacaoLocal operacao = operacao();
         RelatorioCobertura.Fonte fonte = operacao.fonteCobertura();
+        long agora = System.currentTimeMillis();
         RelatorioCobertura.Resultado resultado = fonte == RelatorioCobertura.Fonte.BLUETOOTH
-                ? operacao.relatorioBluetooth(periodo, "", System.currentTimeMillis())
-                : operacao.relatorioWifi(periodo, System.currentTimeMillis());
+                ? operacao.relatorioBluetooth(periodo, "", agora)
+                : operacao.relatorioWifi(periodo, agora);
         EstadoWifiLocal wifi = operacao.estadoWifiLocal();
+        boolean relogioVivo = EstadoDaLeitura.relogioVivo(agora, operacao.ultimoTickEmMs());
+        // O estado de negocio que a tela mostra: cada fonte tem a sua prova de que esta
+        // lendo, e o motivo nomeia o passo que falta quando nao esta.
+        EstadoDaLeitura.Veredito leitura = fonte == RelatorioCobertura.Fonte.BLUETOOTH
+                ? EstadoDaLeitura.doBluetooth(operacao.leituraBluetoothDesejada(), operacao.escolhaFeita(),
+                        operacao.bluetoothAtivo(), temPermissoesBluetooth(), bluetoothRadioLigado(),
+                        operacao.aguardandoConfirmacaoDeInicio(agora))
+                : EstadoDaLeitura.daRedeLocal(operacao.escutaRedeAtiva(), operacao.escutaDeRedeEmVoo(),
+                        operacao.algumaJanelaDeRedeExecutada(), relogioVivo, wifi.radioLigado, wifi.conectado);
 
         JSObject resposta = new JSObject();
         resposta.put("source", fonte.name());
@@ -225,6 +259,8 @@ public final class EcoCoveragePlugin extends Plugin {
         resposta.put("bluetoothActive", operacao.bluetoothAtivo());
         resposta.put("bluetoothDesired", operacao.leituraBluetoothDesejada());
         resposta.put("bluetoothStatus", operacao.estadoBluetooth());
+        resposta.put("readingState", leitura.estado.name());
+        resposta.put("readingReason", leitura.motivo.name());
         EcoAplicacao aplicativo = (EcoAplicacao) getContext().getApplicationContext();
         ConferenciaDoCanal canal = aplicativo.conferenciaDoCanal();
         resposta.put("channelStatus", canal.paraExibir());

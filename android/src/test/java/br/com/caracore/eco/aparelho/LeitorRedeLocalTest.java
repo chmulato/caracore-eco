@@ -184,6 +184,35 @@ public class LeitorRedeLocalTest {
     }
 
     @Test
+    public void algumaJanelaExecutadaSoExisteDepoisDaPrimeiraTentativa() {
+        EscutaFalsa escuta = new EscutaFalsa();
+        LeitorRedeLocal leitor = leitor(escuta, new EnderecosFalsos());
+
+        assertFalse("aparelho onde ninguem abriu a fonte de rede nao pode ser chamado de falha",
+                leitor.algumaJanelaExecutada());
+
+        // Uma janela vazia ja conta: ela foi tentada, e o balcao passou de "nunca
+        // iniciado" para "esta escutando".
+        escuta.vistos = Collections.<String>emptyList();
+        leitor.varrer();
+        assertTrue("janela vazia ainda foi uma janela", leitor.algumaJanelaExecutada());
+    }
+
+    @Test
+    public void janelaRecusadaTambemContaComoTentada() {
+        EscutaFalsa escuta = new EscutaFalsa();
+        escuta.falha = new IOException("radio desligado");
+
+        LeitorRedeLocal leitor = leitor(escuta, new EnderecosFalsos());
+        assertFalse(leitor.algumaJanelaExecutada());
+        assertFalse("escuta recusada nao e amostra", leitor.varrer().escutou());
+
+        // Depois da recusa a tela ja tem do que acusar falta: nao e mais "nunca iniciado".
+        assertTrue("recusa foi uma tentativa", leitor.algumaJanelaExecutada());
+        assertFalse("a recusa nao reabre a conta de clientes", leitor.escutaAtiva());
+    }
+
+    @Test
     public void estadoAntesDaPrimeiraVarreduraNaoPrometeNada() {
         LeitorRedeLocal leitor = leitor(new EscutaFalsa(), new EnderecosFalsos());
 

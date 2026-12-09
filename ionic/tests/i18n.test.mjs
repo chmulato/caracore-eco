@@ -117,7 +117,7 @@ LocalizedLabel({ id: 'not.a.translation' });
 
 test('Bluetooth diagnostics gain accents while preserving the Android error number', () => {
   assert.equal(localizeBluetoothStatus('Permissoes ausentes. Toque em retomar para autorizar a leitura.', translate),
-    'Permissões ausentes. Toque em retomar para autorizar a leitura.');
+    'Permissões ausentes. Toque em tentar de novo para autorizar a leitura.');
   assert.equal(localizeBluetoothStatus('BLE indisponivel (erro 7); descoberta classica continua', translate),
     'BLE indisponível (erro 7); descoberta clássica continua');
   assert.equal(localizeBluetoothStatus('Descoberta classica ativa; BLE indisponivel; Android pode limitar leituras em segundo plano', translate),
@@ -126,15 +126,28 @@ test('Bluetooth diagnostics gain accents while preserving the Android error numb
 
 test('interrupted capture stays stopped and offers a concrete recovery action', () => {
   assert.equal(localizeBluetoothStatus('Leitura interrompida: BLE falhou (erro 7). Toque em retomar para tentar novamente.', translate),
-    'Leitura interrompida: BLE falhou (erro 7). Toque em Retomar para tentar novamente.');
+    'Leitura interrompida: BLE falhou (erro 7). Toque em tentar de novo.');
   assert.equal(localizeBluetoothStatus('Bluetooth desligado no aparelho', translate),
-    'Bluetooth desligado no aparelho. Ligue o Bluetooth nas configurações e toque em Retomar.');
+    'Bluetooth desligado no aparelho. Ligue o Bluetooth nas configurações e toque em tentar de novo.');
   assert.equal(localizeBluetoothStatus('Android nao iniciou a descoberta Bluetooth. Toque em retomar.', translate),
-    'Android não iniciou a descoberta Bluetooth. Confira Bluetooth e localização nas configurações e toque em Retomar.');
+    'Android não iniciou a descoberta Bluetooth. Confira Bluetooth e localização nas configurações e toque em tentar de novo.');
   assert.equal(localizeBluetoothStatus('Leitura interrompida pelo Android. Toque em retomar.', translate),
-    'Leitura interrompida pelo Android. Toque em Retomar para tentar novamente.');
+    'Leitura interrompida pelo Android. Toque em tentar de novo.');
   assert.equal(localizeBluetoothStatus('Leitura BLE solicitada; descoberta classica indisponivel; Android pode limitar leituras em segundo plano', translate),
     'Leitura BLE solicitada; descoberta clássica indisponível; Android pode limitar leituras em segundo plano');
+});
+
+test('a reading nobody started is never called a pause', () => {
+  assert.ok(translate('reading.notStarted').length > 0);
+  assert.ok(!translate('reading.notStarted').toLowerCase().includes('pausad'),
+    'o aparelho novo nao pode herdar a frase de pausa');
+  assert.ok(translate('reading.pausedByOperator').toLowerCase().includes('pausad'));
+  assert.notEqual(translate('reading.notStarted'), translate('reading.pausedByOperator'));
+  assert.notEqual(translate('reading.blocked'), translate('reading.pausedByOperator'));
+  assert.notEqual(translate('reading.waiting'), translate('reading.notStarted'));
+  assert.ok(translate('bluetooth.paused').toLowerCase().includes('retomar'),
+    'a pausa do operador aponta para o botao que existe');
+  assert.ok(translate('action.retry').toLowerCase().includes('tentar de novo'));
 });
 
 test('background guidance is rendered by LocalizedLabel without promising continuous capture', () => {
@@ -184,8 +197,9 @@ test('required and cached notice stays distinct from a fresh optional update', (
 
 test('network reading offers both states and an action instead of a missing feature', () => {
   const active = translate('reading.networkActive');
-  const idle = translate('reading.networkIdle');
-  assert.ok(active !== idle && active.length > 0 && idle.length > 0);
+  const blocked = translate('reading.blocked');
+  const idle = translate('reading.notStarted');
+  assert.ok(new Set([active, blocked, idle]).size === 3, 'os tres estados da rede precisam de tres frases');
   for (const guidance of [translate('indicators.noNetworkSamples'), translate('report.noWifiSamples')]) {
     assert.ok(!/ainda n[ãa]o (est[áa] dispon[íi]vel|conta)/.test(guidance), guidance);
   }

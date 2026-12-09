@@ -9,7 +9,7 @@ const bluetoothMessages: Readonly<Record<string, TranslationKey>> = {
   'Aguardando inicio da leitura Bluetooth': 'bluetooth.starting',
   'Permissoes ausentes. Toque em retomar para autorizar a leitura.': 'bluetooth.permissionsMissing',
   'Android nao permitiu retomar. Tente pelo botao de leitura.': 'bluetooth.resumeRefused',
-  'Leitura Bluetooth pausada. Toque em iniciar para ler.': 'bluetooth.paused',
+  'Leitura Bluetooth pausada. Toque em retomar para ler.': 'bluetooth.paused',
   'Bluetooth pausado: conceda as permissoes de dispositivos proximos': 'bluetooth.nearbyPermission',
   'Bluetooth nao disponivel neste aparelho': 'bluetooth.unavailable',
   'Bluetooth desligado no aparelho': 'bluetooth.off',

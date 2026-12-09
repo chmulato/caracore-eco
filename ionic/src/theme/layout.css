@@ -121,6 +121,29 @@ ion-button,
   color: #15552f;
 }
 
+/* Bloqueado nao e parada: tem um passo a dar, e a cor avisa antes da leitura. */
+.setup-badge.is-blocked {
+  border-color: #c9a227;
+  background: #fdf4dd;
+  color: #7a5c00;
+}
+
+.reading-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  max-width: 34ch;
+}
+
+.reading-guidance {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #4a5a5c;
+  text-align: right;
+}
+
 .control-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
