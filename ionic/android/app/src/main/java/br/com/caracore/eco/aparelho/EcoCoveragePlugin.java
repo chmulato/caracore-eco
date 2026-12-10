@@ -15,15 +15,23 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.json.JSONObject;
 
 import br.com.caracore.eco.atualizacao.AvisoDeNovidade;
 import br.com.caracore.eco.atualizacao.ResultadoDaConferencia;
+import br.com.caracore.eco.dominio.CalibragemDosRadios;
 import br.com.caracore.eco.dominio.EstadoDaLeitura;
+import br.com.caracore.eco.dominio.FilaDeCalibragem;
 import br.com.caracore.eco.dominio.EstadoDosRadios;
 import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
+import br.com.caracore.eco.dominio.PerfilDeSinalUsb;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
 @CapacitorPlugin(
@@ -112,6 +120,85 @@ public final class EcoCoveragePlugin extends Plugin {
     @PluginMethod
     public void refresh(PluginCall call) {
         getDashboard(call);
+    }
+
+    /**
+     * Grava a calibragem que a loja escreveu na tela.
+     *
+     * A porta nao decide faixa nenhuma: ela traduz o JSON em texto e entrega as chaves para
+     * o dominio, que e o unico lugar onde o chao e o topo estao escritos. Chave que nao e da
+     * calibragem tambem desce e e recusada la embaixo -- a tela nao e um editor de config.
+     *
+     * A resposta e sempre o painel inteiro, com as linhas ja recalculadas, porque uma recusa
+     * em meio ao lote nao pode deixar a tela mostrando o numero que o disco recusou.
+     */
+    @PluginMethod
+    public void setCalibragem(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            Map<String, String> pedidos = pedidosDeCalibragem(call.getData() == null ? null
+                    : call.getData().optJSONObject("valores"));
+            List<String> recusas;
+            try {
+                recusas = operacao().gravarCalibragem(pedidos);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel gravar a calibragem.", "CALIBRATION_WRITE_FAILED", e);
+                return;
+            }
+            resolverCalibragem(call, recusas);
+        });
+    }
+
+    /**
+     * Os valores que a tela escreveu, sempre como texto.
+     *
+     * O painel inteiro vem na mesma chamada (fonte, periodo, ancora), entao os ajustes vao
+     * num objeto separado: sem essa separacao, um "period" que chegasse junto entraria como
+     * chave de calibragem e o lote inteiro seria recusado por um motivo que a loja nao entende.
+     *
+     * O navegador manda numero como Double, e "45000.0" nao e uma contagem de milissegundos
+     * que o dominio aceite: numero inteiro vira texto sem casa decimal, e o que tem resto
+     * descreve como veio para a recusa nomear o valor. Booleano vira 0 e 1, que e como o
+     * disco ja guarda todo liga/desliga da casa.
+     */
+    private static Map<String, String> pedidosDeCalibragem(JSONObject pedido) {
+        Map<String, String> valores = new LinkedHashMap<String, String>();
+        if (pedido == null) {
+            return valores;
+        }
+        Iterator<String> chaves = pedido.keys();
+        while (chaves.hasNext()) {
+            String chave = chaves.next();
+            if (pedido.isNull(chave)) {
+                valores.put(chave, "");
+                continue;
+            }
+            Object bruto = pedido.opt(chave);
+            if (bruto instanceof Boolean) {
+                valores.put(chave, ((Boolean) bruto).booleanValue() ? "1" : "0");
+            } else if (bruto instanceof Number) {
+                double numero = ((Number) bruto).doubleValue();
+                long inteiro = (long) numero;
+                valores.put(chave, numero == (double) inteiro ? String.valueOf(inteiro)
+                        : String.valueOf(bruto));
+            } else {
+                valores.put(chave, bruto == null ? "" : String.valueOf(bruto));
+            }
+        }
+        return valores;
+    }
+
+    private void resolverCalibragem(PluginCall call, List<String> recusas) {
+        try {
+            JSObject resposta = dashboard(periodo(call.getString("period")), ancoraDaChamada(call));
+            JSArray linhas = new JSArray();
+            for (int i = 0; i < recusas.size(); i++) {
+                linhas.put(recusas.get(i));
+            }
+            resposta.put("calibragemRecusas", linhas);
+            call.resolve(resposta);
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            call.reject("Nao foi possivel reler o painel depois da calibragem.", "REPORT_UNAVAILABLE", e);
+        }
     }
 
     @PluginMethod
@@ -317,6 +404,7 @@ public final class EcoCoveragePlugin extends Plugin {
         resposta.put("picoWifi", resultado.picoEstacoesWifi);
         resposta.put("amostrasWifi", resultado.amostrasWifi);
         resposta.put("amostrasBluetooth", resultado.amostrasBluetooth);
+        anexarCalibragem(resposta, operacao.calibragemDoDisco());
 
         JSArray pontos = new JSArray();
         JSArray desligadoPorBalde = new JSArray();
@@ -365,6 +453,48 @@ public final class EcoCoveragePlugin extends Plugin {
                 : historico.minutosBluetoothDesligadoComWifiLigado(primeiroBalde, ultimoBaldeVisto));
         resposta.put("bluetoothOffByBucket", desligadoPorBalde);
         return resposta;
+    }
+
+    /**
+     * As nove linhas da calibragem, com a faixa, o numero vigente, o motivo e o bloco, mais o
+     * tom como o motor de audio o receberia.
+     *
+     * A faixa atravessa a ponte em vez de ser reescrita na interface: se o teto morasse nos
+     * dois lados, a tela poderia prometer um numero que o produto nao aceita, e a cartilha de
+     * mesa -- que so ve o dominio -- continuaria verde. O bloco vem junto pela mesma razao: a
+     * pagina agrupa, nao inventa, o que e leitura principal e o que e descoberta.
+     */
+    private void anexarCalibragem(JSObject resposta, Map<String, String> disco) {
+        CalibragemDosRadios radios = CalibragemDosRadios.deConfig(disco);
+        PerfilDeSinalUsb tom = PerfilDeSinalUsb.deConfig(disco);
+        List<FilaDeCalibragem> linhas = new ArrayList<FilaDeCalibragem>(radios.linhasDaTela());
+        linhas.addAll(tom.linhasDaTela());
+        JSArray conjunto = new JSArray();
+        for (int i = 0; i < linhas.size(); i++) {
+            FilaDeCalibragem linha = linhas.get(i);
+            JSObject item = new JSObject();
+            item.put("chave", linha.chave());
+            item.put("nome", linha.nome());
+            item.put("bloco", linha.bloco());
+            item.put("unidade", linha.unidade());
+            item.put("minimo", linha.minimo());
+            item.put("maximo", linha.maximo());
+            item.put("padrao", linha.padrao());
+            item.put("valor", linha.valor());
+            item.put("ajustada", linha.ajustada());
+            item.put("igualAoPadrao", linha.ehIgualAoPadrao());
+            item.put("ligado", linha.ehLigado());
+            item.put("motivo", linha.motivo());
+            conjunto.put(item);
+        }
+        resposta.put("calibragem", conjunto);
+        JSObject doTom = new JSObject();
+        doTom.put("formato", tom.formatoAberto());
+        doTom.put("amostras", tom.amostras());
+        doTom.put("periodoEmAmostras", tom.periodoEmAmostras());
+        doTom.put("pico", tom.alturaDePico());
+        doTom.put("taxa", (long) PerfilDeSinalUsb.TAXA_POR_SEGUNDO);
+        resposta.put("tom", doTom);
     }
 
     private RelatorioCobertura.Periodo periodo(String valor) {

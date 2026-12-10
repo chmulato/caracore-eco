@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
@@ -224,5 +225,163 @@ public class PerfilDeSinalUsbTest {
             }
         }
         return false;
+    }
+
+    // ------------------------------------------------------- a superficie que a tela consome
+
+    @Test
+    public void asTresChavesDoTomAparecemNaTelaComFaixaNomeEMotivo() {
+        PerfilDeSinalUsb tom = padrao();
+        List<FilaDeCalibragem> linhas = tom.linhasDaTela();
+        assertEquals("uma linha por ajuste do tom", chaves().length, linhas.size());
+        for (int i = 0; i < linhas.size(); i++) {
+            FilaDeCalibragem fila = linhas.get(i);
+            assertEquals("a ordem da tela mudou", chaves()[i], fila.chave());
+            assertTrue(fila.chave() + " sem nome", fila.nome().length() > 0);
+            assertEquals(fila.chave() + " nao comeca no padrao", fila.padrao(), fila.valor());
+            assertTrue(fila.chave() + " nao esta de volta ao padrao", fila.ehIgualAoPadrao());
+            assertFalse(fila.chave() + " nasceu ajustada", fila.ajustada());
+            assertFalse("o tom virou chave de liga/desliga", fila.ehLigado());
+            assertTrue(fila.chave() + " sem unidade para a tela", fila.unidade().length() > 0);
+            assertTrue(fila.chave() + " com faixa invertida", fila.minimo() <= fila.maximo());
+            assertTrue(fila.chave() + " sem motivo: " + fila.motivo(), fila.motivo().length() > 0);
+        }
+    }
+
+    @Test
+    public void aTelaDoTomMostraOAjusteDaLojaSemInventarFaixa() {
+        PerfilDeSinalUsb tom = PerfilDeSinalUsb.deConfig(config(
+                PerfilDeSinalUsb.CHAVE_FREQUENCIA, "880", PerfilDeSinalUsb.CHAVE_NIVEL, "20"));
+        FilaDeCalibragem freq = linhaDaTela(tom, PerfilDeSinalUsb.CHAVE_FREQUENCIA);
+        assertEquals(880L, freq.valor());
+        assertTrue(freq.ajustada());
+        assertFalse(freq.ehIgualAoPadrao());
+        assertEquals(PerfilDeSinalUsb.TETO_FREQUENCIA_HZ, freq.maximo());
+        assertEquals(100L, freq.minimo());
+        FilaDeCalibragem nivel = linhaDaTela(tom, PerfilDeSinalUsb.CHAVE_NIVEL);
+        assertEquals(20L, nivel.valor());
+        assertEquals(PerfilDeSinalUsb.TETO_NIVEL, nivel.maximo());
+        FilaDeCalibragem duracao = linhaDaTela(tom, PerfilDeSinalUsb.CHAVE_DURACAO);
+        assertEquals(300L, duracao.valor());
+        assertFalse(duracao.ajustada());
+    }
+
+    @Test
+    public void validarDoTomRecusaForaDaFaixaCitandoOpisoEOteto() {
+        String[][] fora = {
+                { PerfilDeSinalUsb.CHAVE_FREQUENCIA, "99", "4001" },
+                { PerfilDeSinalUsb.CHAVE_DURACAO, "49", "3001" },
+                { PerfilDeSinalUsb.CHAVE_NIVEL, "-1", "101" },
+        };
+        for (int i = 0; i < fora.length; i++) {
+            String chave = fora[i][0];
+            for (int j = 1; j <= 2; j++) {
+                AceitacaoDeCalibragem aceite = PerfilDeSinalUsb.validar(chave, fora[i][j]);
+                assertFalse(chave + " aceitou " + fora[i][j], aceite.aceita());
+                assertEquals(0L, aceite.valor());
+                FilaDeCalibragem faixa = linhaPadraoDaTela(chave);
+                assertTrue(chave + " nao citou a faixa em " + aceite.motivo(),
+                        aceite.motivo().contains(String.valueOf(faixa.minimo()))
+                                && aceite.motivo().contains(String.valueOf(faixa.maximo())));
+                assertTrue(chave + " nao confessou a recusa: " + aceite.motivo(),
+                        aceite.motivo().contains("nada foi gravado"));
+            }
+        }
+    }
+
+    @Test
+    public void validarDoTomAceitaAsBordasEOSilencioEscolhido() {
+        String[][] bordas = {
+                { PerfilDeSinalUsb.CHAVE_FREQUENCIA, "100", "4000" },
+                { PerfilDeSinalUsb.CHAVE_DURACAO, "50", "3000" },
+                { PerfilDeSinalUsb.CHAVE_NIVEL, "0", "100" },
+        };
+        for (int i = 0; i < bordas.length; i++) {
+            for (int j = 1; j <= 2; j++) {
+                AceitacaoDeCalibragem aceite = PerfilDeSinalUsb.validar(bordas[i][0], bordas[i][j]);
+                assertTrue(bordas[i][0] + " recusou " + bordas[i][j] + ": " + aceite.motivo(), aceite.aceita());
+                assertEquals(Long.parseLong(bordas[i][j]), aceite.valor());
+            }
+        }
+        AceitacaoDeCalibragem mudo = PerfilDeSinalUsb.validar(PerfilDeSinalUsb.CHAVE_NIVEL, "0");
+        assertTrue("o silencio escolhido virou recusa: " + mudo.motivo(), mudo.aceita());
+        assertFalse(mudo.voltouAoPadrao());
+    }
+
+    @Test
+    public void validarDoTomAnunciaAVoltaQuandoONumeroEEOPadrao() {
+        AceitacaoDeCalibragem aceite = PerfilDeSinalUsb.validar(PerfilDeSinalUsb.CHAVE_FREQUENCIA, " 440 ");
+        assertTrue(aceite.motivo(), aceite.aceita());
+        assertEquals(440L, aceite.valor());
+        assertTrue("gravar o padrao nao se anunciou como volta: " + aceite.motivo(),
+                aceite.voltouAoPadrao() && aceite.motivo().contains("padrao da casa"));
+    }
+
+    @Test
+    public void validarDoTomNaoReivindicaChaveDeOutroDono() {
+        assertEquals("chave que nao e do tom nao deveria ser aceita", null,
+                PerfilDeSinalUsb.validar("tom_que_nao_existe", "10"));
+        assertEquals("o tom quis a janela do bluetooth", null,
+                PerfilDeSinalUsb.validar("janela_sem_sinal_bluetooth_ms", "90000"));
+        assertEquals(null, PerfilDeSinalUsb.validar((String) null, "440"));
+    }
+
+    @Test
+    public void aAlturaDoPicoEEqueOMotorVaiEscrever() {
+        assertEquals("o padrao de 60% toca 19660 de 32767", 19_660, padrao().alturaDePico());
+        assertEquals("nivel zero nao e silencio", 0, PerfilDeSinalUsb.deConfig(
+                config(PerfilDeSinalUsb.CHAVE_NIVEL, "0")).alturaDePico());
+        PerfilDeSinalUsb cheio = PerfilDeSinalUsb.deConfig(config(PerfilDeSinalUsb.CHAVE_NIVEL, "100"));
+        assertEquals(PerfilDeSinalUsb.TOPO_DA_AMOSTRA, cheio.alturaDePico());
+        assertTrue("o pico anunciado estoura a amostra de 16 bits",
+                cheio.alturaDePico() <= PerfilDeSinalUsb.TOPO_DA_AMOSTRA);
+        PerfilDeSinalUsb tom = padrao();
+        int ouvido = picoDe(tom);
+        assertTrue("o som passou do pico anunciado: " + ouvido + " > " + tom.alturaDePico(),
+                ouvido <= tom.alturaDePico());
+        assertTrue("o pico anunciado nunca acontece no som: " + ouvido + " de " + tom.alturaDePico(),
+                ouvido >= 0.9 * tom.alturaDePico());
+    }
+
+    @Test
+    public void todoTextoDoTomQueATelaRecebeEAsciiDeUmaLinhaSo() {
+        String[] crus = { "", "   ", "abc", "-1", "440", "999999999999" };
+        for (int i = 0; i < chaves().length; i++) {
+            String chave = chaves()[i];
+            for (int j = 0; j < crus.length; j++) {
+                semAcento(PerfilDeSinalUsb.validar(chave, crus[j]).motivo(), chave + " <- [" + crus[j] + "]");
+            }
+            semAcento(linhaPadraoDaTela(chave).nome(), chave);
+            semAcento(linhaPadraoDaTela(chave).unidade(), chave);
+            semAcento(linhaDaTela(PerfilDeSinalUsb.deConfig(config(chave, "abc")), chave).motivo(), chave);
+        }
+        semAcento(padrao().formatoAberto(), "formato aberto");
+    }
+
+    @Test
+    public void osTresAjustesDoTomMoramNoBlocoDeAudio() {
+        for (FilaDeCalibragem fila : padrao().linhasDaTela()) {
+            assertEquals(fila.chave() + " nao e do bloco de audio", "audio", fila.bloco());
+        }
+    }
+
+    private static void semAcento(String texto, String deOnde) {
+        for (int i = 0; i < texto.length(); i++) {
+            char c = texto.charAt(i);
+            assertTrue(deOnde + " trouxe o byte " + (int) c + " em [" + texto + "]", c >= 32 && c < 127);
+        }
+    }
+
+    private static FilaDeCalibragem linhaDaTela(PerfilDeSinalUsb tom, String chave) {
+        for (FilaDeCalibragem fila : tom.linhasDaTela()) {
+            if (fila.chave().equals(chave)) {
+                return fila;
+            }
+        }
+        throw new AssertionError("a tela perdeu o ajuste " + chave);
+    }
+
+    private static FilaDeCalibragem linhaPadraoDaTela(String chave) {
+        return linhaDaTela(padrao(), chave);
     }
 }

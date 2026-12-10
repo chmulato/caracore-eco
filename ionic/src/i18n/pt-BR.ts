@@ -206,5 +206,46 @@ export const ptBR = {
   'update.cached': 'último número conferido neste aparelho; o canal não respondeu agora',
   'update.signed': 'anúncio assinado pela casa nesta consulta',
   'update.size': 'cerca de {megabytes} MB',
-  'update.notes': '{notice} | notas: {notes}'
+  'update.notes': '{notice} | notas: {notes}',
+  // A tela de calibragem. Os nomes das alavancas, as unidades e as frases de recusa vem do
+  // aparelho; aqui mora o que a tela diz sobre si mesma e o aviso honesto do que ela ainda nao
+  // manda fazer.
+  'calibragem.open': 'Ajustar tempos da leitura',
+  'calibragem.title': 'Calibragem dos canais',
+  'calibragem.close': 'Fechar calibragem',
+  'calibragem.intro': 'Estes números ficam guardados no aparelho. Nesta versão, a leitura ainda '
+    + 'roda com os tempos padrão da casa: gravar aqui não muda a contagem de hoje.',
+  'calibragem.semRssi': 'A força do sinal não é ajustável aqui: o Eco ainda não usa intensidade de '
+    + 'sinal para decidir se alguém está presente.',
+  'calibragem.bloco.ble': 'Bluetooth (leitura principal)',
+  'calibragem.dica.ble': 'Quanto tempo sem ver o aparelho fecha a visita e de quanto em quanto '
+    + 'tempo o Eco olha de novo.',
+  'calibragem.bloco.wifi': 'Wi-Fi (rede local)',
+  'calibragem.dica.wifi': 'O tempo da varredura da rede e o silêncio que encerra a visita contada por ela.',
+  'calibragem.bloco.classico': 'Bluetooth clássico (ajuda)',
+  'calibragem.dica.classico': 'Ajuda extra para reencontrar aparelhos. A casa deixa ligado, e isso '
+    + 'gasta mais bateria: desligue se a loja não precisar. O intervalo é o descanso entre uma busca e outra.',
+  'calibragem.bloco.audio': 'Sinal de áudio no fone USB',
+  'calibragem.dica.audio': 'Recurso opcional e ainda em prova: o toque que sairia no fone USB ao '
+    + 'chamar o cliente. Nada aqui exige fone ligado para a loja trabalhar.',
+  'calibragem.faixa': 'Entre {minimo} e {maximo} {unidade}. Padrão da casa: {padrao}.',
+  // A alavanca de ligar nao tem faixa em milissegundos: os dois botoes dizem a escolha, e a frase
+  // nomeia qual deles o aparelho usa quando ninguem calibrou.
+  'calibragem.comecaLigado': 'A casa começa ligado.',
+  'calibragem.comecaDesligado': 'A casa começa desligado.',
+  // A caixa mudou e o disco ainda nao: a frase do aparelho descreve o numero gravado, nao o que
+  // esta escrito na tela, entao a linha de baixo nao pode repetir ela como se fosse o digitado.
+  'calibragem.pendente': 'Ainda não gravado.',
+  'calibragem.padrao': 'Voltar ao padrão',
+  'calibragem.ligado': 'Ligado',
+  'calibragem.desligado': 'Desligado',
+  'calibragem.ajustada': 'Ajuste da loja',
+  'calibragem.tom': 'O sinal pronto para o fone: {formato}',
+  'calibragem.tomPico': 'Altura do pico: {pico} amostras.',
+  'calibragem.save': 'Gravar calibragem',
+  'calibragem.clear': 'Desfazer o que foi digitado',
+  'calibragem.saved': 'Calibragem gravada no aparelho.',
+  'calibragem.refused': 'Nada deste lote foi gravado. O aparelho respondeu:',
+  'calibragem.empty': 'O aparelho ainda não manda a lista de ajustes. Atualize o Eco para calibrar.',
+  'error.calibrationWrite': 'Não foi possível gravar a calibragem. Nada foi alterado.'
 } as const;

@@ -1,7 +1,9 @@
 package br.com.caracore.eco.dominio;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,30 +38,53 @@ public final class CalibragemDosRadios {
 
     /** As seis alavancas, com a chave do disco e a faixa que a tela mostra. */
     public enum Parametro {
-        JANELA_BLUETOOTH("janela_sem_sinal_bluetooth_ms", 30_000L, 600_000L, 90_000L, false),
-        AMOSTRAGEM_BLUETOOTH("amostragem_bluetooth_ms", 5_000L, 120_000L, 30_000L, false),
-        JANELA_REDE("janela_sem_sinal_rede_ms", 30_000L, 600_000L, 90_000L, false),
-        VARREDURA_WIFI("varredura_wifi_ms", 2_000L, 60_000L, 5_000L, false),
-        INTERVALO_DESCOBERTA("intervalo_descoberta_ms", 5_000L, 300_000L, 15_000L, false),
-        DESCOBERTA_CLASSICA_LIGADA("descoberta_classica_ligada", 0L, 1L, 1L, true);
+        JANELA_BLUETOOTH("janela_sem_sinal_bluetooth_ms", 30_000L, 600_000L, 90_000L, false,
+                "janela sem sinal do Bluetooth", "ble"),
+        AMOSTRAGEM_BLUETOOTH("amostragem_bluetooth_ms", 5_000L, 120_000L, 30_000L, false,
+                "cadencia de amostragem do Bluetooth", "ble"),
+        JANELA_REDE("janela_sem_sinal_rede_ms", 30_000L, 600_000L, 90_000L, false,
+                "janela sem sinal da rede", "wifi"),
+        VARREDURA_WIFI("varredura_wifi_ms", 2_000L, 60_000L, 5_000L, false, "janela de varredura do Wi-Fi", "wifi"),
+        INTERVALO_DESCOBERTA("intervalo_descoberta_ms", 5_000L, 300_000L, 15_000L, false,
+                "intervalo de rearme da descoberta", "classico"),
+        DESCOBERTA_CLASSICA_LIGADA("descoberta_classica_ligada", 0L, 1L, 1L, true, "descoberta classica", "classico");
 
         private final String chave;
         private final long minimo;
         private final long maximo;
         private final long padrao;
         private final boolean ligado;
+        private final String nome;
+        private final String bloco;
 
-        Parametro(String chave, long minimo, long maximo, long padrao, boolean ligado) {
+        Parametro(String chave, long minimo, long maximo, long padrao, boolean ligado, String nome,
+                String bloco) {
             this.chave = chave;
             this.minimo = minimo;
             this.maximo = maximo;
             this.padrao = padrao;
             this.ligado = ligado;
+            this.nome = nome;
+            this.bloco = bloco;
         }
 
         /** O nome da linha na tabela de ajustes. */
         public String chave() {
             return chave;
+        }
+
+        /**
+         * O bloco da tela onde esta alavanca mora: "ble", "wifi" ou "classico". A agrupacao
+         * vem daqui e nao da interface para que reordenar a pagina nao crie uma segunda
+         * opiniao sobre o que e leitura principal e o que e descoberta complementar.
+         */
+        public String bloco() {
+            return bloco;
+        }
+
+        /** Como a alavanca se chama na frase que o lojista le, em uma linha e sem acento. */
+        public String nome() {
+            return nome;
         }
 
         public long minimo() {
@@ -140,6 +165,59 @@ public final class CalibragemDosRadios {
     /** Alguem gravou esta chave? Distingue o padrao da casa do ajuste que a loja fez. */
     public boolean ajustada(Parametro parametro) {
         return ajustadas.get(parametro).booleanValue();
+    }
+
+    // ---------------------------------------------------------------- a tela
+
+    /**
+     * As seis alavancas na ordem em que a tela as escreve, cada uma com a faixa, o numero
+     * vigente e o motivo. A ordem e a do enum de proposito: assim o bloco de Bluetooth vem
+     * antes do de rede, e o rearme da descoberta antes da propria descoberta, que e a ordem
+     * em que o radio acorda nelas.
+     */
+    public List<FilaDeCalibragem> linhasDaTela() {
+        List<FilaDeCalibragem> linhas = new ArrayList<FilaDeCalibragem>(Parametro.values().length);
+        for (Parametro parametro : Parametro.values()) {
+            linhas.add(new FilaDeCalibragem(parametro.chave(), parametro.nome(), parametro.bloco(),
+                    parametro.unidade(), parametro.minimo(), parametro.maximo(), parametro.padrao(),
+                    valorDe(parametro), ajustada(parametro), parametro.ehLigado(), motivoDe(parametro)));
+        }
+        return linhas;
+    }
+
+    /**
+     * Quem e a alavanca desta chave do disco; null quando a chave nao e desta tela.
+     *
+     * Null e a resposta certa porque a camada de dados tem de poder perguntar "isto e seu?"
+     * para as nove chaves da calibragem sem excecao no caminho: uma chave de fora e o
+     * caminho normal, nao um erro de programacao.
+     */
+    public static Parametro deChave(String chave) {
+        if (chave == null) {
+            return null;
+        }
+        for (Parametro parametro : Parametro.values()) {
+            if (parametro.chave().equals(chave)) {
+                return parametro;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * O teste do numero que a loja digitou, antes de qualquer escrita.
+     *
+     * Ler e escrever nao tem a mesma regra de erro: a leitura de um disco torto volta ao
+     * padrao da casa para o aparelho continuar contando cliente, e a escrita recusa para que
+     * a tela diga em voz alta o que aconteceu. Uma escrita generosa gravaria o padrao por
+     * baixo do numero digitado, e a loja sairia da calibragem acreditando que encurtou a
+     * janela quando ela continua do tamanho de sempre.
+     */
+    public static AceitacaoDeCalibragem validar(Parametro parametro, String crua) {
+        return parametro.ehLigado()
+                ? AceitacaoDeCalibragem.lerLigado(parametro.nome(), crua, parametro.padrao())
+                : AceitacaoDeCalibragem.lerNumero(parametro.nome(), parametro.unidade(), crua,
+                        parametro.minimo(), parametro.maximo(), parametro.padrao());
     }
 
     // ------------------------------------------------------------------ leitura

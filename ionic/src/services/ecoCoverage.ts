@@ -49,6 +49,35 @@ export interface RadioWindows {
   futuro: boolean;
 }
 
+/**
+ * Uma alavanca da tela de calibragem. A faixa vem inteira do aparelho (CalibragemDosRadios.java
+ * e PerfilDeSinalUsb.java): a interface nao escreve teto nenhum, porque um teto reescado aqui
+ * seria a loja gravando um numero que o radio nao aguenta.
+ */
+export interface CalibrationRow {
+  chave: string;
+  nome: string;
+  bloco: string;
+  unidade: string;
+  minimo: number;
+  maximo: number;
+  padrao: number;
+  valor: number;
+  ajustada: boolean;
+  igualAoPadrao: boolean;
+  ligado: boolean;
+  motivo: string;
+}
+
+/** O tom do fone USB como o motor de audio o receberia, sem periferico conectado. */
+export interface CalibrationTone {
+  formato: string;
+  amostras: number;
+  periodoEmAmostras: number;
+  pico: number;
+  taxa: number;
+}
+
 export interface CoverageDashboard {
   source: CoverageSource;
   period: ReportPeriod;
@@ -91,6 +120,15 @@ export interface CoverageDashboard {
   /** Epoch ms do instante mais antigo que o aparelho viu os radios mudarem; 0 = nunca viu. */
   radioHistorySince: number;
   points: CoveragePoint[];
+  /** As nove alavancas da calibragem, na ordem em que o aparelho as guarda. */
+  calibragem?: CalibrationRow[];
+  tom?: CalibrationTone;
+  /**
+   * As frases da ultima tentativa de gravar, quando o aparelho recusou alguma. Vem so na
+   * resposta de `setCalibragem`: o painel aberto nao tem de repetir uma recusa de ha meia
+   * hora, e o que o disco guarda ja esta nas linhas.
+   */
+  calibragemRecusas?: string[];
 }
 
 interface EcoCoveragePlugin {
@@ -101,6 +139,11 @@ interface EcoCoveragePlugin {
   setBluetoothActive(options: { active: boolean; period: ReportPeriod; anchor?: number }):
     Promise<CoverageDashboard>;
   resetCount(options: { period: ReportPeriod; anchor?: number }): Promise<CoverageDashboard>;
+  setCalibragem(options: {
+    valores: Record<string, string>;
+    period: ReportPeriod;
+    anchor?: number;
+  }): Promise<CoverageDashboard>;
 }
 
 const EcoCoverage = registerPlugin<EcoCoveragePlugin>('EcoCoverage');
@@ -137,6 +180,19 @@ export async function setBluetoothActive(
   anchor?: number
 ): Promise<CoverageDashboard> {
   return EcoCoverage.setBluetoothActive({ active, period, anchor });
+}
+
+/**
+ * Grava a calibragem escrita na tela. Os valores vao como texto porque o dominio e o unico
+ * que decide faixa, e a devolutiva e o painel inteiro: depois de uma recusa a tela reabre com
+ * os numeros que o disco aceitou, nao com os que a loja digitou.
+ */
+export async function saveCalibration(
+  valores: Record<string, string>,
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.setCalibragem({ valores, period, anchor });
 }
 
 /**

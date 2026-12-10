@@ -1,7 +1,9 @@
 package br.com.caracore.eco.dominio;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -51,6 +53,63 @@ public final class PerfilDeSinalUsb {
     private static final int PADRAO_FREQUENCIA_HZ = 440;
     private static final long PADRAO_DURACAO_MS = 300L;
     private static final int PADRAO_NIVEL = 60;
+
+    /**
+     * As tres chaves do tom, na ordem em que a tela as mostra: o que se ouve, por quanto
+     * tempo, com que altura. A ordem e fixa porque a calibragem se le de cima para baixo e o
+     * nivel no meio da pagina faria a loja procurar o volume depois de ja ter ouvido o tom.
+     */
+    public enum ChaveDoTom {
+        FREQUENCIA(CHAVE_FREQUENCIA, "frequencia do tom", "hz", PISO_FREQUENCIA_HZ, TETO_FREQUENCIA_HZ,
+                PADRAO_FREQUENCIA_HZ),
+        DURACAO(CHAVE_DURACAO, "duracao do toque", "ms", PISO_DURACAO_MS, TETO_DURACAO_MS, PADRAO_DURACAO_MS),
+        NIVEL(CHAVE_NIVEL, "altura do som", "por cento", PISO_NIVEL, TETO_NIVEL, PADRAO_NIVEL);
+
+        private final String chave;
+        private final String nome;
+        private final String unidade;
+        private final long minimo;
+        private final long maximo;
+        private final long padrao;
+
+        ChaveDoTom(String chave, String nome, String unidade, long minimo, long maximo, long padrao) {
+            this.chave = chave;
+            this.nome = nome;
+            this.unidade = unidade;
+            this.minimo = minimo;
+            this.maximo = maximo;
+            this.padrao = padrao;
+        }
+
+        public String chave() {
+            return chave;
+        }
+
+        public String nome() {
+            return nome;
+        }
+
+        /** Os tres ajustes do tom moram no bloco de audio da tela. */
+        public String bloco() {
+            return "audio";
+        }
+
+        public String unidade() {
+            return unidade;
+        }
+
+        public long minimo() {
+            return minimo;
+        }
+
+        public long maximo() {
+            return maximo;
+        }
+
+        public long padrao() {
+            return padrao;
+        }
+    }
 
     /** Dez milissegundos de rampa em cada ponta: o bastante para o degrau nao estalar. */
     private static final int RAMPA_MS = 10;
@@ -136,8 +195,7 @@ public final class PerfilDeSinalUsb {
         if (nivel == 0) {
             return 0;
         }
-        double amplitude = TOPO_DA_AMOSTRA * (double) nivel / 100.0;
-        return (int) Math.round(amplitude * rampa(indice, total)
+        return (int) Math.round(alturaDePico() * rampa(indice, total)
                 * Math.sin(2.0 * Math.PI * frequenciaHz * indice / (double) TAXA_POR_SEGUNDO));
     }
 
@@ -164,6 +222,76 @@ public final class PerfilDeSinalUsb {
 
     public boolean ajustada(String chave) {
         return ajustadas.contains(chave);
+    }
+
+    // ------------------------------------------------------------------ a tela
+
+    /**
+     * Os tres ajustes do tom, cada um com a faixa que o motor de audio aguenta, o numero
+     * vigente e o motivo de onde ele veio.
+     */
+    public List<FilaDeCalibragem> linhasDaTela() {
+        List<FilaDeCalibragem> linhas = new ArrayList<FilaDeCalibragem>(ChaveDoTom.values().length);
+        for (ChaveDoTom chave : ChaveDoTom.values()) {
+            linhas.add(new FilaDeCalibragem(chave.chave(), chave.nome(), chave.bloco(), chave.unidade(),
+                    chave.minimo(), chave.maximo(), chave.padrao(), valorDe(chave), ajustada(chave.chave()),
+                    false, motivoDe(chave.chave())));
+        }
+        return linhas;
+    }
+
+    /** A chave do disco e de qual ajuste do tom; null quando a tela nao e daqui. */
+    public static ChaveDoTom deChave(String chave) {
+        if (chave == null) {
+            return null;
+        }
+        for (ChaveDoTom candidata : ChaveDoTom.values()) {
+            if (candidata.chave().equals(chave)) {
+                return candidata;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * O numero que a loja digitou para um ajuste do tom, julgado antes de gravar.
+     *
+     * Chave que nao e do tom devolve null: quem chama decide quem e o dono, e uma excecao
+     * aqui seria o app inteiro parando por um nome escrito errado num campo de tela.
+     */
+    public static AceitacaoDeCalibragem validar(String chave, String crua) {
+        ChaveDoTom doTom = deChave(chave);
+        return doTom == null ? null : validar(doTom, crua);
+    }
+
+    public static AceitacaoDeCalibragem validar(ChaveDoTom chave, String crua) {
+        return AceitacaoDeCalibragem.lerNumero(chave.nome(), chave.unidade(), crua, chave.minimo(),
+                chave.maximo(), chave.padrao());
+    }
+
+    /**
+     * A altura que o motor de audio vai escrever no pico, em amostras assinadas.
+     *
+     * A tela mostra este numero ao lado do controle de altura para a loja entender o que
+     * "80 por cento" quer dizer em termos do que o conversor ve, e para a cartilha conferir
+     * que nenhuma escolha possivel estoura os 32.767 de uma amostra de 16 bits.
+     */
+    public int alturaDePico() {
+        if (nivel == 0) {
+            return 0;
+        }
+        return (int) Math.round(TOPO_DA_AMOSTRA * (double) nivel / 100.0);
+    }
+
+    /** O numero vigente de um ajuste do tom, lido pela tela. */
+    private long valorDe(ChaveDoTom chave) {
+        if (chave == ChaveDoTom.FREQUENCIA) {
+            return frequenciaHz;
+        }
+        if (chave == ChaveDoTom.DURACAO) {
+            return duracaoMs;
+        }
+        return nivel;
     }
 
     // ------------------------------------------------------------------ leitura

@@ -344,9 +344,10 @@ ion-button,
   font-weight: 600;
 }
 
-/* Zerar fica de contorno de proposito: a tecla cheia da tela e a da barra de cima, nao
-   a que refaz a conta. O painel que pergunta continua vindo depois do toque. */
-.reset-button {
+/* Zerar e abrir a calibragem ficam de contorno de proposito: a tecla cheia da tela e a da barra
+   de cima, nao as que refazem a conta ou mexem no aparelho. */
+.reset-button,
+.calibragem-button {
   min-height: var(--eco-touch-target);
   margin: 0;
   --color: #42575c;
@@ -485,6 +486,200 @@ ion-button,
   margin: 0.75rem 0 0;
 }
 
+/* A segunda tela: calibragem dos canais. O numero, a faixa e o motivo de cada volta ao padrao
+   vem do aparelho, entao esta folha nao escreve limite nenhum -- so da espaco e hierarquia a uma
+   alavanca que a loja possa mexer com o polegar sem tocar no numero vizinho. */
+.calibragem-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.calibragem-panel h2 {
+  margin: 0;
+}
+
+.calibragem-panel p {
+  margin: 0;
+}
+
+.calib-intro,
+.calib-scope,
+.calib-hint {
+  color: #42575c;
+}
+
+/* O recorte do que a tela ainda nao manda fica separado das caixas por um friso: e a frase que
+   impede a loja de achar que mudou a leitura ao gravar. */
+.calib-scope {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #9fb6b5;
+  background: #eef3f1;
+}
+
+.calib-block {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid #e1e5df;
+}
+
+.calib-block h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.calib-row {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.75rem;
+  border: 1px solid #e1e5df;
+  border-radius: 0.75rem;
+  background: #fbfdfc;
+}
+
+/* A linha mexida se distingue antes da gravacao: o lojista precisa saber o que ele escreveu e o
+   que o aparelho ainda esta usando. */
+.calib-row.is-edited {
+  border-color: #9fb6b5;
+  background: #eef3f1;
+}
+
+.calib-name {
+  font-weight: 600;
+}
+
+.calib-badge {
+  justify-self: start;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: #dceae6;
+  color: #173c43;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.calib-number {
+  min-height: max(48px, var(--eco-touch-target));
+  padding: 0.5rem;
+  border: 1px solid #b9c2bd;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: var(--ion-text-color);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.calib-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.calib-choice {
+  min-width: max(48px, var(--eco-touch-target));
+  min-height: max(48px, var(--eco-touch-target));
+  padding: 0 1rem;
+  border: 1px solid #b9c2bd;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #42575c;
+  font: inherit;
+  font-weight: 600;
+}
+
+.calib-choice.is-on {
+  border-color: var(--ion-color-primary);
+  background: var(--ion-color-primary);
+  color: #ffffff;
+}
+
+.calib-number:disabled,
+.calib-choice:disabled,
+.calib-back:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.calib-number:focus-visible,
+.calib-choice:focus-visible,
+.calib-back:focus-visible {
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: 3px;
+}
+
+.calib-range,
+.calib-reason {
+  color: #42575c;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calib-back {
+  justify-self: start;
+  min-height: max(48px, var(--eco-touch-target));
+  padding: 0 0.75rem;
+  border: 1px solid #b9c2bd;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #173c43;
+  font: inherit;
+  font-weight: 600;
+}
+
+.calib-tone {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: #f2f5f2;
+  color: #173c43;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calib-refusals {
+  padding: 0.875rem 1rem;
+  border: 1px solid #b75a52;
+  border-radius: 0.75rem;
+  background: #fff0ee;
+  color: #74251e;
+}
+
+.calib-refusals ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.calib-saved {
+  color: #173c43;
+  font-weight: 600;
+}
+
+.calib-empty {
+  color: #3c555b;
+}
+
+.calib-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* As tres teclas do fim da tela: gravar e a cheia, desfazer e fechar vao de contorno para a loja
+   nao apoiar o polegar na que ainda depende de decisao. */
+.calib-save,
+.calib-undo,
+.calib-close {
+  min-height: var(--eco-touch-target);
+  margin: 0;
+}
+
+.calib-undo,
+.calib-close {
+  --color: #42575c;
+  --border-color: #b9c2bd;
+  --box-shadow: none;
+}
+
 .empty-chart {
   display: grid;
   min-height: 9rem;
@@ -607,6 +802,12 @@ ion-button,
 
   .indicator-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Tres teclas na mesma linha na tela aberta: gravar e desfazer ficam juntas, fechar fica
+     do lado, e nenhuma delas sai do alcance do polegar ao descer da lista. */
+  .calib-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .detail-grid {

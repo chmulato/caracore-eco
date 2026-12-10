@@ -1,13 +1,16 @@
 package br.com.caracore.eco.dados;
 
+import br.com.caracore.eco.dominio.AceitacaoDeCalibragem;
 import br.com.caracore.eco.dominio.Alerta;
 import br.com.caracore.eco.dominio.AvaliadorAlerta;
+import br.com.caracore.eco.dominio.CalibragemDosRadios;
 import br.com.caracore.eco.dominio.CatalogoTags;
 import br.com.caracore.eco.dominio.FormatadorTempo;
 import br.com.caracore.eco.dominio.Inventario;
 import br.com.caracore.eco.dominio.Leitura;
 import br.com.caracore.eco.dominio.OuvidorDoMotor;
 import br.com.caracore.eco.dominio.PeriodoOperacao;
+import br.com.caracore.eco.dominio.PerfilDeSinalUsb;
 import br.com.caracore.eco.dominio.PoliticaSessao;
 import br.com.caracore.eco.dominio.RegraAlerta;
 import br.com.caracore.eco.dominio.SegmentoResidencia;
@@ -16,8 +19,10 @@ import br.com.caracore.eco.dominio.Transicao;
 import br.com.caracore.eco.dominio.UnidadeSessao;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.Map;
 import java.util.TimeZone;
 
@@ -142,6 +147,60 @@ public final class ProjetorBanco implements OuvidorDoMotor {
                         ligouDesligou(politica.permitirSobreposicao()), agoraMs));
             }
         });
+    }
+
+    // ------------------------------------------------------------------ a calibragem da tela
+
+    /**
+     * A calibragem da tela vira linha de `config` -- ou nao vira nenhuma.
+     *
+     * Tudo ou nada por motivo: gravar o que passou deixaria a loja com a janela de Bluetooth
+     * encurtada e o rearme da descoberta no padrao, sem uma linha na tela dizendo qual dos
+     * dois aconteceu. O preco de adivinhar isso e a loja contando saida que nao houve.
+     *
+     * Chave que nao e desta tela tambem fica de fora: a calibragem nao e um editor generico
+     * de config. Retencao, fuso, modo silencio e fonte de cobertura tem suas proprias janelas
+     * e as suas proprias regras, e uma tela de timings nao tem autoridade sobre elas.
+     *
+     * @return as linhas de recusa para a tela mostrar; lista vazia quando tudo foi gravado.
+     */
+    public List<String> gravarCalibragem(Map<String, String> pedidos, long agoraMs) {
+        List<String> recusas = new ArrayList<String>();
+        final List<String> ordens = new ArrayList<String>();
+        if (pedidos != null && !pedidos.isEmpty()) {
+            Map<String, String> emOrdem = new TreeMap<String, String>(pedidos);
+            for (Map.Entry<String, String> entrada : emOrdem.entrySet()) {
+                AceitacaoDeCalibragem aceite = aceitar(entrada.getKey(), entrada.getValue());
+                if (aceite == null) {
+                    recusas.add("[" + entrada.getKey() + "] nao e ajuste da calibragem, nada foi gravado");
+                } else if (!aceite.aceita()) {
+                    recusas.add(aceite.motivo());
+                } else {
+                    ordens.add(EsquemaBanco.insertConfig(entrada.getKey(), aceite.valorComoTexto(), agoraMs));
+                }
+            }
+        }
+        if (!recusas.isEmpty() || ordens.isEmpty()) {
+            return recusas;
+        }
+        exec.emTransacao(new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < ordens.size(); i++) {
+                    escrever(ordens.get(i));
+                }
+            }
+        });
+        return recusas;
+    }
+
+    /** O dono da chave: uma das seis alavancas de radio, um dos tres ajustes do tom, ou ninguem. */
+    private static AceitacaoDeCalibragem aceitar(String chave, String crua) {
+        CalibragemDosRadios.Parametro alavanca = CalibragemDosRadios.deChave(chave);
+        if (alavanca != null) {
+            return CalibragemDosRadios.validar(alavanca, crua);
+        }
+        return PerfilDeSinalUsb.validar(chave, crua);
     }
 
     // ------------------------------------------------------------------ o que a loja cadastra

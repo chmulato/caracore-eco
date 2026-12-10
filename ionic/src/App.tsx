@@ -17,10 +17,29 @@ import {
   isAndroidCoverageAvailable,
   refreshCoverageDashboard,
   resetCoverageCount,
+  saveCalibration,
   selectCoverageSource,
   setBluetoothActive
 } from './services/ecoCoverage';
-import type { CoverageDashboard, CoveragePoint, CoverageSource, RadioWindows, ReportPeriod } from './services/ecoCoverage';
+import type {
+  CalibrationRow,
+  CoverageDashboard,
+  CoveragePoint,
+  CoverageSource,
+  RadioWindows,
+  ReportPeriod
+} from './services/ecoCoverage';
+import {
+  blocosDaCalibragem,
+  estaAlterado,
+  mudancasParaGravar,
+  padraoDaLinha,
+  painelPronto,
+  temAlteracao,
+  textoNaCaixa,
+  tipoDeCampo
+} from './services/calibragemState';
+import type { CalibrationBlock, CalibrationEdits } from './services/calibragemState';
 import {
   chartEmptyReason,
   readingIndicator,
@@ -47,7 +66,8 @@ const bridgeErrorKeys: Record<string, TranslationKey> = {
   PERMISSION_DENIED: 'error.permissionDenied',
   BLUETOOTH_START_FAILED: 'error.bluetoothStart',
   REPORT_UNAVAILABLE: 'error.reportUnavailable',
-  RESET_FAILED: 'error.reset'
+  RESET_FAILED: 'error.reset',
+  CALIBRATION_WRITE_FAILED: 'error.calibrationWrite'
 };
 
 function formatDuration(milliseconds: number, t: Translator): string {
@@ -391,6 +411,131 @@ function TrilhaDoRecorte({
   );
 }
 
+/**
+ * Uma alavanca da calibragem. O numero, a faixa e a frase do motivo vem do aparelho
+ * (CalibragemDosRadios.java e PerfilDeSinalUsb.java); a tela so decide o controle: caixa para
+ * tempo, frequencia e altura, dois botoes para o unico liga/desliga. Um slider seria a loja
+ * escrevendo com o polegar um numero que o radio nao aguenta, e a faixa apareceria so depois.
+ */
+function AlavancaDaCalibragem({
+  linha,
+  edits,
+  travado,
+  onEscrever
+}: {
+  linha: CalibrationRow;
+  edits: CalibrationEdits;
+  travado: boolean;
+  onEscrever: (chave: string, valor: string) => void;
+}) {
+  const { t } = useTranslation();
+  const chaveDeCampo = `calib-campo-${linha.chave}`;
+  const rotuloDe = `calib-nome-${linha.chave}`;
+  const botao = tipoDeCampo(linha) === 'botao';
+  const alterada = estaAlterado(linha, edits);
+  const valorNaCaixa = textoNaCaixa(linha, edits);
+  return (
+    <div className={alterada ? 'calib-row is-edited' : 'calib-row'}>
+      {botao ? (
+        <span className="calib-name" id={rotuloDe}>{linha.nome}</span>
+      ) : (
+        <label className="calib-name" id={rotuloDe} htmlFor={chaveDeCampo}>{linha.nome}</label>
+      )}
+      {linha.ajustada && (
+        <span className="calib-badge"><LocalizedLabel id="calibragem.ajustada" /></span>
+      )}
+      {botao ? (
+        <div className="calib-switch" role="group" aria-labelledby={rotuloDe}>
+          {['1', '0'].map((valor) => (
+            <button
+              key={valor}
+              type="button"
+              className={valorNaCaixa === valor ? 'calib-choice is-on' : 'calib-choice'}
+              aria-pressed={valorNaCaixa === valor}
+              disabled={travado}
+              onClick={() => onEscrever(linha.chave, valor)}
+            >
+              <LocalizedLabel id={valor === '1' ? 'calibragem.ligado' : 'calibragem.desligado'} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <input
+          id={chaveDeCampo}
+          className="calib-number"
+          type="number"
+          inputMode="numeric"
+          min={linha.minimo}
+          max={linha.maximo}
+          step={1}
+          value={valorNaCaixa}
+          disabled={travado}
+          onChange={(event) => onEscrever(linha.chave, event.currentTarget.value)}
+        />
+      )}
+      <p className="calib-range">
+        {botao
+          ? (linha.padrao === 1
+            ? <LocalizedLabel id="calibragem.comecaLigado" />
+            : <LocalizedLabel id="calibragem.comecaDesligado" />)
+          : t('calibragem.faixa', {
+            minimo: linha.minimo,
+            maximo: linha.maximo,
+            unidade: linha.unidade,
+            padrao: linha.padrao
+          })}
+      </p>
+      <p className="calib-reason" role={alterada ? 'status' : undefined}>
+        {alterada ? t('calibragem.pendente') : linha.motivo}
+      </p>
+      <button
+        type="button"
+        className="calib-back"
+        disabled={travado || (!alterada && linha.igualAoPadrao)}
+        onClick={() => onEscrever(linha.chave, padraoDaLinha(linha))}
+      >
+        <LocalizedLabel id="calibragem.padrao" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Um bloco da tela. O titulo e a dica de um bloco que este painel ainda nao conhece saem do
+ * nome que o aparelho trouxe: alavanca nova nao pode sumir da loja porque a interface nao a
+ * enumera, e a pagina seguinte a nomeia direito quando existir.
+ */
+function BlocoDaCalibragem({
+  bloco,
+  edits,
+  travado,
+  onEscrever
+}: {
+  bloco: CalibrationBlock;
+  edits: CalibrationEdits;
+  travado: boolean;
+  onEscrever: (chave: string, valor: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section className="calib-block" aria-labelledby={`calib-bloco-${bloco.chave}`}>
+      <h3 id={`calib-bloco-${bloco.chave}`}>
+        {bloco.tituloKey ? t(bloco.tituloKey) : bloco.chave}
+      </h3>
+      {bloco.dicaKey && <p className="calib-hint"><LocalizedLabel id={bloco.dicaKey} /></p>}
+      {bloco.linhas.map((linha) => (
+        <AlavancaDaCalibragem
+          key={linha.chave}
+          linha={linha}
+          edits={edits}
+          travado={travado}
+          onEscrever={onEscrever}
+        />
+      ))}
+    </section>
+  );
+}
+
 function App() {
   const { t } = useTranslation();
   const nativeAvailable = isAndroidCoverageAvailable();
@@ -412,6 +557,13 @@ function App() {
   // valendo, para a tela nunca mostrar Wi-Fi enquanto a troca esta por confirmar.
   const [fontePendente, setFontePendente] = useState<CoverageSource | null>(null);
   const [zeramentoPendente, setZeramentoPendente] = useState(false);
+  // A calibragem e a segunda tela do painel: abre a partir dos controles e fica fora da primeira
+  // dobra. O que a loja digitou mora aqui, nunca no estado que o aparelho devolve, porque uma
+  // tecla em cima do numero do disco faria a tela mentir sobre o que ja foi gravado.
+  const [calibragemAberta, setCalibragemAberta] = useState(false);
+  const [calibragemEdits, setCalibragemEdits] = useState<CalibrationEdits>({});
+  const [calibragemRecusas, setCalibragemRecusas] = useState<string[]>([]);
+  const [calibragemAviso, setCalibragemAviso] = useState('');
 
   const requestDashboard = useCallback(async (
     request: () => Promise<CoverageDashboard>,
@@ -537,6 +689,53 @@ function App() {
   // O painel so existe enquanto a troca esta por confirmar: aceitar fecha o painel e
   // dispara a troca, cancelar fecha sem tocar no aparelho.
   const confirmarFonte = () => (fontePendente ? selectSource(fontePendente) : undefined);
+
+  // As alavancas que a tela mostra: sempre as que o aparelho mandou, nunca uma faixa escrita aqui.
+  const linhasDaCalibragem = useMemo<CalibrationRow[]>(() => dashboard?.calibragem ?? [], [dashboard]);
+  const blocosNaTela = useMemo(() => blocosDaCalibragem(linhasDaCalibragem), [linhasDaCalibragem]);
+
+  const abrirCalibragem = () => {
+    setCalibragemEdits({});
+    setCalibragemRecusas([]);
+    setCalibragemAviso('');
+    setCalibragemAberta(true);
+  };
+
+  // Fechar descarta o que foi digitado e nao gravado: o numero torto que morreu na caixa nao tem
+  // de reaparecer meio-dia depois como se a loja ainda o quisesse.
+  const fecharCalibragem = () => {
+    setCalibragemAberta(false);
+    setCalibragemEdits({});
+    setCalibragemRecusas([]);
+    setCalibragemAviso('');
+  };
+
+  const escreverCalibragem = (chave: string, valor: string) => {
+    setCalibragemAviso('');
+    setCalibragemEdits((atual) => {
+      const proximo: Record<string, string> = { ...atual };
+      proximo[chave] = valor;
+      return proximo;
+    });
+  };
+
+  // A gravacao e uma so para o lote todo: o aparelho recusa um numero fora da faixa devolvendo a
+  // lista inteira sem tocar no disco, entao a tela nao pode fingir que gravou os vizinhos.
+  const gravarCalibragem = () => {
+    const pedidos = mudancasParaGravar(linhasDaCalibragem, calibragemEdits);
+    setCalibragemRecusas([]);
+    setCalibragemAviso('');
+    return requestDashboard(async () => {
+      const resultado = await saveCalibration(pedidos, period, anchor);
+      const recusas = resultado.calibragemRecusas ?? [];
+      setCalibragemRecusas(recusas);
+      setCalibragemAviso(recusas.length === 0 ? t('calibragem.saved') : '');
+      // Recusado, o que foi digitado fica na caixa para a loja corrigir; gravado, a caixa passa a
+      // mostrar o numero que o proprio aparelho le de volta do disco.
+      if (recusas.length === 0) setCalibragemEdits({});
+      return resultado;
+    }, true);
+  };
 
   // Pilula, botao e linha de orientacao saem do mesmo estado, calculado uma vez.
   const reading = readingIndicator(dashboard, Boolean(error) && !dashboard);
@@ -759,6 +958,17 @@ function App() {
               <LocalizedLabel id="action.reset" />
             </IonButton>
 
+            {/* A calibragem e a segunda tela do painel: um toque aqui, nada na primeira dobra. */}
+            <IonButton
+              className="calibragem-button"
+              expand="block"
+              fill="outline"
+              disabled={!nativeAvailable || calibragemAberta}
+              onClick={abrirCalibragem}
+            >
+              <LocalizedLabel id="calibragem.open" />
+            </IonButton>
+
             {fontePendente === 'WIFI' && (
               <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
                 <h2 id="confirm-wifi-title" className="confirm-title">
@@ -822,6 +1032,76 @@ function App() {
               </section>
             )}
           </section>
+
+          {/* A segunda tela. Ela nao compete com o grafico: so existe quando a loja abre, fica
+              abaixo dos controles e nao tira nada da primeira dobra. */}
+          {calibragemAberta && (
+            <section className="panel calibragem-panel" aria-labelledby="calibragem-title">
+              <h2 id="calibragem-title"><LocalizedLabel id="calibragem.title" /></h2>
+              <p className="calib-intro"><LocalizedLabel id="calibragem.intro" /></p>
+              <p className="calib-scope"><LocalizedLabel id="calibragem.semRssi" /></p>
+              {painelPronto(dashboard) ? (
+                blocosNaTela.map((bloco) => (
+                  <BlocoDaCalibragem
+                    key={bloco.chave}
+                    bloco={bloco}
+                    edits={calibragemEdits}
+                    travado={loading || !nativeAvailable}
+                    onEscrever={escreverCalibragem}
+                  />
+                ))
+              ) : (
+                <p className="calib-empty" role="status">
+                  <LocalizedLabel id={!nativeAvailable || loading || !dashboard ? 'source.loading' : 'calibragem.empty'} />
+                </p>
+              )}
+              {dashboard?.tom && painelPronto(dashboard) && (
+                <div className="calib-tone">
+                  <p>{t('calibragem.tom', { formato: dashboard.tom.formato })}</p>
+                  <p>{t('calibragem.tomPico', { pico: dashboard.tom.pico })}</p>
+                </div>
+              )}
+              {calibragemRecusas.length > 0 && (
+                <div className="calib-refusals" role="alert">
+                  <p><LocalizedLabel id="calibragem.refused" /></p>
+                  <ul>
+                    {calibragemRecusas.map((recusa) => <li key={recusa}>{recusa}</li>)}
+                  </ul>
+                </div>
+              )}
+              {calibragemAviso && <p className="calib-saved" role="status">{calibragemAviso}</p>}
+              <div className="calib-actions">
+                <IonButton
+                  className="calib-save"
+                  expand="block"
+                  disabled={loading || !nativeAvailable || !temAlteracao(linhasDaCalibragem, calibragemEdits)}
+                  onClick={() => void gravarCalibragem()}
+                >
+                  <LocalizedLabel id="calibragem.save" />
+                </IonButton>
+                <IonButton
+                  className="calib-undo"
+                  expand="block"
+                  fill="outline"
+                  disabled={!nativeAvailable || !temAlteracao(linhasDaCalibragem, calibragemEdits)}
+                  onClick={() => {
+                    setCalibragemEdits({});
+                    setCalibragemAviso('');
+                  }}
+                >
+                  <LocalizedLabel id="calibragem.clear" />
+                </IonButton>
+                <IonButton
+                  className="calib-close"
+                  expand="block"
+                  fill="outline"
+                  onClick={fecharCalibragem}
+                >
+                  <LocalizedLabel id="calibragem.close" />
+                </IonButton>
+              </div>
+            </section>
+          )}
 
           <div className="detail-grid">
             <aside className="panel source-panel" aria-labelledby="source-title">

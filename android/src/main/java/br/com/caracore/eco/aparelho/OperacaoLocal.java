@@ -286,6 +286,26 @@ public final class OperacaoLocal {
         return banco;
     }
 
+    /**
+     * O que o arquivo guarda de calibragem, cru, para a tela montar as linhas.
+     *
+     * Devolve o config inteiro e nao so as nove chaves porque quem recorta a lista sao as
+     * duas bases puras ({@code CalibragemDosRadios} e {@code PerfilDeSinalUsb}), e elas ja
+     * ignoram o que nao e delas. Um recorte aqui seria uma segunda lista de chaves para
+     * manter igual em dois lugares.
+     */
+    public synchronized Map<String, String> calibragemDoDisco() {
+        return recomposer.carregarConfig();
+    }
+
+    /**
+     * Grava a calibragem que a loja escreveu. Devolve as linhas de recusa, e nao grava
+     * metade: a camada de dados decide o tudo-ou-nada, e a tela mostra o que voltou.
+     */
+    public synchronized List<String> gravarCalibragem(Map<String, String> pedidos) {
+        return projetor.gravarCalibragem(pedidos, System.currentTimeMillis());
+    }
+
     /** Troca a escuta do segmento local por outra (bancada, ou adaptador do roteador). */
     public synchronized void configurarLeitorRede(LeitorRedeLocal leitor) {
         if (leitor == null) {

@@ -3832,3 +3832,116 @@ balcao, nao de cartilha. A tabela dos cinco portoes (secao 10.3, por volta da li
 dia; a arvore de hoje media **576** antes deste lote. Os 35 casos entre o 541 registrado e o 576
 medido entraram nas rondas de hoje, cujos portoes foram gravados nos proprios despachos, e a tabela
 nao foi re-ferida nesta ronda, que e so de dominio novo: re-medir a tabela e pedido proprio do dono.
+
+### 10.37 A tela de calibragem abre no painel: quatro blocos, faixa vinda do aparelho, nada ligado ao caminho vivo (2026-12-10)
+
+**O que entra.** Dezesseis arquivos, **+2272/−15** (medido com `git add -N` nos cinco novos, depois do
+ultimo toque e antes do portao):
+
+| Arquivo | Linhas | O que e |
+| --- | --- | --- |
+| `android/.../dominio/FilaDeCalibragem.java` | +120 | a linha da tela: chave, nome de loja, bloco, unidade, chao, teto, padrao, valor, `ajustada`, `igualAoPadrao`, `ligado`, motivo |
+| `android/.../dominio/AceitacaoDeCalibragem.java` | +125 | o veredicto da escrita e as quatro frases da casa (`falta o numero`, `nao e um numero`, `fora da faixa`, `de volta ao padrao da casa`), todas com `nada foi gravado` na recusa |
+| `android/.../dominio/CalibragemDosRadios.java` | +85/−7 | nome de loja e bloco em cada alavanca, `linhasDaTela()`, `deChave()`, `validar()` |
+| `android/.../dominio/PerfilDeSinalUsb.java` | +130/−2 | `ChaveDoTom`, `linhasDaTela()`, `validar()` e `alturaDePico()` -- a altura anunciada passa a sair da mesma formula que a amostra escrita |
+| `android/.../dados/ProjetorBanco.java` | +59 | `gravarCalibragem(pedidos, agoraMs)`: o lote inteiro numa transacao, recusa devolve a lista e nao escreve nada |
+| `android/.../aparelho/OperacaoLocal.java` | +20 | `calibragemDoDisco()` e `gravarCalibragem()` |
+| `ionic/android/.../aparelho/EcoCoveragePlugin.java` | +130 | `dashboard()` passa a anexar `calibragem` e `tom`; metodo `setCalibragem` devolve o painel inteiro mais `calibragemRecusas` |
+| `ionic/src/services/calibragemState.ts` | +139 | agrupar por bloco, o que foi tocado, o pacote de escrita, o tipo de campo |
+| `ionic/src/services/ecoCoverage.ts` | +56 | `CalibrationRow`, `CalibrationTone`, `saveCalibration` |
+| `ionic/src/App.tsx` | +282/−2 | `AlavancaDaCalibragem`, `BlocoDaCalibragem`, a secao `calibragem-panel` e o gatilho dentro dos controles |
+| `ionic/src/i18n/pt-BR.ts` | +42/−1 | 28 frases `calibragem.*` + `error.calibrationWrite`; unico arquivo com acento sob `ionic/src/` |
+| `ionic/src/theme/layout.css` | +204/−3 | a folha da tela, com alvo de 48 px na caixa, no botao e no voltar-ao-padrao |
+| `android/src/test/.../dados/ProjetorBancoCalibragemTest.java` | +273 | 9 casos de ida e volta contra um executor que so entende o SQL que o projetor emite |
+| `android/src/test/.../dominio/CalibragemDosRadiosTest.java` | +209 | 12 casos novos |
+| `android/src/test/.../dominio/PerfilDeSinalUsbTest.java` | +159 | 9 casos novos |
+| `ionic/tests/calibragem.test.mjs` | +239 | 16 casos |
+
+**A tela.** Quatro blocos, na ordem de quem usa: **BLE** (janela sem sinal do Bluetooth e cadencia de
+amostragem), **Wi-Fi** (janela sem sinal da rede e janela de varredura), **Bluetooth classico**
+(descoberta classica ligada/desligada e intervalo de rearme) e **Sinal de audio no fone USB**
+(frequencia, duracao e altura). Cada linha mostra o chao, o teto, o padrao da casa, a frase do
+aparelho sobre o numero gravado e uma tecla `Voltar ao padrao`. A unica alavanca de liga/desliga vira
+par de botoes (`Ligado`/`Desligado`), nao caixa de numero; o resto e `<input type="number">` nativo --
+um slider estaria proibido pela cartilha de empacotamento (`ion-range` nao pode entrar no grafo) e
+esconderia a faixa ate o primeiro toque. O acesso sai de `section.settings-panel`, o painel abre como
+`section.panel.calibragem-panel` depois dele, e nada muda na primeira dobra: o grafico e a tecla de
+leitura de cima continuam sozinhos la.
+
+**As decisoes que a ronda fixa.** (a) **A tela grava e mostra; nao liga ao caminho vivo.** As chaves
+entram no disco e saem na lista, mas `OperacaoLocal.java:859` e `:913` ainda usam os literais do
+observador na conta do relatorio, e `ObservadorBluetooth`/`ObservadorRedeWifi` continuam recebendo a
+constante de cada um no construtor. Ligar os dois lados numa onda de tela colocaria observador e
+relatorio em desacordo se uma faixa fosse gravada entre os dois; a frase `calibragem.intro` diz isso na
+tela -- "a leitura ainda roda com os tempos padrao da casa: gravar aqui nao muda a contagem de hoje" --
+e a onda que liga os canais e pedido proprio. (b) **Nenhum controle de forca de sinal.** Medido, nao
+suposto: `Leitura.ble(` e `motor.registrar(` tem zero chamadas fora de `dominio/`, `ServicoLeituraBluetooth.java`
+nao menciona `rssi` em nenhuma linha, e o unico `rssi` que a recomposicao ve e `registrarIdVisto` em
+`RecomposerBanco.java:149`. A frase `calibragem.semRssi` fica na tela para a loja nao procurar o que o
+aparelho ainda nao usa. (c) **So o tocado vai para o aparelho** (`mudancasParaGravar`): mandar as nove
+de cada vez reescreveria o padrao da casa em todo aparelho que nunca calibrou e a tela passaria a
+dizer "ajuste da loja" em linha que ninguem tocou. (d) **Recusa e lote inteiro**: um numero fora da
+faixa devolve a lista de frases e nao escreve nenhuma -- o teste de `ProjetorBancoCalibragemTest`
+pinou 0 comandos e 0 transacoes, com o vizinho do lote intocado. (e) **Bloco que esta tela nao conhece
+aparece no fim**, com o nome que o aparelho trouxe, em vez de sumir: alavanca nova nao pode exigir
+versao nova do painel aberto. (f) **Faixa nunca reescrita na interface** -- o teto mora no dominio, e a
+cartilha web varre `App.tsx` atras de `min={numero}`/`max={numero}` e de `tipo="range"`.
+
+**O vermelho, dito com honestidade.** No Java a assercao entrou antes do codigo: o portao de mesa
+falhou com `5 errors` de sintaxe e depois de simbolo ausente (`calibragem-tela-10-12-red.log`), e os
+placares intermediarios `OK (634)` (18:48:01, `921578f2f851`) foram invalidados pelo toque que acrescentou
+os dois casos finais -- `OK (636)` e o numero da arvore medida (18:50:16, `655b2640ab69`, repetido em
+19:02:58). **Na web a ordem foi a contraria**: a cartilha `calibragem.test.mjs` foi escrita depois da
+tela pronta, entao ela nao provou ausencia de comportamento, provou buraco de acabamento. E pegou tres:
+`calibragem-button` e `calib-undo` existiam na pagina sem nenhuma regra na folha (tecla sem alvo de
+toque no balcao), e a assercao "nenhuma mencao a RSSI" esbarrou na propria frase honesta
+`calibragem.semRssi` -- o teste foi entao apertado para permitir apenas a frase de abertura e continuar
+recusando qualquer controle.
+
+**Os placares medidos.** Serial, na mesma arvore, com o congelado de 16 arquivos re-confereido
+`16 OK` depois de cada portao (`calibragem-tela-10-12d-congelado.txt`, 19:02:38, `02e3f8f98eac`):
+
+| Portao | Resultado | Log e mtime |
+| --- | --- | --- |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (636 tests)`, `Time: 7,86`, PORTAO VERDE, saida 0 | `calibragem-tela-10-12d.log`, 19:02:58, `08ffa7e0c2af` |
+| Gradle canonico `ionic/android --rerun-tasks testDebugUnitTest` | `BUILD SUCCESSFUL in 21s`, `49 actionable tasks: 49 executed`; XML: **46 classes / 637 testes / 0 falhas / 0 erros / 0 pulos** | `gradle-eco-calibragem-tela-10-12d.log`, 19:03:25, `6bf69e6a2f15` |
+| `npm test` em `ionic/` | `# tests 80 / # pass 80 / # fail 0 / # skipped 0`, saida 0 | `web-calibragem-tela-10-12d.log`, 19:07, `98920fcc90ec` |
+| `npm run build` (`tsc --noEmit` + vite) | saida 0, `209 modules transformed`, `built in 3.24s` | `build-eco-calibragem-tela-10-12d.log`, 19:04:39, `2de6bdccddda` |
+| `ferramentas\validar-esquema.bat` | PORTAO VERDE, `32 provas no banco, zero falhas`, saida 0 | `esquema-calibragem-tela-10-12d.log`, 19:04:53, `532a0178641d` |
+| `ferramentas\validar-camada-dados.bat` | **PORTAO VERMELHO**, `101 [ok] / 1 [FALHA]`, saida 1 | `camada-dados-calibragem-tela-10-12d.log`, 19:05:29, `997ec896ac6d` |
+
+A cartilha de mesa era **606** na onda anterior e passa a **636** (+12 +9 +9 = os tres arquivos Java de
+teste desta ronda); no Gradle, **45 classes / 607** viraram **46 / 637** -- a classe nova e
+`br.com.caracore.eco.dados.ProjetorBancoCalibragemTest`, com `tests="9"` e carimbo `2026-12-10T22:03:22`
+no proprio XML. O `+1` do Gradle sobre a mesa continua sendo `com.getcapacitor.myapp.ExampleUnitTest`.
+Na web, **64 → 80**.
+
+**O portao vermelho nao e desta ronda -- e isto esta provado.** `[FALHA] 11 tabelas no arquivo`
+(`ferramentas/ProvaCamadaDados.java:206`) vem de uma regua pinada em 11 contra as **13** instrucoes
+`CREATE TABLE` que `EsquemaBanco.java` tem hoje. Este lote nao toca `EsquemaBanco.java` (`git diff` do
+arquivo: vazio) e o portao foi reexecuido numa arvore separada (worktree) do `HEAD` (`1dc16e3`), sem nada deste
+lote: **101 `[ok]` / 1 `[FALHA]`**, o mesmo numero (`camada-dados-HEAD-10-12.log`, 19:06:30, `4e71918624e9`).
+Ou seja: regua vencida no tronco, nao regressao aberta aqui. Corrige-la e mexer em contador de portao
+alheio a esta onda e fica como item do dono -- a vitima e a mesma que a nota da secao 10.36 descreve
+para a tabela dos cinco portoes.
+
+**Onde a folha do Gradle mente.** `ionic/android/app/build.gradle:73-74` so nomeia
+`br/com/caracore/eco/dominio/*.java` e o esqueleto do Capacitor no `test.java.include`, e mesmo assim o
+`testDebugUnitTest` rodou `dados` (6 classes), `aparelho` (3), `atualizacao` (7) e `comum` (1) -- os XML
+sao todos do mesmo carimbo de 19:03. O portao e maior do que a linha que o descreve; o motivo nao foi
+perseguido nesta ronda e fica declarado, nao deduzido. Enquanto isso, a ida-e-volta da calibragem esta
+provada nos dois lados, nao so na mesa.
+
+**O que esta ronda nao mexe.** Nenhuma chave de calibragem entra em `EsquemaBanco.popularPadroes` -- o
+teste `asChavesDeCalibragemNaoAparecemNoPovoamentoDoPrimeiroDia` pinou isso --, entao um arquivo virgem
+continua fazendo o que faz hoje. Nenhuma migricao, nenhuma tabela nova, nenhum arquivo de canal ou de
+empacotamento tocado, nenhuma etiqueta, nenhuma publicacao.
+
+**O que nao foi provado aqui.** (i) **Nenhum aparelho**: o plugin `setCalibragem` foi exercitado como
+codigo JVM (compila no Gradle e o dominio por tras dele tem cartilha propria), mas ninguem instanciou um
+`PluginCall` do Capacitor num Android real, e a ordem `INSERT OR REPLACE INTO config` nunca saiu do
+SQLite de bancada; (ii) **nenhuma captura de tela**: na visao web `isAndroidCoverageAvailable()` e falso
+e a casa recusa simular dados na pagina, entao a primeira dobra limpa foi provada pela cartilha web na
+posicao do codigo (gatilho e tela vem depois de `settings-title`), nao por pixel; (iii) o que a loja faz com
+as faixas -- se 30 s a 120 s de cadencia cabe no gosto do balcao -- e medida de rua, nao de cartilha;
+(iv) a onda que liga as chaves ao observador e ao relatorio segue por abrir, com nome e data do dono.
