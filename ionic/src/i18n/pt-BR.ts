@@ -79,8 +79,11 @@ export const ptBR = {
   'action.pause': 'Pausar leitura',
   'action.resume': 'Retomar leitura',
   'action.retry': 'Tentar de novo',
-  'action.start': 'Iniciar leitura Bluetooth',
-  'action.useBluetooth': 'Usar leitura Bluetooth',
+  // Teclas curtas porque a acao mora na barra de cima, ao lado do nome do app: uma
+  // palavra longa ali ellipseia o titulo. A frase da fonte sem amostra nomeia a tecla
+  // que existe, entao as duas mudam juntas.
+  'action.start': 'Iniciar leitura',
+  'action.useBluetooth': 'Usar Bluetooth',
   'action.reset': 'Zerar contagem',
   'confirm.accept': 'Confirmar',
   'confirm.cancel': 'Cancelar',
@@ -105,7 +108,7 @@ export const ptBR = {
   'report.eyebrow': 'Série do período',
   'report.title': 'Movimento observado',
   'report.noBluetoothSamples': 'Ainda não há amostra do Bluetooth neste período.',
-  'report.noWifiSamples': 'Sem amostra da rede local neste período. Para contar agora, toque em Usar leitura Bluetooth.',
+  'report.noWifiSamples': 'Sem amostra da rede local neste período. Para contar agora, toque em Usar Bluetooth.',
   'transparency.eyebrow': 'Transparência da medição',
   'transparency.title': 'O que este número significa',
   'transparency.bluetooth': 'O Android só mostra anúncios de aparelhos; endereços aleatórios podem dividir ou perder uma observação.',

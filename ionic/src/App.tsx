@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -390,8 +391,22 @@ function App() {
   return (
     <IonPage>
       <IonHeader className="eco-header">
-        <IonToolbar>
+        <IonToolbar className="eco-toolbar">
           <IonTitle><LocalizedLabel id="app.name" /></IonTitle>
+          {/* A tecla de leitura mora na barra: ela e o ponto de partida da tela, entao
+              fica no mesmo canto antes de qualquer rolagem e nao desaparece quando o
+              radio esta desligado. O que muda e a palavra, e a palavra sai do mesmo
+              estado que pinta a pilula, porque a barra nunca promete um passo dado. */}
+          <IonButtons slot="end">
+            <IonButton
+              className="head-cta"
+              fill={reading.active ? 'outline' : 'solid'}
+              disabled={loading || !nativeAvailable}
+              onClick={() => (isBluetooth ? void toggleBluetooth() : void selectSource('BLUETOOTH'))}
+            >
+              {t(reading.actionKey)}
+            </IonButton>
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
 
@@ -445,23 +460,12 @@ function App() {
             />
           </section>
 
-          {/* Uma acao por estado: pilula, linha e tecla saem do mesmo readingIndicator,
-              entao a tela nunca oferece o passo que ja foi dado. Com a leitura de pe a
-              tecla fica de contorno porque parar nao e o objetivo da tela. */}
-          <div className="cta-block">
-            {reading.guidanceKey && (
-              <p className="cta-reason" role="status">{t(reading.guidanceKey)}</p>
-            )}
-            <IonButton
-              className={reading.active ? 'cta-quiet' : 'cta-primary'}
-              expand="block"
-              fill={reading.active ? 'outline' : 'solid'}
-              disabled={loading || !nativeAvailable}
-              onClick={() => (isBluetooth ? void toggleBluetooth() : void selectSource('BLUETOOTH'))}
-            >
-              {t(reading.actionKey)}
-            </IonButton>
-          </div>
+          {/* A linha que explica o estado fica colada no grafico, porque e ela que diz
+              por que o numero parado. A tecla que resolve essa linha esta no canto de
+              cima da barra, sempre no mesmo lugar da tela. */}
+          {reading.guidanceKey && (
+            <p className="cta-reason" role="status">{t(reading.guidanceKey)}</p>
+          )}
 
           <section className="indicator-grid" aria-label={t('indicators.label')}>
             <IonCard className="indicator-card">

@@ -34,6 +34,24 @@ ion-app {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+/*
+ * Barra de cima: nome do app a esquerda e a tecla de leitura a direita, na mesma faixa.
+ * Os dois cabem na tela mais estreita da bancada sem o titulo virar reticencias porque a
+ * tecla sai da caixa alta e do espacamento largo do Material, que e o que come largura.
+ */
+.head-cta {
+  --box-shadow: none;
+  --padding-start: 0.7rem;
+  --padding-end: 0.7rem;
+}
+
+.head-cta::part(native) {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .eco-content {
   --background: var(--ion-background-color);
   --padding-top: 1rem;
@@ -132,13 +150,8 @@ ion-button,
   color: #7a5c00;
 }
 
-/* A linha que explica o estado cola na tecla que resolve o estado: quem le o motivo ja
-   ve o toque, sem procurar orientacao do outro lado da tela. */
-.cta-block {
-  display: grid;
-  gap: 0.5rem;
-}
-
+/* A linha que explica o estado cola no grafico: quem le o motivo olha para cima e ve a
+   tecla da barra no mesmo canto em que ela sempre esteve. */
 .cta-reason {
   margin: 0;
   color: #4a5a5c;
@@ -263,21 +276,11 @@ ion-button,
   font-weight: 600;
 }
 
-.cta-primary,
-.cta-quiet,
+/* Zerar fica de contorno de proposito: a tecla cheia da tela e a da barra de cima, nao
+   a que refaz a conta. O painel que pergunta continua vindo depois do toque. */
 .reset-button {
   min-height: var(--eco-touch-target);
   margin: 0;
-}
-
-.cta-primary {
-  min-height: 3.25rem;
-}
-
-/* Uma tecla cheia por tela: o CTA do estado. Pausar e zerar ficam de contorno para o
-   grafico ser a unica coisa em destaque, e o painel que pergunta continua vindo depois. */
-.cta-quiet,
-.reset-button {
   --color: #42575c;
   --border-color: #b9c2bd;
   --box-shadow: none;
