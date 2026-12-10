@@ -3766,3 +3766,69 @@ aceitacao ponta a ponta de um manifesto assinado pelo app (envelope conferido po
 `VerificadorDeCanal.doApp()`) nao pode ser medida aqui: depende da assinatura que e do dono. O
 espelho na Central e o ponteiro da vitrine seguem na 1.0.5. Nenhum `latest.json` entrou no
 repositorio nesta ronda e nenhuma chave foi copiada, versionada ou impressa.
+
+### 10.36 A calibragem dos tres canais e o tom do fone USB, escritos antes de existir a tela (2026-12-10)
+
+**O que entra.** Quatro arquivos novos, todos em `dominio/`, nenhum deles tocado por codigo de
+aparelho nem por migricao:
+
+| Arquivo | Linhas | O que e |
+| --- | --- | --- |
+| `android/src/main/java/br/com/caracore/eco/dominio/CalibragemDosRadios.java` | 201 | as seis alavancas do radio vivo (janela do Bluetooth, cadencia de amostragem, janela da rede, varredura do WiFi, intervalo de descoberta, descoberta classica ligada/desligada), cada uma com a chave do disco, o piso, o teto e o padrao |
+| `android/src/main/java/br/com/caracore/eco/dominio/PerfilDeSinalUsb.java` | 204 | a forma de onda do tom de chamada: 48 kHz, amostra assinada de 16 bits, 440 hertz em 300 ms a 60 por cento, com rampa de 10 ms nas duas pontas |
+| `android/src/test/java/br/com/caracore/eco/dominio/CalibragemDosRadiosTest.java` | 220 | 15 casos |
+| `android/src/test/java/br/com/caracore/eco/dominio/PerfilDeSinalUsbTest.java` | 228 | 15 casos |
+
+**As duas decisoes que a cartilha fixa.** (a) Chave ausente e o padrao da casa, chave torta e o
+padrao da casa com o motivo numa linha; nunca o extremo, nunca zero. Assim um aparelho que ninguem
+calibrou faz exatamente o que faz hoje -- as janelas padrao foram amarradas ao literal do
+observador (`ObservadorBluetooth.JANELA_SEM_SINAL_MS` e `ObservadorRedeWifi.JANELA_SEM_SINAL_MS`,
+ambos 90 000 ms), entao se um dos dois lados se mover sozinho a cartilha fica vermelha. (b) A
+descoberta classica recusa para o lado de **desligar**, o contrario do `ligadoDe` da camada de dados
+(`RecomposerBanco.java:522-524`, que le "nao zero" como ligado): e o unico canal desta tela que
+acende o radio por conta propria, entao o erro caro e o otimismo, e o motivo na tela diz o que
+houve. A divergencia esta escrita no cabecalho da classe, nao e descuido de implementacao.
+
+**Vermelho primeiro, depois o verde.** As assercoes entraram antes das classes e o portao de mesa
+falhou por simbolo ausente: 134 erros de `cannot find symbol`, `nada foi medido`, saida 1
+(`ferramentas/out/logs/calibragem-vermelho-10-12.log`, 18:11:59, sha256 `45bf82318a1b`).
+
+**Os placares medidos.** Serial, na mesma arvore, sem empacotador concorrente:
+
+| Portao | Resultado | Log e mtime |
+| --- | --- | --- |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (606 tests)`, `Time: 8,539`, PORTAO VERDE, saida 0 | `calibragem-10-12b.log`, 18:18:57, sha256 `7203b51b183d` |
+| as duas cartilhas novas sozinhas (`JUnitCore` sobre o `ferramentas/out/unitarios` ja compilado) | `OK (30 tests)`, `Time: 0,055` | terminal, ~18:16; nenhum log gravado |
+| Gradle canonico `ionic/android` com `--rerun-tasks testDebugUnitTest` | `BUILD SUCCESSFUL in 23s`, `49 actionable tasks: 49 executed`; XML: **45 classes / 607 testes / 0 falhas / 0 erros / 0 pulos** | `gradle-eco-calibragem-10-12b.log`, 18:19:21, sha256 `c0ecd2c8567f` |
+
+Os dois portoes da tabela sao da arvore final. A primeira dupla (18:15:11 `3e197673cb15` e 18:16:43
+`5cc9eba72432`, os mesmos 606 e 607) mediu a arvore antes de eu renomear duas variaveis locais do
+metodo `rampa` em `PerfilDeSinalUsb`, e renomear linha de codigo invalida a medicao: os dois foram
+reexecuidos do zero, com o placar repetido.
+
+A cartilha era **576** na arvore (606 menos os 30 novos, medido rodando os dois arquivos isolados,
+nao subtraido de cabeca) e passa a **606**. O `+1` do Gradle sobre o portao de mesa tem nome: a
+lista de classes dos dois lados e igual, 44 no `.bat` e 45 no Gradle, e a diferenca e
+`com.getcapacitor.myapp.ExampleUnitTest`, o teste do esqueleto do Capacitor, que so existe no
+Gradle. Os dois arquivos novos tem XML de resultado proprio no Gradle
+(`TEST-br.com.caracore.eco.dominio.CalibragemDosRadiosTest.xml` e
+`TEST-br.com.caracore.eco.dominio.PerfilDeSinalUsbTest.xml`).
+
+**O que esta ronda nao mexe.** Nenhuma das nove chaves (`janela_sem_sinal_bluetooth_ms`,
+`amostragem_bluetooth_ms`, `janela_sem_sinal_rede_ms`, `varredura_wifi_ms`,
+`intervalo_descoberta_ms`, `descoberta_classica_ligada`, `tom_frequencia_hz`, `tom_duracao_ms`,
+`tom_nivel`) entra em `EsquemaBanco.popularPadroes` e nenhuma e lida por codigo de produto ainda: a
+busca por essas nove strings so devolve as duas classes que as escrevem (os testes citam as
+constantes, nao o literal) e este paragrafo -- nenhum arquivo ja rastreado as le. Nenhum `AudioTrack`,
+`ToneGenerator` ou `MediaPlayer` existe no repositorio -- o tom esta escrito antes de existir quem o
+toque, do mesmo jeito que `SubidaDeEsquema` foi gravado antes da primeira subida. O pacote de hoje
+nao muda de comportamento com este lote.
+
+**O que nao foi provado aqui.** A tela de calibragem (as faixas e os motivos foram escritos para ela
+ler, e a tela ainda nao existe), o servico que entrega o tom ao fone USB e o que o conversor faz com
+as amostras num aparelho, e se as faixas escolhidas cabem no gusto do lojista -- isso e medida de
+balcao, nao de cartilha. A tabela dos cinco portoes (secao 10.3, por volta da linha 754) segue com
+`OK (522 tests)` re-medido no `94a2fca` em 09/12, e a secao 10.33 registrou `OK (541 tests)` no mesmo
+dia; a arvore de hoje media **576** antes deste lote. Os 35 casos entre o 541 registrado e o 576
+medido entraram nas rondas de hoje, cujos portoes foram gravados nos proprios despachos, e a tabela
+nao foi re-ferida nesta ronda, que e so de dominio novo: re-medir a tabela e pedido proprio do dono.
