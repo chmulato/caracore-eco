@@ -397,22 +397,16 @@ function App() {
 
       <IonContent fullscreen className="eco-content">
         <main className="dashboard" aria-labelledby="dashboard-title">
-          <header className="dashboard-heading">
+          {/* Cabecalho em uma faixa: titulo e pilula do lado do titulo. A frase de
+              orientacao nao mora mais aqui porque ela explica a tecla, nao o titulo. */}
+          <header className="screen-head">
             <div>
               <p className="eyebrow"><LocalizedLabel id="dashboard.eyebrow" /></p>
               <h1 id="dashboard-title"><LocalizedLabel id="dashboard.title" /></h1>
-              <p className="intro">
-                <LocalizedLabel id="dashboard.intro" />
-              </p>
             </div>
-            <div className="reading-status">
-              <span className={`setup-badge is-${reading.tone}`} role="status">
-                {t(reading.badgeKey)}
-              </span>
-              {reading.guidanceKey && (
-                <p className="reading-guidance" role="status">{t(reading.guidanceKey)}</p>
-              )}
-            </div>
+            <span className={`setup-badge is-${reading.tone}`} role="status">
+              {t(reading.badgeKey)}
+            </span>
           </header>
 
           {!nativeAvailable && (
@@ -422,139 +416,52 @@ function App() {
           )}
           {error && <p className="error-notice" role="alert">{error}</p>}
 
-          <section className="control-panel" aria-label={t('controls.label')}>
-            <div className="control-item">
-              <label htmlFor="coverage-source"><LocalizedLabel id="controls.source" /></label>
-              <select
-                id="coverage-source"
-                aria-label={t('controls.sourceLabel')}
-                value={dashboard?.source ?? 'BLUETOOTH'}
-                disabled={!nativeAvailable || loading}
-                onChange={(event) => {
-                  const source = event.currentTarget.value;
-                  if (source === 'BLUETOOTH' || source === 'WIFI') pedirFonte(source, event.currentTarget);
-                }}
-              >
-                <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
-                <option value="WIFI"><LocalizedLabel id="source.wifiLocal" /></option>
-              </select>
-            </div>
-
-            <div className="control-item">
-              <label htmlFor="report-period"><LocalizedLabel id="controls.period" /></label>
-              <select
-                id="report-period"
-                aria-label={t('controls.periodLabel')}
-                value={period}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  if (value === 'DIA' || value === 'SEMANA' || value === 'MES') selectPeriod(value);
-                }}
-              >
+          {/* O grafico e o objetivo da tela, entao ele abre a pagina inteiro e o periodo
+              que ele desenha se troca na mesma faixa do titulo: sem rolagem interna e
+              sem segunda lista de numeros competindo com a leitura. */}
+          <section className="chart-stage" aria-labelledby="report-title">
+            <div className="stage-head">
+              <h2 id="report-title"><LocalizedLabel id="report.title" /></h2>
+              <div className="period-switch" role="group" aria-label={t('report.eyebrow')}>
                 {periods.map((option) => (
-                  <option key={option.value} value={option.value}>
+                  <button
+                    type="button"
+                    className="period-option"
+                    key={option.value}
+                    aria-pressed={period === option.value}
+                    onClick={() => selectPeriod(option.value)}
+                  >
                     <LocalizedLabel id={option.label} />
-                  </option>
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
-
-            {isBluetooth ? (
-              <IonButton
-                className="action-button"
-                expand="block"
-                disabled={loading || !nativeAvailable}
-                onClick={() => void toggleBluetooth()}
-              >
-                {t(reading.actionKey)}
-              </IonButton>
-            ) : (
-              <IonButton
-                className="action-button"
-                expand="block"
-                disabled={loading || !nativeAvailable}
-                onClick={() => void selectSource('BLUETOOTH')}
-              >
-                {t(reading.actionKey)}
-              </IonButton>
-            )}
-
-            {/* Zerar e o unico gesto da tela que refaz a contagem, entao ele nunca
-                acontece no primeiro toque: o painel abaixo diz o que sai do zero e o
-                que continua valendo antes de o aparelho receber o pedido. */}
-            <IonButton
-              className="reset-button"
-              expand="block"
-              fill="outline"
-              disabled={loading || !nativeAvailable}
-              onClick={() => setZeramentoPendente(true)}
-            >
-              <LocalizedLabel id="action.reset" />
-            </IonButton>
+            <ReportChart
+              points={chartPoints}
+              source={dashboard?.source ?? 'BLUETOOTH'}
+              amostras={amostrasDaFonte}
+              period={period}
+              radio={janelasDoRadio}
+            />
           </section>
 
-          {fontePendente === 'WIFI' && (
-            <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
-              <h2 id="confirm-wifi-title" className="confirm-title">
-                <LocalizedLabel id="confirm.wifiTitle" />
-              </h2>
-              <ul className="confirm-facts">
-                <li><LocalizedLabel id="confirm.wifiRadio" /></li>
-                <li><LocalizedLabel id="confirm.wifiAside" /></li>
-                <li><LocalizedLabel id="confirm.wifiCounting" /></li>
-              </ul>
-              <div className="confirm-actions">
-                <IonButton
-                  className="confirm-action"
-                  expand="block"
-                  disabled={loading}
-                  onClick={() => void confirmarFonte()}
-                >
-                  <LocalizedLabel id="confirm.accept" />
-                </IonButton>
-                <IonButton
-                  className="confirm-action confirm-action-cancel"
-                  expand="block"
-                  fill="outline"
-                  disabled={loading}
-                  onClick={() => setFontePendente(null)}
-                >
-                  <LocalizedLabel id="confirm.cancel" />
-                </IonButton>
-              </div>
-            </section>
-          )}
-
-          {zeramentoPendente && (
-            <section className="confirm-panel" aria-labelledby="confirm-reset-title">
-              <h2 id="confirm-reset-title" className="confirm-title">
-                <LocalizedLabel id="confirm.resetTitle" />
-              </h2>
-              <ul className="confirm-facts">
-                <li><LocalizedLabel id="confirm.resetBody" /></li>
-                <li><LocalizedLabel id="confirm.resetHistory" /></li>
-              </ul>
-              <div className="confirm-actions">
-                <IonButton
-                  className="confirm-action"
-                  expand="block"
-                  disabled={loading}
-                  onClick={() => void confirmarZeramento()}
-                >
-                  <LocalizedLabel id="confirm.accept" />
-                </IonButton>
-                <IonButton
-                  className="confirm-action confirm-action-cancel"
-                  expand="block"
-                  fill="outline"
-                  disabled={loading}
-                  onClick={() => setZeramentoPendente(false)}
-                >
-                  <LocalizedLabel id="confirm.cancel" />
-                </IonButton>
-              </div>
-            </section>
-          )}
+          {/* Uma acao por estado: pilula, linha e tecla saem do mesmo readingIndicator,
+              entao a tela nunca oferece o passo que ja foi dado. Com a leitura de pe a
+              tecla fica de contorno porque parar nao e o objetivo da tela. */}
+          <div className="cta-block">
+            {reading.guidanceKey && (
+              <p className="cta-reason" role="status">{t(reading.guidanceKey)}</p>
+            )}
+            <IonButton
+              className={reading.active ? 'cta-quiet' : 'cta-primary'}
+              expand="block"
+              fill={reading.active ? 'outline' : 'solid'}
+              disabled={loading || !nativeAvailable}
+              onClick={() => (isBluetooth ? void toggleBluetooth() : void selectSource('BLUETOOTH'))}
+            >
+              {t(reading.actionKey)}
+            </IonButton>
+          </div>
 
           <section className="indicator-grid" aria-label={t('indicators.label')}>
             <IonCard className="indicator-card">
@@ -596,22 +503,109 @@ function App() {
             </IonCard>
           </section>
 
-          <div className="detail-grid">
-            <section className="panel" aria-labelledby="report-title">
-              <p className="eyebrow"><LocalizedLabel id="report.eyebrow" /></p>
-              <h2 id="report-title"><LocalizedLabel id="report.title" /></h2>
-              <ReportChart
-                points={chartPoints}
-                source={dashboard?.source ?? 'BLUETOOTH'}
-                amostras={amostrasDaFonte}
-                period={period}
-                radio={janelasDoRadio}
-              />
-            </section>
+          {/* Os gestos que mudam o que a tela conta saem do fluxo principal: trocar de
+              fonte e zerar continuam aqui, cada um com o painel que pergunta antes de o
+              aparelho receber o pedido. */}
+          <section className="panel settings-panel" aria-labelledby="settings-title">
+            <h2 id="settings-title"><LocalizedLabel id="controls.label" /></h2>
+            <div className="control-item">
+              <label htmlFor="coverage-source"><LocalizedLabel id="controls.source" /></label>
+              <select
+                id="coverage-source"
+                aria-label={t('controls.sourceLabel')}
+                value={dashboard?.source ?? 'BLUETOOTH'}
+                disabled={!nativeAvailable || loading}
+                onChange={(event) => {
+                  const source = event.currentTarget.value;
+                  if (source === 'BLUETOOTH' || source === 'WIFI') pedirFonte(source, event.currentTarget);
+                }}
+              >
+                <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
+                <option value="WIFI"><LocalizedLabel id="source.wifiLocal" /></option>
+              </select>
+            </div>
 
+            <IonButton
+              className="reset-button"
+              expand="block"
+              fill="outline"
+              disabled={loading || !nativeAvailable}
+              onClick={() => setZeramentoPendente(true)}
+            >
+              <LocalizedLabel id="action.reset" />
+            </IonButton>
+
+            {fontePendente === 'WIFI' && (
+              <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
+                <h2 id="confirm-wifi-title" className="confirm-title">
+                  <LocalizedLabel id="confirm.wifiTitle" />
+                </h2>
+                <ul className="confirm-facts">
+                  <li><LocalizedLabel id="confirm.wifiRadio" /></li>
+                  <li><LocalizedLabel id="confirm.wifiAside" /></li>
+                  <li><LocalizedLabel id="confirm.wifiCounting" /></li>
+                </ul>
+                <div className="confirm-actions">
+                  <IonButton
+                    className="confirm-action"
+                    expand="block"
+                    disabled={loading}
+                    onClick={() => void confirmarFonte()}
+                  >
+                    <LocalizedLabel id="confirm.accept" />
+                  </IonButton>
+                  <IonButton
+                    className="confirm-action confirm-action-cancel"
+                    expand="block"
+                    fill="outline"
+                    disabled={loading}
+                    onClick={() => setFontePendente(null)}
+                  >
+                    <LocalizedLabel id="confirm.cancel" />
+                  </IonButton>
+                </div>
+              </section>
+            )}
+
+            {zeramentoPendente && (
+              <section className="confirm-panel" aria-labelledby="confirm-reset-title">
+                <h2 id="confirm-reset-title" className="confirm-title">
+                  <LocalizedLabel id="confirm.resetTitle" />
+                </h2>
+                <ul className="confirm-facts">
+                  <li><LocalizedLabel id="confirm.resetBody" /></li>
+                  <li><LocalizedLabel id="confirm.resetHistory" /></li>
+                </ul>
+                <div className="confirm-actions">
+                  <IonButton
+                    className="confirm-action"
+                    expand="block"
+                    disabled={loading}
+                    onClick={() => void confirmarZeramento()}
+                  >
+                    <LocalizedLabel id="confirm.accept" />
+                  </IonButton>
+                  <IonButton
+                    className="confirm-action confirm-action-cancel"
+                    expand="block"
+                    fill="outline"
+                    disabled={loading}
+                    onClick={() => setZeramentoPendente(false)}
+                  >
+                    <LocalizedLabel id="confirm.cancel" />
+                  </IonButton>
+                </div>
+              </section>
+            )}
+          </section>
+
+          <div className="detail-grid">
             <aside className="panel source-panel" aria-labelledby="source-title">
               <p className="eyebrow"><LocalizedLabel id="transparency.eyebrow" /></p>
               <h2 id="source-title"><LocalizedLabel id="transparency.title" /></h2>
+              {/* A frase que diz o que o app nao faz fica com a explicacao da medida,
+                  fora da primeira dobra: ela acalma, nao pede nenhum passo. */}
+              <p><LocalizedLabel id="dashboard.intro" /></p>
               {isBluetooth ? (
                 <>
                   <p role="status">{sourceState}</p>
@@ -634,29 +628,29 @@ function App() {
                 </>
               )}
             </aside>
-          </div>
 
-          <section className="panel" aria-labelledby="updates-title">
-            <h2 id="updates-title"><LocalizedLabel id="updates.title" /></h2>
-            {nativeAvailable ? (
-              <>
-                <p role="status">{dashboard ? localizeChannelStatus(dashboard.channelStatus, t) : t('updates.waiting')}</p>
-                {dashboard?.updateNotice && <p>{localizeUpdateNotice(dashboard.updateNotice, t)}</p>}
-                {dashboard?.updateUrl != null && (
-                  <a
-                    className="update-link"
-                    href={dashboard.updateUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <LocalizedLabel id="updates.open" />
-                  </a>
-                )}
-              </>
-            ) : (
-              <p><LocalizedLabel id="updates.androidOnly" /></p>
-            )}
-          </section>
+            <section className="panel updates-panel" aria-labelledby="updates-title">
+              <h2 id="updates-title"><LocalizedLabel id="updates.title" /></h2>
+              {nativeAvailable ? (
+                <>
+                  <p role="status">{dashboard ? localizeChannelStatus(dashboard.channelStatus, t) : t('updates.waiting')}</p>
+                  {dashboard?.updateNotice && <p>{localizeUpdateNotice(dashboard.updateNotice, t)}</p>}
+                  {dashboard?.updateUrl != null && (
+                    <a
+                      className="update-link"
+                      href={dashboard.updateUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <LocalizedLabel id="updates.open" />
+                    </a>
+                  )}
+                </>
+              ) : (
+                <p><LocalizedLabel id="updates.androidOnly" /></p>
+              )}
+            </section>
+          </div>
         </main>
       </IonContent>
     </IonPage>

@@ -42,9 +42,11 @@ ion-app {
   --padding-start: 1rem;
 }
 
+/* A barra de cima ja reserva a faixa do status, entao o conteudo nao reserva de novo:
+   reservar duas vezes empurra o titulo para longe da barra e reservar nenhuma o corta. */
 @supports (padding: env(safe-area-inset-top)) {
   .eco-content {
-    --padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+    --padding-top: 1rem;
     --padding-end: calc(1rem + env(safe-area-inset-right, 0px));
     --padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
     --padding-start: calc(1rem + env(safe-area-inset-left, 0px));
@@ -66,27 +68,29 @@ ion-button,
   gap: clamp(1rem, 2.5vw, 1.75rem);
 }
 
-.dashboard-heading {
+/* Cabecalho em uma faixa so: titulo e pilula dividem a linha para o grafico nascer
+   acima da dobra, em vez de esperar tres paragrafos terminarem. */
+.screen-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
 }
 
-.dashboard-heading h1,
-.panel h2 {
+.screen-head h1,
+.panel h2,
+.chart-stage h2 {
   margin: 0;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-.dashboard-heading h1 {
-  font-size: 1.75rem;
-  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+.screen-head h1 {
+  font-size: 1.5rem;
+  font-size: clamp(1.5rem, 1.25rem + 1.1vw, 2.25rem);
 }
 
-.intro,
 .panel p,
 .indicator-card ion-card-content {
   max-width: 68ch;
@@ -128,31 +132,85 @@ ion-button,
   color: #7a5c00;
 }
 
-.reading-status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.4rem;
-  max-width: 34ch;
-}
-
-.reading-guidance {
-  margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.45;
-  color: #4a5a5c;
-  text-align: right;
-}
-
-.control-panel {
+/* A linha que explica o estado cola na tecla que resolve o estado: quem le o motivo ja
+   ve o toque, sem procurar orientacao do outro lado da tela. */
+.cta-block {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: 0.5rem;
+}
+
+.cta-reason {
+  margin: 0;
+  color: #4a5a5c;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* O grafico e o protagonista da tela: caixa propria, mais folga interna e a unica
+   sombra forte. A caixa nao rola, entao nenhum rotulo corta por dentro dela. */
+.chart-stage {
   min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid #d5d9d3;
-  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #c3d0cc;
+  border-radius: 1.25rem;
   background: #ffffff;
+  box-shadow: 0 0.5rem 1.5rem rgba(16, 64, 80, 0.1);
+}
+
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.stage-head h2 {
+  font-size: 1.1rem;
+  font-size: clamp(1.1rem, 1rem + 0.4vw, 1.35rem);
+}
+
+/* Trocar a faixa do relatorio e o gesto mais frequente da tela, entao vira tecla
+   visivel em vez de lista rolada: o estado atual se marca por cor e por aria-pressed. */
+.period-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid #d5d9d3;
+  border-radius: 999px;
+  background: #f2f5f1;
+}
+
+.period-option {
+  min-width: 0;
+  min-height: var(--eco-touch-target);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #42575c;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.period-option[aria-pressed="true"] {
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+}
+
+.period-option:focus-visible {
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: 2px;
+}
+
+/* Ajustes: a fonte que conta e o zeramento continuam existindo, fora do fluxo do CTA. */
+.settings-panel {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
 }
 
 .control-item {
@@ -205,14 +263,20 @@ ion-button,
   font-weight: 600;
 }
 
-.action-button,
+.cta-primary,
+.cta-quiet,
 .reset-button {
   min-height: var(--eco-touch-target);
   margin: 0;
 }
 
-/* Zerar e acao secundaria da tela: contorno, sem destaque. O destaque e do painel
-   que pergunta antes de mexer na contagem. */
+.cta-primary {
+  min-height: 3.25rem;
+}
+
+/* Uma tecla cheia por tela: o CTA do estado. Pausar e zerar ficam de contorno para o
+   grafico ser a unica coisa em destaque, e o painel que pergunta continua vindo depois. */
+.cta-quiet,
 .reset-button {
   --color: #42575c;
   --border-color: #b9c2bd;
@@ -366,13 +430,13 @@ ion-button,
    vem da proporcao, entao nao ha rolagem propria nem corte nas bordas. O max-width
    segura o texto do eixo num tamanho legivel tambem em tela larga. */
 .chart-figure {
-  margin: 1rem 0 0;
+  margin: 0.75rem 0 0;
 }
 
 .chart-svg {
   display: block;
   width: 100%;
-  max-width: 28rem;
+  max-width: 34rem;
   aspect-ratio: 16 / 9;
   height: auto;
 }
@@ -429,12 +493,13 @@ ion-button,
 }
 
 @media (min-width: 42rem) {
-  .control-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .settings-panel {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
     align-items: center;
   }
 
-  .action-button {
+  .settings-panel h2,
+  .settings-panel .confirm-panel {
     grid-column: 1 / -1;
   }
 
@@ -446,7 +511,7 @@ ion-button,
     grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr);
   }
 
-  .dashboard-heading h1 {
+  .screen-head h1 {
     max-width: 22ch;
   }
 }
@@ -463,7 +528,7 @@ ion-button,
 
 @media (orientation: landscape) and (max-height: 34rem) {
   .eco-content {
-    --padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    --padding-top: 0.75rem;
   }
 
   .dashboard {
