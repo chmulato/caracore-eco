@@ -27,7 +27,6 @@ public final class RelatorioCobertura {
             ObservadorBluetooth.JANELA_SEM_SINAL_MS;
     public static final long ORCAMENTO_INTERVALO_WIFI_MS = ObservadorRedeWifi.JANELA_SEM_SINAL_MS;
     private static final long HORA_MS = 60L * 60L * 1000L;
-    private static final long JANELA_DIA_MS = 24L * HORA_MS;
 
     public enum Periodo {
         DIA, SEMANA, MES
@@ -276,7 +275,7 @@ public final class RelatorioCobertura {
     private RelatorioCobertura() {
     }
 
-    /** Limites [inicio, fim) do dia movel de 24 h ou do periodo civil local selecionado. */
+    /** Limites [inicio, fim) do periodo civil local selecionado: dia, semana ou mes do calendario. */
     public static long[] intervalo(Periodo periodo, long referencia, TimeZone fuso) {
         Calendar[] limites = limitesPeriodo(periodo, referencia, fuso);
         return new long[] { limites[0].getTimeInMillis(), limites[1].getTimeInMillis() };
@@ -552,29 +551,28 @@ public final class RelatorioCobertura {
             throw new IllegalArgumentException("periodo obrigatorio");
         }
         TimeZone zona = fuso == null ? TimeZone.getDefault() : (TimeZone) fuso.clone();
-        if (periodo == Periodo.DIA) {
-            Calendar fim = Calendar.getInstance(zona, Locale.ROOT);
-            fim.setTimeInMillis(referencia);
-            Calendar inicio = (Calendar) fim.clone();
-            inicio.setTimeInMillis(referencia - JANELA_DIA_MS);
-            return new Calendar[] { inicio, fim };
-        }
-
         Calendar inicio = Calendar.getInstance(zona, Locale.ROOT);
         inicio.setTimeInMillis(referencia);
         inicio.set(Calendar.HOUR_OF_DAY, 0);
         inicio.set(Calendar.MINUTE, 0);
         inicio.set(Calendar.SECOND, 0);
         inicio.set(Calendar.MILLISECOND, 0);
+        // Os tres periodos sao janelas do calendario local, nao fatias do relogio: o Dia
+        // comeca na meia-noite de hoje (e nao nas ultimas 24 h, que abririam a tela com um
+        // dia iniciando no meio da tarde de ontem), a Semana no domingo 00:00 e o Mes no dia
+        // 1. O fim anda ate o encerramento da unidade, mas o teto e a referencia: hora que
+        // ainda nao aconteceu nao vira coluna vazia nem minuto desligado inventado.
         if (periodo == Periodo.SEMANA) {
-            inicio.setFirstDayOfWeek(Calendar.MONDAY);
-            int diasDesdeSegunda = (inicio.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7;
-            inicio.add(Calendar.DAY_OF_MONTH, -diasDesdeSegunda);
+            inicio.setFirstDayOfWeek(Calendar.SUNDAY);
+            int diasDesdeDomingo = (inicio.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY + 7) % 7;
+            inicio.add(Calendar.DAY_OF_MONTH, -diasDesdeDomingo);
         } else if (periodo == Periodo.MES) {
             inicio.set(Calendar.DAY_OF_MONTH, 1);
         }
         Calendar fim = (Calendar) inicio.clone();
-        if (periodo == Periodo.SEMANA) {
+        if (periodo == Periodo.DIA) {
+            fim.add(Calendar.DAY_OF_MONTH, 1);
+        } else if (periodo == Periodo.SEMANA) {
             fim.add(Calendar.DAY_OF_MONTH, 7);
         } else {
             fim.add(Calendar.MONTH, 1);
