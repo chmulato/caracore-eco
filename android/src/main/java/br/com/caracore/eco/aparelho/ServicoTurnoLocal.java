@@ -1,10 +1,16 @@
 package br.com.caracore.eco.aparelho;
 
+import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.IBinder;
+import android.os.PowerManager;
+
+import br.com.caracore.eco.dominio.PoliticaDeInicioDoTurno;
 
 /**
  * O relogio do turno: batida atras de batida, chamando
@@ -57,6 +63,35 @@ public final class ServicoTurnoLocal extends Service {
 
     /** Mesma cadencia da amostragem de inventario da politica de fabrica. */
     static final long PASSO_MS = 30_000L;
+
+    /**
+     * Liga o relogio do turno somente quando o app esta mesmo na frente. Em API
+     * 31+ o Android recusa, com BackgroundServiceStartNotAllowedException, um
+     * servico comum pedido com o app em segundo plano, e a recusa derruba o
+     * processo no meio do resume (medido em 10/12/2026 no moto g(50) 5G). Adiar
+     * custa uma batida de relogio, nunca dado: o turno mora no arquivo e a
+     * proxima vez que a tela volta para a frente religa o relogio.
+     */
+    public static void ligarSePermitido(Context contexto, Activity atividade) {
+        if (contexto == null) {
+            return;
+        }
+        PowerManager power = (PowerManager) contexto.getSystemService(Context.POWER_SERVICE);
+        KeyguardManager keyguard = (KeyguardManager) contexto.getSystemService(Context.KEYGUARD_SERVICE);
+        boolean telaAcesa = power != null && power.isInteractive();
+        boolean chaveTrancada = keyguard == null || keyguard.isKeyguardLocked();
+        boolean atividadeViva = atividade != null && !atividade.isFinishing();
+        if (PoliticaDeInicioDoTurno.decidir(telaAcesa, chaveTrancada, atividadeViva)
+                != PoliticaDeInicioDoTurno.Decisao.LIGAR) {
+            return;
+        }
+        try {
+            contexto.startService(new Intent(contexto, ServicoTurnoLocal.class));
+        } catch (RuntimeException e) {
+            // Corrida entre o resume e a troca de frente: a politica viu frente e o
+            // sistema ja tinha largado o app. O proximo resume religa o relogio.
+        }
+    }
 
     private Handler relogio;
 

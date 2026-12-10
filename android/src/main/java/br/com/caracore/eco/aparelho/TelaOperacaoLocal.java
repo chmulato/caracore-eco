@@ -213,12 +213,14 @@ public final class TelaOperacaoLocal extends Activity {
      * Religar o relogio ao voltar para a frente e a unica defesa que a casca tem
      * contra o API 26+ parar o servico em segundo plano: quem devolve o
      * batimento e a volta do lojista, nao uma notificacao que ainda nao foi
-     * escolhida (V-68).
+     * escolhida (V-68). A ligacao passa pela mesma guarda do plugin: com a tela
+     * apagada ou trancada o Android (API 31+) derruba o processo ao recusar o
+     * servico, entao o relogio fica para a proxima vez que a tela volta.
      */
     @Override
     protected void onResume() {
         super.onResume();
-        startService(new Intent(this, ServicoTurnoLocal.class));
+        ServicoTurnoLocal.ligarSePermitido(this, this);
         PoliticaDeLeituraBluetooth.Decisao decisao = PoliticaDeLeituraBluetooth.decidir(
                 operacao.fonteCobertura() == RelatorioCobertura.Fonte.BLUETOOTH,
                 operacao.leituraBluetoothDesejada(), operacao.bluetoothAtivo(),

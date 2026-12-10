@@ -37,7 +37,7 @@ public final class EcoCoveragePlugin extends Plugin {
 
     @Override
     protected void handleOnResume() {
-        getContext().startService(new Intent(getContext(), ServicoTurnoLocal.class));
+        ServicoTurnoLocal.ligarSePermitido(getContext(), getActivity());
         retomarBluetooth();
     }
 
