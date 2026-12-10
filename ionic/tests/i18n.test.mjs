@@ -61,12 +61,14 @@ test('an unknown runtime key remains readable without leaking object prototypes'
 
 test('interpolation preserves zero, numbers and replacement-string characters', () => {
   assert.equal(translate('duration.hoursMinutes', { hours: 2, minutes: 0 }), '2 h 0 min');
-  assert.equal(translate('chart.bluetoothPoint', { label: '$&', count: 1 }), '$&: novas detecções: 1');
+  assert.equal(translate('chart.resumo', { fonte: '$&', pico: 1 }),
+    'Gráfico de $&: o intervalo mais alto marcou 1.');
 });
 
 test('missing values stay explicit and inserted text is not interpreted again', () => {
   assert.equal(translate('duration.minutes'), '{minutes} min');
-  assert.equal(translate('chart.bluetoothPoint', { label: '{count}', count: 2 }), '{count}: novas detecções: 2');
+  assert.equal(translate('chart.resumo', { fonte: '{fonte}', pico: 2 }),
+    'Gráfico de {fonte}: o intervalo mais alto marcou 2.');
   assert.equal(translate('duration.minutes', Object.create({ minutes: 9 })), '{minutes} min');
 });
 
@@ -77,7 +79,7 @@ test('LocalizedLabel renders plain text without an extra element', () => {
 });
 
 test('LocalizedLabel escapes interpolated markup instead of executing it', () => {
-  const html = renderLabel('chart.bluetoothPoint', { label: '<img src=x onerror=alert(1)>', count: 0 });
+  const html = renderLabel('chart.resumo', { fonte: '<img src=x onerror=alert(1)>', pico: 0 });
   assert.ok(html.includes('&lt;img'));
   assert.ok(!html.includes('<img'));
 });

@@ -362,50 +362,48 @@ ion-button,
   text-align: center;
 }
 
-.report-chart {
-  display: grid;
-  gap: 0.35rem;
-  max-height: 32rem;
+/* O grafico e uma caixa fixa desenhada em svg: a largura acompanha a tela e a altura
+   vem da proporcao, entao nao ha rolagem propria nem corte nas bordas. O max-width
+   segura o texto do eixo num tamanho legivel tambem em tela larga. */
+.chart-figure {
   margin: 1rem 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
 }
 
-.chart-row {
-  display: grid;
-  grid-template-columns: minmax(2.5rem, 3.5rem) minmax(0, 1fr) minmax(2rem, auto);
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 1.5rem;
-  min-width: 0;
-}
-
-.chart-label,
-.chart-value {
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.chart-value {
-  text-align: end;
-}
-
-.chart-track {
+.chart-svg {
   display: block;
-  height: 0.75rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e7ece8;
+  width: 100%;
+  max-width: 28rem;
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
+
+.chart-grid {
+  stroke: #dfe4de;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.chart-axis {
+  stroke: #b9c2bd;
+  stroke-width: 1;
 }
 
 .chart-bar {
-  display: block;
-  height: 100%;
-  min-width: 0;
-  border-radius: inherit;
-  background: var(--ion-color-primary);
+  fill: var(--ion-color-primary);
+}
+
+.chart-scale,
+.chart-tick {
+  fill: #42575c;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend {
+  margin: 0.6rem 0 0;
+  color: #42575c;
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
 .support-note {

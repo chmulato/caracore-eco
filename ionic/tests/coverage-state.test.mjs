@@ -301,6 +301,35 @@ test('an empty chart names which of the two empties it is in', () => {
     'cada frase precisa mostrar a medida que foi gravada no aparelho');
   assert.notEqual(fraseBluetooth[1], fraseWifi[1],
     'as duas fontes medem coisas diferentes e nao podem dizer a mesma frase');
+
+  // A fonte que nao mediu nada tem frase propria: "sem amostra" nao e "ninguem passou".
+  const semAmostraBluetooth = catalog.match(/'report\.noBluetoothSamples': '([^']*)'/);
+  const semAmostraWifi = catalog.match(/'report\.noWifiSamples': '([^']*)'/);
+  assert.ok(semAmostraBluetooth, 'a frase de fonte sem amostra do bluetooth precisa de texto');
+  assert.ok(semAmostraWifi, 'a frase de fonte sem amostra da rede precisa de texto');
+  assert.notEqual(semAmostraBluetooth[1], semAmostraWifi[1],
+    'as duas fontes nao podem dizer a mesma frase de vazio');
+
+  // A legenda do grafico tambem nomeia a medida, para a coluna nao ser lida como a
+  // outra fonte, e nomeia a unidade que o periodo pede (hora no Dia, dia no Semana/Mes).
+  const legenda = catalog.match(/'chart\.legenda': '([^']*)'/);
+  const medidaBluetooth = catalog.match(/'chart\.medidaBluetooth': '([^']*)'/);
+  const medidaWifi = catalog.match(/'chart\.medidaWifi': '([^']*)'/);
+  const unidadeHora = catalog.match(/'chart\.unidadeHora': '([^']*)'/);
+  const unidadeDia = catalog.match(/'chart\.unidadeDia': '([^']*)'/);
+  assert.ok(legenda, 'a legenda do grafico precisa de texto no catalogo');
+  assert.ok(medidaBluetooth && medidaWifi && unidadeHora && unidadeDia,
+    'a legenda precisa das quatro palavras que ela encaixa');
+  assert.ok(legenda[1].includes('{unidade}') && legenda[1].includes('{medida}'),
+    'a legenda precisa dizer a unidade da coluna e a medida da altura');
+  assert.notEqual(medidaBluetooth[1], medidaWifi[1], 'as duas medidas nao podem dizer a mesma frase');
+  assert.notEqual(unidadeHora[1], unidadeDia[1], 'a coluna do Dia nao e a coluna do Mes');
+  // A legenda nao repete o artigo, entao a unidade leva o seu: "uma hora" e "um dia".
+  // Sem isso a legenda do Semana/Mes compunha "uma dia".
+  assert.match(unidadeHora[1], /^(uma|um) /, 'a unidade da hora precisa levar o artigo');
+  assert.match(unidadeDia[1], /^(uma|um) /, 'a unidade do dia precisa levar o artigo');
+  assert.ok(!legenda[1].includes('uma {unidade}') && !legenda[1].includes('um {unidade}'),
+    'a legenda nao pode carregar artigo antes da unidade');
 });
 
 /**

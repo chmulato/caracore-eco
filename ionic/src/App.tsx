@@ -26,6 +26,7 @@ import {
   stayWithoutContinuousStretch,
   wifiSwitchNeedsConfirmation
 } from './services/coverageState';
+import { geometriaDoGrafico } from './services/chartView';
 import { LocalizedLabel, useTranslation } from './i18n';
 import type { TranslationKey, Translator } from './i18n/core';
 import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice, localizeWifiStatus } from './i18n/native';
@@ -72,17 +73,22 @@ function errorMessage(error: unknown, t: Translator): string {
 function ReportChart({
   points,
   source,
-  amostras
+  amostras,
+  period
 }: {
   points: CoveragePoint[];
   source: CoverageSource;
   amostras: number;
+  period: ReportPeriod;
 }) {
   const { t } = useTranslation();
   const vazio = chartEmptyReason(points, source, amostras);
 
   if (vazio === 'sem-amostras') {
-    return <p className="empty-chart" role="status"><LocalizedLabel id="chart.empty" /></p>;
+    // A fonte que nao mediu diz que nao mediu. Zero aqui nao e "ninguem passou", e o
+    // texto nao empresta a medida da outra fonte para preencher o espaco.
+    const chave = source === 'BLUETOOTH' ? 'report.noBluetoothSamples' : 'report.noWifiSamples';
+    return <p className="empty-chart" role="status"><LocalizedLabel id={chave} /></p>;
   }
   if (vazio === 'sem-contagem') {
     // Cada fonte nomeia a sua propria medida: a de Bluetooth conta passagem observada e
@@ -95,35 +101,73 @@ function ReportChart({
     );
   }
 
-  const values = points.map((point) => (
-    source === 'BLUETOOTH' ? point.passagens : point.picoWifi
-  ));
-  const maximum = Math.max(1, ...values);
+  const geometria = geometriaDoGrafico(points, source);
+  const pico = geometria.colunas.reduce(
+    (maior, coluna) => (coluna.valor > maior ? coluna.valor : maior), 0);
 
   return (
-    <ol className="report-chart" aria-label={t('chart.label')}>
-      {points.map((point, index) => {
-        const value = values[index];
-        const accessibleLabel = t(
-          source === 'BLUETOOTH' ? 'chart.bluetoothPoint' : 'chart.wifiPoint',
-          { label: point.rotulo, count: value }
-        );
-        return (
-          <li className="chart-row" key={`${point.inicio}-${point.fim}`}>
-            <span className="chart-label" aria-hidden="true">{point.rotulo}</span>
-            <span
-              className="chart-track"
-              role="img"
-              aria-label={accessibleLabel}
-              title={accessibleLabel}
-            >
-              <span className="chart-bar" style={{ width: `${(value / maximum) * 100}%` }} />
-            </span>
-            <span className="chart-value" aria-hidden="true">{value}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <figure className="chart-figure">
+      <svg
+        className="chart-svg"
+        viewBox={`0 0 ${geometria.largura} ${geometria.altura}`}
+        role="img"
+        aria-label={t('chart.resumo', {
+          fonte: t(source === 'BLUETOOTH' ? 'source.bluetooth' : 'source.wifi'),
+          pico
+        })}
+      >
+        <line
+          className="chart-grid"
+          x1={geometria.linhaGrade.x1}
+          y1={geometria.linhaGrade.y}
+          x2={geometria.linhaGrade.x2}
+          y2={geometria.linhaGrade.y}
+        />
+        <text
+          className="chart-scale"
+          x={geometria.marcaDoTopo.x}
+          y={geometria.marcaDoTopo.y}
+          textAnchor="end"
+        >
+          {geometria.marcaDoTopo.valor}
+        </text>
+        {geometria.colunas.filter((coluna) => coluna.height > 0).map((coluna) => (
+          <rect
+            className="chart-bar"
+            key={coluna.x}
+            x={coluna.x}
+            y={coluna.y}
+            width={coluna.width}
+            height={coluna.height}
+            rx={2}
+          />
+        ))}
+        <line
+          className="chart-axis"
+          x1={geometria.linhaBase.x1}
+          y1={geometria.linhaBase.y}
+          x2={geometria.linhaBase.x2}
+          y2={geometria.linhaBase.y}
+        />
+        {geometria.colunas.filter((coluna) => coluna.rotulo !== '').map((coluna) => (
+          <text
+            className="chart-tick"
+            key={coluna.x}
+            x={coluna.xRotulo}
+            y={geometria.linhaRotulo}
+            textAnchor={coluna.ancoraRotulo}
+          >
+            {coluna.rotulo}
+          </text>
+        ))}
+      </svg>
+      <figcaption className="chart-legend">
+        {t('chart.legenda', {
+          unidade: t(period === 'DIA' ? 'chart.unidadeHora' : 'chart.unidadeDia'),
+          medida: t(source === 'BLUETOOTH' ? 'chart.medidaBluetooth' : 'chart.medidaWifi')
+        })}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -278,7 +322,6 @@ function App() {
         ? localizeBluetoothStatus(dashboard.bluetoothStatus, t)
         : localizeWifiStatus(dashboard.wifiStatus, t)
       : t('source.loading');
-  const wifiWithoutSamples = dashboard?.source === 'WIFI' && dashboard.amostrasWifi === 0;
   // Cada cartao e cada frase do grafico leem a contagem da fonte que esta valendo: a
   // rede nao empresta o numero do Bluetooth e vice-versa.
   const amostrasDaFonte = dashboard
@@ -498,17 +541,12 @@ function App() {
             <section className="panel" aria-labelledby="report-title">
               <p className="eyebrow"><LocalizedLabel id="report.eyebrow" /></p>
               <h2 id="report-title"><LocalizedLabel id="report.title" /></h2>
-              {wifiWithoutSamples ? (
-                <p className="empty-chart" role="status">
-                  <LocalizedLabel id="report.noWifiSamples" />
-                </p>
-              ) : (
-                <ReportChart
-                  points={chartPoints}
-                  source={dashboard?.source ?? 'BLUETOOTH'}
-                  amostras={amostrasDaFonte}
-                />
-              )}
+              <ReportChart
+                points={chartPoints}
+                source={dashboard?.source ?? 'BLUETOOTH'}
+                amostras={amostrasDaFonte}
+                period={period}
+              />
             </section>
 
             <aside className="panel source-panel" aria-labelledby="source-title">
