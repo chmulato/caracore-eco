@@ -28,6 +28,11 @@ export const ptBR = {
   'chart.medidaWifi': 'o pico de aparelhos na rede local',
   'chart.zeroCountBluetooth': 'Nenhuma passagem neste período; {count} amostra(s) registradas.',
   'chart.zeroCountWifi': 'Nenhum aparelho visto neste período; {count} amostra(s) registradas.',
+  'chart.radio.desligado': 'Bluetooth ficou desligado {count} min com a rede ligada. '
+    + 'A marca baixa em cada coluna mostra onde.',
+  'chart.radio.nunca': 'Neste período o Bluetooth não ficou desligado enquanto a rede estava ligada.',
+  'chart.radio.semHistorico': 'Sem histórico de rádio ainda: o Eco passa a anotar quando o '
+    + 'Bluetooth ou a rede mudam.',
   'dashboard.eyebrow': 'Operação local',
   'dashboard.title': 'Relatório de cobertura',
   'dashboard.intro': 'Sinais observados e permanência estimada. O app não identifica pessoas.',

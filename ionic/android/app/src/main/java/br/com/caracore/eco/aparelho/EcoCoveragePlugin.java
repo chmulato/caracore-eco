@@ -22,6 +22,7 @@ import org.json.JSONObject;
 import br.com.caracore.eco.atualizacao.AvisoDeNovidade;
 import br.com.caracore.eco.atualizacao.ResultadoDaConferencia;
 import br.com.caracore.eco.dominio.EstadoDaLeitura;
+import br.com.caracore.eco.dominio.EstadoDosRadios;
 import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
@@ -304,6 +305,14 @@ public final class EcoCoveragePlugin extends Plugin {
         resposta.put("amostrasBluetooth", resultado.amostrasBluetooth);
 
         JSArray pontos = new JSArray();
+        JSArray desligadoPorBalde = new JSArray();
+        VigiaDeRadios vigia = aplicativo.radios();
+        EstadoDosRadios historico = vigia == null ? null : vigia.historico();
+        // O balde so ganha numero quando o radio foi de fato visto nele: historico que
+        // comecou ha cinco minutos nao pode responder "zero minutos desligado" para um dia
+        // inteiro, e a tela usa primeiroInstanteVisto para dizer onde comeca a historia.
+        long primeiroBalde = 0L;
+        long ultimoBalde = 0L;
         for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
             JSObject item = new JSObject();
             item.put("inicio", ponto.inicio);
@@ -317,8 +326,18 @@ public final class EcoCoveragePlugin extends Plugin {
             item.put("picoWifi", ponto.picoEstacoesWifi);
             item.put("permanenciaMediaEstimadaMs", ponto.permanenciaMediaEstimadaMs);
             pontos.put(item);
+            desligadoPorBalde.put(historico == null ? 0L
+                    : historico.minutosBluetoothDesligadoComWifiLigado(ponto.inicio, ponto.fim));
+            if (primeiroBalde == 0L) {
+                primeiroBalde = ponto.inicio;
+            }
+            ultimoBalde = ponto.fim;
         }
         resposta.put("points", pontos);
+        resposta.put("radioHistorySince", historico == null ? 0L : historico.primeiroInstanteVisto());
+        resposta.put("bluetoothOffWifiOnMinutes", historico == null || primeiroBalde == 0L ? 0L
+                : historico.minutosBluetoothDesligadoComWifiLigado(primeiroBalde, ultimoBalde));
+        resposta.put("bluetoothOffByBucket", desligadoPorBalde);
         return resposta;
     }
 

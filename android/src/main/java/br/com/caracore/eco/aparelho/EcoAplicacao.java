@@ -2,6 +2,8 @@ package br.com.caracore.eco.aparelho;
 
 import android.app.Application;
 
+import br.com.caracore.eco.dados.ProjetorRadios;
+
 /**
  * Dono do banco enquanto o processo do Eco existe.
  *
@@ -45,7 +47,7 @@ public final class EcoAplicacao extends Application {
     public void onCreate() {
         super.onCreate();
         this.operacao = OperacaoLocal.abrir(this);
-        this.radios = new VigiaDeRadios(this);
+        this.radios = new VigiaDeRadios(this, new ProjetorRadios(this.operacao.portaDoBanco()));
         try {
             this.radios.vigiar();
         } catch (RuntimeException falhaNaVigia) {

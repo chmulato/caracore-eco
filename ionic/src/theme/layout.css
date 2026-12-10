@@ -406,6 +406,22 @@ ion-button,
   line-height: 1.45;
 }
 
+/*
+ * A faixa de radio e o talapego colado na base de cada coluna: cor de grafite para nao
+ * competir com o azul da medida e leitura de "aqui o radio esteve desligado". Fica dentro
+ * da mesma caixa do svg, entao nao acrescenta altura nem rolagem a tela.
+ */
+.chart-radio-band {
+  fill: #2f4858;
+}
+
+.chart-radio-note {
+  margin: 0.35rem 0 0;
+  color: #42575c;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
 .support-note {
   padding-top: 0.875rem;
   border-top: 1px solid #e1e5df;

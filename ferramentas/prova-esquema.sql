@@ -13,11 +13,11 @@ PRAGMA foreign_keys = ON;
 
 -- 1. Inventario do esquema ------------------------------------------------
 SELECT CASE WHEN (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
-                   AND name NOT LIKE 'sqlite_%') = 11
-            THEN '  [ok]   11 tabelas criadas'
+                   AND name NOT LIKE 'sqlite_%') = 12
+            THEN '  [ok]   12 tabelas criadas'
             ELSE '  [FALHA] tabelas: '
                || (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
-                     AND name NOT LIKE 'sqlite_%') || ' esperado 11' END;
+                     AND name NOT LIKE 'sqlite_%') || ' esperado 12' END;
 
 SELECT CASE WHEN (SELECT COUNT(*) FROM sqlite_master WHERE type='view') = 5
             THEN '  [ok]   5 visoes de leitura criadas'
@@ -241,6 +241,63 @@ SELECT CASE WHEN (SELECT COUNT(*) FROM transicao WHERE chave_serie='MESA04@SALAO
                || ' linha(s), sessao_id='
                || (SELECT IFNULL(CAST(sessao_id AS TEXT),'NULL') FROM transicao
                     WHERE chave_serie='MESA04@SALAO') END;
+
+-- 6. A janela de radio atravessa a morte do processo ----------------------
+-- Espelho do que o ProjetorRadios faz no aparelho: a janela nasce linha com `fim_em`
+-- NULL e e a MESMA linha que fecha. Se fechar criasse linha nova, um Bluetooth apagado
+-- as 21h de ontem e continuado apagado depois de o Android matar o processo viraria dois
+-- trechos, e o relatorio do dia leria dois intervalos menores que a verdade.
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('BLUETOOTH', 0, 1000, NULL, 1000);
+
+UPDATE janela_radio SET fim_em = 1600 WHERE id = last_insert_rowid();
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em=1000) = 1
+             AND (SELECT fim_em FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em=1000) = 1600
+            THEN '  [ok]   janela de radio fecha na mesma linha em que abriu (1600-1000 = 600 ms)'
+            ELSE '  [FALHA] fechamento: '
+               || (SELECT COUNT(*) FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em=1000)
+               || ' linha(s), fim='
+               || (SELECT IFNULL(CAST(fim_em AS TEXT),'NULL') FROM janela_radio
+                    WHERE radio='BLUETOOTH' AND inicio_em=1000) END;
+
+-- Aberto o trecho desligado, o app volta a ligar o radio e passa a vigiar o Wi-Fi: os
+-- dois radios tem janela aberta no mesmo instante, cada um contando a propria historia.
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('BLUETOOTH', 1, 2000, NULL, 2000);
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 1, 2000, NULL, 2000);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE fim_em IS NULL AND radio='BLUETOOTH') = 1
+             AND (SELECT COUNT(*) FROM janela_radio WHERE fim_em IS NULL AND radio='WIFI') = 1
+            THEN '  [ok]   os dois radios tem janela aberta ao mesmo tempo, sem um expulsar o outro'
+            ELSE '  [FALHA] abertas: ' || (SELECT COUNT(*) FROM janela_radio WHERE fim_em IS NULL) END;
+
+INSERT OR IGNORE INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('GPS', 1, 3000, NULL, 3000);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE radio='GPS') = 0
+            THEN '  [ok]   radio que o app nao vigia recusado pelo banco, nao so pelo codigo'
+            ELSE '  [FALHA] radio inventado foi aceito' END;
+
+INSERT OR IGNORE INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 2, 4000, NULL, 4000);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE inicio_em=4000) = 0
+            THEN '  [ok]   `ligado` que nao e 0 nem 1 recusado (meio estado nao e janela)'
+            ELSE '  [FALHA] ligado=2 passou' END;
+
+INSERT OR IGNORE INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 1, 5000, 4999, 5000);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE inicio_em=5000) = 0
+            THEN '  [ok]   janela que acaba antes de comecar recusada (relogio virado nao vira conta negativa)'
+            ELSE '  [FALHA] fim antes do inicio passou' END;
+
+SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='index'
+                           AND name='idx_janela_radio_onde')
+            THEN '  [ok]   indice (radio, inicio_em) criado: a leitura do historico nao varre a tabela toda'
+            ELSE '  [FALHA] idx_janela_radio_onde ausente' END;
 
 -- Marcador de fim de corrida: se as linhas acima pararem antes desta, o
 -- script foi cortado no meio (erro de sintaxe) e a contagem do .bat denuncia.

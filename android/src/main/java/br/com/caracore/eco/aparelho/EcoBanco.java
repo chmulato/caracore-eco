@@ -34,8 +34,9 @@ import java.util.Locale;
  * mudar o esquema, roda ordens idempotentes de {@link SubidaDeEsquema} e
  * registra cada falha no diagnostico em vez de lancar: subir de versao nao pode
  * virar ciclo de abertura e fechamento, e o arquivo da loja nao pode ser
- * apagado para "consertar". A versao publicada de hoje e a 1, entao nenhuma
- * subida rodou em aparelho ainda; a cartilha de aparelho cobre o caminho.
+ * apagado para "consertar". O pacote publicado de hoje ainda e o esquema 1, entao
+ * nenhuma subida rodou em aparelho ainda -- a primeira vai rodar no aparelho que
+ * instalar o pacote do esquema 2, e e a cartilha de aparelho que cobre o caminho.
  *
  * O que a bancada nao pode provar sobre este arquivo: ele importa Android, e o
  * portao de bancada compila dominio + dados sem android.jar. A prova dele e, por

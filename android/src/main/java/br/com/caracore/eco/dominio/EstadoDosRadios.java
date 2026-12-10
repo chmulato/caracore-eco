@@ -35,6 +35,23 @@ public final class EstadoDosRadios {
     /** Os dois radios cuja energia o aparelho acompanha. */
     public enum Radio { BLUETOOTH, WIFI }
 
+    /**
+     * Quem quer saber das janelas no momento em que elas acontecem, para gravar.
+     *
+     * O dominio nao abre banco nem importa Android: ele so anuncia. E o mesmo
+     * arranjo do motor de visita, que anunciava e esperava alguem anotar -- assim a
+     * conta de janelas continua provavel na cartilha de mesa, com um ouvinte falso,
+     * enquanto a linha de banco vive na camada de dados.
+     */
+    public interface OuvidorDeRadios {
+
+        /** Uma janela que acabou de fechar: `fimMs` ja tem valor. */
+        void janelaFechada(Janela janela);
+
+        /** Uma janela que acabou de abrir: `fimMs` e zero, o radio segue neste estado. */
+        void janelaAberta(Janela janela);
+    }
+
     private static final long MINUTO_MS = 60_000L;
 
     /** Um trecho continuo em que o radio ficou ligado ou desligado. */
@@ -47,7 +64,7 @@ public final class EstadoDosRadios {
         /** Zero enquanto a janela nao fechou: o radio segue neste estado ate agora. */
         public final long fimMs;
 
-        Janela(Radio radio, boolean ligado, long inicioMs, long fimMs) {
+        public Janela(Radio radio, boolean ligado, long inicioMs, long fimMs) {
             this.radio = radio;
             this.ligado = ligado;
             this.inicioMs = inicioMs;
@@ -73,6 +90,12 @@ public final class EstadoDosRadios {
     private final Map<Radio, Long> ultimoInstante = new EnumMap<Radio, Long>(Radio.class);
     private final Map<Radio, Janela> emAndamento = new EnumMap<Radio, Janela>(Radio.class);
     private final List<Janela> fechadas = new ArrayList<Janela>();
+    private OuvidorDeRadios ouvidor;
+
+    /** Quem anota as janelas no arquivo. Nulo ate la: o dominio funciona sozinho na cartilha. */
+    public synchronized void definirOuvidor(OuvidorDeRadios ouvidor) {
+        this.ouvidor = ouvidor;
+    }
 
     /**
      * Anota uma mudanca de energia. Repetir o estado atual nao e transicao: o Android
@@ -98,13 +121,61 @@ public final class EstadoDosRadios {
         }
         ultimoInstante.put(radio, Long.valueOf(instanteMs));
         Janela aberta = emAndamento.get(radio);
+        Janela recemFechada = null;
         if (aberta != null) {
             if (aberta.ligado == ligado) {
                 return;
             }
-            fechadas.add(new Janela(radio, aberta.ligado, aberta.inicioMs, instanteMs));
+            recemFechada = new Janela(radio, aberta.ligado, aberta.inicioMs, instanteMs);
+            fechadas.add(recemFechada);
         }
-        emAndamento.put(radio, new Janela(radio, ligado, instanteMs, 0L));
+        Janela recemAberta = new Janela(radio, ligado, instanteMs, 0L);
+        emAndamento.put(radio, recemAberta);
+        if (ouvidor != null) {
+            if (recemFechada != null) {
+                ouvidor.janelaFechada(recemFechada);
+            }
+            ouvidor.janelaAberta(recemAberta);
+        }
+    }
+
+    /**
+     * Reabre o historico que ja esta gravado, sem avisar o ouvidor: quem restaura nao
+     * reescreve o que acabou de ler. A lista vem do banco em (radio, inicio) e com a
+     * janela aberta do radio por ultimo, com {@code fimMs} zero. Radio sem linha fica
+     * sem historia, que e o mesmo "nunca vi este radio" de antes -- e nao "estava
+     * desligado o dia todo".
+     *
+     * Chamado uma vez, antes de qualquer evento do processo: restaurar duas vezes
+     * duplicaria as linhas fechadas.
+     */
+    public synchronized void restaurar(List<Janela> janelas) {
+        if (janelas == null) {
+            throw new IllegalArgumentException("janelas obrigatorias");
+        }
+        for (Janela janela : janelas) {
+            if (janela == null || janela.radio == null) {
+                throw new IllegalArgumentException("janela sem radio");
+            }
+            if (janela.inicioMs < 0L || janela.fimMs < 0L) {
+                throw new IllegalArgumentException("instante negativo");
+            }
+            if (!janela.emAndamento()) {
+                fechadas.add(janela);
+                marcarInstante(janela.radio, janela.fimMs);
+                continue;
+            }
+            emAndamento.put(janela.radio, janela);
+            marcarInstante(janela.radio, janela.inicioMs);
+        }
+    }
+
+    /** O relogio mais avancado ja visto do radio, que e o que recusa o instante de atras. */
+    private void marcarInstante(Radio radio, long instanteMs) {
+        Long anterior = ultimoInstante.get(radio);
+        if (anterior == null || instanteMs > anterior.longValue()) {
+            ultimoInstante.put(radio, Long.valueOf(instanteMs));
+        }
     }
 
     /** A janela aberta neste momento, ou null quando o radio nunca teve evento. */
@@ -131,6 +202,28 @@ public final class EstadoDosRadios {
             return Boolean.valueOf(aberta.ligado);
         }
         return anterior == null ? null : Boolean.valueOf(anterior.ligado);
+    }
+
+    /**
+     * O instante mais antigo que o historico conhece em qualquer um dos dois radios, ou
+     * zero quando ele ainda nao viu nada. Serve para a tela dizer "nunca ficou desligado"
+     * sem fazer quem olha acreditar que o radio ficou ligado desde sempre: antes deste
+     * instante o app nao observou nada, e zero minutos ali e falta de historia, nao
+     * resultado.
+     */
+    public synchronized long primeiroInstanteVisto() {
+        long maisAntigo = 0L;
+        for (Janela janela : fechadas) {
+            if (maisAntigo == 0L || janela.inicioMs < maisAntigo) {
+                maisAntigo = janela.inicioMs;
+            }
+        }
+        for (Janela janela : emAndamento.values()) {
+            if (maisAntigo == 0L || janela.inicioMs < maisAntigo) {
+                maisAntigo = janela.inicioMs;
+            }
+        }
+        return maisAntigo;
     }
 
     /**

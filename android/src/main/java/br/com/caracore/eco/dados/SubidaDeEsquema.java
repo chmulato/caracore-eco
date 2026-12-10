@@ -15,10 +15,13 @@ import java.util.List;
  * O que a subida ainda NAO faz, e precisa ganhar no dia em que uma versao nova
  * mudar coluna de tabela existente: `ALTER TABLE ... ADD COLUMN` com guarda
  * contra a coluna ja presente. `CREATE TABLE IF NOT EXISTS` nao acrescenta
- * coluna a tabela que ja existe, entao quem escrever a v2 precisa somar esse
- * passo aqui, com o numero da versao de origem. Ate hoje o esquema publicado e
- * o 1, entao nao ha passo de versao a escrever: a lista abaixo e o mesmo
- * esquema, idempotente.
+ * coluna a tabela que ja existe, entao quem escrever essa versao precisa somar
+ * esse passo aqui, com o numero da versao de origem.
+ *
+ * A v2 e o caso que ja existe: ela acrescenta a tabela `janela_radio` e nenhuma
+ * coluna a tabela alheia, entao o laco abaixo cobre a subida inteira sem passo
+ * nomeado -- o banco v1 que ja tem acervo ganha a tabela nova, e o que ele tinha
+ * fica onde estava.
  *
  * Sem Android de proposito: esta classe e conferida no portao de mesa.
  */

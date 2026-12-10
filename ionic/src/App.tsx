@@ -19,7 +19,7 @@ import {
   selectCoverageSource,
   setBluetoothActive
 } from './services/ecoCoverage';
-import type { CoverageDashboard, CoveragePoint, CoverageSource, ReportPeriod } from './services/ecoCoverage';
+import type { CoverageDashboard, CoveragePoint, CoverageSource, RadioWindows, ReportPeriod } from './services/ecoCoverage';
 import {
   chartEmptyReason,
   readingIndicator,
@@ -70,16 +70,30 @@ function errorMessage(error: unknown, t: Translator): string {
   return t(key ?? 'error.unexpected');
 }
 
+/**
+ * A frase que acompanha a faixa de radio. As tres dizem coisas diferentes e nao sao
+ * intercambiaveis: sem historia o zero e ignorancia do aparelho, com historia e zero
+ * minutos e um resultado medido, e com minutos a tela aponta onde eles aconteceram.
+ */
+function chaveDoRadio(radio: RadioWindows): TranslationKey {
+  if (radio.desde === 0) {
+    return 'chart.radio.semHistorico';
+  }
+  return radio.minutos > 0 ? 'chart.radio.desligado' : 'chart.radio.nunca';
+}
+
 function ReportChart({
   points,
   source,
   amostras,
-  period
+  period,
+  radio
 }: {
   points: CoveragePoint[];
   source: CoverageSource;
   amostras: number;
   period: ReportPeriod;
+  radio: RadioWindows;
 }) {
   const { t } = useTranslation();
   const vazio = chartEmptyReason(points, source, amostras);
@@ -101,7 +115,7 @@ function ReportChart({
     );
   }
 
-  const geometria = geometriaDoGrafico(points, source);
+  const geometria = geometriaDoGrafico(points, source, radio.porBalde);
   const pico = geometria.colunas.reduce(
     (maior, coluna) => (coluna.valor > maior ? coluna.valor : maior), 0);
 
@@ -142,6 +156,17 @@ function ReportChart({
             rx={2}
           />
         ))}
+        {geometria.faixasRadio.map((faixa) => (
+          <rect
+            className="chart-radio-band"
+            key={`radio-${faixa.x}`}
+            x={faixa.x}
+            y={faixa.y}
+            width={faixa.width}
+            height={faixa.height}
+            rx={1}
+          />
+        ))}
         <line
           className="chart-axis"
           x1={geometria.linhaBase.x1}
@@ -167,6 +192,9 @@ function ReportChart({
           medida: t(source === 'BLUETOOTH' ? 'chart.medidaBluetooth' : 'chart.medidaWifi')
         })}
       </figcaption>
+      <p className="chart-radio-note" role="status">
+        <LocalizedLabel id={chaveDoRadio(radio)} values={{ count: radio.minutos }} />
+      </p>
     </figure>
   );
 }
@@ -308,6 +336,15 @@ function App() {
   };
 
   const chartPoints = useMemo(() => dashboard?.points ?? [], [dashboard]);
+  // Sem relatorio na tela nao ha janela de radio a mostrar, e a frase do grafico nao pode
+  // dizer "nunca ficou desligado" sobre um periodo que ainda nem foi lido.
+  const janelasDoRadio = useMemo<RadioWindows>(() => dashboard
+    ? {
+      minutos: dashboard.bluetoothOffWifiOnMinutes,
+      porBalde: dashboard.bluetoothOffByBucket,
+      desde: dashboard.radioHistorySince
+    }
+    : { minutos: 0, porBalde: [], desde: 0 }, [dashboard]);
   const isBluetooth = dashboard?.source !== 'WIFI';
   const passageLabel = t(isBluetooth ? 'indicators.passages' : 'indicators.wifiPeak');
   const passageValue = dashboard
@@ -546,6 +583,7 @@ function App() {
                 source={dashboard?.source ?? 'BLUETOOTH'}
                 amostras={amostrasDaFonte}
                 period={period}
+                radio={janelasDoRadio}
               />
             </section>
 

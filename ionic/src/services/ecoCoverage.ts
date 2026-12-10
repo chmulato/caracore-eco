@@ -36,6 +36,13 @@ export interface CoveragePoint {
   permanenciaMediaEstimadaMs: number;
 }
 
+/** As janelas de radio que a tela do grafico consume, ja no formato que ela pinta. */
+export interface RadioWindows {
+  minutos: number;
+  porBalde: number[];
+  desde: number;
+}
+
 export interface CoverageDashboard {
   source: CoverageSource;
   period: ReportPeriod;
@@ -60,6 +67,16 @@ export interface CoverageDashboard {
   picoWifi: number;
   amostrasWifi: number;
   amostrasBluetooth: number;
+  /**
+   * Minutos cheios de Bluetooth desligado enquanto a rede local estava ligada, no periodo
+   * inteiro do relatorio. Zero minutos so significa "desligou nada" depois de
+   * radioHistorySince; antes disso o aparelho ainda nao tinha historia para contar.
+   */
+  bluetoothOffWifiOnMinutes: number;
+  /** Os mesmos minutos, um por balde e na mesma ordem de `points`. */
+  bluetoothOffByBucket: number[];
+  /** Epoch ms do instante mais antigo que o aparelho viu os radios mudarem; 0 = nunca viu. */
+  radioHistorySince: number;
   points: CoveragePoint[];
 }
 

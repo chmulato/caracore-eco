@@ -85,6 +85,11 @@ const dentroDaCaixa = (geometria) => {
   assert.ok(geometria.linhaRotulo > geometria.base && geometria.linhaRotulo <= ALTURA_CAIXA);
   assert.ok(geometria.linhaGrade.y < geometria.linhaBase.y, 'a grade do topo fica acima da base');
   assert.ok(geometria.marcaDoTopo.x >= 0 && geometria.marcaDoTopo.x <= LARGURA_CAIXA);
+  for (const faixa of geometria.faixasRadio) {
+    assert.ok(faixa.x >= 0 && faixa.x + faixa.width <= LARGURA_CAIXA, 'faixa de radio fora da largura');
+    assert.ok(faixa.y >= 0 && faixa.y + faixa.height <= geometria.base + 0.001,
+      'a faixa de radio sai da caixa ou passa da linha de base');
+  }
 };
 
 test('cada fonte desenha a sua propria medida, nunca a mistura das duas', () => {
@@ -170,6 +175,42 @@ test('a semana e o mes cabem na mesma caixa, com rotulos destilados', () => {
   assert.equal(mes.colunas[30].ancoraRotulo, 'end', 'o ultimo rotulo do mes se ancora na borda');
   assert.equal(mes.colunas[0].ancoraRotulo, 'middle');
   dentroDaCaixa(mes);
+});
+
+test('a faixa de radio marca so o balde em que o radio ficou desligado', () => {
+  const geometria = geometriaDoGrafico(baldesDoDia([1, 4, 0, 2]), 'BLUETOOTH', [12, 0, 30, 3]);
+  assert.deepEqual(geometria.faixasRadio.map((faixa) => faixa.minutos), [12, 30, 3],
+    'balde com zero minutos nao pode ganhar marca');
+  assert.deepEqual(geometria.faixasRadio.map((faixa) => faixa.x),
+    [geometria.colunas[0].x, geometria.colunas[2].x, geometria.colunas[3].x],
+    'a faixa herda o centro da coluna que ela explica');
+  assert.deepEqual(geometria.faixasRadio.map((faixa) => faixa.width),
+    [geometria.colunas[0].width, geometria.colunas[2].width, geometria.colunas[3].width]);
+  dentroDaCaixa(geometria);
+});
+
+test('a faixa fica colada na linha de base e nao empurra a caixa', () => {
+  const comRadio = geometriaDoGrafico(baldesDoDia([3, 1]), 'BLUETOOTH', [20, 20]);
+  const semRadio = geometriaDoGrafico(baldesDoDia([3, 1]), 'BLUETOOTH');
+  assert.equal(comRadio.altura, semRadio.altura, 'a faixa nao acrescenta altura ao desenho');
+  assert.equal(comRadio.base, semRadio.base);
+  assert.equal(semRadio.faixasRadio.length, 0);
+  for (const faixa of comRadio.faixasRadio) {
+    assert.equal(faixa.y + faixa.height, comRadio.base, 'o talapego fecha na linha de base');
+    assert.ok(faixa.height <= 6, 'a faixa e um marcador, nao uma segunda barra');
+  }
+});
+
+test('leitura de radio ausente ou curta demais nao vira balde desligado', () => {
+  // App velho sem a janela de radio, ou o periodo em que o aparelho ainda nao via nada:
+  // ausencia de numero tem de ficar sem marca, porque "nao medi" nao e "ficou ligado".
+  const baldes = baldesDoDia([2, 2, 2]);
+  assert.deepEqual(geometriaDoGrafico(baldes, 'BLUETOOTH').faixasRadio, []);
+  assert.deepEqual(geometriaDoGrafico(baldes, 'BLUETOOTH', []).faixasRadio, []);
+  assert.deepEqual(geometriaDoGrafico(baldes, 'BLUETOOTH', [7]).faixasRadio
+    .map((faixa) => faixa.minutos), [7]);
+  assert.deepEqual(geometriaDoGrafico(baldes, 'BLUETOOTH', [undefined, 5, null]).faixasRadio
+    .map((faixa) => faixa.minutos), [5]);
 });
 
 test('um balde sozinho nao estica ate a borda do painel', () => {

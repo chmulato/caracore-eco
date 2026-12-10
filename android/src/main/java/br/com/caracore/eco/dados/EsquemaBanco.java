@@ -39,7 +39,7 @@ public final class EsquemaBanco {
     public static final String NOME_ARQUIVO = "caracore_eco.db";
 
     /** Versionar o esquema e a unica forma de migrar sem perder acervo. */
-    public static final int VERSAO = 1;
+    public static final int VERSAO = 2;
 
     // ------------------------------------------------------------------ tabelas
 
@@ -209,6 +209,30 @@ public final class EsquemaBanco {
             + "  atualizado_em INTEGER NOT NULL"
             + ")";
 
+    /**
+     * O passo da v2: uma linha por janela de energia de radio.
+     *
+     * Tabela nova e nao coluna acrescentada, porque `CREATE TABLE IF NOT EXISTS`
+     * ja fecha a subida sozinha -- {@link SubidaDeEsquema} devolve as mesmas
+     * ordens idempotentes e nada do que a loja ja mediu e tocado. Um `ALTER`
+     * precisaria de guarda contra coluna existente, que e o passo que aquela
+     * classe ainda nao tem.
+     *
+     * `fim_em` NULL e a janela ainda aberta, do mesmo jeito que `sessao` usa
+     * `saida_em` NULL: a linha nasce quando o radio muda e morre quando o
+     * historico fecha o trecho, entao um aparelho que perde energia no meio de
+     * um Bluetooth desligado nao perde o comeco da historia.
+     */
+    public static final String TABELA_JANELA_RADIO = "CREATE TABLE janela_radio ("
+            + "  id         INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "  radio      TEXT    NOT NULL CHECK (radio IN ('BLUETOOTH','WIFI')),"
+            + "  ligado     INTEGER NOT NULL CHECK (ligado IN (0,1)),"
+            + "  inicio_em  INTEGER NOT NULL,"
+            + "  fim_em     INTEGER,"
+            + "  gravada_em INTEGER NOT NULL,"
+            + "  CHECK (fim_em IS NULL OR fim_em >= inicio_em)"
+            + ")";
+
     // ------------------------------------------------------------------ indices
 
     public static final String[] INDICES = {
@@ -226,6 +250,7 @@ public final class EsquemaBanco {
         "CREATE INDEX idx_alerta_aberto ON alerta(resolvido_em, disparado_em)",
         "CREATE INDEX idx_alerta_alvo ON alerta(identificador_alvo, disparado_em)",
         "CREATE INDEX idx_inventario_amostra_onde ON inventario_amostra(codigo_zona, instante)",
+        "CREATE INDEX idx_janela_radio_onde ON janela_radio(radio, inicio_em)",
     };
 
     // ------------------------------------------------------------------ visoes
@@ -319,6 +344,7 @@ public final class EsquemaBanco {
         ordens.add(TABELA_PERIODO);
         ordens.add(TABELA_INVENTARIO_AMOSTRA);
         ordens.add(TABELA_CONFIG);
+        ordens.add(TABELA_JANELA_RADIO);
         for (String indice : INDICES) {
             ordens.add(indice);
         }
@@ -465,6 +491,29 @@ public final class EsquemaBanco {
         return "INSERT OR REPLACE INTO config (chave, valor, atualizado_em) VALUES ("
                 + texto(chave) + ", " + texto(valor) + ", " + agoraMs + ")";
     }
+
+    /**
+     * A janela que acabou de abrir. `fim_em` nasce NULL e so ganha valor quando o
+     * radio muda: a linha existe desde o primeiro instante do trecho, entao um
+     * aparelho que morre no meio de um Bluetooth desligado nao perde o comeco.
+     */
+    public static String insertJanelaRadio(String radio, boolean ligado, long inicioMs, long agoraMs) {
+        return "INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em) VALUES ("
+                + texto(radio) + ", " + (ligado ? 1 : 0) + ", " + inicioMs + ", NULL, " + agoraMs + ")";
+    }
+
+    /**
+     * Fecha a linha que `insertJanelaRadio` abriu. O id vem do `Executor.inserir()`
+     * que criou a janela, e nao de reler a tabela: dois radios mudando juntos nao
+     * podem fechar a janela um do outro.
+     */
+    public static String fecharJanelaRadio(long id, long fimMs) {
+        return "UPDATE janela_radio SET fim_em = " + fimMs + " WHERE id = " + id;
+    }
+
+    /** Toda a historia de energia na ordem em que aconteceu, para reabrir o historico. */
+    public static final String CONSULTA_JANELAS_RADIO = "SELECT id, radio, ligado, inicio_em, fim_em"
+            + " FROM janela_radio ORDER BY radio, inicio_em";
 
     /** Espelho do catalogo em memoria, para a loja operar sem reler o banco. */
     public static String[] popularTags(CatalogoTags catalogo, long agoraMs) {

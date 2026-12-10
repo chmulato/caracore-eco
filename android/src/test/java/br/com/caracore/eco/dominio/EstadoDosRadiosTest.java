@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.Test;
@@ -182,6 +183,115 @@ public class EstadoDosRadiosTest {
                 radios.estadoEm(null, MINUTO);
             }
         });
+    }
+
+    @Test
+    public void oOuvidorSoRecebeOsExtremosQueOHistoricoViunovamente() {
+        EstadoDosRadios radios = new EstadoDosRadios();
+        Colher colher = new Colher();
+        radios.definirOuvidor(colher);
+
+        radios.registrar(EstadoDosRadios.Radio.BLUETOOTH, true, 0L);
+        assertEquals("abriu, e so isso", "[aberta BLUETOOTH/ligado/0-0]", colher.eventos.toString());
+
+        radios.registrar(EstadoDosRadios.Radio.BLUETOOTH, true, MINUTO);
+        assertEquals("reentrega do mesmo estado nao escreve nada",
+                "[aberta BLUETOOTH/ligado/0-0]", colher.eventos.toString());
+
+        radios.registrar(EstadoDosRadios.Radio.BLUETOOTH, false, 2 * MINUTO);
+        assertEquals("a transicao fecha a de antes no mesmo instante em que abre a nova",
+                "[aberta BLUETOOTH/ligado/0-0, fechada BLUETOOTH/ligado/0-120000,"
+                        + " aberta BLUETOOTH/desligado/120000-0]", colher.eventos.toString());
+    }
+
+    @Test
+    public void ouvidorColocadoDepoisNaoReescreveOHistoricoQueJaPassou() {
+        EstadoDosRadios radios = new EstadoDosRadios();
+        radios.registrar(EstadoDosRadios.Radio.WIFI, false, 0L);
+        radios.registrar(EstadoDosRadios.Radio.WIFI, true, MINUTO);
+
+        Colher colher = new Colher();
+        radios.definirOuvidor(colher);
+
+        assertEquals("quem chega tarde ao historico nao recebe o que ja era", "[]", colher.eventos.toString());
+        radios.registrar(EstadoDosRadios.Radio.WIFI, false, 2 * MINUTO);
+        assertEquals("a transicao atras do registro announce os dois lados, e so isso",
+                2, colher.eventos.size());
+    }
+
+    @Test
+    public void restaurarDevolveAJanelaQueTravessouAMorteDoProcesso() {
+        EstadoDosRadios radios = new EstadoDosRadios();
+        List<EstadoDosRadios.Janela> doArquivo = new ArrayList<EstadoDosRadios.Janela>();
+        doArquivo.add(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.BLUETOOTH, false, 0L, 3 * MINUTO));
+        doArquivo.add(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.BLUETOOTH, true, 3 * MINUTO, 0L));
+        radios.restaurar(doArquivo);
+
+        assertEquals("a janela aberta de ontem e a mesma linha de hoje", 3 * MINUTO,
+                radios.janelaEmAndamento(EstadoDosRadios.Radio.BLUETOOTH).inicioMs);
+        assertEquals("o trecho fechado conserva o fim que teve", Boolean.FALSE,
+                radios.estadoEm(EstadoDosRadios.Radio.BLUETOOTH, MINUTO));
+        assertEquals(Boolean.TRUE, radios.estadoEm(EstadoDosRadios.Radio.BLUETOOTH, 4 * MINUTO));
+
+        List<EstadoDosRadios.Janela> desligadas =
+                radios.janelasNoPeriodo(EstadoDosRadios.Radio.BLUETOOTH, false, 0L, 10 * MINUTO);
+        assertEquals("o trecho de ontem nao se estendeu ate hoje", 1, desligadas.size());
+        assertEquals(3 * MINUTO, desligadas.get(0).fimMs);
+    }
+
+    @Test
+    public void semearDepoisDeRestaurarNaoAbreJanelaDeUmRadioQueJaEstavaNaqueleEstado() {
+        EstadoDosRadios radios = new EstadoDosRadios();
+        List<EstadoDosRadios.Janela> doArquivo = new ArrayList<EstadoDosRadios.Janela>();
+        doArquivo.add(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.WIFI, true, 5 * MINUTO, 0L));
+        radios.restaurar(doArquivo);
+
+        // O que a vigia faz ao abrir o app: le o arquivo, depois pergunta ao adaptador.
+        radios.registrar(EstadoDosRadios.Radio.WIFI, true, 20 * MINUTO);
+
+        assertEquals("redeclarar o estado lido do adaptador nao reabre a janela", 5 * MINUTO,
+                radios.janelaEmAndamento(EstadoDosRadios.Radio.WIFI).inicioMs);
+        assertEquals(1, radios.janelasNoPeriodo(EstadoDosRadios.Radio.WIFI, true, 0L, 20 * MINUTO).size());
+    }
+
+    @Test
+    public void restaurarRecusaJanelaSemRadioEInstanteImpossivel() {
+        final EstadoDosRadios radios = new EstadoDosRadios();
+        recusar("lista nula", new Runnable() {
+            public void run() {
+                radios.restaurar(null);
+            }
+        });
+        recusar("janela sem radio", new Runnable() {
+            public void run() {
+                radios.restaurar(java.util.Arrays.asList((EstadoDosRadios.Janela) null));
+            }
+        });
+        recusar("janela sem radio dentro do objeto", new Runnable() {
+            public void run() {
+                radios.restaurar(java.util.Arrays.asList(
+                        new EstadoDosRadios.Janela(null, true, 0L, 0L)));
+            }
+        });
+        recusar("instante negativo", new Runnable() {
+            public void run() {
+                radios.restaurar(java.util.Arrays.asList(
+                        new EstadoDosRadios.Janela(EstadoDosRadios.Radio.WIFI, true, -1L, 0L)));
+            }
+        });
+    }
+
+    /** Anota o que o dominio anunciou, na ordem em que anunciou. */
+    private static final class Colher implements EstadoDosRadios.OuvidorDeRadios {
+        final List<String> eventos = new ArrayList<String>();
+
+        public void janelaAberta(EstadoDosRadios.Janela janela) {
+            eventos.add("aberta " + janela);
+        }
+
+        public void janelaFechada(EstadoDosRadios.Janela janela) {
+            eventos.add("fechada " + janela);
+        }
     }
 
     private static void recusar(String rotulo, Runnable acao) {

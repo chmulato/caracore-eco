@@ -58,10 +58,10 @@ public class EcoBancoInstrumentadoTest {
 
     private static final String TAG = "ecoqa-cartilha";
 
-    /** As 11 tabelas do EsquemaBanco, na ordem em que ele as declara. */
+    /** As tabelas do EsquemaBanco, na ordem em que ele as declara. */
     private static final String[] TABELAS = {
         "zona", "tag", "sessao", "segmento", "transicao", "leitura", "alerta",
-        "regra_alerta", "periodo", "inventario_amostra", "config",
+        "regra_alerta", "periodo", "inventario_amostra", "config", "janela_radio",
     };
 
     private static final String[] VISOES = {
@@ -107,7 +107,7 @@ public class EcoBancoInstrumentadoTest {
             }
         }
         assertEquals("tabelas que o onCreate nao criou", "[]", faltando.toString());
-        assertEquals("tabela demais no arquivo (11 do esquema + android_metadata)",
+        assertEquals("tabela demais no arquivo (" + TABELAS.length + " do esquema + android_metadata)",
                 TABELAS.length + 1, tabelas.size());
         assertEquals("visoes do esquema", VISOES.length, nomes("view").size());
         assertEquals("gatilhos do esquema", 1, nomes("trigger").size());
@@ -126,13 +126,20 @@ public class EcoBancoInstrumentadoTest {
 
     @Test
     public void a_subida_de_versao_cria_o_que_falta_sem_apagar_dado() {
-        // O caminho de uma versao futura, exercitado hoje: `onUpgrade` e contrato
-        // publico do SQLiteOpenHelper, e `ordensPara(1, 2)` entrega as mesmas
-        // ordens idempotentes que um bump de VERSAO executaria num banco vivo.
+        // A subida real da loja: o arquivo que ja tem acervo no esquema 1 encontra o
+        // app do esquema 2. Como `ordensPara(1, VERSAO)` devolve as mesmas ordens
+        // idempotentes de `todasAsOrdens()`, retirar a tabela nova e o dado velho da
+        // outra tabela fotografam os dois lados do contrato -- o que falta nasce, e o
+        // que existe fica onde estava.
         banco.executar(EsquemaBanco.insertConfig("sonda_subida", "guardado", 1L));
+        banco.executar("DROP TABLE janela_radio");
+        assertTrue("a sonda precisa comecar com a tabela do esquema 1 faltando",
+                !nomes("table").contains("janela_radio"));
         int tabelasAntes = nomes("table").size();
-        banco.onUpgrade(banco.getWritableDatabase(), 1, 2);
-        assertEquals("a subida derrubou tabela", tabelasAntes, nomes("table").size());
+        banco.onUpgrade(banco.getWritableDatabase(), 1, EcoBanco.VERSAO);
+        assertEquals("a subida nao recriou o que faltava", tabelasAntes + 1, nomes("table").size());
+        assertTrue("a subida recriou a tabela sem o indice",
+                nomes("index").contains("idx_janela_radio_onde"));
         assertEquals("o dado sumiu na subida", "guardado",
                 valor("SELECT valor FROM config WHERE chave = 'sonda_subida'"));
         assertNull("a subida idempotente nao pode deixar falha: " + EcoBanco.falhaDeSubida(),
@@ -142,9 +149,10 @@ public class EcoBancoInstrumentadoTest {
     @Test
     public void a_descida_de_versao_nao_derruba_nem_perde_dado() {
         // Caminho real: o app antigo encontra o arquivo escrito por um app mais
-        // novo (`user_version` 2 > VERSAO 1) e reabre o banco.
+        // novo (`user_version` acima de VERSAO) e reabre o banco. O numero e derivado
+        // da constantes porque a v2 mudou o valor de referencia deste caso.
         banco.executar(EsquemaBanco.insertConfig("sonda_descida", "guardado", 1L));
-        banco.executar("PRAGMA user_version = 2");
+        banco.executar("PRAGMA user_version = " + (EcoBanco.VERSAO + 1));
         banco.close();
         banco = new EcoBanco(contexto);
         assertEquals("o dado gravado pelo banco mais novo sumiu", "guardado",

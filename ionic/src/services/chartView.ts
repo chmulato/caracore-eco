@@ -26,6 +26,14 @@ const LARGURA_MAXIMA_DA_COLUNA = 34;
 /** Coluna de valor zero nao desenha barra: a linha de base ja marca o nivel zero. */
 const ALTURA_MINIMA_DA_COLUNA = 2;
 const ALTURA_DO_ROTULO = BASE + 14;
+/**
+ * A faixa de radio e um talapego colado na linha de base, dentro da caixa: uma faixa por
+ * balde, nunca uma linha nova de lista. Ela nao acrescenta altura ao desenho, nao empurra
+ * os rotulos do eixo e nao cria rolagem -- e aparece ate no balde em que nenhuma passagem
+ * foi desenhada, que e justamente o balde em que o radio ficou desligado.
+ */
+const ALTURA_DA_FAIXA = 5;
+const TOPO_DA_FAIXA = BASE - ALTURA_DA_FAIXA;
 const X_DA_MARCA = MARGEM_ESQUERDA - 6;
 /** Tamanho da letra do eixo em unidades do desenho, para o texto acompanhar a caixa. */
 const FONTE_DO_ROTULO = 12;
@@ -54,6 +62,15 @@ export interface MarcaDoEixo {
   valor: number;
 }
 
+/** O talapego de um balde em que o Bluetooth ficou desligado enquanto a rede media. */
+export interface FaixaDeRadio {
+  x: number;
+  width: number;
+  y: number;
+  height: number;
+  minutos: number;
+}
+
 export interface GeometriaDoGrafico {
   largura: number;
   altura: number;
@@ -66,6 +83,8 @@ export interface GeometriaDoGrafico {
   /** Altura da linha de texto do eixo x, abaixo da base. */
   linhaRotulo: number;
   colunas: ColunaDoGrafico[];
+  /** Baldes em que o radio ficou desligado; vazia quando o aparelho nao trouxe essa leitura. */
+  faixasRadio: FaixaDeRadio[];
 }
 
 /**
@@ -110,10 +129,16 @@ export function rotuloDoEixo(rotulo: string): string {
  * Geometria das colunas dentro da caixa fixa. Nenhuma coluna sai da caixa: a
  * largura se reparte pela quantidade de baldes e a altura se limita ao teto do
  * eixo, entao o desenho cabe em qualquer largura de tela sem corte e sem rolagem.
+ *
+ * `desligadoPorBalde` e a leitura de radio na MESMA ordem de `pontos`, minuto cheio por
+ * minuto de relatorio. Balde sem numero (array curto, ausente, ou aparelho que ainda nao
+ * grava janela de radio) nao ganha faixa: ausencia de dado nao vira afirmacao de que o
+ * radio ficou ligado a hora toda.
  */
 export function geometriaDoGrafico(
   pontos: CoveragePoint[],
-  fonte: CoverageSource
+  fonte: CoverageSource,
+  desligadoPorBalde?: number[]
 ): GeometriaDoGrafico {
   const valores = pontos.map((ponto) => valorDaFonte(ponto, fonte));
   const teto = tetoDoEixo(valores);
@@ -157,6 +182,33 @@ export function geometriaDoGrafico(
     linhaGrade: { x1: MARGEM_ESQUERDA, y: MARGEM_TOPO, x2: LARGURA_CAIXA - MARGEM_DIREITA },
     marcaDoTopo: { x: X_DA_MARCA, y: MARGEM_TOPO + 4, valor: teto },
     linhaRotulo: ALTURA_DO_ROTULO,
-    colunas
+    colunas,
+    faixasRadio: faixasRadio(colunas, desligadoPorBalde)
   };
+}
+
+/**
+ * O talapego do relogio de radio, balde a balde. A faixa herda o x e a largura da coluna
+ * correspondente -- e a unica forma de amarrar o Trecho desligado ao numero de cima sem
+ * inventar uma segunda escala horizontal -- e nunca sai da caixa porque fica colada na
+ * linha de base, dentro da area de desenho.
+ */
+export function faixasRadio(colunas: ColunaDoGrafico[], desligadoPorBalde?: number[]): FaixaDeRadio[] {
+  const faixas: FaixaDeRadio[] = [];
+  if (!desligadoPorBalde || desligadoPorBalde.length === 0) {
+    return faixas;
+  }
+  colunas.forEach((coluna, indice) => {
+    const minutos = desligadoPorBalde[indice];
+    if (typeof minutos === 'number' && minutos > 0) {
+      faixas.push({
+        x: coluna.x,
+        width: coluna.width,
+        y: TOPO_DA_FAIXA,
+        height: ALTURA_DA_FAIXA,
+        minutos
+      });
+    }
+  });
+  return faixas;
 }

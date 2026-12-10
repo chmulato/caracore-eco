@@ -277,6 +277,15 @@ public final class OperacaoLocal {
         return EstadoWifiLocal.consultar(contexto);
     }
 
+    /**
+     * A porta do banco deste processo, para quem precisa gravar sem abrir um segundo
+     * abridor do mesmo arquivo. Quem pede entrega ao projector da sua superficie -- a
+     * janela de radio e o caso de hoje -- e nao escreve SQL solto por ai.
+     */
+    public Executor portaDoBanco() {
+        return banco;
+    }
+
     /** Troca a escuta do segmento local por outra (bancada, ou adaptador do roteador). */
     public synchronized void configurarLeitorRede(LeitorRedeLocal leitor) {
         if (leitor == null) {
