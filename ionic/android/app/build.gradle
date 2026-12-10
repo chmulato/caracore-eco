@@ -65,6 +65,7 @@ android {
         main.java.include 'br/com/caracore/eco/aparelho/FonteClientesWifi.java'
         main.java.include 'br/com/caracore/eco/aparelho/OperacaoLocal.java'
         main.java.include 'br/com/caracore/eco/aparelho/ServicoLeituraBluetooth.java'
+        main.java.include 'br/com/caracore/eco/aparelho/VigiaDeRadios.java'
         main.java.include 'br/com/caracore/eco/dados/*.java'
         main.java.include 'br/com/caracore/eco/dominio/*.java'
 

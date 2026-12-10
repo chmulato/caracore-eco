@@ -37,12 +37,22 @@ public final class EcoAplicacao extends Application {
 
     private OperacaoLocal operacao;
 
+    private VigiaDeRadios radios;
+
     private ConferenciaDoCanal conferenciaDoCanal;
 
     @Override
     public void onCreate() {
         super.onCreate();
         this.operacao = OperacaoLocal.abrir(this);
+        this.radios = new VigiaDeRadios(this);
+        try {
+            this.radios.vigiar();
+        } catch (RuntimeException falhaNaVigia) {
+            // Ouvir os radios e acessorio do relatorio de cobertura, nao o caminho que o
+            // lojista atravessa para medir a loja. Se o registro falhar neste aparelho, o
+            // app abre sem as janelas de radio em vez de fechar no primeiro toque no icone.
+        }
     }
 
     /**
@@ -51,6 +61,15 @@ public final class EcoAplicacao extends Application {
      */
     public OperacaoLocal operacao() {
         return operacao;
+    }
+
+    /**
+     * As janelas de energia dos dois radios deste processo. Nascem antes de qualquer
+     * Activity, porque o trecho que o relatorio precisa ler e o tempo em que o radio
+     * ficou desligado -- que pode ter comecado antes de o lojista abrir o app.
+     */
+    public VigiaDeRadios radios() {
+        return radios;
     }
 
     /**
