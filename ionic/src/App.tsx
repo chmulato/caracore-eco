@@ -71,15 +71,31 @@ function errorMessage(error: unknown, t: Translator): string {
 }
 
 /**
- * A frase que acompanha a faixa de radio. As tres dizem coisas diferentes e nao sao
+ * A frase que acompanha a faixa de radio. As quatro dizem coisas diferentes e nao sao
  * intercambiaveis: sem historia o zero e ignorancia do aparelho, com historia e zero
- * minutos e um resultado medido, e com minutos a tela aponta onde eles aconteceram.
+ * minutos e um resultado medido, e com minutos a tela aponta onde eles aconteceram --
+ * so aponta a marca se o grafico esta desenhado, porque estado vazio nao tem coluna.
  */
-function chaveDoRadio(radio: RadioWindows): TranslationKey {
+function chaveDoRadio(radio: RadioWindows, comMarca: boolean): TranslationKey {
   if (radio.desde === 0) {
     return 'chart.radio.semHistorico';
   }
-  return radio.minutos > 0 ? 'chart.radio.desligado' : 'chart.radio.nunca';
+  if (radio.minutos === 0) {
+    return 'chart.radio.nunca';
+  }
+  return comMarca ? 'chart.radio.desligado' : 'chart.radio.desligadoSemMarca';
+}
+
+/**
+ * Uma linha so, sem lista: a mesma frase serve ao grafico desenhado e ao estado vazio,
+ * porque balde zerado nao apaga o fato de o radio ter ficado desligado com a rede ligada.
+ */
+function NotaDoRadio({ radio, comMarca }: { radio: RadioWindows; comMarca: boolean }) {
+  return (
+    <p className="chart-radio-note" role="status">
+      <LocalizedLabel id={chaveDoRadio(radio, comMarca)} values={{ count: radio.minutos }} />
+    </p>
+  );
 }
 
 function ReportChart({
@@ -102,16 +118,24 @@ function ReportChart({
     // A fonte que nao mediu diz que nao mediu. Zero aqui nao e "ninguem passou", e o
     // texto nao empresta a medida da outra fonte para preencher o espaco.
     const chave = source === 'BLUETOOTH' ? 'report.noBluetoothSamples' : 'report.noWifiSamples';
-    return <p className="empty-chart" role="status"><LocalizedLabel id={chave} /></p>;
+    return (
+      <>
+        <p className="empty-chart" role="status"><LocalizedLabel id={chave} /></p>
+        {radio.minutos > 0 && <NotaDoRadio radio={radio} comMarca={false} />}
+      </>
+    );
   }
   if (vazio === 'sem-contagem') {
     // Cada fonte nomeia a sua propria medida: a de Bluetooth conta passagem observada e
     // a da rede conta aparelho visto na escuta. Uma frase unica diria mentira em uma delas.
     const chave = source === 'BLUETOOTH' ? 'chart.zeroCountBluetooth' : 'chart.zeroCountWifi';
     return (
-      <p className="empty-chart" role="status">
-        <LocalizedLabel id={chave} values={{ count: amostras }} />
-      </p>
+      <>
+        <p className="empty-chart" role="status">
+          <LocalizedLabel id={chave} values={{ count: amostras }} />
+        </p>
+        {radio.minutos > 0 && <NotaDoRadio radio={radio} comMarca={false} />}
+      </>
     );
   }
 
@@ -192,9 +216,7 @@ function ReportChart({
           medida: t(source === 'BLUETOOTH' ? 'chart.medidaBluetooth' : 'chart.medidaWifi')
         })}
       </figcaption>
-      <p className="chart-radio-note" role="status">
-        <LocalizedLabel id={chaveDoRadio(radio)} values={{ count: radio.minutos }} />
-      </p>
+      <NotaDoRadio radio={radio} comMarca />
     </figure>
   );
 }

@@ -30,6 +30,9 @@ export const ptBR = {
   'chart.zeroCountWifi': 'Nenhum aparelho visto neste período; {count} amostra(s) registradas.',
   'chart.radio.desligado': 'Bluetooth ficou desligado {count} min com a rede ligada. '
     + 'A marca baixa em cada coluna mostra onde.',
+  // No estado vazio nao ha coluna nenhuma para marcar, entao a frase nao pode prometer a marca.
+  'chart.radio.desligadoSemMarca': 'Bluetooth ficou desligado {count} min com a rede ligada '
+    + 'neste período.',
   'chart.radio.nunca': 'Neste período o Bluetooth não ficou desligado enquanto a rede estava ligada.',
   'chart.radio.semHistorico': 'Sem histórico de rádio ainda: o Eco passa a anotar quando o '
     + 'Bluetooth ou a rede mudam.',
