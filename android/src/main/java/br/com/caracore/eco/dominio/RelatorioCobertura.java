@@ -87,11 +87,17 @@ public final class RelatorioCobertura {
         public final int amostrasBluetooth;
         public final int picoDispositivosBluetooth;
         public final long permanenciaMediaEstimadaMs;
+        /** Meia-noite de domingo que abre a semana calendario deste balde. */
+        public final long inicioDaSemana;
+        /** 0 = domingo, 1 = segunda, ... 6 = sabado. */
+        public final int indiceDoDiaNaSemana;
 
         private Ponto(Balde balde) {
             inicio = balde.inicio;
             fim = balde.fim;
             rotulo = balde.rotulo;
+            inicioDaSemana = balde.inicioDaSemana;
+            indiceDoDiaNaSemana = balde.indiceDoDiaNaSemana;
             passagens = balde.passagens;
             visitasNaMedia = balde.visitasNaMedia;
             saidasInferidas = balde.saidasInferidas;
@@ -119,6 +125,12 @@ public final class RelatorioCobertura {
         public final Periodo periodo;
         public final long inicio;
         public final long fim;
+        /**
+         * O instante da leitura que abriu o recorte. A janela do calendario vai alem dele (o dia
+         * fecha a meia-noite, a semana no sabado, o mes na virada), e este campo e o que separa
+         * o pedaco que ja aconteceu do pedaco que ainda esta por vir.
+         */
+        public final long ancora;
         public final List<Ponto> pontos;
         public final int totalPassagens;
         public final int visitasNaMedia;
@@ -133,14 +145,15 @@ public final class RelatorioCobertura {
         public final long permanenciaMediaEstimadaMs;
         private final List<Long> duracoes;
 
-        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long referencia) {
-            this(fonte, periodo, baldes, referencia, null, 0, 0L);
+        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long ancora) {
+            this(fonte, periodo, baldes, ancora, null, 0, 0L);
         }
 
-        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long referencia,
+        private Resultado(Fonte fonte, Periodo periodo, List<Balde> baldes, long ancora,
                 List<Long> duracoesPeriodo, int emAndamento, long inicioContagem) {
             this.fonte = fonte;
             this.periodo = periodo;
+            this.ancora = ancora;
             List<Ponto> feitos = new ArrayList<Ponto>();
             int passagens = 0;
             int visitas = 0;
@@ -166,8 +179,8 @@ public final class RelatorioCobertura {
                 duracoesFechadas.addAll(balde.duracoes);
             }
             pontos = Collections.unmodifiableList(feitos);
-            fim = baldes.isEmpty() ? referencia : baldes.get(baldes.size() - 1).fim;
-            long inicioPeriodo = baldes.isEmpty() ? referencia : baldes.get(0).inicio;
+            fim = baldes.isEmpty() ? ancora : baldes.get(baldes.size() - 1).fim;
+            long inicioPeriodo = baldes.isEmpty() ? ancora : baldes.get(0).inicio;
             inicio = duracoesPeriodo == null ? inicioPeriodo
                     : Math.min(fim, Math.max(inicioContagem, inicioPeriodo));
             if (duracoesPeriodo != null) {
@@ -205,7 +218,7 @@ public final class RelatorioCobertura {
         public DistribuicaoFaixas distribuicao(TimeZone fuso) {
             List<Long> valores = new ArrayList<Long>();
             for (Ponto ponto : pontos) {
-                if (!faixaCompleta(ponto, periodo, fuso)) {
+                if (!faixaCompleta(ponto, periodo, fuso, ancora)) {
                     continue;
                 }
 
@@ -254,6 +267,8 @@ public final class RelatorioCobertura {
         final long inicio;
         final long fim;
         final String rotulo;
+        final long inicioDaSemana;
+        final int indiceDoDiaNaSemana;
         int passagens;
         int visitasNaMedia;
         int saidasInferidas;
@@ -265,19 +280,35 @@ public final class RelatorioCobertura {
         long somaDispositivoMs;
         final List<Long> duracoes = new ArrayList<Long>();
 
-        Balde(long inicio, long fim, String rotulo) {
+        Balde(TimeZone zona, long inicio, long fim, String rotulo) {
             this.inicio = inicio;
             this.fim = fim;
             this.rotulo = rotulo;
+            // A semana que abraca o balde e decidida no relogio de parede do fuso exibido:
+            // o mesmo par de limites que a tela usa para abrir a semana ao tocar na faixa.
+            Calendar dia = Calendar.getInstance(zona, Locale.ROOT);
+            dia.setTimeInMillis(inicio);
+            indiceDoDiaNaSemana = (dia.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY + 7) % 7;
+            dia.add(Calendar.DAY_OF_MONTH, -indiceDoDiaNaSemana);
+            dia.set(Calendar.HOUR_OF_DAY, 0);
+            dia.set(Calendar.MINUTE, 0);
+            dia.set(Calendar.SECOND, 0);
+            dia.set(Calendar.MILLISECOND, 0);
+            inicioDaSemana = dia.getTimeInMillis();
         }
     }
 
     private RelatorioCobertura() {
     }
 
-    /** Limites [inicio, fim) do periodo civil local selecionado: dia, semana ou mes do calendario. */
-    public static long[] intervalo(Periodo periodo, long referencia, TimeZone fuso) {
-        Calendar[] limites = limitesPeriodo(periodo, referencia, fuso);
+    /**
+     * Limites [inicio, fim) da unidade inteira do calendario local que contem a ancora: o dia
+     * civil de 24 h, a semana de domingo a sabado, ou o mes do dia 1 a virada. Nenhum dos tres
+     * e cortado no instante da leitura, entao a semana sempre mostra os seus 7 dias e o mes
+     * sempre mostra os seus. O tempo que ainda nao passou e medido por {@link #fimDecorrido}.
+     */
+    public static long[] intervalo(Periodo periodo, long ancora, TimeZone fuso) {
+        Calendar[] limites = limitesPeriodo(periodo, ancora, fuso);
         return new long[] { limites[0].getTimeInMillis(), limites[1].getTimeInMillis() };
     }
 
@@ -322,14 +353,15 @@ public final class RelatorioCobertura {
 
     /** Cada sessao contribui uma vez ao periodo e pela sua intersecao em cada faixa. */
     public static Resultado sessoesCobertura(List<SessaoCobertura> sessoes, Fonte fonte,
-            Periodo periodo, long referencia, TimeZone fuso, long inicioContagem) {
+            Periodo periodo, long ancora, TimeZone fuso, long inicioContagem) {
         if (fonte == null) {
             throw new IllegalArgumentException("fonte obrigatoria");
         }
         if (inicioContagem < 0L) {
             throw new IllegalArgumentException("inicio de contagem invalido");
         }
-        List<Balde> baldes = baldes(periodo, referencia, fuso);
+        List<Balde> baldes = baldes(periodo, ancora, fuso);
+        long fimDoRecorte = baldes.isEmpty() ? ancora : baldes.get(baldes.size() - 1).fim;
         List<Long> duracoesPeriodo = new ArrayList<Long>();
         int emAndamento = 0;
         if (sessoes != null) {
@@ -341,7 +373,10 @@ public final class RelatorioCobertura {
                     continue;
                 }
                 long inicio = Math.max(Math.max(sessao.entrada, baldes.get(0).inicio), inicioContagem);
-                long fim = Math.min(sessao.saida, referencia);
+                // O teto e o fim da unidade exibida, e nao a ancora: ao descer para um dia
+                // passado a ancora cai na madrugada daquele dia, e sessao nenhuma pode ser
+                // cortada no meio por causa de quem escolheu a janela.
+                long fim = Math.min(sessao.saida, fimDoRecorte);
                 if (fim <= inicio) {
                     continue;
                 }
@@ -361,7 +396,7 @@ public final class RelatorioCobertura {
                 }
             }
         }
-        return new Resultado(fonte, periodo, baldes, referencia, duracoesPeriodo, emAndamento, inicioContagem);
+        return new Resultado(fonte, periodo, baldes, ancora, duracoesPeriodo, emAndamento, inicioContagem);
     }
 
     /**
@@ -514,7 +549,7 @@ public final class RelatorioCobertura {
                 long inicioBalde = cursor;
                 long proximo = Math.min(cursor + HORA_MS, limite);
                 String rotulo = formato.format(new Date(inicioBalde));
-                feitos.add(new Balde(inicioBalde, proximo, rotulo));
+                feitos.add(new Balde(zona, inicioBalde, proximo, rotulo));
                 cursor = proximo;
             }
         } else {
@@ -528,7 +563,7 @@ public final class RelatorioCobertura {
                 if (proximo.after(fim)) {
                     proximo = (Calendar) fim.clone();
                 }
-                feitos.add(new Balde(inicioBalde, proximo.getTimeInMillis(),
+                feitos.add(new Balde(zona, inicioBalde, proximo.getTimeInMillis(),
                         formato.format(new Date(inicioBalde))));
                 cursor = proximo;
             }
@@ -536,7 +571,16 @@ public final class RelatorioCobertura {
         return feitos;
     }
 
-    private static boolean faixaCompleta(Ponto ponto, Periodo periodo, TimeZone fuso) {
+    /**
+     * Faixa que pode entrar na comparacao estatistica. A janela do calendario mostra o dia, a
+     * semana e o mes inteiros -- inclusive o pedaco que ainda nao aconteceu, que a tela pinta
+     * como futuro -- mas a mediana nao pode comparar uma terca-feira pela metade com tercas
+     * fechadas, entao o balde cujo tempo ainda nao passou inteiro fica fora da conta.
+     */
+    private static boolean faixaCompleta(Ponto ponto, Periodo periodo, TimeZone fuso, long corte) {
+        if (ponto.fim > corte) {
+            return false;
+        }
         if (periodo == Periodo.DIA) {
             return ponto.fim - ponto.inicio == HORA_MS;
         }
@@ -546,22 +590,24 @@ public final class RelatorioCobertura {
         return ponto.fim == proximoDia.getTimeInMillis();
     }
 
-    private static Calendar[] limitesPeriodo(Periodo periodo, long referencia, TimeZone fuso) {
+    private static Calendar[] limitesPeriodo(Periodo periodo, long ancora, TimeZone fuso) {
         if (periodo == null) {
             throw new IllegalArgumentException("periodo obrigatorio");
         }
         TimeZone zona = fuso == null ? TimeZone.getDefault() : (TimeZone) fuso.clone();
         Calendar inicio = Calendar.getInstance(zona, Locale.ROOT);
-        inicio.setTimeInMillis(referencia);
+        inicio.setTimeInMillis(ancora);
         inicio.set(Calendar.HOUR_OF_DAY, 0);
         inicio.set(Calendar.MINUTE, 0);
         inicio.set(Calendar.SECOND, 0);
         inicio.set(Calendar.MILLISECOND, 0);
-        // Os tres periodos sao janelas do calendario local, nao fatias do relogio: o Dia
-        // comeca na meia-noite de hoje (e nao nas ultimas 24 h, que abririam a tela com um
-        // dia iniciando no meio da tarde de ontem), a Semana no domingo 00:00 e o Mes no dia
-        // 1. O fim anda ate o encerramento da unidade, mas o teto e a referencia: hora que
-        // ainda nao aconteceu nao vira coluna vazia nem minuto desligado inventado.
+        // Os tres periodos sao a unidade inteira do calendario local que contem a ancora: o
+        // Dia vai da meia-noite de hoje a meia-noite seguinte (24 h), a Semana do domingo
+        // 00:00 a virada de sabado para domingo (os 7 dias, Dom a Sab) e o Mes do dia 1 a
+        // virada do proprio mes. A ancora e o que permite a tela descer de uma semana para o
+        // dia dela sem mudar de regra: qualquer instante dentro da unidade devolve a mesma
+        // janela. O que ainda nao aconteceu permanece no eixo como coluna sem barra, e nao
+        // como numero: quem mostra minutos de radio usa tempoDecorridoAte, nunca este fim.
         if (periodo == Periodo.SEMANA) {
             inicio.setFirstDayOfWeek(Calendar.SUNDAY);
             int diasDesdeDomingo = (inicio.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY + 7) % 7;
@@ -577,12 +623,28 @@ public final class RelatorioCobertura {
         } else {
             fim.add(Calendar.MONTH, 1);
         }
-        Calendar limiteReferencia = Calendar.getInstance(zona, Locale.ROOT);
-        limiteReferencia.setTimeInMillis(referencia);
-        if (limiteReferencia.before(fim)) {
-            fim = limiteReferencia;
-        }
         return new Calendar[] { inicio, fim };
+    }
+
+    /**
+     * Quantos milissegundos do balde ja aconteceram, medidos ate o corte da leitura. O balde
+     * inteiro no futuro devolve zero -- e nao um intervalo -- para que nenhum numero de radio
+     * ou de residancia seja afirmado sobre horas que ainda nao passaram.
+     */
+    public static long tempoDecorridoAte(long inicioBalde, long fimBalde, long corte) {
+        if (inicioBalde < 0L || fimBalde <= inicioBalde) {
+            throw new IllegalArgumentException("balde invalido");
+        }
+        if (corte <= inicioBalde) {
+            return 0L;
+        }
+        return Math.min(fimBalde, corte) - inicioBalde;
+    }
+
+    /** Limite ja vivido de um balde: o fim do calendario, ou o corte quando ele chega antes. */
+    public static long fimDecorrido(long inicioBalde, long fimBalde, long corte) {
+        long decorrido = tempoDecorridoAte(inicioBalde, fimBalde, corte);
+        return decorrido == 0L ? -1L : inicioBalde + decorrido;
     }
 
     private static Balde baldeDaEntrada(List<Balde> baldes, long instante) {

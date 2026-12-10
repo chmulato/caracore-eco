@@ -241,19 +241,31 @@ public final class EcoCoveragePlugin extends Plugin {
 
     private void resolverFonte(PluginCall call) {
         try {
-            call.resolve(dashboard(periodo(call.getString("period"))));
+            call.resolve(dashboard(periodo(call.getString("period")), ancoraDaChamada(call)));
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
             call.reject("Nao foi possivel carregar o relatorio local.", "REPORT_UNAVAILABLE", e);
         }
     }
 
-    private JSObject dashboard(RelatorioCobertura.Periodo periodo) throws IOException {
+    /**
+     * A unidade do calendario que a tela abriu, em epoch ms. Zero significa "a unidade de
+     * agora": o toque desce de mes para semana e de semana para dia entregando ao relatorio
+     * o mesmo instante que o relatorio devolveu no balde, entao nenhuma data e montada na
+     * tela e o painel aberto nao depende do relogio do navegador.
+     */
+    private long ancoraDaChamada(PluginCall call) {
+        Long ancora = call.getLong("anchor");
+        return ancora == null || ancora.longValue() <= 0L ? 0L : ancora.longValue();
+    }
+
+    private JSObject dashboard(RelatorioCobertura.Periodo periodo, long ancoraPedida) throws IOException {
         OperacaoLocal operacao = operacao();
         RelatorioCobertura.Fonte fonte = operacao.fonteCobertura();
         long agora = System.currentTimeMillis();
+        long ancora = ancoraPedida > 0L ? ancoraPedida : agora;
         RelatorioCobertura.Resultado resultado = fonte == RelatorioCobertura.Fonte.BLUETOOTH
-                ? operacao.relatorioBluetooth(periodo, "", agora)
-                : operacao.relatorioWifi(periodo, agora);
+                ? operacao.relatorioBluetooth(periodo, "", ancora)
+                : operacao.relatorioWifi(periodo, ancora);
         EstadoWifiLocal wifi = operacao.estadoWifiLocal();
         boolean relogioVivo = EstadoDaLeitura.relogioVivo(agora, operacao.ultimoTickEmMs());
         // O estado de negocio que a tela mostra: cada fonte tem a sua prova de que esta
@@ -270,6 +282,8 @@ public final class EcoCoveragePlugin extends Plugin {
         JSObject resposta = new JSObject();
         resposta.put("source", fonte.name());
         resposta.put("period", periodo.name());
+        resposta.put("anchorMs", ancora);
+        resposta.put("referenceMs", agora);
         resposta.put("bluetoothActive", operacao.bluetoothAtivo());
         resposta.put("bluetoothDesired", operacao.leituraBluetoothDesejada());
         resposta.put("bluetoothStatus", operacao.estadoBluetooth());
@@ -311,13 +325,19 @@ public final class EcoCoveragePlugin extends Plugin {
         // O balde so ganha numero quando o radio foi de fato visto nele: historico que
         // comecou ha cinco minutos nao pode responder "zero minutos desligado" para um dia
         // inteiro, e a tela usa primeiroInstanteVisto para dizer onde comeca a historia.
+        // Como a janela agora e a unidade inteira do calendario, ela pode ter partes que
+        // ainda nao aconteceram: janela em andamento no EstadoDosRadios chega ate o limite
+        // pedido, entao perguntar ao futuro por minutos de radio inventaria numero. So o
+        // trecho vivido e consultado, e balde sem nenhum minuto vivido devolve zero faixas.
         long primeiroBalde = 0L;
-        long ultimoBalde = 0L;
+        long ultimoBaldeVisto = 0L;
         for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
             JSObject item = new JSObject();
             item.put("inicio", ponto.inicio);
             item.put("fim", ponto.fim);
             item.put("rotulo", ponto.rotulo);
+            item.put("inicioDaSemana", ponto.inicioDaSemana);
+            item.put("diaDaSemana", ponto.indiceDoDiaNaSemana);
             item.put("passagens", ponto.passagens);
             item.put("visitasNaMedia", ponto.visitasNaMedia);
             item.put("saidasInferidas", ponto.saidasInferidas);
@@ -326,17 +346,23 @@ public final class EcoCoveragePlugin extends Plugin {
             item.put("picoWifi", ponto.picoEstacoesWifi);
             item.put("permanenciaMediaEstimadaMs", ponto.permanenciaMediaEstimadaMs);
             pontos.put(item);
+            long fimVisto = RelatorioCobertura.fimDecorrido(ponto.inicio, ponto.fim, agora);
+            if (fimVisto < 0L) {
+                desligadoPorBalde.put(0L);
+                continue;
+            }
             desligadoPorBalde.put(historico == null ? 0L
-                    : historico.minutosBluetoothDesligadoComWifiLigado(ponto.inicio, ponto.fim));
+                    : historico.minutosBluetoothDesligadoComWifiLigado(ponto.inicio, fimVisto));
             if (primeiroBalde == 0L) {
                 primeiroBalde = ponto.inicio;
             }
-            ultimoBalde = ponto.fim;
+            ultimoBaldeVisto = fimVisto;
         }
         resposta.put("points", pontos);
         resposta.put("radioHistorySince", historico == null ? 0L : historico.primeiroInstanteVisto());
-        resposta.put("bluetoothOffWifiOnMinutes", historico == null || primeiroBalde == 0L ? 0L
-                : historico.minutosBluetoothDesligadoComWifiLigado(primeiroBalde, ultimoBalde));
+        resposta.put("bluetoothOffWifiOnMinutes", historico == null || primeiroBalde == 0L
+                || ultimoBaldeVisto <= primeiroBalde ? 0L
+                : historico.minutosBluetoothDesligadoComWifiLigado(primeiroBalde, ultimoBaldeVisto));
         resposta.put("bluetoothOffByBucket", desligadoPorBalde);
         return resposta;
     }

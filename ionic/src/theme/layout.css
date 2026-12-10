@@ -184,6 +184,66 @@ ion-button,
   font-size: clamp(1.1rem, 1rem + 0.4vw, 1.35rem);
 }
 
+/* Titulo e trilha dividem a mesma coluna para a faixa de periodo continuar a direita,
+   no lugar de empurrar o grafico para baixo numa tela de celular. */
+.stage-title {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+/* A linha onde eu estou: dezembro > semana > dia. Cada degrau fechado e uma tecla de
+   retorno, e o degrau aberto e texto, nunca tecla -- apertar onde ja esta so tiraria o
+   grafico do ar. Fica em corpo pequeno e sem caixa alta para nao disputar com o titulo. */
+.cut-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.35rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.cut-step-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.cut-sep {
+  color: #8c9ba0;
+}
+
+.cut-step {
+  min-width: 0;
+  min-height: var(--eco-touch-target);
+  padding: 0.15rem 0.4rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--ion-color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cut-step.is-open {
+  min-height: 0;
+  padding: 0.15rem 0;
+  background: transparent;
+  color: #2f4858;
+  cursor: default;
+}
+
+.cut-step:focus-visible {
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: 2px;
+}
+
 /* Trocar a faixa do relatorio e o gesto mais frequente da tela, entao vira tecla
    visivel em vez de lista rolada: o estado atual se marca por cor e por aria-pressed. */
 .period-switch {
@@ -487,6 +547,37 @@ ion-button,
   color: #42575c;
   font-size: 0.85rem;
   line-height: 1.45;
+}
+
+/* O pedaco da janela de calendario que ainda nao aconteceu. Cinza claro e sem barra:
+   coluna zero desenhada leria como "ninguem passou", que e uma afirmacao falsa. */
+.chart-future {
+  fill: #f1f4f1;
+}
+
+/* A costura entre uma semana e outra na visao do mes: e a divisoria do gesto de tocar,
+   entao ela tem de ser visivel antes do toque, nao depois. */
+.chart-week-sep {
+  stroke: #b9c2bd;
+  stroke-width: 1;
+}
+
+/* A faixa tocavel inteira, de cima a baixo do desenho, por cima das colunas. Sem cor
+   propria: quem muda de recorte e o desenho que chega, nao um realce que morre no toque. */
+.chart-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.chart-hit:focus-visible {
+  fill: rgba(47, 72, 88, 0.12);
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: -2px;
+}
+
+.chart-tap-hint {
+  color: var(--ion-color-primary);
+  font-weight: 600;
 }
 
 .support-note {

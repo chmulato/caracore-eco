@@ -33,7 +33,7 @@ public class RelatorioCoberturaTest {
                 RelatorioCobertura.Periodo.DIA, referencia, UTC);
 
         RelatorioCobertura.DistribuicaoFaixas distribuicao = resultado.distribuicao(UTC);
-        assertEquals("o dia do calendario tem tantas faixas quantas horas ja passaram", 12,
+        assertEquals("o dia do calendario tem as 24 horas, mesmo as que ainda vao acontecer", 24,
                 distribuicao.faixasTotais);
         assertEquals(4, distribuicao.faixasUsadas);
         assertEquals(0, distribuicao.minimo);
@@ -56,9 +56,11 @@ public class RelatorioCoberturaTest {
                 RelatorioCobertura.Periodo.SEMANA, RelatorioCobertura.Periodo.MES)) {
             RelatorioCobertura.DistribuicaoFaixas distribuicao =
                     RelatorioCobertura.wifi(amostras, periodo, referencia, UTC).distribuicao(UTC);
-            assertEquals("a semana abriu no domingo 1/3 e o mes no dia 1; o dia em curso e a "
-                    + "quinta coluna parcial nos dois", 5, distribuicao.faixasTotais);
-            assertEquals(2, distribuicao.faixasUsadas);
+            int diasDaJanela = periodo == RelatorioCobertura.Periodo.SEMANA ? 7 : 31;
+            assertEquals("a semana abriu no domingo 1/3 e o mes no dia 1; as colunas vao ate a "
+                    + "virada, nao ate o relogio", diasDaJanela, distribuicao.faixasTotais);
+            assertEquals("a quinta coluna existe no grafico mas ainda esta acontecendo, entao "
+                    + "nao entra na conta", 2, distribuicao.faixasUsadas);
             assertEquals(2, distribuicao.minimo);
             assertEquals(3.5, distribuicao.primeiroQuartil, 0.0001);
             assertEquals(5.0, distribuicao.mediana, 0.0001);
@@ -100,13 +102,15 @@ public class RelatorioCoberturaTest {
     }
 
     @Test
-    public void periodoNoInicioDaJanelaRetornaIntervaloVazioSemFalha() {
+    public void periodoNoInicioDaJanelaAindaDesenhaAUnidadeInteira() {
         RelatorioCobertura.Periodo[] periodos = {
                 RelatorioCobertura.Periodo.DIA, RelatorioCobertura.Periodo.SEMANA,
                 RelatorioCobertura.Periodo.MES
         };
+        int[] colunas = { 24, 7, 30 };
         // Cada referencia e o primeiro instante da propria janela do calendario: meia-noite
-        // de quarta, domingo 00:00 da semana e dia 1 as 00:00 do mes.
+        // de quarta, domingo 00:00 da semana e dia 1 as 00:00 do mes. A janela nao depende mais
+        // do relogio, entao ela existe inteira mesmo quando a leitura cai no seu primeiro ms.
         long[] referencias = {instante(2026, Calendar.MARCH, 4, 0, 0),
                 instante(2026, Calendar.MARCH, 1, 0, 0), instante(2026, Calendar.APRIL, 1, 0, 0)};
         for (int i = 0; i < periodos.length; i++) {
@@ -117,9 +121,13 @@ public class RelatorioCoberturaTest {
             };
             for (RelatorioCobertura.Resultado resultado : resultados) {
                 assertEquals(referencias[i], resultado.inicio);
-                assertEquals(referencias[i], resultado.fim);
-                assertTrue(resultado.pontos.isEmpty());
+                assertEquals(referencias[i] + colunas[i] * (periodos[i] == RelatorioCobertura.Periodo.DIA
+                        ? HORA : 24 * HORA), resultado.fim);
+                assertEquals("a unidade inteira aparece desde o primeiro instante", colunas[i],
+                        resultado.pontos.size());
                 assertEquals(0, resultado.totalPassagens);
+                assertFalse("sem tempo passado nao ha faixa para comparar",
+                        resultado.distribuicao(UTC).temDados());
             }
         }
     }
@@ -141,8 +149,9 @@ public class RelatorioCoberturaTest {
                 Arrays.asList(confirmada, inferida, aberta, invalida), fontes,
                 RelatorioCobertura.Periodo.DIA, inicio + 15 * HORA, UTC);
 
-        assertEquals(15, resultado.pontos.size());
-        assertEquals(inicio + 15 * HORA, resultado.fim);
+        assertEquals("o dia do calendario sao 24 horas, nao as que ja passaram", 24,
+                resultado.pontos.size());
+        assertEquals(inicio + 24 * HORA, resultado.fim);
         assertEquals("o recorte do dia comeca na meia-noite local", inicio, resultado.inicio);
         assertEquals(3, resultado.totalPassagens);
         assertEquals(1, resultado.visitasNaMedia);
@@ -170,10 +179,13 @@ public class RelatorioCoberturaTest {
                 fontes(segundaCurta, tercaLonga, domingoDaSemanaSeguinte),
                 RelatorioCobertura.Periodo.SEMANA, segunda + 2 * 24 * HORA + 2 * HORA, UTC);
 
-        // A semana que contem a quinta 4/3 abre no domingo 1/3: a coluna de domingo existe e
-        // fica zerada, e o sabado seguinte so entra quando o relogio chegar nele.
-        assertEquals(4, resultado.pontos.size());
-        assertEquals(segunda + 2 * 24 * HORA + 2 * HORA, resultado.fim);
+        // A semana que contem a quinta 4/3 abre no domingo 1/3 e fecha na virada de sabado para
+        // domingo: as sete colunas existem desde ja, e as que ainda vao acontecer chegam zeradas.
+        assertEquals(7, resultado.pontos.size());
+        assertEquals("domingo 1/3 00:00 ate domingo 8/3 00:00", segunda + 6 * 24 * HORA,
+                resultado.fim);
+        assertEquals("07/03", resultado.pontos.get(6).rotulo);
+        assertEquals(0, resultado.pontos.get(6).passagens);
         assertEquals(2, resultado.totalPassagens);
         assertEquals(2, resultado.visitasNaMedia);
         assertEquals(2 * HORA + HORA / 2, resultado.tempoMedioMs);
@@ -395,9 +407,12 @@ public class RelatorioCoberturaTest {
     public void sessoesForaDoRecorteEAnuladasNaoEntramNoDenominador() {
         long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
         long inicio = referencia - 24 * HORA;
+        long viradaDoDia = instante(2026, Calendar.MARCH, 5, 0, 0);
         RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(Arrays.asList(
                 new SessaoCobertura(inicio - HORA, inicio - 1, true),
-                new SessaoCobertura(referencia, referencia + HORA, true),
+                // A sessao que comeca depois da virada esta fora do dia do calendario, que e a
+                // janela desenhada -- o relogio da leitura nao corta mais nada aqui.
+                new SessaoCobertura(viradaDoDia, viradaDoDia + HORA, true),
                 new SessaoCobertura(inicio, inicio + HORA, false),
                 new SessaoCobertura(inicio, inicio, true)),
                 RelatorioCobertura.Fonte.BLUETOOTH, RelatorioCobertura.Periodo.DIA, referencia, UTC);
@@ -427,7 +442,8 @@ public class RelatorioCoberturaTest {
         long referencia = instante(2026, Calendar.MARCH, 4, 12, 0);
         for (RelatorioCobertura.Periodo periodo : Arrays.asList(
                 RelatorioCobertura.Periodo.SEMANA, RelatorioCobertura.Periodo.MES)) {
-            long inicio = RelatorioCobertura.intervalo(periodo, referencia, UTC)[0];
+            long[] janela = RelatorioCobertura.intervalo(periodo, referencia, UTC);
+            long inicio = janela[0];
             RelatorioCobertura.Resultado resultado = RelatorioCobertura.sessoesCobertura(Arrays.asList(
                     new SessaoCobertura(inicio - 60_000L, inicio, true),
                     new SessaoCobertura(inicio - 60_001L, inicio - 1L, true),
@@ -436,7 +452,8 @@ public class RelatorioCoberturaTest {
             assertEquals(1, resultado.visitasNaMedia);
             assertEquals(60_000L, resultado.tempoMedioMs);
             assertEquals(inicio, resultado.inicio);
-            assertEquals(referencia, resultado.fim);
+            assertEquals("a serie fecha na virada da unidade, nao no relogio", janela[1],
+                    resultado.fim);
         }
     }
 
@@ -636,8 +653,12 @@ public class RelatorioCoberturaTest {
         }
     }
 
+    /**
+     * O Dia e 24 horas do calendario, do "agora" e de qualquer dia escolhido: a coluna das
+     * 23h existe antes de as 23h chegarem, e e ela que a tela pinta como futuro.
+     */
     @Test
-    public void diaMostraAsHorasDoDiaCivilAteAReferencia() {
+    public void diaMostraAsVinteEEquatroHorasDoDiaCivil() {
         long meiaNoite = instante(2026, Calendar.MARCH, 4, 0, 0);
         long referencia = instante(2026, Calendar.MARCH, 4, 17, 30);
 
@@ -645,15 +666,18 @@ public class RelatorioCoberturaTest {
                 RelatorioCobertura.Periodo.DIA, referencia, UTC);
 
         assertEquals(meiaNoite, resultado.inicio);
-        assertEquals(referencia, resultado.fim);
-        assertEquals("uma coluna por hora ja vivida do dia", 18, resultado.pontos.size());
+        assertEquals("a serie fecha na virada, nao no relogio", meiaNoite + 24 * HORA, resultado.fim);
+        assertEquals("uma coluna por hora do dia inteiro", 24, resultado.pontos.size());
         assertEquals(0, resultado.totalPassagens);
         assertFalse(resultado.temTempoMedio());
         assertTrue(resultado.pontos.get(0).rotulo.startsWith("00:00"));
         assertEquals(HORA, resultado.pontos.get(0).fim - resultado.pontos.get(0).inicio);
         RelatorioCobertura.Ponto emCurso = resultado.pontos.get(resultado.pontos.size() - 1);
-        assertEquals("a hora que ainda nao acabou fecha na referencia", HORA / 2,
+        assertTrue(emCurso.rotulo.startsWith("23:00"));
+        assertEquals("a hora que ainda nao acabou e coluna cheia do calendario", HORA,
                 emCurso.fim - emCurso.inicio);
+        assertEquals("a ancora fica no resultado para a tela e a estatistica saberem o que passou",
+                referencia, resultado.ancora);
     }
 
     @Test
@@ -672,7 +696,8 @@ public class RelatorioCoberturaTest {
                 RelatorioCobertura.Periodo.DIA, referencia, novaYork);
 
         assertEquals(meiaNoite.getTimeInMillis(), resultado.inicio);
-        assertEquals(23, resultado.pontos.size());
+        assertEquals("o dia que durou 23 h reais tem 23 colunas de uma hora", 23,
+                resultado.pontos.size());
         assertTrue(resultado.pontos.get(0).rotulo.startsWith("00:00"));
         assertTrue(resultado.pontos.get(2).rotulo.startsWith("03:00"));
         for (RelatorioCobertura.Ponto ponto : resultado.pontos) {
@@ -683,11 +708,19 @@ public class RelatorioCoberturaTest {
             assertEquals(HORA, ponto.fim - ponto.inicio);
         }
         RelatorioCobertura.Ponto emCurso = resultado.pontos.get(resultado.pontos.size() - 1);
-        assertEquals(59 * 60_000L, emCurso.fim - emCurso.inicio);
+        assertEquals("a ultima hora do dia curto fecha na virada, nao no relogio", HORA,
+                emCurso.fim - emCurso.inicio);
+        assertEquals(meiaNoite.getTimeInMillis() + 23 * HORA, resultado.fim);
     }
 
+    /**
+     * Semana e mes dao a volta na unidade: os 7 dias e os dias do mes aparecem inteiros,
+     * mesmo os que ainda vao acontecer. E o que torna o toque da faixa de dias um degrau
+     * honesto -- abrir a semana de um dia passado mostra a semana daquela data, nao a que
+     * o relogio de hoje ainda deixou acontecer.
+     */
     @Test
-    public void semanaEMesLimitamBaldeAtualAoInstanteDaReferencia() {
+    public void semanaEMesFechamNaViradaDaUnidadeDoCalendario() {
         long referencia = instante(2026, Calendar.MARCH, 4, 17, 30);
 
         RelatorioCobertura.Resultado semana = RelatorioCobertura.wifi(null,
@@ -695,10 +728,38 @@ public class RelatorioCoberturaTest {
         RelatorioCobertura.Resultado mes = RelatorioCobertura.wifi(null,
                 RelatorioCobertura.Periodo.MES, referencia, UTC);
 
-        assertEquals("domingo 1/3 ate quarta 4/3", 4, semana.pontos.size());
-        assertEquals(referencia, semana.fim);
-        assertEquals(4, mes.pontos.size());
-        assertEquals(referencia, mes.fim);
+        assertEquals("domingo 1/3 a sabado 7/3, os sete dias", 7, semana.pontos.size());
+        assertEquals(instante(2026, Calendar.MARCH, 8, 0, 0), semana.fim);
+        assertEquals(31, mes.pontos.size());
+        assertEquals(instante(2026, Calendar.APRIL, 1, 0, 0), mes.fim);
+        assertEquals("a ancora continua no resultado para a tela pintar o que ainda nao foi",
+                referencia, semana.ancora);
+    }
+
+    /** Descer para um dia passado devolve aquele dia inteiro -- a prova do drill-down. */
+    @Test
+    public void ancoraDeDiaPassadoDevolveOAqueleDiaInteiro() {
+        long quarto = instante(2026, Calendar.MARCH, 4, 0, 0);
+        long hoje = instante(2026, Calendar.MARCH, 10, 9, 15);
+
+        RelatorioCobertura.Resultado ontem = RelatorioCobertura.wifi(Arrays.asList(
+                new RelatorioCobertura.AmostraWifi(quarto + 23 * HORA, 6)),
+                RelatorioCobertura.Periodo.DIA, quarto + 3 * HORA, UTC);
+
+        assertEquals("a ancora na madrugada nao corta as 24 horas daquele dia", 24,
+                ontem.pontos.size());
+        assertEquals(quarto + 24 * HORA, ontem.fim);
+        assertEquals(6, ontem.picoEstacoesWifi);
+        assertEquals("o pico das 23h continua dentro do recorte do dia 4", 6,
+                ontem.pontos.get(23).picoEstacoesWifi);
+        // Duas ancora dentro da mesma unidade do calendario desenham a mesma janela: o que
+        // muda e so o que a tela marca como ainda nao acontecido.
+        RelatorioCobertura.Resultado mesmoDia = RelatorioCobertura.wifi(null,
+                RelatorioCobertura.Periodo.DIA, quarto + 20 * HORA, UTC);
+        assertEquals(ontem.inicio, mesmoDia.inicio);
+        assertEquals(ontem.fim, mesmoDia.fim);
+        assertEquals(ontem.pontos.size(), mesmoDia.pontos.size());
+        assertTrue(hoje > ontem.fim);
     }
 
     @Test(expected = IllegalArgumentException.class)
@@ -709,8 +770,8 @@ public class RelatorioCoberturaTest {
     // ------------------------------------------------------- janelas do calendario local
 
     /**
-     * O Dia e o dia do calendario: a serie abre na meia-noite local e a coluna em curso
-     * para no instante da referencia, porque hora que ainda nao aconteceu nao e dado.
+     * O Dia e o dia do calendario: a serie abre na meia-noite local e fecha na seguinte, e a
+     * coluna em curso continua tendo a hora inteira -- o relogio nao encolhe balde nenhum.
      */
     @Test
     public void diaDoCalendarioAncoraNaMeiaNoiteLocal() {
@@ -718,16 +779,17 @@ public class RelatorioCoberturaTest {
         long referencia = meiaNoite + 12 * HORA + 30 * MEIO_MINUTO;
         long[] intervalo = RelatorioCobertura.intervalo(RelatorioCobertura.Periodo.DIA, referencia, UTC);
         assertEquals(meiaNoite, intervalo[0]);
-        assertEquals(referencia, intervalo[1]);
+        assertEquals("o dia fecha na virada, nao no instante lido", meiaNoite + 24 * HORA,
+                intervalo[1]);
 
         RelatorioCobertura.Resultado resultado = RelatorioCobertura.bluetoothObservado(Arrays.asList(
                 new RelatorioCobertura.AmostraBluetooth(meiaNoite + HORA, 1, 1)),
                 RelatorioCobertura.Periodo.DIA, referencia, UTC);
         assertEquals("a serie comeca na meia-noite, nao 24 h antes da referencia", meiaNoite,
                 resultado.inicio);
-        assertEquals(13, resultado.pontos.size());
+        assertEquals(24, resultado.pontos.size());
         assertEquals("00:00 +0000", resultado.pontos.get(0).rotulo);
-        assertEquals(referencia, resultado.pontos.get(12).fim);
+        assertEquals(meiaNoite + 24 * HORA, resultado.pontos.get(23).fim);
     }
 
     /**
@@ -737,17 +799,18 @@ public class RelatorioCoberturaTest {
     @Test
     public void semanaCivilComecaNoDomingoZeroHora() {
         long domingo = instante(2026, Calendar.MARCH, 1, 0, 0);
+        long virada = instante(2026, Calendar.MARCH, 8, 0, 0);
         long quintaMadrugada = instante(2026, Calendar.MARCH, 5, 1, 0);
         long[] aberta = RelatorioCobertura.intervalo(RelatorioCobertura.Periodo.SEMANA, quintaMadrugada, UTC);
         assertEquals(domingo, aberta[0]);
-        assertEquals(quintaMadrugada, aberta[1]);
+        assertEquals("a semana nao para na leitura: os sete dias existem sempre", virada, aberta[1]);
 
         // Sabado 23:59 e o ultimo instante da semana: as sete colunas existem, de 1/3 a 7/3,
-        // e o recorte que a tela usa para os minutos de radio e o mesmo par de limites.
+        // e o recorte inteiro e o mesmo par de limites, seja qual for o dia escolhido.
         long sabadoNoite = instante(2026, Calendar.MARCH, 7, 23, 59);
         long[] inteira = RelatorioCobertura.intervalo(RelatorioCobertura.Periodo.SEMANA, sabadoNoite, UTC);
         assertEquals(domingo, inteira[0]);
-        assertEquals(sabadoNoite, inteira[1]);
+        assertEquals(virada, inteira[1]);
 
         RelatorioCobertura.Resultado semana = RelatorioCobertura.bluetoothObservado(Arrays.asList(
                 new RelatorioCobertura.AmostraBluetooth(domingo + HORA, 1, 1)),
@@ -757,16 +820,22 @@ public class RelatorioCoberturaTest {
         assertEquals("07/03", semana.pontos.get(6).rotulo);
         assertEquals(inteira[0], semana.pontos.get(0).inicio);
         assertEquals(inteira[1], semana.pontos.get(6).fim);
+        assertEquals("0 = domingo e 6 = sabado, na ordem que a tela usa para nomear a coluna",
+                0, semana.pontos.get(0).indiceDoDiaNaSemana);
+        assertEquals(6, semana.pontos.get(6).indiceDoDiaNaSemana);
+        assertEquals(domingo, semana.pontos.get(0).inicioDaSemana);
+        assertEquals(domingo, semana.pontos.get(6).inicioDaSemana);
     }
 
-    /** O Mes e o mes do calendario: dia 1 as 00:00, com uma coluna por dia do mes corrente. */
+    /** O Mes e o mes do calendario: dia 1 as 00:00, com uma coluna por dia do mes inteiro. */
     @Test
     public void mesCivilComecaNoDiaUmZeroHora() {
         long primeiroDeMarco = instante(2026, Calendar.MARCH, 1, 0, 0);
+        long primeiroDeAbril = instante(2026, Calendar.APRIL, 1, 0, 0);
         long ultimoDiaDeMarco = instante(2026, Calendar.MARCH, 31, 23, 59);
         long[] intervalo = RelatorioCobertura.intervalo(RelatorioCobertura.Periodo.MES, ultimoDiaDeMarco, UTC);
         assertEquals(primeiroDeMarco, intervalo[0]);
-        assertEquals(ultimoDiaDeMarco, intervalo[1]);
+        assertEquals("o mes fecha na virada para abril", primeiroDeAbril, intervalo[1]);
 
         RelatorioCobertura.Resultado marco = RelatorioCobertura.wifi(Arrays.asList(
                 new RelatorioCobertura.AmostraWifi(primeiroDeMarco + 20 * 24 * HORA + 8 * HORA, 3)),
@@ -775,6 +844,77 @@ public class RelatorioCoberturaTest {
         assertEquals("01/03", marco.pontos.get(0).rotulo);
         assertEquals("31/03", marco.pontos.get(30).rotulo);
         assertEquals(intervalo[1], marco.pontos.get(30).fim);
+        // Marco de 2026 comeca no domingo: o dia 1 e a abertura da sua propria semana, e a
+        // tela usa este numero para cortar as faixas tocaveis do mes sem montar data nenhuma.
+        assertEquals(0, marco.pontos.get(0).indiceDoDiaNaSemana);
+        assertEquals(primeiroDeMarco, marco.pontos.get(0).inicioDaSemana);
+        assertEquals(1, marco.pontos.get(1).indiceDoDiaNaSemana);
+        assertEquals(primeiroDeMarco, marco.pontos.get(1).inicioDaSemana);
+        assertEquals(instante(2026, Calendar.MARCH, 8, 0, 0), marco.pontos.get(7).inicioDaSemana);
+    }
+
+    /**
+     * A faixa tocavel do mes de dezembro de 2026: o dia 1 e terca, entao a primeira semana
+     * comeca em 29/11. E o numero que devolve a semana certa quando o lojista toca na faixa.
+     */
+    @Test
+    public void semanaQueVazaDoMesAbreNoDomingoDeOutroMes() {
+        long primeiroDeDezembro = instante(2026, Calendar.DECEMBER, 1, 0, 0);
+        RelatorioCobertura.Resultado dezembro = RelatorioCobertura.wifi(null,
+                RelatorioCobertura.Periodo.MES, primeiroDeDezembro + 9 * 24 * HORA, UTC);
+
+        assertEquals(31, dezembro.pontos.size());
+        assertEquals("terca: a primeira faixa do mes nao comeca no dia 1", 2,
+                dezembro.pontos.get(0).indiceDoDiaNaSemana);
+        assertEquals(instante(2026, Calendar.NOVEMBER, 29, 0, 0),
+                dezembro.pontos.get(0).inicioDaSemana);
+        assertEquals("os cinco primeiros dias compartilham o mesmo domingo de abertura",
+                dezembro.pontos.get(0).inicioDaSemana, dezembro.pontos.get(4).inicioDaSemana);
+        assertEquals(0, dezembro.pontos.get(5).indiceDoDiaNaSemana);
+        assertEquals(instante(2026, Calendar.DECEMBER, 6, 0, 0),
+                dezembro.pontos.get(5).inicioDaSemana);
+        assertEquals(instante(2026, Calendar.DECEMBER, 6, 0, 0),
+                dezembro.pontos.get(6).inicioDaSemana);
+    }
+
+    /**
+     * O tempo decorrido dentro do balde e o que a leitura de radio pode pedir: o balde inteiro
+     * existe no calendario, mas minuto que ainda nao aconteceu nao pode virar "Bluetooth
+     * desligado". Balde todo futuro devolve zero, e {@link RelatorioCobertura#fimDecorrido}
+     * diz -1 para quem precisa saber que nao ha o que consultar.
+     */
+    @Test
+    public void tempoDecorridoDentroDoBaldeParaNoRelogio() {
+        long inicio = instante(2026, Calendar.DECEMBER, 10, 0, 0);
+        long fim = inicio + 24 * HORA;
+
+        assertEquals(0L, RelatorioCobertura.tempoDecorridoAte(inicio, fim, inicio));
+        assertEquals(0L, RelatorioCobertura.tempoDecorridoAte(inicio, fim, inicio - 1L));
+        assertEquals(-1L, RelatorioCobertura.fimDecorrido(inicio, fim, inicio - 1L));
+        assertEquals(6 * HORA, RelatorioCobertura.tempoDecorridoAte(inicio, fim, inicio + 6 * HORA));
+        assertEquals(inicio + 6 * HORA, RelatorioCobertura.fimDecorrido(inicio, fim, inicio + 6 * HORA));
+        assertEquals("balde passado conta inteiro", 24 * HORA,
+                RelatorioCobertura.tempoDecorridoAte(inicio, fim, fim + HORA));
+        assertEquals(fim, RelatorioCobertura.fimDecorrido(inicio, fim, fim + HORA));
+        assertEquals("o balde seguinte ainda nao comecou: zero, nunca negativo", 0L,
+                RelatorioCobertura.tempoDecorridoAte(fim, fim + 24 * HORA, inicio + 6 * HORA));
+        assertEquals(-1L, RelatorioCobertura.fimDecorrido(fim, fim + 24 * HORA, inicio + 6 * HORA));
+    }
+
+    @Test
+    public void baldeInvalidoRecusaContaDeTempoDecorrido() {
+        try {
+            RelatorioCobertura.tempoDecorridoAte(10L, 10L, 20L);
+            fail("balde vazio nao tem tempo decorrido");
+        } catch (IllegalArgumentException esperado) {
+            assertEquals("balde invalido", esperado.getMessage());
+        }
+        try {
+            RelatorioCobertura.fimDecorrido(-1L, 10L, 20L);
+            fail("balde negativo nao e balde");
+        } catch (IllegalArgumentException esperado) {
+            assertEquals("balde invalido", esperado.getMessage());
+        }
     }
 
     private static Sessao sessao(String id, long entrada, long saida, EstadoSessao estado,

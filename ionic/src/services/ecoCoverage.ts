@@ -27,6 +27,10 @@ export interface CoveragePoint {
   inicio: number;
   fim: number;
   rotulo: string;
+  /** Meia-noite de domingo que abre a semana calendario deste balde. */
+  inicioDaSemana: number;
+  /** 0 = domingo ... 6 = sabado, no fuso do aparelho. */
+  diaDaSemana: number;
   passagens: number;
   visitasNaMedia: number;
   saidasInferidas: number;
@@ -41,11 +45,20 @@ export interface RadioWindows {
   minutos: number;
   porBalde: number[];
   desde: number;
+  /** O recorte inteiro esta a frente do relogio: zero minutos aqui ainda nao e uma medida. */
+  futuro: boolean;
 }
 
 export interface CoverageDashboard {
   source: CoverageSource;
   period: ReportPeriod;
+  /**
+   * Instante (epoch ms) da unidade do calendario que o aparelho desenhou: volta igual ao
+   * `anchor` pedido, ou ao relogio do aparelho quando a tela nao escolheu nenhuma.
+   */
+  anchorMs: number;
+  /** Instante (epoch ms) da leitura: o balde que comeca depois dele ainda nao aconteceu. */
+  referenceMs: number;
   bluetoothActive: boolean;
   bluetoothDesired: boolean;
   bluetoothStatus: string;
@@ -81,11 +94,13 @@ export interface CoverageDashboard {
 }
 
 interface EcoCoveragePlugin {
-  getDashboard(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
-  refresh(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
-  setSource(options: { source: CoverageSource; period: ReportPeriod }): Promise<CoverageDashboard>;
-  setBluetoothActive(options: { active: boolean; period: ReportPeriod }): Promise<CoverageDashboard>;
-  resetCount(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
+  getDashboard(options: { period: ReportPeriod; anchor?: number }): Promise<CoverageDashboard>;
+  refresh(options: { period: ReportPeriod; anchor?: number }): Promise<CoverageDashboard>;
+  setSource(options: { source: CoverageSource; period: ReportPeriod; anchor?: number }):
+    Promise<CoverageDashboard>;
+  setBluetoothActive(options: { active: boolean; period: ReportPeriod; anchor?: number }):
+    Promise<CoverageDashboard>;
+  resetCount(options: { period: ReportPeriod; anchor?: number }): Promise<CoverageDashboard>;
 }
 
 const EcoCoverage = registerPlugin<EcoCoveragePlugin>('EcoCoverage');
@@ -94,32 +109,43 @@ export function isAndroidCoverageAvailable(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
-export async function loadCoverageDashboard(period: ReportPeriod): Promise<CoverageDashboard> {
-  return EcoCoverage.getDashboard({ period });
+export async function loadCoverageDashboard(
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.getDashboard({ period, anchor });
 }
 
-export async function refreshCoverageDashboard(period: ReportPeriod): Promise<CoverageDashboard> {
-  return EcoCoverage.refresh({ period });
+export async function refreshCoverageDashboard(
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.refresh({ period, anchor });
 }
 
 export async function selectCoverageSource(
   source: CoverageSource,
-  period: ReportPeriod
+  period: ReportPeriod,
+  anchor?: number
 ): Promise<CoverageDashboard> {
-  return EcoCoverage.setSource({ source, period });
+  return EcoCoverage.setSource({ source, period, anchor });
 }
 
 export async function setBluetoothActive(
   active: boolean,
-  period: ReportPeriod
+  period: ReportPeriod,
+  anchor?: number
 ): Promise<CoverageDashboard> {
-  return EcoCoverage.setBluetoothActive({ active, period });
+  return EcoCoverage.setBluetoothActive({ active, period, anchor });
 }
 
 /**
  * Recomeca a contagem do zero na fonte selecionada. O que ja foi gravado no aparelho
  * permanece no banco: o gesto so move o marco de comecar a contar, nao apaga sessao.
  */
-export async function resetCoverageCount(period: ReportPeriod): Promise<CoverageDashboard> {
-  return EcoCoverage.resetCount({ period });
+export async function resetCoverageCount(
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.resetCount({ period, anchor });
 }

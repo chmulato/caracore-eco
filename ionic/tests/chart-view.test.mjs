@@ -22,6 +22,9 @@ const {
   ALTURA_CAIXA,
   LARGURA_CAIXA,
   geometriaDoGrafico,
+  indicesDeAberturaDasSemanas,
+  alvosDeToque,
+  faixaFutura,
   passoDeRotulos,
   rotuloDoEixo,
   tetoDoEixo,
@@ -219,5 +222,173 @@ test('um balde sozinho nao estica ate a borda do painel', () => {
   assert.ok(coluna.width <= 34);
   assert.ok(coluna.x > 0);
   assert.equal(rotulosVisiveis(geometria).length, 1);
+  dentroDaCaixa(geometria);
+});
+
+const DIA_MS = 86_400_000;
+
+/**
+ * Balde diario com os campos novos que o aparelho manda: os instantes reais da meia-noite
+ * local e a semana-calendario que abraca aquele dia. Dezembro de 2026 abre na terca, entao a
+ * primeira faixa do mes comeca em 29/11 -- e esse domingo que a tela tem de devolver ao tocar.
+ */
+const baldeDeDia = (data) => {
+  const inicio = data.getTime();
+  return ponto({
+    inicio,
+    fim: inicio + DIA_MS,
+    rotulo: `${String(data.getDate()).padStart(2, '0')}/${String(data.getMonth() + 1).padStart(2, '0')}`,
+    inicioDaSemana: inicio - data.getDay() * DIA_MS,
+    diaDaSemana: data.getDay(),
+    passagens: (data.getDate() % 5) + 1
+  });
+};
+
+const diasDe = (ano, mes, primeiro, quantidade) => Array.from(
+  { length: quantidade }, (_, indice) => baldeDeDia(new Date(ano, mes - 1, primeiro + indice))
+);
+
+const mesDeDezembro = diasDe(2026, 12, 1, 31);
+/** A semana 29/11 a 05/12: nasce em novembro e fecha em dezembro, como o calendario manda. */
+const semanaVazada = diasDe(2026, 11, 29, 7);
+const diaDe24Horas = Array.from({ length: 24 }, (_, hora) => {
+  const inicio = new Date(2026, 11, 10, hora, 0, 0, 0).getTime();
+  return ponto({
+    inicio,
+    fim: inicio + 3_600_000,
+    rotulo: `${String(hora).padStart(2, '0')}:00 -0300`,
+    inicioDaSemana: new Date(2026, 11, 6).getTime(),
+    diaDaSemana: 5,
+    passagens: (hora % 4) + 1
+  });
+});
+
+/**
+ * A vaga de cada balde reconstruida a partir das colunas desenhadas, para o teste conferir a
+ * posicao da tecla sem copiar as margens do desenho para dentro dele.
+ */
+const vagaDasColunas = (colunas) => {
+  const largura = colunas[1].x - colunas[0].x;
+  return { largura, inicio: colunas[0].x + colunas[0].width / 2 - largura / 2 };
+};
+
+/**
+ * Comparacao de pixels com tolerancia: a vaga do mes e 280/31, entao a conta em ponto
+ * flutuante fecha no ultimo bit e deepEqual acusaria diferenca que nenhum olho veria.
+ */
+const mesmaLinha = (valores, esperados, motivo) => {
+  assert.equal(valores.length, esperados.length, `${motivo}: quantidade`);
+  valores.forEach((valor, indice) => assert.ok(Math.abs(valor - esperados[indice]) < 1e-6,
+    `${motivo}: ${valor} != ${esperados[indice]}`));
+};
+
+test('a faixa do mes abre no domingo que o proprio aparelho carimbou', () => {
+  // 01/12/2026 e terca: a primeira faixa so tem os dias 1 a 5, e as seguintes abrem em
+  // 06, 13, 20 e 27. Um indice a mais ou a menos mudaria a semana que o toque abre.
+  assert.deepEqual(indicesDeAberturaDasSemanas(mesDeDezembro), [0, 5, 12, 19, 26]);
+  assert.deepEqual(indicesDeAberturaDasSemanas(diasDe(2026, 3, 1, 31)), [0, 7, 14, 21, 28],
+    'marco de 2026 comeca no domingo, entao a primeira faixa e cheia');
+  assert.deepEqual(indicesDeAberturaDasSemanas(semanaVazada), [0],
+    'sete dias da mesma semana calendario sao uma faixa so');
+  assert.deepEqual(indicesDeAberturaDasSemanas([]), []);
+});
+
+test('na visao do mes, cada faixa de dias e uma tecla de semana', () => {
+  const alvos = alvosDeToque(mesDeDezembro, { nivel: 'MES', corte: Date.now() }, 10);
+  assert.deepEqual(alvos.map((alvo) => alvo.nivel), Array(5).fill('SEMANA'));
+  // A ancora de cada tecla e a meia-noite do domingo daquela faixa, nao o dia 1 do mes.
+  assert.deepEqual(alvos.map((alvo) => alvo.ancora), [
+    new Date(2026, 10, 29).getTime(),
+    new Date(2026, 11, 6).getTime(),
+    new Date(2026, 11, 13).getTime(),
+    new Date(2026, 11, 20).getTime(),
+    new Date(2026, 11, 27).getTime()
+  ]);
+  assert.deepEqual(alvos.map((alvo) => [alvo.inicio, alvo.fim]), [
+    ['01/12', '05/12'], ['06/12', '12/12'], ['13/12', '19/12'],
+    ['20/12', '26/12'], ['27/12', '31/12']
+  ]);
+  // As teclas cobrem o eixo sem buraco e sem sobrepor: nenhuma semana fica intocavel.
+  assert.deepEqual(alvos.map((alvo) => alvo.width), [50, 70, 70, 70, 50]);
+  for (let indice = 1; indice < alvos.length; indice += 1) {
+    assert.equal(alvos[indice].x, alvos[indice - 1].x + alvos[indice - 1].width,
+      'as faixas deixam buraco entre si');
+  }
+});
+
+test('na visao da semana, cada coluna e uma tecla de dia na meia-noite dele', () => {
+  const alvos = alvosDeToque(semanaVazada, { nivel: 'SEMANA', corte: Date.now() }, 40);
+  assert.equal(alvos.length, 7);
+  assert.deepEqual(alvos.map((alvo) => alvo.nivel), Array(7).fill('DIA'));
+  assert.deepEqual(alvos.map((alvo) => alvo.diaDaSemana), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(alvos.map((alvo) => alvo.ancora),
+    semanaVazada.map((pontoDoDia) => pontoDoDia.inicio));
+  assert.deepEqual(alvos.map((alvo) => alvo.inicio),
+    ['29/11', '30/11', '01/12', '02/12', '03/12', '04/12', '05/12']);
+  assert.deepEqual(alvos.map((alvo) => alvo.width), Array(7).fill(40));
+});
+
+test('o dia fechado em 24 horas nao oferece degrau abaixo dele', () => {
+  assert.deepEqual(alvosDeToque(diaDe24Horas, { nivel: 'DIA', corte: Date.now() }, 10), [],
+    'a hora nao e um recorte navegavel');
+  // Sem recorte -- a tela de antes desta missao, ou o relatorio que ainda nao respondeu --
+  // nao existe tecla nenhuma, e o grafico continua so o grafico.
+  assert.deepEqual(alvosDeToque(mesDeDezembro, undefined, 10), []);
+});
+
+test('a geometria do mes junta tecla, costura e sombra na mesma caixa fixa', () => {
+  const corte = new Date(2026, 11, 10, 15, 0, 0, 0).getTime();
+  const geometria = geometriaDoGrafico(mesDeDezembro, 'BLUETOOTH',
+    mesDeDezembro.map((_, indice) => (indice === 3 ? 20 : 0)), { nivel: 'MES', corte });
+  const vaga = vagaDasColunas(geometria.colunas);
+  assert.equal(geometria.alvos.length, 5);
+  mesmaLinha(geometria.alvos.map((alvo) => alvo.x),
+    [0, 5, 12, 19, 26].map((indice) => vaga.inicio + vaga.largura * indice), 'tecla fora da vaga');
+  mesmaLinha(geometria.separadores,
+    [5, 12, 19, 26].map((indice) => vaga.inicio + vaga.largura * indice),
+    'a costura desenhada e o comeco da faixa seguinte');
+  // 11/12 (indice 10) e o primeiro dia que ainda nao comecou depois das 15h do dia 10.
+  assert.ok(geometria.faixaFutura, 'o resto do mes ainda nao aconteceu');
+  mesmaLinha([geometria.faixaFutura.x], [vaga.inicio + vaga.largura * 10], 'sombra fora da vaga');
+  assert.ok(geometria.faixaFutura.x + geometria.faixaFutura.width <= LARGURA_CAIXA,
+    'a sombra sai da caixa');
+  for (const alvo of geometria.alvos) {
+    assert.ok(alvo.x >= 0 && alvo.x + alvo.width <= LARGURA_CAIXA, 'tecla fora da caixa');
+  }
+  dentroDaCaixa(geometria);
+});
+
+test('a sombra futura so cobre o balde cujo tempo ainda nao passou', () => {
+  // No Dia, a janela e de 24 horas do calendario: depois das 3h, a tarde inteira ainda nao
+  // aconteceu e nao pode virar coluna de zero passagem.
+  const tresHoras = new Date(2026, 11, 10, 3, 0, 0, 0).getTime();
+  const sombra = faixaFutura(diaDe24Horas, { nivel: 'DIA', corte: tresHoras }, 10);
+  assert.ok(sombra);
+  assert.equal(sombra.width, 210, 'das 3h a meia-noite sao 21 horas de sombra');
+  const onzeHoras = new Date(2026, 11, 10, 11, 0, 0, 0).getTime();
+  const maisTarde = faixaFutura(diaDe24Horas, { nivel: 'DIA', corte: onzeHoras }, 10);
+  assert.ok(maisTarde);
+  assert.equal(maisTarde.x - sombra.x, 80, 'oito horas a mais andam a sombra em oito vagas');
+  assert.equal(maisTarde.x + maisTarde.width, sombra.x + sombra.width,
+    'a sombra termina sempre na virada do dia');
+
+  assert.equal(faixaFutura(mesDeDezembro, { nivel: 'MES', corte: new Date(2027, 0, 1).getTime() }, 10),
+    null, 'mes inteiro passado nao ganha sombra');
+  const tudo = faixaFutura(diasDe(2027, 1, 1, 31), { nivel: 'MES', corte: Date.now() }, 8);
+  assert.ok(tudo);
+  assert.equal(tudo.width, 248, 'recorte inteiro futuro cobre as 31 vagas da janela');
+  assert.equal(faixaFutura(mesDeDezembro, undefined, 10), null,
+    'sem recorte a tela nao afirma nada sobre o futuro');
+});
+
+test('a semana vazada do mes continua com sete teclas e nenhuma coluna a mais', () => {
+  const geometria = geometriaDoGrafico(semanaVazada, 'WIFI',
+    semanaVazada.map((pontoDoDia) => (pontoDoDia.diaDaSemana === 2 ? 15 : 0)),
+    { nivel: 'SEMANA', corte: Date.now() });
+  assert.equal(geometria.colunas.length, 7);
+  assert.equal(geometria.alvos.length, 7);
+  assert.deepEqual(geometria.separadores, [], 'a costura de semana so existe na visao do mes');
+  assert.deepEqual(rotulosVisiveis(geometria),
+    ['29/11', '30/11', '01/12', '02/12', '03/12', '04/12', '05/12']);
   dentroDaCaixa(geometria);
 });

@@ -27,7 +27,8 @@ import {
   stayWithoutContinuousStretch,
   wifiSwitchNeedsConfirmation
 } from './services/coverageState';
-import { geometriaDoGrafico } from './services/chartView';
+import { geometriaDoGrafico, rotuloDoEixo } from './services/chartView';
+import type { AlvoDeToque, RecorteDoGrafico } from './services/chartView';
 import { LocalizedLabel, useTranslation } from './i18n';
 import type { TranslationKey, Translator } from './i18n/core';
 import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice, localizeWifiStatus } from './i18n/native';
@@ -72,12 +73,16 @@ function errorMessage(error: unknown, t: Translator): string {
 }
 
 /**
- * A frase que acompanha a faixa de radio. As quatro dizem coisas diferentes e nao sao
- * intercambiaveis: sem historia o zero e ignorancia do aparelho, com historia e zero
- * minutos e um resultado medido, e com minutos a tela aponta onde eles aconteceram --
- * so aponta a marca se o grafico esta desenhado, porque estado vazio nao tem coluna.
+ * A frase que acompanha a faixa de radio. As cinco dizem coisas diferentes e nao sao
+ * intercambiaveis: recorte todo no futuro nao tem medida nenhuma, sem historia o zero e
+ * ignorancia do aparelho, com historia e zero minutos e um resultado medido, e com minutos
+ * a tela aponta onde eles aconteceram -- so aponta a marca se o grafico esta desenhado,
+ * porque estado vazio nao tem coluna.
  */
 function chaveDoRadio(radio: RadioWindows, comMarca: boolean): TranslationKey {
+  if (radio.futuro) {
+    return 'chart.radio.todoFuturo';
+  }
   if (radio.desde === 0) {
     return 'chart.radio.semHistorico';
   }
@@ -99,18 +104,34 @@ function NotaDoRadio({ radio, comMarca }: { radio: RadioWindows; comMarca: boole
   );
 }
 
+/** Nome curto do dia da semana, no indice que o aparelho manda (0 = domingo). */
+function nomeDoDia(indice: number, t: Translator): string {
+  return t(`weekday.short.${indice}` as TranslationKey);
+}
+
+/** dd/mm lidos do relogio do aparelho, no meio do intervalo para noite nao virar outro dia. */
+function dataCurta(ms: number): string {
+  const dia = new Date(ms);
+  const dois = (valor: number) => (valor < 10 ? `0${valor}` : String(valor));
+  return `${dois(dia.getDate())}/${dois(dia.getMonth() + 1)}`;
+}
+
 function ReportChart({
   points,
   source,
   amostras,
   period,
-  radio
+  radio,
+  recorte,
+  onAbrir
 }: {
   points: CoveragePoint[];
   source: CoverageSource;
   amostras: number;
   period: ReportPeriod;
   radio: RadioWindows;
+  recorte: RecorteDoGrafico | null;
+  onAbrir: (alvo: AlvoDeToque) => void;
 }) {
   const { t } = useTranslation();
   const vazio = chartEmptyReason(points, source, amostras);
@@ -140,9 +161,10 @@ function ReportChart({
     );
   }
 
-  const geometria = geometriaDoGrafico(points, source, radio.porBalde);
+  const geometria = geometriaDoGrafico(points, source, radio.porBalde, recorte ?? undefined);
   const pico = geometria.colunas.reduce(
     (maior, coluna) => (coluna.valor > maior ? coluna.valor : maior), 0);
+  const abre = (alvo: AlvoDeToque) => () => onAbrir(alvo);
 
   return (
     <figure className="chart-figure">
@@ -155,6 +177,15 @@ function ReportChart({
           pico
         })}
       >
+        {geometria.faixaFutura && (
+          <rect
+            className="chart-future"
+            x={geometria.faixaFutura.x}
+            y={geometria.areaDoDesenho.y}
+            width={geometria.faixaFutura.width}
+            height={geometria.areaDoDesenho.height}
+          />
+        )}
         <line
           className="chart-grid"
           x1={geometria.linhaGrade.x1}
@@ -192,6 +223,16 @@ function ReportChart({
             rx={1}
           />
         ))}
+        {geometria.separadores.map((x) => (
+          <line
+            className="chart-week-sep"
+            key={`sep-${x}`}
+            x1={x}
+            y1={geometria.linhaGrade.y}
+            x2={x}
+            y2={geometria.base}
+          />
+        ))}
         <line
           className="chart-axis"
           x1={geometria.linhaBase.x1}
@@ -210,15 +251,135 @@ function ReportChart({
             {coluna.rotulo}
           </text>
         ))}
+        {geometria.alvos.map((alvo) => (
+          <rect
+            className="chart-hit"
+            key={`hit-${alvo.ancora}`}
+            x={alvo.x}
+            y={geometria.areaDoDesenho.y}
+            width={alvo.width}
+            height={geometria.areaDoDesenho.height}
+            rx={2}
+            role="button"
+            tabIndex={0}
+            aria-label={alvo.nivel === 'SEMANA'
+              ? t('chart.abrirSemana', { de: alvo.inicio, ate: alvo.fim })
+              : t('chart.abrirDia', { dia: nomeDoDia(alvo.diaDaSemana ?? 0, t), data: alvo.inicio })}
+            onClick={abre(alvo)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onAbrir(alvo);
+              }
+            }}
+          />
+        ))}
       </svg>
       <figcaption className="chart-legend">
         {t('chart.legenda', {
           unidade: t(period === 'DIA' ? 'chart.unidadeHora' : 'chart.unidadeDia'),
           medida: t(source === 'BLUETOOTH' ? 'chart.medidaBluetooth' : 'chart.medidaWifi')
         })}
+        {geometria.alvos.length > 0 && (
+          <span className="chart-tap-hint">
+            {' '}
+            {t(period === 'MES' ? 'chart.toqueSemana' : 'chart.toqueDia')}
+          </span>
+        )}
+        {geometria.faixaFutura && <span className="chart-tap-hint"> {t('chart.futuro')}</span>}
       </figcaption>
       <NotaDoRadio radio={radio} comMarca />
     </figure>
+  );
+}
+
+/**
+ * Onde a tela esta e por onde se volta, em uma linha: dezembro - semana - dia. Os nomes saem
+ * dos baldes que o aparelho desenhou, e cada degrau devolve o instante que o proprio relatorio
+ * deu para aquela janela -- a tela nao monta data nenhuma. O mes vem da escolha registrada ao
+ * descer, porque uma semana calendario pode morar em dois meses e a janela visivel nao tem
+ * como saber de qual deles o operador veio.
+ */
+function TrilhaDoRecorte({
+  pontos,
+  corte,
+  nivel,
+  mes,
+  onAbrir
+}: {
+  pontos: CoveragePoint[];
+  corte: number;
+  nivel: ReportPeriod;
+  mes: number | undefined;
+  onAbrir: (nivel: ReportPeriod, ancora?: number) => void;
+}) {
+  const { t } = useTranslation();
+  if (pontos.length === 0) return null;
+  const primeiro = pontos[0];
+  const ultimo = pontos[pontos.length - 1];
+  const meio = Math.floor((primeiro.inicio + ultimo.fim) / 2);
+  // O corte prensado dentro da janela desenhada: e o instante que devolve este mesmo recorte
+  // quando o toque sobe para o Dia, incluindo a semana que vaza do mes olhado em dezembro.
+  const corteNaJanela = Math.min(Math.max(corte, primeiro.inicio), ultimo.fim - 1);
+  const ancoraMes = mes ?? meio;
+  const dataMes = new Date(ancoraMes);
+  const degraus: { valor: ReportPeriod; texto: string; ancora: number }[] = [{
+    valor: 'MES',
+    ancora: ancoraMes,
+    texto: nivel === 'MES'
+      ? t('cut.monthOpen', {
+        mes: t(`month.name.${dataMes.getMonth()}` as TranslationKey),
+        ano: dataMes.getFullYear(),
+        de: rotuloDoEixo(primeiro.rotulo),
+        ate: rotuloDoEixo(ultimo.rotulo)
+      })
+      : t('cut.month', {
+        mes: t(`month.name.${dataMes.getMonth()}` as TranslationKey),
+        ano: dataMes.getFullYear()
+      })
+  }];
+  if (nivel !== 'MES') {
+    degraus.push({
+      valor: 'SEMANA',
+      ancora: primeiro.inicioDaSemana,
+      texto: nivel === 'SEMANA'
+        ? t('cut.weekOpen', {
+          de: `${nomeDoDia(primeiro.diaDaSemana, t)} ${rotuloDoEixo(primeiro.rotulo)}`,
+          ate: `${nomeDoDia(ultimo.diaDaSemana, t)} ${rotuloDoEixo(ultimo.rotulo)}`
+        })
+        : t('cut.week')
+    });
+  }
+  if (nivel === 'DIA') {
+    degraus.push({
+      valor: 'DIA',
+      ancora: corteNaJanela,
+      texto: t('cut.day', { dia: nomeDoDia(primeiro.diaDaSemana, t), data: dataCurta(meio) })
+    });
+  }
+  return (
+    <nav className="cut-trail" aria-label={t('cut.trail')}>
+      {degraus.map((degrau, indice) => {
+        const aberto = indice === degraus.length - 1;
+        const rotulo = degrau.texto;
+        return (
+          <span className="cut-step-wrap" key={degrau.valor}>
+            {indice > 0 && <span className="cut-sep" aria-hidden="true">{'\u203A'}</span>}
+            {aberto ? (
+              <span className="cut-step is-open" aria-current="true">{rotulo}</span>
+            ) : (
+              <button
+                type="button"
+                className="cut-step"
+                onClick={() => onAbrir(degrau.valor, degrau.ancora)}
+              >
+                {rotulo}
+              </button>
+            )}
+          </span>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -226,6 +387,13 @@ function App() {
   const { t } = useTranslation();
   const nativeAvailable = isAndroidCoverageAvailable();
   const [period, setPeriod] = useState<ReportPeriod>('DIA');
+  // A unidade do calendario aberta na tela. Indefinido e a unidade de agora: e assim que a
+  // pagina abre (Hoje) e para onde os tres botoes da faixa de periodo levam. O toque no
+  // grafico poe uma ancora, que e sempre um instante que o proprio relatorio devolveu.
+  const [anchor, setAnchor] = useState<number | undefined>(undefined);
+  // O mes de onde a trilha desceu. Guardar a escolha e o unico jeito de o degrau "Mes" dizer a
+  // verdade numa semana que mora em dois meses: 29/11 a 05/12 aparece em novembro e em dezembro.
+  const [mesDaTrilha, setMesDaTrilha] = useState<number | undefined>(undefined);
   const [dashboard, setDashboard] = useState<CoverageDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -254,7 +422,7 @@ function App() {
       if (sequence !== requestSequence.current) return;
       if (recoverOnError) {
         try {
-          const result = await refreshCoverageDashboard(period);
+          const result = await refreshCoverageDashboard(period, anchor);
           if (sequence !== requestSequence.current) return;
           setDashboard(result);
         } catch (refreshError) {
@@ -274,11 +442,12 @@ function App() {
         setLoading(false);
       }
     }
-  }, [nativeAvailable, period, t]);
+  }, [nativeAvailable, period, anchor, t]);
 
   const refresh = useCallback(
-    (background = false) => requestDashboard(() => refreshCoverageDashboard(period), false, background),
-    [period, requestDashboard]
+    (background = false) => requestDashboard(
+      () => refreshCoverageDashboard(period, anchor), false, background),
+    [period, anchor, requestDashboard]
   );
 
   useEffect(() => {
@@ -305,8 +474,11 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [dashboard, refresh]);
 
-  const selectPeriod = (value: ReportPeriod) => {
-    if (value === period) return;
+  // Abrir uma unidade do calendario. A faixa de periodo manda na unidade de agora (ancora
+  // indefinida) e o toque no grafico manda numa escolha, sempre com o instante que o proprio
+  // relatorio devolveu -- a tela nao monta data nenhuma.
+  const abrirRecorte = (valor: ReportPeriod, ancora?: number) => {
+    if (valor === period && ancora === anchor) return;
     requestSequence.current += 1;
     setDashboard(null);
     setError('');
@@ -315,12 +487,24 @@ function App() {
     // valendo, e sem relatorio nao ha fonte declarada para confirmar.
     setFontePendente(null);
     setZeramentoPendente(false);
-    setPeriod(value);
+    // A trilha lembra o mes que estava aberto, no instante concreto que o aparelho devolveu
+    // para ele: ao descer da ultima semana de novembro, o degrau de cima continua novembro,
+    // mesmo com a janela dominical vazando para dezembro.
+    const agoraDoAparelho = dashboard?.referenceMs ?? Date.now();
+    if (valor === 'MES') setMesDaTrilha(ancora ?? anchor ?? dashboard?.anchorMs ?? agoraDoAparelho);
+    else if (period === 'MES') setMesDaTrilha(anchor ?? dashboard?.anchorMs ?? agoraDoAparelho);
+    setPeriod(valor);
+    setAnchor(ancora);
   };
+
+  const selectPeriod = (value: ReportPeriod) => abrirRecorte(value);
+
+  // Desce um degrau do calendario: do mes para a semana tocada, da semana para o dia.
+  const abrirNivel = (alvo: AlvoDeToque) => abrirRecorte(alvo.nivel, alvo.ancora);
 
   const selectSource = (source: CoverageSource) => {
     setFontePendente(null);
-    return requestDashboard(() => selectCoverageSource(source, period), true);
+    return requestDashboard(() => selectCoverageSource(source, period, anchor), true);
   };
 
   // Ir para a rede e o unico passo da tela que liga a escuta do Wi-Fi e para o
@@ -339,7 +523,7 @@ function App() {
 
   const confirmarZeramento = () => {
     setZeramentoPendente(false);
-    return requestDashboard(() => resetCoverageCount(period), false);
+    return requestDashboard(() => resetCoverageCount(period, anchor), false);
   };
 
   // O painel so existe enquanto a troca esta por confirmar: aceitar fecha o painel e
@@ -355,19 +539,27 @@ function App() {
     if (!dashboard) return refresh();
     // Pausar so quando a leitura esta de pe. Em qualquer outro estado o botao pede
     // para ler, e o nativo decide o passo que falta (permissao, radio, reabrir).
-    return requestDashboard(() => setBluetoothActive(reading.actionKey !== 'action.pause', period), true);
+    return requestDashboard(
+      () => setBluetoothActive(reading.actionKey !== 'action.pause', period, anchor), true);
   };
 
   const chartPoints = useMemo(() => dashboard?.points ?? [], [dashboard]);
   // Sem relatorio na tela nao ha janela de radio a mostrar, e a frase do grafico nao pode
-  // dizer "nunca ficou desligado" sobre um periodo que ainda nem foi lido.
-  const janelasDoRadio = useMemo<RadioWindows>(() => dashboard
+  // dizer "nunca ficou desligado" sobre um periodo que ainda nem foi lido -- nem sobre a
+  // semana do mes que ainda esta por vir, que e o outro lado da janela cheia do calendario.
+  const janelasDoRadio = useMemo<RadioWindows>(() => dashboard && chartPoints.length > 0
     ? {
       minutos: dashboard.bluetoothOffWifiOnMinutes,
       porBalde: dashboard.bluetoothOffByBucket,
-      desde: dashboard.radioHistorySince
+      desde: dashboard.radioHistorySince,
+      futuro: chartPoints[0].inicio >= dashboard.referenceMs
     }
-    : { minutos: 0, porBalde: [], desde: 0 }, [dashboard]);
+    : { minutos: 0, porBalde: [], desde: 0, futuro: false }, [dashboard, chartPoints]);
+  // O recorte aberto e dito pelos baldes que o aparelho desenhou: o nivel vem do relatorio,
+  // nao de um estado que a tela manteve depois de um pedido recusado.
+  const recorteAberto = useMemo<RecorteDoGrafico | null>(() => (dashboard
+    ? { nivel: dashboard.period, corte: dashboard.referenceMs }
+    : null), [dashboard]);
   const isBluetooth = dashboard?.source !== 'WIFI';
   const passageLabel = t(isBluetooth ? 'indicators.passages' : 'indicators.wifiPeak');
   const passageValue = dashboard
@@ -436,7 +628,16 @@ function App() {
               sem segunda lista de numeros competindo com a leitura. */}
           <section className="chart-stage" aria-labelledby="report-title">
             <div className="stage-head">
-              <h2 id="report-title"><LocalizedLabel id="report.title" /></h2>
+              <div className="stage-title">
+                <h2 id="report-title"><LocalizedLabel id="report.title" /></h2>
+                <TrilhaDoRecorte
+                  pontos={chartPoints}
+                  corte={dashboard?.referenceMs ?? Date.now()}
+                  nivel={dashboard?.period ?? period}
+                  mes={mesDaTrilha}
+                  onAbrir={abrirRecorte}
+                />
+              </div>
               <div className="period-switch" role="group" aria-label={t('report.eyebrow')}>
                 {periods.map((option) => (
                   <button
@@ -457,6 +658,8 @@ function App() {
               amostras={amostrasDaFonte}
               period={period}
               radio={janelasDoRadio}
+              recorte={recorteAberto}
+              onAbrir={abrirNivel}
             />
           </section>
 

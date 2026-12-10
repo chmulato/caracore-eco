@@ -1,4 +1,4 @@
-import type { CoveragePoint, CoverageSource } from './ecoCoverage';
+import type { CoveragePoint, CoverageSource, ReportPeriod } from './ecoCoverage';
 
 /**
  * As decisoes do grafico, separadas do desenho.
@@ -71,6 +71,33 @@ export interface FaixaDeRadio {
   minutos: number;
 }
 
+/**
+ * Alvo de toque do nivel de cima: a banda de uma semana (no Mes) ou a coluna de um dia
+ * (na Semana). Leva a ancora que o aparelho precisa para desenhar o nivel pedido, que e
+ * sempre um instante vindo do proprio relatorio -- nunca uma data montada na tela.
+ */
+export interface AlvoDeToque {
+  x: number;
+  width: number;
+  /** O nivel que o toque abre: a semana de uma banda do mes, ou o dia de uma coluna. */
+  nivel: ReportPeriod;
+  /** Instante dentro da unidade que o toque abre (domingo da semana ou meia-noite do dia). */
+  ancora: number;
+  /** Rotulo do primeiro balde do alvo, para o nome acessivel e o indicador do recorte. */
+  inicio: string;
+  /** Rotulo do ultimo balde do alvo; igual a `inicio` quando o alvo e um dia so. */
+  fim: string;
+  /** 0 = domingo, ... 6 = sabado. So vem quando o alvo e um dia. */
+  diaDaSemana?: number;
+}
+
+export interface RecorteDoGrafico {
+  /** Nivel aberto: define o que o toque faz e como o eixo e rotulado. */
+  nivel: ReportPeriod;
+  /** Ate onde o tempo ja passou; balde depois disso ainda nao aconteceu. */
+  corte: number;
+}
+
 export interface GeometriaDoGrafico {
   largura: number;
   altura: number;
@@ -82,9 +109,20 @@ export interface GeometriaDoGrafico {
   marcaDoTopo: MarcaDoEixo;
   /** Altura da linha de texto do eixo x, abaixo da base. */
   linhaRotulo: number;
+  /** A area limpa do desenho, entre as margens: onde banda futura e alvo de toque vivem. */
+  areaDoDesenho: { x: number; y: number; width: number; height: number };
   colunas: ColunaDoGrafico[];
   /** Baldes em que o radio ficou desligado; vazia quando o aparelho nao trouxe essa leitura. */
   faixasRadio: FaixaDeRadio[];
+  /**
+   * Alvos de toque do nivel de cima: bandas de semana no Mes, colunas de dia na Semana,
+   * nada no Dia. Vazia quando o aparelho ainda nao manda a semana de cada balde.
+   */
+  alvos: AlvoDeToque[];
+  /** Coordenada x de cada muda de semana dentro do eixo, para o divisor da banda. */
+  separadores: number[];
+  /** Regiao do eixo cujo tempo ainda nao passou; nula quando o recorte ja aconteceu todo. */
+  faixaFutura: { x: number; width: number } | null;
 }
 
 /**
@@ -134,11 +172,15 @@ export function rotuloDoEixo(rotulo: string): string {
  * minuto de relatorio. Balde sem numero (array curto, ausente, ou aparelho que ainda nao
  * grava janela de radio) nao ganha faixa: ausencia de dado nao vira afirmacao de que o
  * radio ficou ligado a hora toda.
+ *
+ * `recorte` diz qual nivel do calendario esta aberto e ate onde o tempo ja passou. Sem ele
+ * o grafico e o de sempre: colunas rotuladas pelo passo, nenhum alvo de toque.
  */
 export function geometriaDoGrafico(
   pontos: CoveragePoint[],
   fonte: CoverageSource,
-  desligadoPorBalde?: number[]
+  desligadoPorBalde?: number[],
+  recorte?: RecorteDoGrafico
 ): GeometriaDoGrafico {
   const valores = pontos.map((ponto) => valorDaFonte(ponto, fonte));
   const teto = tetoDoEixo(valores);
@@ -146,12 +188,18 @@ export function geometriaDoGrafico(
   const larguraDaVaga = total > 0 ? LARGURA_DESENHO / total : LARGURA_DESENHO;
   const larguraDaColuna = Math.min(larguraDaVaga * 0.72, LARGURA_MAXIMA_DA_COLUNA);
   const passo = passoDeRotulos(total);
+  // No Mes o eixo fala a lingua da loja: em vez de um rotulo a cada N colunas, o rotulo
+  // abre cada semana, porque a primeira dobra do mes e contada em semanas.
+  const bandas = recorte && recorte.nivel === 'MES' ? indicesDeAberturaDasSemanas(pontos) : [];
+  const mostraRotulo = (indice: number): boolean => (bandas.length > 0
+    ? bandas.indexOf(indice) >= 0
+    : indice % passo === 0);
 
   const colunas = pontos.map((ponto, indice) => {
     const valor = valores[indice];
     const altura = valor > 0 ? Math.max(ALTURA_MINIMA_DA_COLUNA, (valor / teto) * ALTURA_DESENHO) : 0;
     const centro = MARGEM_ESQUERDA + larguraDaVaga * indice + larguraDaVaga / 2;
-    const rotulo = indice % passo === 0 ? rotuloDoEixo(ponto.rotulo) : '';
+    const rotulo = mostraRotulo(indice) ? rotuloDoEixo(ponto.rotulo) : '';
     const metadeDoRotulo = (rotulo.length * LARGURA_DO_CHAR) / 2;
     let xRotulo = centro;
     let ancoraRotulo: AncoragemDoRotulo = 'middle';
@@ -182,9 +230,73 @@ export function geometriaDoGrafico(
     linhaGrade: { x1: MARGEM_ESQUERDA, y: MARGEM_TOPO, x2: LARGURA_CAIXA - MARGEM_DIREITA },
     marcaDoTopo: { x: X_DA_MARCA, y: MARGEM_TOPO + 4, valor: teto },
     linhaRotulo: ALTURA_DO_ROTULO,
+    areaDoDesenho: { x: MARGEM_ESQUERDA, y: MARGEM_TOPO, width: LARGURA_DESENHO, height: ALTURA_DESENHO },
     colunas,
-    faixasRadio: faixasRadio(colunas, desligadoPorBalde)
+    faixasRadio: faixasRadio(colunas, desligadoPorBalde),
+    alvos: alvosDeToque(pontos, recorte, larguraDaVaga),
+    separadores: bandas.slice(1).map((indice) => MARGEM_ESQUERDA + larguraDaVaga * indice),
+    faixaFutura: faixaFutura(pontos, recorte, larguraDaVaga)
   };
+}
+
+/** Indices que abrem uma semana calendario dentro do eixo: o primeiro dia de cada banda. */
+export function indicesDeAberturaDasSemanas(pontos: CoveragePoint[]): number[] {
+  const aberturas: number[] = [];
+  pontos.forEach((ponto, indice) => {
+    const anterior = indice > 0 ? pontos[indice - 1].inicioDaSemana : undefined;
+    if (anterior === undefined || ponto.inicioDaSemana !== anterior) aberturas.push(indice);
+  });
+  return aberturas;
+}
+
+/**
+ * O que um toque no grafico abre. No Mes, a banda inteira da semana (os baldes do mesmo
+ * domingo) e um alvo so; na Semana, cada dia e um alvo; no Dia nao ha para onde descer.
+ * A ancora entregue e o proprio domingo ou a propria meia-noite vindos do relatorio, entao
+ * a tela nunca inventa uma data para pedir ao aparelho.
+ */
+export function alvosDeToque(
+  pontos: CoveragePoint[],
+  recorte: RecorteDoGrafico | undefined,
+  larguraDaVaga: number
+): AlvoDeToque[] {
+  if (!recorte || recorte.nivel === 'DIA') return [];
+  if (recorte.nivel === 'SEMANA') {
+    return pontos.map((ponto, indice) => ({
+      x: MARGEM_ESQUERDA + larguraDaVaga * indice,
+      width: larguraDaVaga,
+      nivel: 'DIA' as ReportPeriod,
+      ancora: ponto.inicio,
+      inicio: rotuloDoEixo(ponto.rotulo),
+      fim: rotuloDoEixo(ponto.rotulo),
+      diaDaSemana: ponto.diaDaSemana
+    }));
+  }
+  return indicesDeAberturaDasSemanas(pontos).map((abertura, ordem, aberturas) => {
+    const fimDaBanda = (aberturas[ordem + 1] ?? pontos.length) - 1;
+    return {
+      x: MARGEM_ESQUERDA + larguraDaVaga * abertura,
+      width: larguraDaVaga * (fimDaBanda - abertura + 1),
+      nivel: 'SEMANA' as ReportPeriod,
+      ancora: pontos[abertura].inicioDaSemana,
+      inicio: rotuloDoEixo(pontos[abertura].rotulo),
+      fim: rotuloDoEixo(pontos[fimDaBanda].rotulo)
+    };
+  });
+}
+
+/** O pedaco do eixo cujo tempo ainda nao passou: coluna sem barra porque ainda nao houve dia. */
+export function faixaFutura(
+  pontos: CoveragePoint[],
+  recorte: RecorteDoGrafico | undefined,
+  larguraDaVaga: number
+): { x: number; width: number } | null {
+  if (!recorte) return null;
+  const primeiro = pontos.findIndex((ponto) => ponto.inicio >= recorte.corte);
+  if (primeiro < 0) return null;
+  const x = MARGEM_ESQUERDA + larguraDaVaga * primeiro;
+  const fim = MARGEM_ESQUERDA + larguraDaVaga * pontos.length;
+  return { x, width: Math.min(fim, LARGURA_CAIXA - MARGEM_DIREITA) - x };
 }
 
 /**
