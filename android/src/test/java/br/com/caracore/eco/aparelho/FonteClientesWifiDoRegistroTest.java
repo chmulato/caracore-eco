@@ -22,8 +22,10 @@ public class FonteClientesWifiDoRegistroTest {
         final List<SessaoCobertura> sessoesWifi = new ArrayList<SessaoCobertura>();
         final List<SessaoCobertura> sessoesBluetooth = new ArrayList<SessaoCobertura>();
         final List<String> fontesPedidas = new ArrayList<String>();
+        final List<String> fontesDoMarco = new ArrayList<String>();
         final List<Long> iniciosPedidos = new ArrayList<Long>();
         long marco = 0L;
+        long marcoBluetooth = 0L;
         RuntimeException falha;
 
         RegistroFalso() {
@@ -48,8 +50,9 @@ public class FonteClientesWifiDoRegistroTest {
         }
 
         @Override
-        public long inicioContagem() {
-            return marco;
+        public long inicioContagem(String fonte) {
+            fontesDoMarco.add(fonte);
+            return WIFI.equals(fonte) ? marco : marcoBluetooth;
         }
     }
 
@@ -76,6 +79,19 @@ public class FonteClientesWifiDoRegistroTest {
         new FonteClientesWifiDoRegistro(registro).consultarAmostras(0L, 10_000L);
 
         assertEquals(Arrays.asList(Long.valueOf(6_000L)), registro.iniciosPedidos);
+    }
+
+    @Test
+    public void zerarAContagemDeUmaFonteNaoMoveOMarcoDaOutra() throws Exception {
+        RegistroFalso registro = new RegistroFalso();
+        registro.marcoBluetooth = 50_000L;
+
+        new FonteClientesWifiDoRegistro(registro).consultarAmostras(0L, 30_000L);
+
+        assertEquals("a fonte da rede pede o marco da rede, nunca o do bluetooth",
+                Arrays.asList(WIFI), registro.fontesDoMarco);
+        assertEquals("o corte do bluetooth nao pode recortar a janela da rede",
+                Arrays.asList(Long.valueOf(0L)), registro.iniciosPedidos);
     }
 
     @Test

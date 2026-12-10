@@ -85,8 +85,8 @@ public class ContagemRedeIntegracaoTest {
         }
 
         @Override
-        public long inicioContagem() {
-            return marco;
+        public long inicioContagem(String fonte) {
+            return WIFI.equals(fonte) ? marco : 0L;
         }
     }
 

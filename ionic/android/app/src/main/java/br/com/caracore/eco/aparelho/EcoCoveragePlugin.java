@@ -113,6 +113,22 @@ public final class EcoCoveragePlugin extends Plugin {
         getDashboard(call);
     }
 
+    @PluginMethod
+    public void resetCount(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                periodo(call.getString("period"));
+                OperacaoLocal operacao = operacao();
+                // O pedido e da fonte que esta na frente: a outra guarda a propria
+                // contagem, e o que ja foi gravado no banco permanece no banco.
+                operacao.zerarContagem(operacao.fonteCobertura(), System.currentTimeMillis());
+                resolverFonte(call);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel zerar a contagem.", "RESET_FAILED", e);
+            }
+        });
+    }
+
     private void solicitarPermissoesBluetooth(PluginCall call) {
         if (temPermissoesBluetooth()) {
             iniciarBluetooth(call);

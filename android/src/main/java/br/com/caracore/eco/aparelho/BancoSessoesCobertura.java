@@ -16,7 +16,7 @@ import br.com.caracore.eco.dominio.SessaoCobertura;
 final class BancoSessoesCobertura extends SQLiteOpenHelper {
 
     /** Versao deste arquivo (eco_cobertura.db), separada da versao do esquema v1 da operacao. */
-    static final int VERSAO = 4;
+    static final int VERSAO = 5;
 
     BancoSessoesCobertura(Context contexto) {
         this(contexto, "eco_cobertura.db");
@@ -55,12 +55,23 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
         if (versao < 4 && nova >= 4) {
             // Vindo de um v3 de verdade a tabela ja existe sem a coluna; vindo de v1 ou v2 ela
             // acabou de ser criada no formato novo, e repetir o ALTER derrubaria a migracao.
-            if (!temColunaFonte(banco)) {
+            if (!temColunaFonte(banco, "presenca_aberta")) {
                 banco.execSQL("ALTER TABLE presenca_aberta ADD COLUMN fonte TEXT NOT NULL"
                         + " DEFAULT 'BLUETOOTH'");
                 banco.execSQL("CREATE INDEX idx_presenca_fonte ON presenca_aberta(fonte)");
             }
             versao = 4;
+        }
+        if (versao < 5 && nova >= 5) {
+            // O marco de zeramento passa a ser por fonte. O marco global gravado antes desta
+            // versao vira o marco do Bluetooth, porque era o Bluetooth que ele contava. A rede
+            // comeca sem marco: conta desde o primeiro registro em vez de herdar o corte alheio.
+            if (!temColunaFonte(banco, "marco_contagem")) {
+                banco.execSQL("ALTER TABLE marco_contagem ADD COLUMN fonte TEXT NOT NULL"
+                        + " DEFAULT 'BLUETOOTH'");
+                banco.execSQL("CREATE INDEX idx_marco_fonte ON marco_contagem(fonte)");
+            }
+            versao = 5;
         }
         if (versao != nova) {
             throw new IllegalStateException("migracao de cobertura nao implementada: " + anterior + " -> " + nova);
@@ -69,7 +80,9 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
 
     private static void criarMarcos(SQLiteDatabase banco) {
         banco.execSQL("CREATE TABLE marco_contagem (id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + " inicio INTEGER NOT NULL CHECK (inicio >= 0))");
+                + " inicio INTEGER NOT NULL CHECK (inicio >= 0), fonte TEXT NOT NULL"
+                + " DEFAULT 'BLUETOOTH')");
+        banco.execSQL("CREATE INDEX idx_marco_fonte ON marco_contagem(fonte)");
     }
 
     private static void criarPresencasAbertas(SQLiteDatabase banco) {
@@ -80,8 +93,9 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
         banco.execSQL("CREATE INDEX idx_presenca_fonte ON presenca_aberta(fonte)");
     }
 
-    private static boolean temColunaFonte(SQLiteDatabase banco) {
-        try (Cursor cursor = banco.rawQuery("PRAGMA table_info(presenca_aberta)", null)) {
+    /** Pergunta ao proprio arquivo se a coluna ja existe, para nao repetir um ALTER. */
+    private static boolean temColunaFonte(SQLiteDatabase banco, String tabela) {
+        try (Cursor cursor = banco.rawQuery("PRAGMA table_info(" + tabela + ")", null)) {
             int coluna = cursor.getColumnIndex("name");
             while (coluna >= 0 && cursor.moveToNext()) {
                 if ("fonte".equals(cursor.getString(coluna))) {
@@ -174,23 +188,31 @@ final class BancoSessoesCobertura extends SQLiteOpenHelper {
         return sessoes;
     }
 
-    synchronized long inicioContagem() {
+    /**
+     * Marco de comecar a contar de UMA fonte. As duas nao compartilham marcador: zerar a
+     * contagem da rede nao move o corte do Bluetooth. Sem marco a resposta e zero, que e
+     * "conta desde o primeiro registro".
+     */
+    synchronized long inicioContagem(String fonte) {
         try (Cursor cursor = getReadableDatabase().rawQuery(
-                "SELECT inicio FROM marco_contagem ORDER BY id DESC LIMIT 1", null)) {
+                "SELECT inicio FROM marco_contagem WHERE fonte = ? ORDER BY id DESC LIMIT 1",
+                new String[] {fonte})) {
             return cursor.moveToFirst() ? cursor.getLong(0) : 0L;
         }
     }
 
-    synchronized void zerar(long instante) {
-        if (instante <= 0L || instante < inicioContagem()) {
+    synchronized void zerar(String fonte, long instante) {
+        if (instante <= 0L || instante < inicioContagem(fonte)) {
             throw new IllegalArgumentException("instante de zeramento invalido");
         }
-        getWritableDatabase().execSQL("INSERT INTO marco_contagem (inicio) VALUES (?)",
-                new Object[] {Long.valueOf(instante)});
+        getWritableDatabase().execSQL("INSERT INTO marco_contagem (fonte, inicio) VALUES (?, ?)",
+                new Object[] {fonte, Long.valueOf(instante)});
     }
 
-    synchronized boolean restaurar() {
+    /** Devolve a fonte ao marco anterior, sem tocar no marco da outra fonte. */
+    synchronized boolean restaurar(String fonte) {
         return getWritableDatabase().delete("marco_contagem",
-                "id = (SELECT id FROM marco_contagem ORDER BY id DESC LIMIT 1)", null) == 1;
+                "id = (SELECT id FROM marco_contagem WHERE fonte = ? ORDER BY id DESC LIMIT 1)",
+                new String[] {fonte}) == 1;
     }
 }

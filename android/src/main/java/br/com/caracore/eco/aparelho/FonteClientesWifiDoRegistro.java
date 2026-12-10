@@ -20,8 +20,9 @@ import br.com.caracore.eco.dominio.SessaoCobertura;
  * que le o registro por sessao quando o periodo ainda nao tem medida gravada, e porque
  * e a porta de entrada da API autorizada do roteador, que o aparelho nao tem.
  *
- * O recorte obedece o marco de zeramento da contagem: sessao anterior ao marco nao
- * volta a contar so porque o periodo do relatorio e mais largo.
+ * O recorte obedece o marco de zeramento da propria fonte: sessao anterior ao marco
+ * nao volta a contar so porque o periodo do relatorio e mais largo. O marco pedido e
+ * sempre o da rede, nunca o do Bluetooth -- zerar a contagem de uma nao recorta a outra.
  */
 public final class FonteClientesWifiDoRegistro implements FonteClientesWifi {
 
@@ -32,7 +33,7 @@ public final class FonteClientesWifiDoRegistro implements FonteClientesWifi {
 
         List<SessaoCobertura> consultar(String fonte, long inicio, long fim);
 
-        long inicioContagem();
+        long inicioContagem(String fonte);
     }
 
     private final Registro registro;
@@ -47,7 +48,7 @@ public final class FonteClientesWifiDoRegistro implements FonteClientesWifi {
     @Override
     public List<RelatorioCobertura.AmostraWifi> consultarAmostras(long inicio, long fim)
             throws IOException {
-        long corte = Math.max(inicio, registro.inicioContagem());
+        long corte = Math.max(inicio, registro.inicioContagem(FONTE));
         if (corte >= fim) {
             return new ArrayList<RelatorioCobertura.AmostraWifi>();
         }

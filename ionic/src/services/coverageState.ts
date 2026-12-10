@@ -1,4 +1,4 @@
-import type { CoverageDashboard, ReadingReason, ReadingState } from './ecoCoverage';
+import type { CoverageDashboard, CoveragePoint, CoverageSource, ReadingReason, ReadingState } from './ecoCoverage';
 
 export type ReadingPillKey =
   | 'reading.waiting'
@@ -140,4 +140,40 @@ function stateWithoutNativeField(dashboard: CoverageDashboard): ReadingState {
   if (dashboard.source === 'WIFI') return dashboard.wifiListening ? 'ATIVO' : 'BLOQUEADO_ACAO_NECESSARIA';
   if (dashboard.bluetoothActive) return 'ATIVO';
   return dashboard.bluetoothDesired ? 'BLOQUEADO_ACAO_NECESSARIA' : 'PAUSADO_PELO_OPERADOR';
+}
+
+/**
+ * Trocar para a rede e a unica troca de fonte que muda o que o aparelho mede: ela
+ * liga a escuta do Wi-Fi e para o Bluetooth. Voltar para o Bluetooth nao desliga
+ * nada que o operador tenha ligado, entao nao pede confirmacao. Sem painel na mao
+ * (`fonteAtual` ausente) a confirmacao tambem vale: o seletor mostra Bluetooth, e
+ * o aparelho pode estar contando pela rede sem a tela saber.
+ */
+export function wifiSwitchNeedsConfirmation(
+  fonteAtual: CoverageSource | undefined,
+  fonteNova: CoverageSource
+): boolean {
+  return fonteNova === 'WIFI' && fonteAtual !== 'WIFI';
+}
+
+export type ChartEmptyReason = 'sem-amostras' | 'sem-contagem' | null;
+
+/**
+ * Grafico vazio nao e um estado so. Sem amostra nenhuma a frase certa e a de sempre;
+ * com amostra gravada e contagem zero a frase tem de dizer as duas coisas, porque
+ * "sem amostras nesta faixa" ali seria mentira: a escuta mediu e nao contou passagem.
+ * A fonte decide qual campo do ponto se desenha, e a contagem de amostras dela propria
+ * decide se ha o que dizer.
+ */
+export function chartEmptyReason(
+  pontos: CoveragePoint[],
+  fonte: CoverageSource,
+  amostrasDaFonte: number
+): ChartEmptyReason {
+  if (pontos.length === 0) return 'sem-amostras';
+  const contagem = pontos.some((ponto) => (
+    fonte === 'BLUETOOTH' ? ponto.passagens > 0 : ponto.picoWifi > 0
+  ));
+  if (contagem) return null;
+  return amostrasDaFonte > 0 ? 'sem-contagem' : 'sem-amostras';
 }

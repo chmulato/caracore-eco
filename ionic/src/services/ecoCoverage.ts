@@ -68,6 +68,7 @@ interface EcoCoveragePlugin {
   refresh(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
   setSource(options: { source: CoverageSource; period: ReportPeriod }): Promise<CoverageDashboard>;
   setBluetoothActive(options: { active: boolean; period: ReportPeriod }): Promise<CoverageDashboard>;
+  resetCount(options: { period: ReportPeriod }): Promise<CoverageDashboard>;
 }
 
 const EcoCoverage = registerPlugin<EcoCoveragePlugin>('EcoCoverage');
@@ -96,4 +97,12 @@ export async function setBluetoothActive(
   period: ReportPeriod
 ): Promise<CoverageDashboard> {
   return EcoCoverage.setBluetoothActive({ active, period });
+}
+
+/**
+ * Recomeca a contagem do zero na fonte selecionada. O que ja foi gravado no aparelho
+ * permanece no banco: o gesto so move o marco de comecar a contar, nao apaga sessao.
+ */
+export async function resetCoverageCount(period: ReportPeriod): Promise<CoverageDashboard> {
+  return EcoCoverage.resetCount({ period });
 }

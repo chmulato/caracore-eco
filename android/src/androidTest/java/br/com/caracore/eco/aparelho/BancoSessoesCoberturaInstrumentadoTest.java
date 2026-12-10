@@ -36,19 +36,50 @@ public class BancoSessoesCoberturaInstrumentadoTest {
         try {
             banco.registrar("BLUETOOTH", Arrays.asList(
                     new SessaoCobertura(1L, 19L, true)));
-            banco.zerar(20L);
+            banco.zerar("BLUETOOTH", 20L);
             banco.registrar("BLUETOOTH", Arrays.asList(new SessaoCobertura(21L, 30L, true)));
-            banco.zerar(40L);
+            banco.zerar("BLUETOOTH", 40L);
             banco.close();
             banco = new BancoSessoesCobertura(contexto, nome);
-            assertEquals(40L, banco.inicioContagem());
-            assertEquals(true, banco.restaurar());
-            assertEquals(20L, banco.inicioContagem());
-            assertEquals(1, banco.consultar("BLUETOOTH", banco.inicioContagem(), 50L).size());
-            assertEquals(true, banco.restaurar());
-            assertEquals(0L, banco.inicioContagem());
+            assertEquals(40L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals(true, banco.restaurar("BLUETOOTH"));
+            assertEquals(20L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals(1, banco.consultar("BLUETOOTH", banco.inicioContagem("BLUETOOTH"), 50L).size());
+            assertEquals(true, banco.restaurar("BLUETOOTH"));
+            assertEquals(0L, banco.inicioContagem("BLUETOOTH"));
             assertEquals(2, banco.consultar("BLUETOOTH", 0L, 50L).size());
-            assertEquals(false, banco.restaurar());
+            assertEquals(false, banco.restaurar("BLUETOOTH"));
+        } finally {
+            banco.close();
+            contexto.deleteDatabase(nome);
+        }
+    }
+
+    /**
+     * Cada fonte tem o seu proprio marco de zeramento. O pedido da rede nao pode mover o
+     * corte do Bluetooth, e devolver a rede ao marco anterior nao toca no do Bluetooth.
+     */
+    @Test
+    public void zerarUmaFonteNaoMoveOMarcoDaOutra() {
+        Context contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
+        BancoSessoesCobertura banco = new BancoSessoesCobertura(contexto, nome);
+        try {
+            banco.zerar("BLUETOOTH", 20L);
+            banco.zerar("WIFI", 40L);
+            banco.close();
+
+            banco = new BancoSessoesCobertura(contexto, nome);
+            assertEquals(20L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals(40L, banco.inicioContagem("WIFI"));
+
+            assertEquals(true, banco.restaurar("WIFI"));
+            assertEquals("a rede volta ao marco anterior sem ter o seu",
+                    0L, banco.inicioContagem("WIFI"));
+            assertEquals("restaurar a rede nao pode tocar no corte do bluetooth",
+                    20L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals(false, banco.restaurar("WIFI"));
+            assertEquals(20L, banco.inicioContagem("BLUETOOTH"));
         } finally {
             banco.close();
             contexto.deleteDatabase(nome);
@@ -71,9 +102,9 @@ public class BancoSessoesCoberturaInstrumentadoTest {
             antigo.close();
             banco = new BancoSessoesCobertura(contexto, nome);
             assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
-            assertEquals(0L, banco.inicioContagem());
-            banco.zerar(10L);
-            assertEquals(true, banco.restaurar());
+            assertEquals(0L, banco.inicioContagem("BLUETOOTH"));
+            banco.zerar("BLUETOOTH", 10L);
+            assertEquals(true, banco.restaurar("BLUETOOTH"));
             assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
         } finally {
             if (antigo.isOpen()) {
@@ -107,7 +138,10 @@ public class BancoSessoesCoberturaInstrumentadoTest {
             antigo.close();
 
             banco = new BancoSessoesCobertura(contexto, nome);
-            assertEquals(10L, banco.inicioContagem());
+            assertEquals("o marco global gravado antes da versao 5 vira o marco do bluetooth",
+                    10L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals("a rede comeca sem marco em vez de herdar o corte alheio",
+                    0L, banco.inicioContagem("WIFI"));
             assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
             try (Cursor cursor = banco.getReadableDatabase().rawQuery(
                     "SELECT * FROM presenca_aberta LIMIT 0", null)) {
@@ -203,7 +237,7 @@ public class BancoSessoesCoberturaInstrumentadoTest {
     }
 
     @Test
-    public void bancoDoAppGravaNoDiretorioDaAplicacaoESobeParaAVersaoQuatro() {
+    public void bancoDoAppGravaNoDiretorioDaAplicacaoESobeParaAVersaoCinco() {
         Context contexto = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String nome = "eco-teste-" + UUID.randomUUID().toString() + ".db";
         SQLiteDatabase legado = contexto.openOrCreateDatabase(nome, Context.MODE_PRIVATE, null);
@@ -224,8 +258,11 @@ public class BancoSessoesCoberturaInstrumentadoTest {
         try {
             assertEquals(contexto.getDatabasePath("eco_cobertura.db").getParent(),
                     contexto.getDatabasePath(nome).getParent());
-            assertEquals(4L, escalar(banco, "PRAGMA user_version"));
-            assertEquals(10L, banco.inicioContagem());
+            assertEquals(5L, escalar(banco, "PRAGMA user_version"));
+            assertEquals("o marco global gravado antes da versao 5 vira o marco do bluetooth",
+                    10L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals("a rede comeca sem marco em vez de herdar o corte alheio",
+                    0L, banco.inicioContagem("WIFI"));
             assertEquals(1, banco.consultar("BLUETOOTH", 0L, 30L).size());
             assertEquals(0L, escalar(banco, "SELECT COUNT(*) FROM presenca_aberta"));
             try (Cursor colunas = banco.getReadableDatabase().rawQuery(
@@ -234,7 +271,13 @@ public class BancoSessoesCoberturaInstrumentadoTest {
                         colunas.getColumnNames());
             }
             assertEquals("o salto da versao 2 nao pode aplicar o ALTER duas vezes", 1,
-                    colunasChamadasFonte(banco));
+                    colunasChamadasFonte(banco, "presenca_aberta"));
+            assertEquals("o marco ganha a coluna da fonte uma so vez", 1,
+                    colunasChamadasFonte(banco, "marco_contagem"));
+            banco.zerar("WIFI", 20L);
+            assertEquals("zerar a rede depois de migrar nao pode tocar no corte do bluetooth",
+                    10L, banco.inicioContagem("BLUETOOTH"));
+            assertEquals(20L, banco.inicioContagem("WIFI"));
         } finally {
             banco.close();
             contexto.deleteDatabase(nome);
@@ -348,10 +391,10 @@ public class BancoSessoesCoberturaInstrumentadoTest {
         }
     }
 
-    private static int colunasChamadasFonte(BancoSessoesCobertura banco) {
+    private static int colunasChamadasFonte(BancoSessoesCobertura banco, String tabela) {
         int encontradas = 0;
         try (Cursor cursor = banco.getReadableDatabase()
-                .rawQuery("PRAGMA table_info(presenca_aberta)", null)) {
+                .rawQuery("PRAGMA table_info(" + tabela + ")", null)) {
             int rotulo = cursor.getColumnIndex("name");
             while (rotulo >= 0 && cursor.moveToNext()) {
                 if ("fonte".equals(cursor.getString(rotulo))) {

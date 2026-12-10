@@ -18,7 +18,8 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2015, module: ts.ModuleKind.ESNext }
 });
 await writeFile(join(directory, 'coverageState.js'), outputText);
-const { readingIndicator, stayWithoutContinuousStretch } = await import(
+const { chartEmptyReason, readingIndicator, stayWithoutContinuousStretch,
+  wifiSwitchNeedsConfirmation } = await import(
   pathToFileURL(join(directory, 'coverageState.js')));
 
 const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
@@ -229,6 +230,98 @@ test('a motor that stopped measuring is named instead of shown as active', () =>
   const tecla = catalog.match(/'action\.retry': '([^']*)'/)[1].toLowerCase();
   assert.ok(frase[1].toLowerCase().includes(tecla),
     'a orientacao precisa nomear o passo que o botao faz');
+});
+
+/**
+ * Ir para a rede e o unico gesto da tela que liga a escuta do Wi-Fi e para o
+ * Bluetooth, entao ele e o unico que pede confirmacao. A confirmacao tem de dizer os
+ * tres fatos que a troca muda: o radio que se liga, o que sobra do Bluetooth e quem
+ * passa a contar. Um fato sem texto no catalogo e a troca virando promessa vazia.
+ */
+test('switching to the network asks first and says the three facts', () => {
+  assert.equal(wifiSwitchNeedsConfirmation('BLUETOOTH', 'WIFI'), true);
+  // Sem painel na mao a confirmacao tambem vale: o seletor mostra Bluetooth e o
+  // aparelho pode estar contando pela rede sem a tela saber.
+  assert.equal(wifiSwitchNeedsConfirmation(undefined, 'WIFI'), true);
+  assert.equal(wifiSwitchNeedsConfirmation('WIFI', 'WIFI'), false);
+  assert.equal(wifiSwitchNeedsConfirmation('BLUETOOTH', 'BLUETOOTH'), false);
+  // Voltar nao desliga nada que o operador ligou: sai direto, sem painel.
+  assert.equal(wifiSwitchNeedsConfirmation('WIFI', 'BLUETOOTH'), false);
+
+  const fatos = {
+    radio: catalog.match(/'confirm\.wifiRadio': '([^']*)'/),
+    aside: catalog.match(/'confirm\.wifiAside': '([^']*)'/),
+    contagem: catalog.match(/'confirm\.wifiCounting': '([^']*)'/)
+  };
+  for (const [nome, fato] of Object.entries(fatos)) {
+    assert.ok(fato, `fato da troca sem texto no catalogo: confirm.wifi${nome}`);
+    assert.notEqual(fato[1], '', `fato da troca sem texto: confirm.wifi${nome}`);
+  }
+  assert.ok(fatos.radio[1].toLowerCase().includes('wi-fi'),
+    'a confirmacao tem de dizer que o wi-fi sera ativado');
+  assert.ok(fatos.aside[1].toLowerCase().includes('bluetooth'),
+    'a confirmacao tem de dizer o que fica guardado a parte do bluetooth');
+  assert.ok(fatos.contagem[1].toLowerCase().includes('wi-fi'),
+    'a confirmacao tem de dizer quem passa a contar');
+});
+
+/**
+ * Grafico vazio nao e um estado so: sem amostra a frase e a de sempre; com amostra
+ * gravada e contagem zero, dizer "sem amostras nesta faixa" seria mentira, porque a
+ * escuta mediu e nao contou nada. Cada fonte le a sua propria coluna e a sua propria
+ * contagem de amostras.
+ */
+test('an empty chart names which of the two empties it is in', () => {
+  const ponto = (over = {}) => ({
+    inicio: 0, fim: 1, rotulo: '09h', passagens: 0, visitasNaMedia: 0, saidasInferidas: 0,
+    tempoMedioMs: 0, picoBluetooth: 0, picoWifi: 0, permanenciaMediaEstimadaMs: 0, ...over
+  });
+
+  assert.equal(chartEmptyReason([], 'BLUETOOTH', 0), 'sem-amostras');
+  assert.equal(chartEmptyReason([], 'WIFI', 0), 'sem-amostras');
+  assert.equal(chartEmptyReason([ponto()], 'BLUETOOTH', 4), 'sem-contagem');
+  assert.equal(chartEmptyReason([ponto()], 'WIFI', 4), 'sem-contagem');
+
+  // Contagem dentro do ponto: ha o que desenhar e nenhuma frase de vazio.
+  assert.equal(chartEmptyReason([ponto(), ponto({ passagens: 2 })], 'BLUETOOTH', 4), null);
+  assert.equal(chartEmptyReason([ponto(), ponto({ picoWifi: 3 })], 'WIFI', 4), null);
+
+  // A coluna da outra fonte nao desenha o grafico desta.
+  assert.equal(chartEmptyReason([ponto({ picoWifi: 3 })], 'BLUETOOTH', 4), 'sem-contagem');
+  assert.equal(chartEmptyReason([ponto({ passagens: 2 })], 'WIFI', 4), 'sem-contagem');
+  // Sem amostra gravada na fonte a frase volta a ser a de sempre.
+  assert.equal(chartEmptyReason([ponto()], 'BLUETOOTH', 0), 'sem-amostras');
+  assert.equal(chartEmptyReason([ponto()], 'WIFI', 0), 'sem-amostras');
+
+  const fraseBluetooth = catalog.match(/'chart\.zeroCountBluetooth': '([^']*)'/);
+  const fraseWifi = catalog.match(/'chart\.zeroCountWifi': '([^']*)'/);
+  assert.ok(fraseBluetooth, 'a frase de grafico vazio do bluetooth precisa de texto no catalogo');
+  assert.ok(fraseWifi, 'a frase de grafico vazio da rede precisa de texto no catalogo');
+  assert.ok(fraseBluetooth[1].includes('{count}') && fraseWifi[1].includes('{count}'),
+    'cada frase precisa mostrar a medida que foi gravada no aparelho');
+  assert.notEqual(fraseBluetooth[1], fraseWifi[1],
+    'as duas fontes medem coisas diferentes e nao podem dizer a mesma frase');
+});
+
+/**
+ * O zeramento recomeca a contagem da fonte que esta valendo e preserva o que ja foi
+ * gravado no aparelho. As duas frases do painel sao a prova em texto dessa promessa,
+ * entao cada uma tem de dizer a sua parte: o que sai do zero e o que continua valendo.
+ */
+test('the reset button asks before restarting the count and says what survives', () => {
+  for (const key of ['action.reset', 'confirm.accept', 'confirm.cancel', 'confirm.resetTitle',
+    'confirm.resetBody', 'confirm.resetHistory', 'error.reset']) {
+    assert.ok(catalog.includes(`'${key}'`), `chave do zeramento sem texto no catalogo: ${key}`);
+  }
+  const corpo = catalog.match(/'confirm\.resetBody': '([^']*)'/)[1].toLowerCase();
+  assert.ok(corpo.includes('fonte selecionada'),
+    'o painel tem de dizer que so a fonte selecionada recomeca do zero');
+  const sobra = catalog.match(/'confirm\.resetHistory': '([^']*)'/)[1].toLowerCase();
+  assert.ok(sobra.includes('permanece'),
+    'o painel tem de dizer o que continua guardado no aparelho');
+  const tecla = catalog.match(/'action\.reset': '([^']*)'/)[1].toLowerCase();
+  assert.ok(catalog.match(/'error\.reset': '([^']*)'/)[1].toLowerCase().includes(tecla),
+    'a falha precisa apontar para a tecla que tenta de novo');
 });
 
 test('every key the interface can emit exists in the catalog', async () => {

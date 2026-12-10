@@ -15,11 +15,17 @@ import {
 import {
   isAndroidCoverageAvailable,
   refreshCoverageDashboard,
+  resetCoverageCount,
   selectCoverageSource,
   setBluetoothActive
 } from './services/ecoCoverage';
 import type { CoverageDashboard, CoveragePoint, CoverageSource, ReportPeriod } from './services/ecoCoverage';
-import { readingIndicator, stayWithoutContinuousStretch } from './services/coverageState';
+import {
+  chartEmptyReason,
+  readingIndicator,
+  stayWithoutContinuousStretch,
+  wifiSwitchNeedsConfirmation
+} from './services/coverageState';
 import { LocalizedLabel, useTranslation } from './i18n';
 import type { TranslationKey, Translator } from './i18n/core';
 import { localizeBluetoothStatus, localizeChannelStatus, localizeUpdateNotice, localizeWifiStatus } from './i18n/native';
@@ -37,7 +43,8 @@ const bridgeErrorKeys: Record<string, TranslationKey> = {
   BLUETOOTH_STATE_FAILED: 'error.bluetoothState',
   PERMISSION_DENIED: 'error.permissionDenied',
   BLUETOOTH_START_FAILED: 'error.bluetoothStart',
-  REPORT_UNAVAILABLE: 'error.reportUnavailable'
+  REPORT_UNAVAILABLE: 'error.reportUnavailable',
+  RESET_FAILED: 'error.reset'
 };
 
 function formatDuration(milliseconds: number, t: Translator): string {
@@ -64,20 +71,34 @@ function errorMessage(error: unknown, t: Translator): string {
 
 function ReportChart({
   points,
-  source
+  source,
+  amostras
 }: {
   points: CoveragePoint[];
   source: CoverageSource;
+  amostras: number;
 }) {
   const { t } = useTranslation();
+  const vazio = chartEmptyReason(points, source, amostras);
+
+  if (vazio === 'sem-amostras') {
+    return <p className="empty-chart" role="status"><LocalizedLabel id="chart.empty" /></p>;
+  }
+  if (vazio === 'sem-contagem') {
+    // Cada fonte nomeia a sua propria medida: a de Bluetooth conta passagem observada e
+    // a da rede conta aparelho visto na escuta. Uma frase unica diria mentira em uma delas.
+    const chave = source === 'BLUETOOTH' ? 'chart.zeroCountBluetooth' : 'chart.zeroCountWifi';
+    return (
+      <p className="empty-chart" role="status">
+        <LocalizedLabel id={chave} values={{ count: amostras }} />
+      </p>
+    );
+  }
+
   const values = points.map((point) => (
     source === 'BLUETOOTH' ? point.passagens : point.picoWifi
   ));
   const maximum = Math.max(1, ...values);
-
-  if (points.length === 0 || values.every((value) => value === 0)) {
-    return <p className="empty-chart" role="status"><LocalizedLabel id="chart.empty" /></p>;
-  }
 
   return (
     <ol className="report-chart" aria-label={t('chart.label')}>
@@ -115,6 +136,11 @@ function App() {
   const [error, setError] = useState('');
   const requestSequence = useRef(0);
   const requestInFlight = useRef(false);
+  // As duas trocas que mudam o que o aparelho mede ou recomecam a contagem so saem
+  // depois de um toque a mais. O painel aberto segura o seletor na fonte que ja esta
+  // valendo, para a tela nunca mostrar Wi-Fi enquanto a troca esta por confirmar.
+  const [fontePendente, setFontePendente] = useState<CoverageSource | null>(null);
+  const [zeramentoPendente, setZeramentoPendente] = useState(false);
 
   const requestDashboard = useCallback(async (
     request: () => Promise<CoverageDashboard>,
@@ -190,12 +216,40 @@ function App() {
     setDashboard(null);
     setError('');
     setLoading(nativeAvailable);
+    // Trocar a faixa do relatorio apaga o painel aberto: ele descreve a fonte que esta
+    // valendo, e sem relatorio nao ha fonte declarada para confirmar.
+    setFontePendente(null);
+    setZeramentoPendente(false);
     setPeriod(value);
   };
 
-  const selectSource = (source: CoverageSource) => (
-    requestDashboard(() => selectCoverageSource(source, period), true)
-  );
+  const selectSource = (source: CoverageSource) => {
+    setFontePendente(null);
+    return requestDashboard(() => selectCoverageSource(source, period), true);
+  };
+
+  // Ir para a rede e o unico passo da tela que liga a escuta do Wi-Fi e para o
+  // Bluetooth, entao ele abre o painel com os tres fatos antes de mexer no aparelho.
+  // Voltar para o Bluetooth nao desliga nada que o operador ligou, e sai direto. O
+  // seletor e devolvido a fonte que ja esta valendo: o controle so muda quando o
+  // aparelho confirma a troca.
+  const pedirFonte = (source: CoverageSource, seletor: HTMLSelectElement) => {
+    if (wifiSwitchNeedsConfirmation(dashboard?.source, source)) {
+      seletor.value = dashboard?.source ?? 'BLUETOOTH';
+      setFontePendente(source);
+      return;
+    }
+    void selectSource(source);
+  };
+
+  const confirmarZeramento = () => {
+    setZeramentoPendente(false);
+    return requestDashboard(() => resetCoverageCount(period), false);
+  };
+
+  // O painel so existe enquanto a troca esta por confirmar: aceitar fecha o painel e
+  // dispara a troca, cancelar fecha sem tocar no aparelho.
+  const confirmarFonte = () => (fontePendente ? selectSource(fontePendente) : undefined);
 
   // Pilula, botao e linha de orientacao saem do mesmo estado, calculado uma vez.
   const reading = readingIndicator(dashboard, Boolean(error) && !dashboard);
@@ -225,6 +279,11 @@ function App() {
         : localizeWifiStatus(dashboard.wifiStatus, t)
       : t('source.loading');
   const wifiWithoutSamples = dashboard?.source === 'WIFI' && dashboard.amostrasWifi === 0;
+  // Cada cartao e cada frase do grafico leem a contagem da fonte que esta valendo: a
+  // rede nao empresta o numero do Bluetooth e vice-versa.
+  const amostrasDaFonte = dashboard
+    ? dashboard.source === 'WIFI' ? dashboard.amostrasWifi : dashboard.amostrasBluetooth
+    : 0;
 
   return (
     <IonPage>
@@ -271,7 +330,7 @@ function App() {
                 disabled={!nativeAvailable || loading}
                 onChange={(event) => {
                   const source = event.currentTarget.value;
-                  if (source === 'BLUETOOTH' || source === 'WIFI') void selectSource(source);
+                  if (source === 'BLUETOOTH' || source === 'WIFI') pedirFonte(source, event.currentTarget);
                 }}
               >
                 <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
@@ -317,7 +376,83 @@ function App() {
                 {t(reading.actionKey)}
               </IonButton>
             )}
+
+            {/* Zerar e o unico gesto da tela que refaz a contagem, entao ele nunca
+                acontece no primeiro toque: o painel abaixo diz o que sai do zero e o
+                que continua valendo antes de o aparelho receber o pedido. */}
+            <IonButton
+              className="reset-button"
+              expand="block"
+              fill="outline"
+              disabled={loading || !nativeAvailable}
+              onClick={() => setZeramentoPendente(true)}
+            >
+              <LocalizedLabel id="action.reset" />
+            </IonButton>
           </section>
+
+          {fontePendente === 'WIFI' && (
+            <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
+              <h2 id="confirm-wifi-title" className="confirm-title">
+                <LocalizedLabel id="confirm.wifiTitle" />
+              </h2>
+              <ul className="confirm-facts">
+                <li><LocalizedLabel id="confirm.wifiRadio" /></li>
+                <li><LocalizedLabel id="confirm.wifiAside" /></li>
+                <li><LocalizedLabel id="confirm.wifiCounting" /></li>
+              </ul>
+              <div className="confirm-actions">
+                <IonButton
+                  className="confirm-action"
+                  expand="block"
+                  disabled={loading}
+                  onClick={() => void confirmarFonte()}
+                >
+                  <LocalizedLabel id="confirm.accept" />
+                </IonButton>
+                <IonButton
+                  className="confirm-action confirm-action-cancel"
+                  expand="block"
+                  fill="outline"
+                  disabled={loading}
+                  onClick={() => setFontePendente(null)}
+                >
+                  <LocalizedLabel id="confirm.cancel" />
+                </IonButton>
+              </div>
+            </section>
+          )}
+
+          {zeramentoPendente && (
+            <section className="confirm-panel" aria-labelledby="confirm-reset-title">
+              <h2 id="confirm-reset-title" className="confirm-title">
+                <LocalizedLabel id="confirm.resetTitle" />
+              </h2>
+              <ul className="confirm-facts">
+                <li><LocalizedLabel id="confirm.resetBody" /></li>
+                <li><LocalizedLabel id="confirm.resetHistory" /></li>
+              </ul>
+              <div className="confirm-actions">
+                <IonButton
+                  className="confirm-action"
+                  expand="block"
+                  disabled={loading}
+                  onClick={() => void confirmarZeramento()}
+                >
+                  <LocalizedLabel id="confirm.accept" />
+                </IonButton>
+                <IonButton
+                  className="confirm-action confirm-action-cancel"
+                  expand="block"
+                  fill="outline"
+                  disabled={loading}
+                  onClick={() => setZeramentoPendente(false)}
+                >
+                  <LocalizedLabel id="confirm.cancel" />
+                </IonButton>
+              </div>
+            </section>
+          )}
 
           <section className="indicator-grid" aria-label={t('indicators.label')}>
             <IonCard className="indicator-card">
@@ -368,7 +503,11 @@ function App() {
                   <LocalizedLabel id="report.noWifiSamples" />
                 </p>
               ) : (
-                <ReportChart points={chartPoints} source={dashboard?.source ?? 'BLUETOOTH'} />
+                <ReportChart
+                  points={chartPoints}
+                  source={dashboard?.source ?? 'BLUETOOTH'}
+                  amostras={amostrasDaFonte}
+                />
               )}
             </section>
 

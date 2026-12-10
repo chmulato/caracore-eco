@@ -356,14 +356,15 @@ public final class TelaCobertura extends Activity {
     private void confirmarZeramento() {
         new AlertDialog.Builder(this)
                 .setTitle("Zerar contagem")
-                .setMessage("Reiniciar a contagem agora? Os dados permanecem no aparelho e o "
-                        + "ponto anterior pode ser restaurado.")
+                .setMessage("Reiniciar a contagem agora, so na fonte selecionada? Os dados "
+                        + "permanecem no aparelho e o ponto anterior pode ser restaurado.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Zerar", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogo, int botao) {
                         try {
-                            operacao.zerarContagem(System.currentTimeMillis());
+                            operacao.zerarContagem(operacao.fonteCobertura(),
+                                    System.currentTimeMillis());
                             estadoContagem.setText("Contagem reiniciada; historico preservado.");
                             atualizar();
                         } catch (SQLiteException | IllegalArgumentException e) {
@@ -377,13 +378,15 @@ public final class TelaCobertura extends Activity {
     private void confirmarRestauracao() {
         new AlertDialog.Builder(this)
                 .setTitle("Restaurar backup")
-                .setMessage("Restaurar o ponto anterior sem apagar sessoes posteriores?")
+                .setMessage("Restaurar o ponto anterior da fonte selecionada sem apagar sessoes "
+                        + "posteriores?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Restaurar", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogo, int botao) {
                         try {
-                            boolean restaurado = operacao.restaurarContagem();
+                            boolean restaurado =
+                                    operacao.restaurarContagem(operacao.fonteCobertura());
                             estadoContagem.setText(restaurado ? "Ponto anterior restaurado."
                                     : "Nenhum ponto anterior para restaurar.");
                             atualizar();

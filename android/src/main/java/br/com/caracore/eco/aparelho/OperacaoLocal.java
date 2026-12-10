@@ -183,8 +183,8 @@ public final class OperacaoLocal {
                     }
 
                     @Override
-                    public long inicioContagem() {
-                        return bancoCobertura.inicioContagem();
+                    public long inicioContagem(String fonte) {
+                        return bancoCobertura.inicioContagem(fonte);
                     }
                 });
         this.leitorRede = new LeitorRedeLocal(new EscutaAnunciosMulticast(this.contexto));
@@ -417,7 +417,7 @@ public final class OperacaoLocal {
 
     public synchronized RelatorioCobertura.Resultado relatorioSessoesCobertura(
             RelatorioCobertura.Fonte fonte, RelatorioCobertura.Periodo periodo, long referencia) {
-        long inicio = bancoCobertura.inicioContagem();
+        long inicio = bancoCobertura.inicioContagem(fonte.name());
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         List<SessaoCobertura> sessoes =
                 bancoCobertura.consultar(fonte.name(), Math.max(inicio, intervalo[0]), intervalo[1]);
@@ -430,12 +430,17 @@ public final class OperacaoLocal {
                 sessoes, fonte, periodo, referencia, projetor.fusoAtual(), inicio);
     }
 
-    public synchronized void zerarContagem(long instante) {
-        bancoCobertura.zerar(instante);
+    /**
+     * Recomeca a contagem de UMA fonte do zero. O que ja foi gravado no banco permanece:
+     * o gesto move so o marco de comecar a contar, entao o historico continua valendo e a
+     * outra fonte nem fica sabendo do pedido.
+     */
+    public synchronized void zerarContagem(RelatorioCobertura.Fonte fonte, long instante) {
+        bancoCobertura.zerar(fonte.name(), instante);
     }
 
-    public synchronized boolean restaurarContagem() {
-        return bancoCobertura.restaurar();
+    public synchronized boolean restaurarContagem(RelatorioCobertura.Fonte fonte) {
+        return bancoCobertura.restaurar(fonte.name());
     }
 
     public static final class ContagemAcumulada {
@@ -449,7 +454,7 @@ public final class OperacaoLocal {
     }
 
     public synchronized ContagemAcumulada contagemAcumulada(RelatorioCobertura.Fonte fonte, long agora) {
-        long inicio = bancoCobertura.inicioContagem();
+        long inicio = bancoCobertura.inicioContagem(fonte.name());
         List<SessaoCobertura> sessoes =
                 bancoCobertura.consultar(fonte.name(), inicio, agora);
         if (fonte == RelatorioCobertura.Fonte.BLUETOOTH) {
@@ -804,7 +809,7 @@ public final class OperacaoLocal {
         if (!amostras.isEmpty()) {
             return RelatorioCobertura.bluetoothObservado(amostras, periodo, referencia,
                     projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs(),
-                    bancoCobertura.inicioContagem());
+                    bancoCobertura.inicioContagem(RelatorioCobertura.Fonte.BLUETOOTH.name()));
         }
 
         String zona = normalizar(zonaFiltro);
@@ -835,7 +840,7 @@ public final class OperacaoLocal {
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         return RelatorioCobertura.bluetoothObservado(amostrasBluetooth(intervalo), periodo,
                 referencia, projetor.fusoAtual(), observadorBluetooth.janelaSemSinalMs(),
-                bancoCobertura.inicioContagem());
+                bancoCobertura.inicioContagem(RelatorioCobertura.Fonte.BLUETOOTH.name()));
     }
 
     private List<RelatorioCobertura.AmostraBluetooth> amostrasBluetooth(long[] intervalo) {
@@ -867,7 +872,7 @@ public final class OperacaoLocal {
             long referencia) throws IOException {
         long[] intervalo = RelatorioCobertura.intervalo(periodo, referencia, projetor.fusoAtual());
         long orcamento = observadorRedeWifi.janelaSemSinalMs();
-        long marco = bancoCobertura.inicioContagem();
+        long marco = bancoCobertura.inicioContagem(RelatorioCobertura.Fonte.WIFI.name());
         List<RelatorioCobertura.AmostraWifi> medidas = amostrasWifiMedidas(intervalo);
         if (!medidas.isEmpty()) {
             return RelatorioCobertura.wifi(medidas, periodo, referencia, projetor.fusoAtual(),
