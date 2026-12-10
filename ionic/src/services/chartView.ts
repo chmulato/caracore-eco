@@ -300,6 +300,27 @@ export function faixaFutura(
 }
 
 /**
+ * Nenhum balde do eixo comecou ainda: a janela inteira esta a frente do instante que o
+ * aparelho usou como corte. A mesma conta decide a sombra, a frase do grafico e a frase do
+ * radio, para as tres dizerem a mesma coisa -- e para "sem amostra", que acusa a leitura, nunca
+ * ser a resposta de um periodo que o calendario ainda nao entregou.
+ */
+export function periodoTodoFuturo(pontos: CoveragePoint[], corte: number | undefined): boolean {
+  if (corte === undefined || pontos.length === 0) return false;
+  return pontos.every((ponto) => ponto.inicio >= corte);
+}
+
+/**
+ * A janela desenhada e a janela de agora do seu nivel? Compara o instante de referencia que o
+ * proprio relatorio devolve com as bordas do eixo: a meia-noite de abertura pertence ao dia, a
+ * de fechamento ja e o dia seguinte, e nenhuma data se monta na tela.
+ */
+export function recorteDeAgora(pontos: CoveragePoint[], corte: number | undefined): boolean {
+  if (corte === undefined || pontos.length === 0) return false;
+  return pontos[0].inicio <= corte && corte < pontos[pontos.length - 1].fim;
+}
+
+/**
  * O talapego do relogio de radio, balde a balde. A faixa herda o x e a largura da coluna
  * correspondente -- e a unica forma de amarrar o Trecho desligado ao numero de cima sem
  * inventar uma segunda escala horizontal -- e nunca sai da caixa porque fica colada na

@@ -33,3 +33,11 @@ test('production keeps the React entry, Ionic shell, translations and native bri
     assert.ok(modules.some((id) => id.endsWith(suffix)), `Missing required module: ${suffix}`);
   }
 });
+
+test('production carries the shortcut state and the future-period copy', () => {
+  // Os dois sao literais, entao sobrevivem ao minificador: provam que a tela que sobe para o
+  // aparelho e a que distingue atalho fora da janela de agora e periodo que ainda nao foi.
+  const code = chunks.map((chunk) => chunk.code).join('');
+  assert.ok(code.includes('is-outside'), 'shortcut outside the current window is absent');
+  assert.ok(code.includes('chart.periodoFuturo'), 'future-period copy is absent');
+});

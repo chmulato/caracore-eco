@@ -274,6 +274,14 @@ ion-button,
   color: var(--ion-color-primary-contrast);
 }
 
+/* Atalho do nivel aberto, mas de outra janela: o destaque diria uma data que a trilha desmente.
+   A tecla fica tracejada em vez de apagada porque continua servindo, que e levar de volta. */
+.period-option.is-outside {
+  background: #ffffff;
+  color: var(--ion-color-primary);
+  box-shadow: inset 0 0 0 1px #9fb0ad;
+}
+
 .period-option:focus-visible {
   outline: 3px solid var(--ion-color-primary);
   outline-offset: 2px;

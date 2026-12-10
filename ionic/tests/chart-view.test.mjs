@@ -25,6 +25,8 @@ const {
   indicesDeAberturaDasSemanas,
   alvosDeToque,
   faixaFutura,
+  periodoTodoFuturo,
+  recorteDeAgora,
   passoDeRotulos,
   rotuloDoEixo,
   tetoDoEixo,
@@ -391,4 +393,76 @@ test('a semana vazada do mes continua com sete teclas e nenhuma coluna a mais', 
   assert.deepEqual(rotulosVisiveis(geometria),
     ['29/11', '30/11', '01/12', '02/12', '03/12', '04/12', '05/12']);
   dentroDaCaixa(geometria);
+});
+
+/**
+ * O atalho de faixa nomeia a janela de agora ("Hoje", "Esta semana", "Este mes"), entao so
+ * pode estar aceso quando o que a tela desenha e essa janela. Descer para um dia ou uma semana
+ * tocados e o mesmo nivel do calendario em outra janela: a tecla acesa ali diria uma data que
+ * a propria trilha desmente na linha de cima.
+ */
+test('a faixa de atalho so se acende sobre a janela de agora', () => {
+  const agora = new Date(2026, 11, 10, 17, 30).getTime();
+
+  assert.equal(recorteDeAgora(diaDe24Horas, agora), true, 'o dia em curso e hoje');
+  assert.equal(recorteDeAgora(diasDe(2026, 12, 6, 7), agora), true, 'a semana que contem agora');
+  assert.equal(recorteDeAgora(mesDeDezembro, agora), true, 'o mes que contem agora');
+
+  assert.equal(recorteDeAgora(diasDe(2026, 12, 11, 1), agora), false, '11/12 ainda nao e hoje');
+  assert.equal(recorteDeAgora(diasDe(2026, 12, 27, 7), agora), false, '27/12 nao e esta semana');
+  assert.equal(recorteDeAgora(diasDe(2026, 11, 29, 7), agora), false, 'a semana passada nao e esta');
+
+  assert.equal(recorteDeAgora([], agora), false, 'sem eixo desenhado nada se afirma');
+  assert.equal(recorteDeAgora(diaDe24Horas, undefined), false, 'sem corte nada se afirma');
+});
+
+/** As bordas da janela: a meia-noite que abre pertence ao dia, a que fecha ja e o seguinte. */
+test('a virada da janela nao pertence a ela', () => {
+  const inicio = new Date(2026, 11, 10).getTime();
+  assert.equal(recorteDeAgora(diaDe24Horas, inicio), true, 'a meia-noite de abertura e o dia');
+  assert.equal(recorteDeAgora(diaDe24Horas, inicio + DIA_MS), false, 'a virada ja e outro dia');
+});
+
+/**
+ * Baldes de uma janela que ainda nao comecou: o aparelho nao tem o que contar ali, entao as duas
+ * medidas vao zeradas. O predicado de futuro olha o calendario e nao o numero, por isso as
+ * assercoes de cima usam `diasDe` com contagem e as de desenho usam esta aqui.
+ */
+const diasSemContagem = (ano, mes, primeiro, quantidade) => diasDe(ano, mes, primeiro, quantidade)
+  .map((balde) => ({ ...balde, passagens: 0, picoWifi: 0 }));
+
+/**
+ * Periodo futuro nao e falta de leitura. A mesma conta tem de decidir a sombra do desenho, a
+ * frase do grafico e a frase do radio, senao a tela promete "ainda nao aconteceu" sobre um eixo
+ * onde metade ja passou, ou esconde o futuro atras de um "sem amostra".
+ */
+test('a janela toda a frente do relogio se distingue de ausencia de amostra', () => {
+  const agora = new Date(2026, 11, 10, 17, 30).getTime();
+  const semanaFutura = diasDe(2026, 12, 27, 7);
+
+  assert.equal(periodoTodoFuturo(semanaFutura, agora), true, '27/12 a 02/01 ainda nao aconteceu');
+  assert.equal(periodoTodoFuturo(diasDe(2027, 1, 1, 31), agora), true, 'janeiro inteiro e futuro');
+  assert.equal(periodoTodoFuturo(mesDeDezembro, agora), false, 'o mes atual ja comecou');
+  assert.equal(periodoTodoFuturo(diaDe24Horas, agora), false, 'hoje esta em curso');
+  assert.equal(periodoTodoFuturo(diasDe(2026, 11, 29, 7), agora), false, 'passado nao e futuro');
+  assert.equal(periodoTodoFuturo([], agora), false, 'sem eixo nao ha afirmacao');
+  assert.equal(periodoTodoFuturo(semanaFutura, undefined), false, 'sem corte nao ha afirmacao');
+
+  // Acoplamento com o desenho: quando a frase entra, a sombra cobriu o eixo inteiro e nenhuma
+  // coluna tem altura -- o olho ve exatamente o que a frase diz.
+  const geometria = geometriaDoGrafico(diasSemContagem(2026, 12, 27, 7), 'BLUETOOTH', undefined,
+    { nivel: 'SEMANA', corte: agora });
+  assert.ok(geometria.faixaFutura, 'a sombra existe');
+  assert.equal(geometria.faixaFutura.x, geometria.areaDoDesenho.x, 'a sombra comeca na borda');
+  assert.ok(geometria.faixaFutura.width >= geometria.areaDoDesenho.width, 'a cobre o eixo todo');
+  assert.ok(geometria.colunas.every((coluna) => coluna.height === 0), 'nenhuma coluna tem altura');
+  assert.ok(rotulosVisiveis(geometria).length > 0, 'o eixo continua rotulado');
+  dentroDaCaixa(geometria);
+
+  // Uma janela em curso nao pode ganhar a frase inteira: ali metade ja aconteceu.
+  const mesEmCurso = geometriaDoGrafico(mesDeDezembro, 'BLUETOOTH', undefined,
+    { nivel: 'MES', corte: agora });
+  assert.ok(mesEmCurso.faixaFutura, 'o mes atual tem parte futura');
+  assert.ok(mesEmCurso.faixaFutura.width < mesEmCurso.areaDoDesenho.width,
+    'e a sombra nao cobre o eixo inteiro');
 });

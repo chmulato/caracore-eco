@@ -45,6 +45,9 @@ export const ptBR = {
   'chart.toqueSemana': 'Toque em uma faixa de dias para abrir a semana.',
   'chart.toqueDia': 'Toque em um dia para abrir as 24 horas dele.',
   'chart.futuro': 'A parte sombreada ainda não aconteceu.',
+  // Janela inteira a frente do relogio: dizer "sem amostra" ali acusaria a leitura por algo que
+  // o calendario ainda nao entregou, entao a frase nomeia o futuro e o grafico segue sombreado.
+  'chart.periodoFuturo': 'Este período inteiro ainda não aconteceu, por isso nenhuma coluna tem altura.',
   'cut.trail': 'Recorte aberto',
   'cut.month': '{mes} de {ano}',
   'cut.monthOpen': '{mes} de {ano}: {de} a {ate}',

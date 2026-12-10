@@ -241,3 +241,13 @@ test('uma linha nova do aparelho chega inteira em vez de sumir da tela', () => {
   assert.equal(localizeWifiStatus('circunstancia que esta traducao ainda nao conhece', translate),
     'circunstancia que esta traducao ainda nao conhece');
 });
+
+test('o período que ainda não aconteceu é dito como período futuro', () => {
+  // Duas frases diferentes para duas ausências diferentes: "sem amostra" acusa o aparelho
+  // de não ter lido; o período futuro diz que o calendário ainda não chegou ali.
+  assert.equal(translate('chart.periodoFuturo'),
+    'Este período inteiro ainda não aconteceu, por isso nenhuma coluna tem altura.');
+  assert.equal(translate('chart.futuro'), 'A parte sombreada ainda não aconteceu.');
+  assert.notEqual(translate('chart.periodoFuturo'), translate('report.noBluetoothSamples'),
+    'o futuro não é apresentado como falta de leitura');
+});

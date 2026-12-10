@@ -27,7 +27,7 @@ import {
   stayWithoutContinuousStretch,
   wifiSwitchNeedsConfirmation
 } from './services/coverageState';
-import { geometriaDoGrafico, rotuloDoEixo } from './services/chartView';
+import { geometriaDoGrafico, periodoTodoFuturo, recorteDeAgora, rotuloDoEixo } from './services/chartView';
 import type { AlvoDeToque, RecorteDoGrafico } from './services/chartView';
 import { LocalizedLabel, useTranslation } from './i18n';
 import type { TranslationKey, Translator } from './i18n/core';
@@ -134,9 +134,13 @@ function ReportChart({
   onAbrir: (alvo: AlvoDeToque) => void;
 }) {
   const { t } = useTranslation();
+  const geometria = geometriaDoGrafico(points, source, radio.porBalde, recorte ?? undefined);
+  // Janela inteira a frente do relogio nao e estado vazio: o eixo existe e esta desenhado,
+  // so nao ha tempo passado para contar. Acusar a leitura ali esconderia o calendario.
+  const todoFuturo = periodoTodoFuturo(points, recorte?.corte);
   const vazio = chartEmptyReason(points, source, amostras);
 
-  if (vazio === 'sem-amostras') {
+  if (!todoFuturo && vazio === 'sem-amostras') {
     // A fonte que nao mediu diz que nao mediu. Zero aqui nao e "ninguem passou", e o
     // texto nao empresta a medida da outra fonte para preencher o espaco.
     const chave = source === 'BLUETOOTH' ? 'report.noBluetoothSamples' : 'report.noWifiSamples';
@@ -147,7 +151,7 @@ function ReportChart({
       </>
     );
   }
-  if (vazio === 'sem-contagem') {
+  if (!todoFuturo && vazio === 'sem-contagem') {
     // Cada fonte nomeia a sua propria medida: a de Bluetooth conta passagem observada e
     // a da rede conta aparelho visto na escuta. Uma frase unica diria mentira em uma delas.
     const chave = source === 'BLUETOOTH' ? 'chart.zeroCountBluetooth' : 'chart.zeroCountWifi';
@@ -161,7 +165,6 @@ function ReportChart({
     );
   }
 
-  const geometria = geometriaDoGrafico(points, source, radio.porBalde, recorte ?? undefined);
   const pico = geometria.colunas.reduce(
     (maior, coluna) => (coluna.valor > maior ? coluna.valor : maior), 0);
   const abre = (alvo: AlvoDeToque) => () => onAbrir(alvo);
@@ -286,7 +289,12 @@ function ReportChart({
             {t(period === 'MES' ? 'chart.toqueSemana' : 'chart.toqueDia')}
           </span>
         )}
-        {geometria.faixaFutura && <span className="chart-tap-hint"> {t('chart.futuro')}</span>}
+        {geometria.faixaFutura && (
+          <span className="chart-tap-hint">
+            {' '}
+            {t(todoFuturo ? 'chart.periodoFuturo' : 'chart.futuro')}
+          </span>
+        )}
       </figcaption>
       <NotaDoRadio radio={radio} comMarca />
     </figure>
@@ -552,7 +560,7 @@ function App() {
       minutos: dashboard.bluetoothOffWifiOnMinutes,
       porBalde: dashboard.bluetoothOffByBucket,
       desde: dashboard.radioHistorySince,
-      futuro: chartPoints[0].inicio >= dashboard.referenceMs
+      futuro: periodoTodoFuturo(chartPoints, dashboard.referenceMs)
     }
     : { minutos: 0, porBalde: [], desde: 0, futuro: false }, [dashboard, chartPoints]);
   // O recorte aberto e dito pelos baldes que o aparelho desenhou: o nivel vem do relatorio,
@@ -560,6 +568,14 @@ function App() {
   const recorteAberto = useMemo<RecorteDoGrafico | null>(() => (dashboard
     ? { nivel: dashboard.period, corte: dashboard.referenceMs }
     : null), [dashboard]);
+  // A faixa de atalhos nomeia a janela de agora -- "Hoje", "Esta semana", "Este mes" -- entao
+  // so pode se acender sobre ela: descer para o dia de amanha ou para a semana do fim do ano e
+  // o mesmo nivel do calendario em outra janela, e a tecla acesa diria uma data que a trilha
+  // desmente logo acima. Sem relatorio na tela ainda, vale a escolha de quem pediu, porque ir
+  // sem ancora e sempre a unidade de agora.
+  const naJanelaDeAgora = dashboard
+    ? recorteDeAgora(chartPoints, dashboard.referenceMs)
+    : anchor === undefined;
   const isBluetooth = dashboard?.source !== 'WIFI';
   const passageLabel = t(isBluetooth ? 'indicators.passages' : 'indicators.wifiPeak');
   const passageValue = dashboard
@@ -642,9 +658,10 @@ function App() {
                 {periods.map((option) => (
                   <button
                     type="button"
-                    className="period-option"
+                    className={`period-option${period === option.value && !naJanelaDeAgora
+                      ? ' is-outside' : ''}`}
                     key={option.value}
-                    aria-pressed={period === option.value}
+                    aria-pressed={period === option.value && naJanelaDeAgora}
                     onClick={() => selectPeriod(option.value)}
                   >
                     <LocalizedLabel id={option.label} />
