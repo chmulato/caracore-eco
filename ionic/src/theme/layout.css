@@ -206,7 +206,6 @@ ion-button,
 }
 
 .action-button,
-.refresh-button,
 .reset-button {
   min-height: var(--eco-touch-target);
   margin: 0;

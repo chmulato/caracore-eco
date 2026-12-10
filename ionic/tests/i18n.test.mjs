@@ -150,12 +150,14 @@ test('a reading nobody started is never called a pause', () => {
   assert.ok(translate('action.retry').toLowerCase().includes('tentar de novo'));
 });
 
-test('background guidance is rendered by LocalizedLabel without promising continuous capture', () => {
+test('background guidance is short and keeps the facts that stop a reading', () => {
   const label = renderLabel('transparency.background');
   assert.ok(label.includes('economia de bateria'));
   assert.ok(label.includes('configurações do Eco'));
-  assert.ok(label.includes('não garante captura contínua'));
   assert.ok(!label.includes('<'));
+  // Missao de 10/12/2026: menos texto na tela. O teto prova que o paragrafo volta a
+  // ficar curto se alguem resolver explica-lo de novo.
+  assert.ok(label.length <= 200, `orientacao longa demais: ${label.length} caracteres`);
 });
 
 test('unknown native diagnostics remain intact, including prototype-like names', () => {
@@ -209,17 +211,17 @@ test('network reading offers both states and an action instead of a missing feat
 
 test('a leitura da rede local vira frase de balcao, nunca endereco', () => {
   assert.equal(localizeWifiStatus('Escuta local ativa; 4 aparelho(s) na ultima amostra', translate),
-    'Escuta da rede local ativa: 4 aparelho(s) se anunciaram na última amostra.');
+    'Escuta ativa: 4 aparelho(s) na última amostra.');
   assert.equal(localizeWifiStatus('Escuta local ativa; nenhum aparelho se anunciou na ultima amostra', translate),
-    'Escuta da rede local ativa: nenhum aparelho se anunciou na última amostra.');
+    'Escuta ativa: nenhum aparelho se anunciou na última amostra.');
   assert.equal(localizeWifiStatus('Wi-Fi indisponivel: o radio esta desligado', translate),
-    'Contagem por Wi-Fi indisponível: o rádio do celular está desligado.');
+    'Wi-Fi indisponível: o rádio do celular está desligado.');
   assert.equal(localizeWifiStatus('Wi-Fi indisponivel: a conexao ativa nao e Wi-Fi', translate),
-    'Contagem por Wi-Fi indisponível: o celular não está conectado a uma rede Wi-Fi.');
+    'Wi-Fi indisponível: o celular não está conectado a uma rede Wi-Fi.');
   assert.equal(localizeWifiStatus('Wi-Fi indisponivel: a escuta do segmento local falhou de forma inesperada', translate),
-    'Contagem por Wi-Fi indisponível: a escuta da rede local falhou de forma inesperada.');
+    'Wi-Fi indisponível: a escuta falhou de forma inesperada.');
   assert.equal(localizeWifiStatus('Escuta local da rede ainda nao comecou', translate),
-    'A escuta da rede local ainda não começou nesta sessão.');
+    'A escuta da rede local ainda não começou.');
 });
 
 test('a parada que nao fecha limpa e dita na tela em vez de sumir', () => {

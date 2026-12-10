@@ -535,14 +535,6 @@ function App() {
                   </p>
                 </>
               )}
-              <IonButton
-                fill="clear"
-                className="refresh-button"
-                disabled={!nativeAvailable || loading}
-                onClick={() => void refresh()}
-              >
-                {t(loading ? 'action.refreshing' : 'action.refresh')}
-              </IonButton>
             </aside>
           </div>
 
