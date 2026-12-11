@@ -18,8 +18,8 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2015, module: ts.ModuleKind.ESNext }
 });
 await writeFile(join(directory, 'coverageState.js'), outputText);
-const { chartEmptyReason, radioNoteKey, readingIndicator, stayWithoutContinuousStretch,
-  wifiSwitchNeedsConfirmation } = await import(
+const { chartEmptyReason, networkSettleDelay, radioNoteKey, readingIndicator,
+  stayWithoutContinuousStretch, wifiSwitchNeedsConfirmation, REDE_SETTLE_MS } = await import(
   pathToFileURL(join(directory, 'coverageState.js')));
 
 const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
@@ -264,6 +264,48 @@ test('switching to the network asks first and says the three facts', () => {
     'a confirmacao tem de dizer o que fica guardado a parte do bluetooth');
   assert.ok(fatos.contagem[1].toLowerCase().includes('wi-fi'),
     'a confirmacao tem de dizer quem passa a contar');
+});
+
+/**
+ * A troca para a rede devolve a foto tirada antes da escuta que ela dispara, e o ciclo
+ * da tela so rele no proximo meio minuto: nesse vao o grafico mostra o retrato velho
+ * enquanto a contagem ja avanca. A tela precisa conferir de novo assim que a janela
+ * termina, e o laco tem de se encerrar quando a janela entrega ou o aparelho bloqueia.
+ */
+test('the network switch re-reads as soon as the listening window ends', () => {
+  assert.equal(REDE_SETTLE_MS, 6_000);
+  // Fora da rede nao ha janela de escuta para esperar.
+  assert.equal(networkSettleDelay(null, false), null);
+  assert.equal(networkSettleDelay(dashboard(), false), null);
+  // A troca feita na tela pede a conferida mesmo antes de a foto nova chegar.
+  assert.equal(networkSettleDelay(null, true), REDE_SETTLE_MS);
+  assert.equal(networkSettleDelay(dashboard(), true), REDE_SETTLE_MS);
+  // Abrir direto na rede com a primeira janela em andamento: a tela nao espera o ciclo.
+  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI', readingState: 'ATIVO' }),
+    false), REDE_SETTLE_MS);
+  // Janela entregue, aparelho bloqueado ou pacote antigo sem o campo: nada a repetir.
+  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI', readingState: 'ATIVO',
+    wifiListening: true }), false), null);
+  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI',
+    readingState: 'BLOQUEADO_ACAO_NECESSARIA' }), false), null);
+  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI',
+    readingState: 'NAO_INICIADO' }), false), null);
+  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI' }), false), null);
+
+  // A fiação da tela usa a decisao acima: a troca para a rede liga o pedido de
+  // releitura curta e o grafico le a fonte que o aparelho devolveu.
+  assert.match(pagina, /const trocouParaRede = useRef\(false\)/,
+    'a troca para a rede precisa de um marco para a releitura curta');
+  assert.match(pagina, /trocouParaRede\.current = source === 'WIFI'/,
+    'so a troca para a rede arma a releitura curta');
+  assert.match(pagina, /const espera = networkSettleDelay\(dashboard, trocouParaRede\.current\)/,
+    'a tela precisa consultar a decisao da releitura curta');
+  assert.match(pagina, /window\.setTimeout\(\(\) => void refresh\(true\), espera\)/,
+    'a releitura curta precisa reler o painel sem tela de carregamento');
+  assert.match(pagina, /source=\{dashboard\?\.source \?\? 'BLUETOOTH'\}/,
+    'o grafico le a fonte que o aparelho devolveu, nunca o seletor');
+  assert.match(pagina, /amostras=\{amostrasDaFonte\}/,
+    'o estado vazio do grafico conta as amostras da fonte que esta valendo');
 });
 
 /**

@@ -59,6 +59,7 @@ import {
 } from './services/perfisState';
 import {
   chartEmptyReason,
+  networkSettleDelay,
   radioNoteKey,
   readingIndicator,
   stayWithoutContinuousStretch,
@@ -695,6 +696,9 @@ function App() {
   const [error, setError] = useState('');
   const requestSequence = useRef(0);
   const requestInFlight = useRef(false);
+  // A troca feita na tela pede uma releitura curta depois da escuta que ela dispara:
+  // o aparelho devolve a foto anterior ao comando, nao o resultado da janela.
+  const trocouParaRede = useRef(false);
   // As duas trocas que mudam o que o aparelho mede ou recomecam a contagem so saem
   // depois de um toque a mais. O painel aberto segura o seletor na fonte que ja esta
   // valendo, para a tela nunca mostrar Wi-Fi enquanto a troca esta por confirmar.
@@ -797,6 +801,18 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [dashboard, refresh]);
 
+  // A fonte da rede devolve a foto anterior a janela de escuta que a troca disparou, e
+  // o ciclo so rele no proximo meio minuto. A tela confere de novo assim que a janela
+  // termina, para o grafico refletir a primeira amostra da rede sem esperar o ciclo; a
+  // espera se repete so enquanto a escuta estiver ativa sem ter entregue a janela.
+  useEffect(() => {
+    const espera = networkSettleDelay(dashboard, trocouParaRede.current);
+    if (espera === null) return undefined;
+    trocouParaRede.current = false;
+    const timer = window.setTimeout(() => void refresh(true), espera);
+    return () => window.clearTimeout(timer);
+  }, [dashboard, refresh]);
+
   // Abrir uma unidade do calendario. A faixa de periodo manda na unidade de agora (ancora
   // indefinida) e o toque no grafico manda numa escolha, sempre com o instante que o proprio
   // relatorio devolveu -- a tela nao monta data nenhuma.
@@ -827,6 +843,7 @@ function App() {
 
   const selectSource = (source: CoverageSource) => {
     setFontePendente(null);
+    trocouParaRede.current = source === 'WIFI';
     return requestDashboard(() => selectCoverageSource(source, period, anchor), true);
   };
 

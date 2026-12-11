@@ -108,6 +108,35 @@ test('cada fonte desenha a sua propria medida, nunca a mistura das duas', () => 
   assert.equal(valorDaFonte(soBluetooth, 'WIFI'), 0);
 });
 
+/**
+ * A bancada: a tela abre no Bluetooth, o operador troca para a rede e as amostras
+ * entram uma a uma. A coluna da hora corrente tem de sair do zero quando a primeira
+ * escuta ve um aparelho e crescer a cada pico novo, sem a coluna da outra fonte
+ * aparecer no lugar dela.
+ */
+test('a troca para a rede plota a coluna da rede e ela cresce a cada amostra nova', () => {
+  // Pico antigo na faixa das 10h mantem o teto do eixo; a hora de agora (14h) e a que
+  // as novas amostras mexem.
+  const relatorio = (picosNaHoraDeAgora) => [...Array(24)].map((_, indice) => ponto({
+    rotulo: `${String(indice).padStart(2, '0')}:00 -0300`,
+    picoWifi: indice === 10 ? 5 : indice === 14 ? picosNaHoraDeAgora : 0
+  }));
+
+  const colunaDeAgora = (pontos) => geometriaDoGrafico(pontos, 'WIFI').colunas[14].height;
+  const antesDaEscuta = colunaDeAgora(relatorio(0));
+  const primeiraAmostra = colunaDeAgora(relatorio(1));
+  const terceiraAmostra = colunaDeAgora(relatorio(3));
+
+  assert.equal(antesDaEscuta, 0, 'a foto anterior a escuta nao pode desenhar aparelho');
+  assert.ok(primeiraAmostra > 0, 'a primeira amostra com aparelho tem de virar coluna');
+  assert.ok(terceiraAmostra > primeiraAmostra, 'cada pico novo tem de levantar a mesma coluna');
+  assert.equal(geometriaDoGrafico(relatorio(3), 'WIFI').colunas[14].valor, 3);
+
+  // O mesmo pacote na fonte padrao (Bluetooth) nao desenha nada: a coluna de rede nunca
+  // e lida como passagem enquanto o operador nao troca a fonte.
+  assert.equal(geometriaDoGrafico(relatorio(3), 'BLUETOOTH').colunas[14].height, 0);
+});
+
 test('o teto do eixo nunca fica abaixo do maior valor e sobe em passo legivel', () => {
   assert.equal(tetoDoEixo([]), 1);
   assert.equal(tetoDoEixo([0, 0, 0]), 1);

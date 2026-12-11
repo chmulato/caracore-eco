@@ -156,6 +156,29 @@ export function wifiSwitchNeedsConfirmation(
   return fonteNova === 'WIFI' && fonteAtual !== 'WIFI';
 }
 
+/** A janela de escuta da rede leva cinco segundos; seis cobrem a primeira foto. */
+export const REDE_SETTLE_MS = 6_000;
+
+/**
+ * Quanto esperar para reler depois que a fonte da rede entra em cena.
+ *
+ * O aparelho troca para a rede e ja devolve a foto tirada ANTES da janela de escuta
+ * que ele mesmo disparou; o ciclo da tela so rele no proximo meio minuto. Nesse vao o
+ * grafico mostra o retrato velho enquanto a contagem de amostras ja avancou, e o
+ * operador le "nao atualiza". A troca feita na tela pede uma conferida unica assim que
+ * a janela termina; e a leitura ativa sem a primeira janela entregue (aparelho aberto
+ * direto na rede) pede a mesma conferida, que se repetiria so enquanto a escuta nao
+ * terminasse nem bloqueasse, entao o laco se encerra sozinho.
+ */
+export function networkSettleDelay(
+  dashboard: CoverageDashboard | null | undefined,
+  trocouParaRede: boolean
+): number | null {
+  if (trocouParaRede) return REDE_SETTLE_MS;
+  if (!dashboard || dashboard.source !== 'WIFI') return null;
+  return dashboard.readingState === 'ATIVO' && !dashboard.wifiListening ? REDE_SETTLE_MS : null;
+}
+
 export type ChartEmptyReason = 'sem-amostras' | 'sem-contagem' | null;
 
 /**
