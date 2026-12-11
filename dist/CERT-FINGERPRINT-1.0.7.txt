@@ -1,0 +1,207 @@
+CaraCore Eco - impressao digital do certificado de release (1.0.7)
+================================================================
+
+Pacote: caracore-eco-1.0.7.apk (3473304 bytes)
+  versionCode 8 / versionName 1.0.7
+  applicationId br.com.caracore.eco (igual ao 1.0.0, ao 1.0.1, ao 1.0.3, ao
+  1.0.4, ao 1.0.5 e ao 1.0.6, de proposito: o modulo legado android/ segue em
+  1.0.2 / codigo 3 -- android/build.gradle:58-59 -- para nao substituir este
+  pacote)
+  activity de abertura: br.com.caracore.eco.MainActivity (casca React/Capacitor)
+  rotulo do app: CaraCore Eco
+  minSdk 24 / targetSdk 35 / compileSdk 35
+  permissoes declaradas: 15 linhas <uses-permission>, a MESMA lista da 1.0.6
+  (diff das duas listas = vazio, medido com aapt2 dump badging nos dois pacotes)
+
+Medido em: 11/12/2026, na etiqueta anotada v1.0.7 (objeto 07a7372, alvo
+768acc515907079929fd88398c79e58b8bec80e9). O binario veio de
+ionic/android/app/build/outputs/apk/release/app-release.apk (mtime
+11/12/2026 15:57:04 -0300) e o espelho dist/caracore-eco-1.0.7.apk e identico
+a ele por `cmp` (rc=0). A soma deste pacote esta na linha de SHA256SUMS.txt
+desta certidao e na linha nova do SHA256SUMS.txt do repositorio.
+
+A camada web embarcada e a desta rodada: selo de padrao e fonte acentuada, menu
+sanduiche na barra, restauracao so com ajuste, Tab preso na gaveta, coluna da
+rede por amostra, espera curta em laco fechado com prova da sequencia de parada
+e textos de balcao sem sigla. O bundle e
+`assets/public/assets/index-hiQjv9GX.js` (461004 bytes) com o CSS
+`assets/public/assets/index-DgXUGd9w.css` (50891 bytes), byte a byte igual ao
+`ionic/dist` desta arvore (11 de 11 arquivos iguais por `cmp`, 0 divergentes, 0
+ausentes; os dois arquivos do Cordova -- `cordova.js` e `cordova_plugins.js`,
+ambos de 0 bytes -- nao tem contraparte local porque o proprio Capacitor os
+escreve). O `index.html` embarcado (535 bytes) referencia exatamente esses dois
+arquivos. Do total de cadeias capturadas por grep no diff `v1.0.6..HEAD`, 202
+aparecem no bundle embarcado; as 7 restantes sao 2 fragmentos de codigo e 5
+caminhos de import, nao texto de interface. Continua trazendo
+`MOTOR_SEM_AMOSTRA` (Rodada 13, 1 ocorrencia) e `readingState`/`readingReason`
+(Rodada 12), um de cada.
+
+Como este pacote foi assinado
+
+  A rota da casa, registrada em BUILD.md e na certidao da 1.0.6, e:
+
+    npm run cap:android:sync
+    ./gradlew assembleRelease -PecoAssinarRelease=true
+
+  So com `-PecoAssinarRelease=true` o Gradle le o arquivo local de custodia
+  `android/keystore.properties` (barrado no `.gitignore`), e e o proprio
+  processo do Gradle que le a senha de la: nenhuma senha foi digitada, gravada
+  em arquivo novo, passada por linha de comando, colocada em variavel de
+  ambiente ou impressa em log nesta oficina. O caminho do cofre nunca foi
+  lido, copiado, versionado nem impresso por ferramenta alguma -- aqui ha so a
+  impressao publica do certificado. O par privado segue na custodia do dono,
+  fora deste repositorio.
+
+  Declarado: nesta ordem o Gradle NAO foi reexecutado. O pacote ja estava
+  construido sobre a arvore da etiqueta e a atribuicao foi provada por tres
+  vias independentes: (a) nenhum arquivo rastreado de fonte tem mtime posterior
+  ao do artefato (medição `find` = vazio); (b) a arvore estava limpa, 0 linhas
+  em `git status --porcelain`, e o HEAD 768acc5 foi commitado as 15:45:54, 11
+  minutos e 10 segundos antes do artefato; (c) os 11 arquivos do bundle local
+  sao byte a byte os do pacote. Os numeros abaixo foram medidos no binario, nao
+  deduzidos do log de ninguem.
+
+Comando que gerou os numeros (build-tools 35.0.0):
+
+  apksigner.bat verify --verbose --print-certs caracore-eco-1.0.7.apk
+
+Saida, integral:
+
+  Verifies
+  Verified using v1 scheme (JAR signing): false
+  Verified using v2 scheme (APK Signature Scheme v2): true
+  Verified using v3 scheme (APK Signature Scheme v3): false
+  Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+  Verified using v4 scheme (APK Signature Scheme v4): false
+  Verified for SourceStamp: false
+  Number of signers: 1
+  Signer #1 certificate DN: CN=Christian Vladimir Uhdre Mulato, OU=Cara Core Informatica, O=Cara Core Informatica, L=Campo Largo, ST=PR, C=BR
+  Signer #1 certificate SHA-256 digest: 5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+  Signer #1 certificate SHA-1 digest: 8b79e187e4a0a48af45374b152e47a3251f35c57
+  Signer #1 certificate MD5 digest: 3144df35dafe22d038b495c3823b9f3c
+  Signer #1 key algorithm: RSA
+  Signer #1 key size (bits): 2048
+  Signer #1 public key SHA-256 digest: d3dec1c1c7051cbdf5819b6354af27db8eac188613e45f034bfe143ef21ebf99
+  Signer #1 public key SHA-1 digest: 612b2f149868001639836c1a4de54131393bf4fc
+  Signer #1 public key MD5 digest: a61b6b2c88fa123f6946350cb85cc075
+
+Esquema de assinatura: v2 apenas, 1 signer -- o mesmo perfil do 1.0.0, do
+1.0.1, do 1.0.3, do 1.0.4, do 1.0.5 e do 1.0.6 publicados. Alinhamento:
+`zipalign -c 4` = 0. Arquivo: 439 entradas no `unzip -l` (as mesmas 439 da
+1.0.6); classes.dex de 7421192 bytes (1.0.6: 7317984, +103208). Delta de
+tamanho do pacote: 3473304 B contra 3417188 B da 1.0.6 = +56116 B.
+
+O par de numeros que a equipe de eventos confere:
+
+  SHA-256 do pacote  eb1e3f91e522d12513e7f73c2cb5203f48581d850f27291408e1bebd413fe9a5
+                     (mesmos 64 caracteres da linha de SHA256SUMS.txt)
+  SHA-256 da chave   5d9d9d24a96dfeaeca3a9308b1dd3374518f5abe634cd4a61b1c727df411f51c
+
+As duas cifras acima foram reconfirmadas por outro instrumento: o assinador do
+canal (ferramentas/assinar-manifesto-do-canal.bat) mede o pacote com as proprias
+maos e registrou `tamanho apk = 3473304 B` e
+`sha256 apk = eb1e3f91e522d12513e7f73c2cb5203f48581d850f27291408e1bebd413fe9a5`.
+
+Certificado: o MESMO da 1.0.0, da 1.0.1, da 1.0.3, da 1.0.4, da 1.0.5 e da
+1.0.6 publicadas -- a impressao acima e identica, digito a digito, as medidas
+anteriores. Os detalhes do certificado publico (serial 81AD25974C38FB0B,
+validade 29/11/2026 -> 16/04/2054, algoritmo SHA386withRSA RSA 2048, alias
+caracore-eco) estao registrados em CERT-FINGERPRINT-1.0.1.txt; por serem o
+mesmo certificado, valem integralmente aqui.
+
+Continuidade com a 1.0.6 e o que mudou no banco
+
+  O Android recusa instalar por cima um pacote assinado com chave diferente.
+  O upgrade 1.0.6 -> 1.0.7 NAO foi ensaiado em aparelho nesta rodada: nao houve
+  aparelho fisico. O ultimo upgrade medido em aparelho registrado na casa foi
+  1.0.1 -> 1.0.3 em 08/12/2026 (AVD eco-rel-33, API 33): "Success", 16/16
+  linhas preservadas e eco_cobertura.db com user_version = 3.
+
+  Diferente da 1.0.6, esta rodada MUDA o esquema declarado: `EsquemaBanco.VERSAO`
+  era 1 na etiqueta v1.0.6 (linha 42 do arquivo naquela etiqueta) e e 3 no
+  HEAD 768acc5 (linha 47). O caminho de subida e idempotente -- `IF NOT EXISTS`
+  em tabela, indice, visao e gatilho -- e o passo novo tem nome na fonte
+  (`SubidaDeEsquema.java`: o saneamento da v3). Isso esta provado em bancada,
+  nao em aparelho: o portao do esquema desta arvore fechou com "37 provas no
+  banco, zero falhas". O ensaio real de uma base v1 ja existente subindo para a
+  v3 num telefone do campo segue como pendencia declarada.
+
+Portoes da bancada medidos nesta arvore (11/12/2026, logs gravados fora do git
+em ferramentas/out/validator-768acc5-11-12/): testes unitarios do dominio "OK
+(793 tests)" em 10,231 s; camada de dados "verificacoes: 116 | falhas: 0";
+esquema "PORTAO VERDE - 37 provas no banco, zero falhas"; canal de atualizacao
+"verificacoes: 10 | falhas: 0". Os quatro encerraram com veredito verde.
+
+A 1.0.6 nao foi alterada nem removida
+
+  dist/caracore-eco-1.0.6.apk segue 3417188 bytes e SHA-256
+  57a04d27d22610d80de65202c377f6290a97ad034fc985941ec4706c992c6b03
+
+  A mesma linha que ja estava no SHA256SUMS.txt (reconfirmei por `sha256sum`
+  nesta rodada). As seis linhas anteriores do arquivo seguem byte a byte
+  identicas; a desta versao foi acrescentada no fim. A release v1.0.6 e a
+  certidao dela seguem publicadas, marcadas como Latest ate a publicacao desta,
+  e intocadas.
+
+Como conferir antes de instalar
+
+  Windows, na pasta do arquivo baixado:
+    certutil -hashfile caracore-eco-1.0.7.apk SHA256
+  Linux / Git Bash:
+    sha256sum -c SHA256SUMS.txt
+  Se o SHA-256 do pacote ou a impressao da chave diferirem do publicado aqui:
+  nao instalar, apagar o arquivo e avisar o suporte (suporte@caracore.com.br).
+
+Onde baixar
+
+  Central (anexo desta release):
+    https://github.com/chmulato/caracore-eco/releases/download/v1.0.7/caracore-eco-1.0.7.apk
+  Loja da casa (endereco canonico, AINDA 404 nesta rodada):
+    https://download.caracore.com.br/eco/caracore-eco-1.0.7.apk
+
+  O endereco da loja foi medido, nao previsto: em 11/12/2026 a Central
+  publica entrega `download.caracore.com.br/eco/caracore-eco-1.0.6.apk` com
+  HTTP 200 e a 1.0.7 com HTTP 404 (a 1.0.5 ja nao esta la). Alimentar a loja
+  e frente propria, fora desta ordem.
+
+Canal de atualizacao -- estado medido nesta rodada
+
+  O aplicativo embarca exatamente uma chave publica Ed25519,
+  `MCowBQYDK2VwAyEAv68HAImJisMxehn8H9phSPxXa9GZ1cfp0TfDkiqwXMY=`, declarada em
+  android/src/main/java/br/com/caracore/eco/atualizacao/ChaveDoCanal.java:50 e
+  puxada para o modulo canonico por ionic/android/app/build.gradle:58-59. A
+  publica e utilizavel: sonda avulsa (fora do repositorio) no JDK 21.0.9 mediu
+  DER de 44 bytes, algoritmo EdDSA, formato X.509, ordenada menor que o primo
+  da curva e `Signature.initVerify` aceitando a chave -- que e a operacao que o
+  app faz. O que a sonda nao provou foi uma assinatura real conferida contra a
+  privada, indisponivel nesta rodada. O endereco que o app consulta esta em
+  PlanejadorDeCanal.java:91:
+  https://github.com/chmulato/caracore-eco/releases/latest/download/latest.json
+
+  O manifesto ASSINADO nao foi publicado nesta rodada, por falha segura: a
+  chave privada do canal nao estava acessivel no caminho do cofre do dono
+  (E:\CC_KEYS\eco\eco-channel.pem), conferido por uma unica checagem de
+  existencia, sem listar a unidade e sem ler conteudo de arquivo nenhum. A
+  ferramenta da casa foi executada mesmo assim para provar o comportamento:
+  mediu o pacote, montou o payload canonico de 324 bytes, recusou na etapa de
+  assinatura com "[FALHA] chave do canal nao esta disponivel", nao gravou
+  nenhum arquivo e voltou com codigo 2 -- exatamente o contrato de falha
+  segura do portao. Nenhum outro endereco da casa foi listado nem consultado.
+
+  Consequencia medida: `releases/latest/download/latest.json` responde 404 e o
+  gateway https://api.caracore.com.br/releases/eco/latest.json segue anunciando
+  a 1.0.6 com manifesto achatado sem assinatura. Um manifesto sem assinatura
+  Ed25519 da chave da casa e recusado pelo app, entao publicar um seria pior
+  que deixar o canal mudo. Assim que a privada estiver no lugar, o passo que
+  falta e este (a pasta de saida fica fora do git):
+
+    set ECO_CHANNEL_KEY_PATH=<caminho da privada do canal>
+    ferramentas\assinar-manifesto-do-canal.bat --apk dist\caracore-eco-1.0.7.apk
+        --version-code 8 --version-name 1.0.7 --tag v1.0.7
+        --published-at <AAAA-MM-DDTHH:MM:SSZ da release> --min-version-code 7
+        --notas "Atualizacao CaraCore Eco 1.0.7"
+        --saida ferramentas\out\canal-107\latest.json
+    gh release upload v1.0.7 ferramentas\out\canal-107\latest.json --clobber
+
+Ferramentas da corrida (lidas no repositorio): Gradle 8.11.1 (wrapper de
+ionic/android), AGP 8.7.2, compileSdk 35, build-tools 35.0.0.
