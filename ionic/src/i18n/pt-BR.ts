@@ -99,8 +99,12 @@ export const ptBR = {
   'reading.guidance.loadFailed': 'Não foi possível ler os dados do aparelho. Toque em tentar de novo.',
   'reading.androidOnly': 'A leitura real está disponível no aplicativo Android. Esta visualização web não simula dados.',
   'controls.label': 'Controles do relatório',
-  'controls.source': 'Fonte',
-  'controls.sourceLabel': 'Fonte de cobertura',
+  // O menu sanduiche da barra de cima: os ajustes moram na gaveta, e o corpo da tela fica
+  // com a leitura e o zerar da contagem.
+  'menu.open': 'Abrir ajustes',
+  'menu.title': 'Ajustes',
+  'menu.close': 'Fechar ajustes',
+  'menu.source': 'O que o relatório mede',
   'controls.period': 'Período',
   'controls.periodLabel': 'Período do relatório',
   'source.bluetooth': 'Bluetooth',
@@ -254,7 +258,7 @@ export const ptBR = {
   'error.calibrationWrite': 'Não foi possível gravar a calibragem. Nada foi alterado.',
   // Perfil por fonte: a mesma disciplina da calibragem, uma folha apartada. Os números daqui mandam
   // em zona nova, sondagem e cabo USB-C, não na contagem de hoje.
-  'perfil.open': 'Perfil por fonte',
+  'perfil.open': 'Ajustar cada tipo de leitura',
   'perfil.title': 'Perfil por fonte',
   'perfil.intro': 'Cada fonte tem o seu jogo de números. O que você mudar aqui vale para a fonte '
     + 'aberta na aba, e nada muda a contagem de hoje.',

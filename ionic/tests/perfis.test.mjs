@@ -173,14 +173,15 @@ test('cada recusa e cada contador da resposta tem uso na pagina', () => {
 });
 
 test('a folha de perfil e a terceira tela e nao compete com a calibragem', () => {
-  const gatilhoCalibragem = pagina.indexOf('calibragem-button');
+  const controles = pagina.indexOf('id="settings-title"');
+  const gatilhoCalibragem = pagina.indexOf('calibragem.open');
   const telaCalibragem = pagina.indexOf('calibragem-panel');
-  const gatilhoPerfil = pagina.indexOf('perfil-button');
+  const gatilhoPerfil = pagina.indexOf('perfil.open');
   const telaPerfil = pagina.indexOf('perfil-panel');
-  assert.ok(gatilhoCalibragem > 0 && gatilhoPerfil > gatilhoCalibragem,
-    'o acesso ao perfil morar nos controles, ao lado da calibragem');
-  assert.ok(telaCalibragem > gatilhoPerfil && telaPerfil > telaCalibragem,
-    'a folha vem depois das controles e da calibragem, nunca na primeira dobra');
+  assert.ok(controles > 0 && gatilhoCalibragem > 0 && gatilhoPerfil > gatilhoCalibragem,
+    'os acessos moram no menu sanduiche, calibragem antes do perfil');
+  assert.ok(telaCalibragem > controles && telaPerfil > telaCalibragem,
+    'as folhas vem depois do card e da calibragem, nunca na primeira dobra');
   assert.match(pagina, /\{perfilAberta && \(/);
   assert.match(pagina, /disabled=\{!nativeAvailable \|\| perfilAberta\}/);
   // Os dois lotes vivem separados: misturar as duas folhas num pedido so faria uma recusa desfazer

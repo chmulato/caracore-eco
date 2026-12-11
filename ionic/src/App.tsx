@@ -704,6 +704,12 @@ function App() {
   const [ponteResultado, setPonteResultado] = useState<UsbBridgeTest | null>(null);
   const [ponteOcupada, setPonteOcupada] = useState(false);
   const [ponteErro, setPonteErro] = useState('');
+  // O menu sanduiche guarda os ajustes de segundo plano (fonte, tempos e perfil): o corpo da
+  // tela fica com a leitura e o zerar, e a gaveta fecha pelo botao, pelo fundo escurecido ou
+  // pelo Esc, devolvendo o foco ao botao da barra.
+  const [menuAberto, setMenuAberto] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement | null>(null);
+  const menuCloseRef = useRef<HTMLButtonElement | null>(null);
 
   const requestDashboard = useCallback(async (
     request: () => Promise<CoverageDashboard>,
@@ -829,6 +835,38 @@ function App() {
   // O painel so existe enquanto a troca esta por confirmar: aceitar fecha o painel e
   // dispara a troca, cancelar fecha sem tocar no aparelho.
   const confirmarFonte = () => (fontePendente ? selectSource(fontePendente) : undefined);
+
+  const abrirMenu = () => setMenuAberto(true);
+  // Fechar a gaveta tambem descarta a troca de fonte que esperava confirmacao: ela nunca saiu
+  // da tela, entao nada foi pedido ao aparelho.
+  const fecharMenu = () => {
+    setMenuAberto(false);
+    setFontePendente(null);
+    menuToggleRef.current?.focus();
+  };
+
+  // Com a gaveta aberta, o foco vai para o fechar e o Esc funciona de qualquer ponto dela.
+  useEffect(() => {
+    if (!menuAberto) return undefined;
+    menuCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') fecharMenu();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuAberto]);
+
+  // A folha aberta pelo menu nasce abaixo da dobra: rolar ate o titulo dela e o que mostra
+  // que o toque fez alguma coisa. So a abertura dispara, nunca a digitacao.
+  useEffect(() => {
+    if (!calibragemAberta) return;
+    document.getElementById('calibragem-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [calibragemAberta]);
+
+  useEffect(() => {
+    if (!perfilAberta) return;
+    document.getElementById('perfil-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [perfilAberta]);
 
   // As alavancas que a tela mostra: sempre as que o aparelho mandou, nunca uma faixa escrita aqui.
   const linhasDaCalibragem = useMemo<CalibrationRow[]>(() => dashboard?.calibragem ?? [], [dashboard]);
@@ -1070,6 +1108,22 @@ function App() {
     <IonPage>
       <IonHeader className="eco-header">
         <IonToolbar className="eco-toolbar">
+          {/* O menu sanduiche abre a gaveta dos ajustes: fonte, tempos e perfil saem do meio
+              da tela e ficam a um toque da barra, sem competir com o grafico. */}
+          <IonButtons slot="start">
+            <button
+              ref={menuToggleRef}
+              type="button"
+              className="menu-toggle"
+              aria-label={t('menu.open')}
+              aria-haspopup="dialog"
+              aria-expanded={menuAberto}
+              aria-controls="app-menu"
+              onClick={abrirMenu}
+            >
+              <span aria-hidden="true">{'\u2630'}</span>
+            </button>
+          </IonButtons>
           <IonTitle><LocalizedLabel id="app.name" /></IonTitle>
           {/* A tecla de leitura mora na barra: ela e o ponto de partida da tela, entao
               fica no mesmo canto antes de qualquer rolagem e nao desaparece quando o
@@ -1197,27 +1251,11 @@ function App() {
             </IonCard>
           </section>
 
-          {/* Os gestos que mudam o que a tela conta saem do fluxo principal: trocar de
-              fonte e zerar continuam aqui, cada um com o painel que pergunta antes de o
-              aparelho receber o pedido. */}
+          {/* O corpo guarda um gesto so: zerar a contagem, com a confirmacao que ele pede
+              antes de o aparelho receber o pedido. Fonte, tempos e perfil moram no menu
+              sanduiche da barra de cima, fora da primeira dobra. */}
           <section className="panel settings-panel" aria-labelledby="settings-title">
             <h2 id="settings-title"><LocalizedLabel id="controls.label" /></h2>
-            <div className="control-item">
-              <label htmlFor="coverage-source"><LocalizedLabel id="controls.source" /></label>
-              <select
-                id="coverage-source"
-                aria-label={t('controls.sourceLabel')}
-                value={dashboard?.source ?? 'BLUETOOTH'}
-                disabled={!nativeAvailable || loading}
-                onChange={(event) => {
-                  const source = event.currentTarget.value;
-                  if (source === 'BLUETOOTH' || source === 'WIFI') pedirFonte(source, event.currentTarget);
-                }}
-              >
-                <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
-                <option value="WIFI"><LocalizedLabel id="source.wifiLocal" /></option>
-              </select>
-            </div>
 
             <IonButton
               className="reset-button"
@@ -1228,61 +1266,6 @@ function App() {
             >
               <LocalizedLabel id="action.reset" />
             </IonButton>
-
-            {/* A calibragem e a segunda tela do painel: um toque aqui, nada na primeira dobra. */}
-            <IonButton
-              className="calibragem-button"
-              expand="block"
-              fill="outline"
-              disabled={!nativeAvailable || calibragemAberta}
-              onClick={abrirCalibragem}
-            >
-              <LocalizedLabel id="calibragem.open" />
-            </IonButton>
-
-            {/* A terceira folha do painel, no mesmo degrau da calibragem: um toque aqui, nada na
-                primeira dobra. Fica apagada enquanto ela esta aberta para a tela nao se dobrar. */}
-            <IonButton
-              className="perfil-button"
-              expand="block"
-              fill="outline"
-              disabled={!nativeAvailable || perfilAberta}
-              onClick={abrirPerfis}
-            >
-              <LocalizedLabel id="perfil.open" />
-            </IonButton>
-
-            {fontePendente === 'WIFI' && (
-              <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
-                <h2 id="confirm-wifi-title" className="confirm-title">
-                  <LocalizedLabel id="confirm.wifiTitle" />
-                </h2>
-                <ul className="confirm-facts">
-                  <li><LocalizedLabel id="confirm.wifiRadio" /></li>
-                  <li><LocalizedLabel id="confirm.wifiAside" /></li>
-                  <li><LocalizedLabel id="confirm.wifiCounting" /></li>
-                </ul>
-                <div className="confirm-actions">
-                  <IonButton
-                    className="confirm-action"
-                    expand="block"
-                    disabled={loading}
-                    onClick={() => void confirmarFonte()}
-                  >
-                    <LocalizedLabel id="confirm.accept" />
-                  </IonButton>
-                  <IonButton
-                    className="confirm-action confirm-action-cancel"
-                    expand="block"
-                    fill="outline"
-                    disabled={loading}
-                    onClick={() => setFontePendente(null)}
-                  >
-                    <LocalizedLabel id="confirm.cancel" />
-                  </IonButton>
-                </div>
-              </section>
-            )}
 
             {zeramentoPendente && (
               <section className="confirm-panel" aria-labelledby="confirm-reset-title">
@@ -1590,6 +1573,106 @@ function App() {
           </div>
         </main>
       </IonContent>
+
+      {/* A gaveta dos ajustes. O fundo escurecido, o botao de fechar e o Esc dizem como sair;
+          fora da gaveta, o corpo da tela continua sendo o relatorio. */}
+      {menuAberto && (
+        <>
+          <div className="menu-scrim" aria-hidden="true" onClick={fecharMenu} />
+          <aside
+            id="app-menu"
+            className="menu-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="menu-title"
+          >
+            <div className="menu-head">
+              <h2 id="menu-title"><LocalizedLabel id="menu.title" /></h2>
+              <button ref={menuCloseRef} type="button" className="menu-close" onClick={fecharMenu}>
+                <LocalizedLabel id="menu.close" />
+              </button>
+            </div>
+
+            <div className="menu-source">
+              <label htmlFor="coverage-source"><LocalizedLabel id="menu.source" /></label>
+              <select
+                id="coverage-source"
+                value={dashboard?.source ?? 'BLUETOOTH'}
+                disabled={!nativeAvailable || loading}
+                onChange={(event) => {
+                  const source = event.currentTarget.value;
+                  if (source !== 'BLUETOOTH' && source !== 'WIFI') return;
+                  const precisaConfirmar = wifiSwitchNeedsConfirmation(dashboard?.source, source);
+                  pedirFonte(source, event.currentTarget);
+                  if (!precisaConfirmar) fecharMenu();
+                }}
+              >
+                <option value="BLUETOOTH"><LocalizedLabel id="source.bluetooth" /></option>
+                <option value="WIFI"><LocalizedLabel id="source.wifiLocal" /></option>
+              </select>
+            </div>
+
+            {fontePendente === 'WIFI' && (
+              <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
+                <h2 id="confirm-wifi-title" className="confirm-title">
+                  <LocalizedLabel id="confirm.wifiTitle" />
+                </h2>
+                <ul className="confirm-facts">
+                  <li><LocalizedLabel id="confirm.wifiRadio" /></li>
+                  <li><LocalizedLabel id="confirm.wifiAside" /></li>
+                  <li><LocalizedLabel id="confirm.wifiCounting" /></li>
+                </ul>
+                <div className="confirm-actions">
+                  <IonButton
+                    className="confirm-action"
+                    expand="block"
+                    disabled={loading}
+                    onClick={() => {
+                      void confirmarFonte();
+                      fecharMenu();
+                    }}
+                  >
+                    <LocalizedLabel id="confirm.accept" />
+                  </IonButton>
+                  <IonButton
+                    className="confirm-action confirm-action-cancel"
+                    expand="block"
+                    fill="outline"
+                    disabled={loading}
+                    onClick={() => setFontePendente(null)}
+                  >
+                    <LocalizedLabel id="confirm.cancel" />
+                  </IonButton>
+                </div>
+              </section>
+            )}
+
+            <button
+              type="button"
+              className="menu-item"
+              disabled={!nativeAvailable || calibragemAberta}
+              onClick={() => {
+                fecharMenu();
+                abrirCalibragem();
+              }}
+            >
+              <LocalizedLabel id="calibragem.open" />
+            </button>
+
+            <button
+              type="button"
+              className="menu-item"
+              disabled={!nativeAvailable || perfilAberta}
+              onClick={() => {
+                fecharMenu();
+                abrirPerfis();
+              }}
+            >
+              <LocalizedLabel id="perfil.open" />
+            </button>
+          </aside>
+        </>
+      )}
     </IonPage>
   );
 }

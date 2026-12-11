@@ -251,12 +251,14 @@ test('a tela nao escreve faixa nenhuma: o chao e o teto vem do aparelho', () => 
   assert.equal(/tipo="range"/.test(pagina), false, 'slider escrito na tela nao mostra a faixa antes do toque');
 });
 
-test('a calibragem e a segunda tela: abre dos controles e nao toca a primeira dobra', () => {
+test('a calibragem e a segunda tela: abre do menu e nao toca a primeira dobra', () => {
   const controles = pagina.indexOf('id="settings-title"');
-  const gatilho = pagina.indexOf('calibragem-button');
+  const menu = pagina.indexOf('id="app-menu"');
+  const gatilho = pagina.indexOf('calibragem.open');
   const tela = pagina.indexOf('calibragem-panel');
-  assert.ok(controles > 0 && gatilho > controles, 'o acesso precisa morar nos controles');
-  assert.ok(tela > gatilho, 'a tela vem depois dos controles, nao acima do grafico');
+  assert.ok(controles > 0 && menu > 0 && gatilho > menu,
+    'o acesso precisa morar no menu sanduiche');
+  assert.ok(tela > controles, 'a tela vem depois do card, nao acima do grafico');
   assert.match(pagina, /\{calibragemAberta && \(/, 'a tela so existe quando a loja abre');
   assert.match(pagina, /disabled=\{!nativeAvailable \|\| calibragemAberta\}/);
 });
