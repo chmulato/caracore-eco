@@ -180,10 +180,12 @@ section:last-of-type{border-bottom:0}
 /* ficha */
 .ficha{width:100%;border-collapse:collapse;font-size:16px;margin:20px 0 1em}
 .ficha caption{caption-side:bottom;font-size:14px;color:var(--tinta-suave);text-align:left;padding-top:6px}
-.ficha th,.ficha td{border:1px solid var(--linha);padding:9px 11px;text-align:left;vertical-align:top}
+.ficha th,.ficha td{border:1px solid var(--linha);padding:9px 11px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .ficha thead th{background:var(--linho);font-size:14.5px}
 .ficha tbody th{font-weight:600}
 .ficha .vazio{color:var(--tinta-suave)}
+.lista-novidades{margin:10px 0 0;padding-left:1.2em;display:grid;gap:6px}
+.aviso-versao{font-size:15.5px;line-height:1.55;color:var(--tinta-suave);margin:14px 0 0;max-width:72ch}
 @media(max-width:620px){
   .ficha{font-size:16px;caption-side:bottom}
   .ficha thead{position:absolute;left:-9999px}
@@ -491,47 +493,55 @@ section:last-of-type{border-bottom:0}
 
 <section id="disponibilidade" data-estado="pacote-publicado">
   <h2>Disponibilidade</h2>
-  <p class="lead"><b>Versão atual: 1.0.5.</b> Gratuito para Android e de código aberto.</p>
+  <p class="lead"><b>Versão atual: 1.0.7.</b> Gratuito para Android e de código aberto.</p>
   <p>O Eco funciona sozinho, sem conta nem assinatura. Baixe na Central da Cara Core e conheça o movimento do seu recinto.</p>
+  <p>O que muda na 1.0.7:</p>
+  <ul class="lista-novidades">
+    <li>Os textos ficaram curtos, escritos para o balcão e sem termo técnico.</li>
+    <li>Quando a rede demora, o aplicativo confere de novo até 5 vezes, de 6 em 6 segundos, e então avisa em vez de ficar esperando.</li>
+    <li>A instalação no Android continua simples: baixar o arquivo, abrir e autorizar.</li>
+  </ul>
+  <p class="aviso-versao">A 1.0.7 está publicada na <a href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7">release oficial no GitHub</a>. O aviso automático do aplicativo ainda anuncia a 1.0.6 enquanto o novo manifesto aguarda a assinatura, e a Central de Downloads ainda publica a 1.0.6. Para instalar a 1.0.7 hoje, use a release oficial.</p>
   <p class="acoes" style="justify-content:flex-start">
-    <button type="button" class="botao" onclick="window.location.href='https://download.caracore.com.br/download.html#eco'">Baixar na Central de downloads</button>
-    <noscript><a class="botao" href="https://download.caracore.com.br/download.html#eco">Baixar na Central de downloads</a></noscript>
+    <button type="button" class="botao" onclick="window.location.href='https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7'">Baixar a 1.0.7 no GitHub</button>
+    <noscript><a class="botao" href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7">Baixar a 1.0.7 no GitHub</a></noscript>
+    <a class="botao-sec" href="https://download.caracore.com.br/download.html#eco">Cartão do Eco na Central</a>
   </p>
 </section>
 
 <section id="dados-tecnicos">
-  <h2>Dados da versão 1.0.5</h2>
+  <h2>Dados da versão 1.0.7</h2>
   <p class="lead">Informações para conferir o arquivo baixado e a instalação.</p>
   <table class="ficha">
-    <caption>CaraCore Eco · dados da versão 1.0.5, publicada em 09/12/2026</caption>
+    <caption>CaraCore Eco · dados da versão 1.0.7, publicada em 11/12/2026</caption>
     <thead>
       <tr><th scope="col">Informação</th><th scope="col">Versão publicada</th><th scope="col">Onde conferir</th></tr>
     </thead>
     <tbody>
       <tr data-campo="versao">
         <th scope="row">Versão</th>
-        <td>1.0.5, para Android</td>
-        <td><a href="https://download.caracore.com.br/download.html#eco">Cartão do Eco na Central</a></td>
+        <td>1.0.7, para Android (código 8)</td>
+        <td><a href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7">Release oficial v1.0.7</a></td>
       </tr>
       <tr data-campo="tamanho">
         <th scope="row">Tamanho</th>
-        <td>Cerca de 3,4 MB (3.413.956 bytes)</td>
-        <td><a href="https://download.caracore.com.br/download.html#eco">Cartão do Eco na Central</a></td>
+        <td>3.473.304 bytes</td>
+        <td><a href="tecnico.html#ficha-do-pacote">Ficha técnica do pacote</a></td>
       </tr>
       <tr data-campo="sha256">
         <th scope="row">Conferência do arquivo</th>
-        <td>A soma SHA-256 está no arquivo de conferência da Central.</td>
-        <td><a href="https://download.caracore.com.br/eco/SHA256SUMS.txt">Arquivo de conferência da Central</a></td>
+        <td>SHA-256 do pacote: <code>eb1e3f91e522d12513e7f73c2cb5203f48581d850f27291408e1bebd413fe9a5</code></td>
+        <td><a href="https://github.com/chmulato/caracore-eco/releases/download/v1.0.7/SHA256SUMS.txt">Arquivo de conferência da v1.0.7</a></td>
       </tr>
       <tr data-campo="certificado">
         <th scope="row">Assinatura do aplicativo</th>
         <td>Mesma chave das versões anteriores.</td>
-        <td><a href="https://download.caracore.com.br/eco/CERT-FINGERPRINT-1.0.5.txt">Certidão da versão 1.0.5</a></td>
+        <td><a href="https://github.com/chmulato/caracore-eco/releases/download/v1.0.7/CERT-FINGERPRINT-1.0.7.txt">Certidão da versão 1.0.7</a></td>
       </tr>
       <tr data-campo="publicado">
         <th scope="row">Publicado em</th>
-        <td>09/12/2026</td>
-        <td><a href="tecnico.html#ficha-do-pacote">Ficha técnica do pacote</a></td>
+        <td>11/12/2026</td>
+        <td><a href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7">Release pública, fora de rascunho</a></td>
       </tr>
       <tr data-campo="instalar">
         <th scope="row">Como instalar</th>
@@ -540,7 +550,7 @@ section:last-of-type{border-bottom:0}
       </tr>
     </tbody>
   </table>
-  <p>Requisitos, instalação e próximas etapas estão nas <a href="tecnico.html">especificações técnicas</a>.</p>
+  <p>Requisitos, instalação e próximas etapas estão nas <a href="tecnico.html">especificações técnicas</a>. As somas da 1.0.7 estão no <a href="https://github.com/chmulato/caracore-eco/releases/download/v1.0.7/SHA256SUMS.txt">arquivo de conferência da release</a>; o <a href="https://download.caracore.com.br/eco/SHA256SUMS.txt">arquivo da Central</a> ainda lista a 1.0.6.</p>
 </section>
 
 <section id="comecar">
@@ -552,8 +562,8 @@ section:last-of-type{border-bottom:0}
     <div>
       <h2>Pronto para ver o movimento do seu recinto com Eco?</h2>
       <p class="acoes">
-        <button type="button" class="botao" onclick="window.location.href='https://download.caracore.com.br/download.html#eco'">Quero testar</button>
-        <noscript><a class="botao" href="https://download.caracore.com.br/download.html#eco">Quero testar</a></noscript>
+        <button type="button" class="botao" onclick="window.location.href='https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7'">Quero testar a 1.0.7</button>
+        <noscript><a class="botao" href="https://github.com/chmulato/caracore-eco/releases/tag/v1.0.7">Quero testar a 1.0.7</a></noscript>
         <a class="botao-sec" href="#dados-tecnicos">Ver a ficha</a>
       </p>
       <p class="cta-nota" id="suporte">Dúvidas: comece pela <a href="https://wiki.caracore.com.br/projeto-eco.html">ficha do Eco na Wiki da Cara Core</a> ou escreva para <a href="mailto:suporte@caracore.com.br">suporte@caracore.com.br</a>.</p>
