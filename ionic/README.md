@@ -208,6 +208,11 @@ prova de recebimento de novidade assinada nesse aparelho. A verificacao
 criptografica nao foi relaxada. Naquela rodada o bundle web ainda excedia
 500 kB; a medicao e a reducao posteriores estao na secao D5 abaixo.
 
+A consolidacao de 10/12/2026 destes limites, com os 14 casos de bancada e o
+placar das sete portas locais, esta em
+`../docs/09-checklist-homologacao-2026-12-10.md`. Naquela data nenhum dos limites
+acima foi fechado.
+
 ### Fechamento de D1/D2 em 07/12/2026
 
 Correcao local sobre `1f12c2e`, somente neste README e no teste instrumentado;

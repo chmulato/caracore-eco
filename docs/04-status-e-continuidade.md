@@ -1177,6 +1177,12 @@ D4 do `ionic/README.md` e dono (Release Builder).
 7. Validar integracao Wi-Fi com uma fonte de roteador autorizada antes de
    afirmar que ha coleta real. Avaliar as telas de configuracao separadamente
    quando forem incluidas no escopo.
+8. Em 10/12/2026 a linha 1.0.6/1.0.7 foi auditada de ponta a ponta e o resultado
+   esta em [09-checklist-homologacao-2026-12-10.md](09-checklist-homologacao-2026-12-10.md):
+   placar das sete portas locais, o que o eixo pt-BR ja cobre em navegacao/grafico/
+   persistencia, os 14 casos HF para a sessao com aparelho e as cinco sondas de
+   falha segura do assinador. A lauda se anota ali; o veredito volta aqui com data
+   e SHA do pacote ensaiado.
 
 ## Restrições de continuidade
 
