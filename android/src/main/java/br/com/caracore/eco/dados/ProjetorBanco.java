@@ -48,8 +48,9 @@ import java.util.TimeZone;
  * - nao escreve `updated_at` num UPDATE: quem faz isso e o gatilho do proprio
  *   banco (EsquemaBanco.GATILHOS), escolha provada na bancada;
  * - nao calcula media, ocupacao nem cor: conta de consulta mora nas visoes;
- * - nao apaga nada, fora o buffer de radio cru em purgarVencidas(), que le a
- *   retencao da tabela config em vez de carregar numero fixo de programa.
+ * - nao apaga nada, fora o buffer de radio cru e as janelas vencidas em
+ *   purgarVencidas(), que le a retencao da tabela config em vez de carregar numero
+ *   fixo de programa.
  */
 public final class ProjetorBanco implements OuvidorDoMotor {
 
@@ -617,24 +618,37 @@ public final class ProjetorBanco implements OuvidorDoMotor {
     // ------------------------------------------------------------------ manutencao
 
     /**
-     * O corte de retencao que a loja configurou. Devolve quanto saiu de cada
-     * buffer e ate onde foi a corte, porque "apaguei o que venceu" sem dizer
-     * quanto e conversa, e porque a linha cortada e o que a tela de_configuracao
-     * precisa mostrar antes de alguem mexer no parametro.
+     * O corte de retencao que a loja configurou. Devolve quanto saiu de cada buffer e ate onde foi
+     * o corte, porque "apaguei o que venceu" sem dizer quanto e conversa, e porque a linha cortada
+     * e o que a tela de_configuracao precisa mostrar antes de alguem mexer no parametro.
+     *
+     * As posicoes importam: [0] e [1] sao quantas linhas sairam de leitura e de inventario, [2] e
+     * [3] os cortes dessas duas, [4] e [5] o mesmo par para as janelas de radio. Os indices velhos
+     * nao se mexeram justamente porque a tela de suporte e a cartilha de mesa ja os leem.
      */
     public long[] purgarVencidas(long agora) {
-        long diasLeituras = diasDeConfig(EsquemaBanco.CHAVE_RETENCAO_LEITURAS_DIAS,
+        long diasLeituras = diasDeConfig(exec, EsquemaBanco.CHAVE_RETENCAO_LEITURAS_DIAS,
                 EsquemaBanco.RETENCAO_LEITURAS_PADRAO_DIAS);
-        long diasAmostas = diasDeConfig(EsquemaBanco.CHAVE_RETENCAO_AMOSTRAS_DIAS,
+        long diasAmostas = diasDeConfig(exec, EsquemaBanco.CHAVE_RETENCAO_AMOSTRAS_DIAS,
                 EsquemaBanco.RETENCAO_AMOSTRAS_PADRAO_DIAS);
+        long diasJanelas = diasDeConfig(exec, EsquemaBanco.CHAVE_RETENCAO_JANELAS_DIAS,
+                EsquemaBanco.RETENCAO_JANELAS_PADRAO_DIAS);
         long corteLeituras = agora - diasLeituras * 86_400_000L;
         long corteAmostas = agora - diasAmostas * 86_400_000L;
+        long corteJanelas = agora - diasJanelas * 86_400_000L;
         long antesLeituras = exec.contar("leitura");
         long antesAmostas = exec.contar("inventario_amostra");
+        long antesJanelas = exec.contar("janela_radio");
         escrever("DELETE FROM leitura WHERE instante_captura < " + corteLeituras);
         escrever("DELETE FROM inventario_amostra WHERE instante < " + corteAmostas);
+        // O AND fim_em IS NOT NULL e o que deixa a janela em andamento sobreviver ao prazo: sem
+        // ela, um Bluetooth desligado ha oito meses perderia o comeco do proprio trecho e o
+        // proximo flap nasceria como segunda linha aberta, que o indice unico recusa.
+        escrever("DELETE FROM janela_radio WHERE inicio_em < " + corteJanelas
+                + " AND fim_em IS NOT NULL");
         return new long[] { antesLeituras - exec.contar("leitura"),
-                antesAmostas - exec.contar("inventario_amostra"), corteLeituras, corteAmostas };
+                antesAmostas - exec.contar("inventario_amostra"), corteLeituras, corteAmostas,
+                antesJanelas - exec.contar("janela_radio"), corteJanelas };
     }
 
     /**
@@ -739,7 +753,13 @@ public final class ProjetorBanco implements OuvidorDoMotor {
         return fuso.getOffset(instanteMs) / 60_000;
     }
 
-    private long diasDeConfig(String chave, long padrao) {
+    /**
+     * Quantos dias a loja pediu de guarda para uma tabela. Package-private porque o
+     * {@code ProjetorRadios} precisa do mesmo numero para recortar a leitura que reabre o
+     * historico: dois leitores do mesmo parametro divergiriam, e a divergencia se leria como
+     * janela apagada que nunca existiu.
+     */
+    static long diasDeConfig(Executor exec, String chave, long padrao) {
         String valor = exec.primeiroTexto("SELECT valor FROM config WHERE chave = "
                 + EsquemaBanco.texto(chave));
         if (valor == null) {

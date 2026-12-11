@@ -744,15 +744,26 @@ public final class ProvaCamadaDados {
     private static void retencaoEPurga() {
         long diasLeituras = Long.parseLong(recomposer.carregarConfig()
                 .get(EsquemaBanco.CHAVE_RETENCAO_LEITURAS_DIAS));
+        long diasJanelas = Long.parseLong(recomposer.carregarConfig()
+                .get(EsquemaBanco.CHAVE_RETENCAO_JANELAS_DIAS));
         long velho = T0 - (diasLeituras + 5) * DIA;
+        long janelaVelha = T0 - (diasJanelas + 5) * DIA;
         exec.executar("INSERT INTO leitura (codigo_tag, codigo_zona, leitor, rssi, instante_captura,"
                 + " instante_recebimento, tecnologia) VALUES ('VETERANA','SALAO','balcao',-60," + velho
                 + "," + velho + ",'BLE')");
         exec.executar("INSERT INTO inventario_amostra (instante, codigo_zona, em_curso, pendentes) VALUES ("
                 + velho + ", 'SALAO', 1, 0)");
+        // Uma janela fechada e uma aberta com o mesmo comeco: e a dupla que o prazo tem de
+        // separar. A fechada ja virou numero para a loja; a aberta e o trecho que continua
+        // acontecendo agora, e perde-la faz o proximo flap nascer segunda linha aberta.
+        exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                + " VALUES ('BLUETOOTH', 0, " + janelaVelha + ", " + (janelaVelha + DIA) + ", " + T0 + ")");
+        exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                + " VALUES ('WIFI', 0, " + janelaVelha + ", NULL, " + T0 + ")");
         exec.flush();
         long antesLeituras = um("SELECT COUNT(*) FROM leitura");
         long antesAmostas = um("SELECT COUNT(*) FROM inventario_amostra");
+        long antesJanelas = um("SELECT COUNT(*) FROM janela_radio");
 
         long[] cortou = projetor.purgarVencidas(T0);
         verificar("a purga tirou exatamente o que o arquivo tinha de vencido",
@@ -765,8 +776,26 @@ public final class ProvaCamadaDados {
                 "agora=" + um("SELECT COUNT(*) FROM leitura") + " antes=" + antesLeituras);
         verificar("o corte leu os dias da config, nao do programa", cortou[2] == T0 - diasLeituras * DIA,
                 "corte=" + cortou[2] + " esperado=" + (T0 - diasLeituras * DIA));
+        verificar("a janela vencida saiu e a de hoje ficou",
+                antesJanelas - um("SELECT COUNT(*) FROM janela_radio") == cortou[4] && cortou[4] == 1L,
+                "janelas cortadas=" + cortou[4] + " restam=" + um("SELECT COUNT(*) FROM janela_radio"));
+        verificar("o corte de janelas leu os dias da config, nao do programa",
+                cortou[5] == T0 - diasJanelas * DIA,
+                "corte=" + cortou[5] + " esperado=" + (T0 - diasJanelas * DIA));
+        verificar("a janela ainda aberta sobrevive ao prazo no SQLite de verdade",
+                um("SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL") == 1L,
+                "abertas=" + um("SELECT COUNT(*) FROM janela_radio WHERE fim_em IS NULL"));
+        // A consulta que reabre o historico roda aqui com o SQL que o proprio EsquemaBanco
+        // monta: se a clausula mudar de forma, e esta prova que quebra, nao a memoria de quem
+        // escreveu o recorte.
+        List<Executor.Fila> reabertas = exec.consultar(EsquemaBanco.consultaJanelasRadio(cortou[5]));
+        verificar("a reabertura so ve a janela que o arquivo ainda tem", reabertas.size() == 1
+                        && "WIFI".equals(reabertas.get(0).texto(1)),
+                "linhas=" + reabertas.size());
         nota("j", "o aparelho guarda " + diasLeituras + " dia(s) de radio cru e apaga o resto sozinho,"
                 + " sem o numero estar chumbado dentro do programa");
+        nota("j", "as janelas de radio tem prazo proprio (" + diasJanelas + " dias) e a reabertura le"
+                + " so o que o prazo deixa no arquivo, incluindo a janela em andamento");
     }
 
     // ------------------------------------------------------------------ 11

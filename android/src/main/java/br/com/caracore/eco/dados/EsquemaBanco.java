@@ -361,6 +361,13 @@ public final class EsquemaBanco {
 
     public static final String CHAVE_RETENCAO_LEITURAS_DIAS = "retencao_leituras_dias";
     public static final String CHAVE_RETENCAO_AMOSTRAS_DIAS = "retencao_amostras_dias";
+    /**
+     * A janela de radio entra na mesma fila das outras duas porque ela e a terceira tabela que
+     * so cresce: quem le e o {@code ProjetorRadios} na abertura do processo, e a leitura empurra
+     * cada linha para dentro da memoria do celular. Morar na config, e nao num numero dentro do
+     * projector, e o que faz "retencao e parametro" valer para ela tambem.
+     */
+    public static final String CHAVE_RETENCAO_JANELAS_DIAS = "retencao_janelas_dias";
     public static final String CHAVE_POLITICA_INFERIDO = "fechamento_inferido_ligado";
     public static final String CHAVE_TOLERANCIA_EMENDA_MS = "tolerancia_emenda_ms";
     public static final String CHAVE_AMOSTRAGEM_INVENTARIO_MS = "amostragem_inventario_ms";
@@ -388,6 +395,12 @@ public final class EsquemaBanco {
 
     public static final int RETENCAO_LEITURAS_PADRAO_DIAS = 30;
     public static final int RETENCAO_AMOSTRAS_PADRAO_DIAS = 180;
+    /**
+     * Meio ano de janelas de radio: a linha e estreita (cinco colunas) e o radio muda poucas
+     * vezes por dia, entao o prazo segue o do inventario para que a tela de suporte consiga
+     * responder "quando o Bluetooth ficou apagado" no periodo mais longo que o relatorio desenha.
+     */
+    public static final int RETENCAO_JANELAS_PADRAO_DIAS = 180;
 
     private EsquemaBanco() {
     }
@@ -427,6 +440,8 @@ public final class EsquemaBanco {
                 String.valueOf(RETENCAO_LEITURAS_PADRAO_DIAS), agoraMs));
         ordens.add(insertConfig(CHAVE_RETENCAO_AMOSTRAS_DIAS,
                 String.valueOf(RETENCAO_AMOSTRAS_PADRAO_DIAS), agoraMs));
+        ordens.add(insertConfig(CHAVE_RETENCAO_JANELAS_DIAS,
+                String.valueOf(RETENCAO_JANELAS_PADRAO_DIAS), agoraMs));
         ordens.add(insertConfig(CHAVE_POLITICA_INFERIDO, "0", agoraMs));
         ordens.add(insertConfig(CHAVE_WIFI_VIZINHOS_LIGADO, "0", agoraMs));
         ordens.add(insertConfig(CHAVE_SOM_ALERTAS_LIGADO, "1", agoraMs));
@@ -527,9 +542,23 @@ public final class EsquemaBanco {
         return "UPDATE janela_radio SET fim_em = " + fimMs + " WHERE id = " + id;
     }
 
-    /** Toda a historia de energia na ordem em que aconteceu, para reabrir o historico. */
-    public static final String CONSULTA_JANELAS_RADIO = "SELECT id, radio, ligado, inicio_em, fim_em"
-            + " FROM janela_radio ORDER BY radio, inicio_em";
+    /**
+     * A historia de energia dentro da janela de retencao, na ordem em que aconteceu.
+     *
+     * A janela entra na consulta porque ela e lida em toda abertura de processo e cada linha vira
+     * objeto vivo em {@code EstadoDosRadios}: sem recorte, o arquivo cresce e a memoria do celular
+     * cresce junto. Um LIMIT nao resolveria -- com {@code ORDER BY radio, inicio_em} ele seguraria
+     * as janelas mais velhas de cada radio, que sao justamente as que o corte manda para fora do disco.
+     *
+     * A linha ainda aberta (fim_em NULL) escapa do recorte de proposito. Ela pode ser mais velha
+     * que a janela num aparelho que passou meses ligado: sem ela o projector nao tem id para fechar,
+     * o proximo flap nasce uma segunda linha aberta e o indice unico da tabela recusa o INSERT --
+     * a janela do trecho atual se perderia por causa de um numero antigo.
+     */
+    public static String consultaJanelasRadio(long corteEm) {
+        return "SELECT id, radio, ligado, inicio_em, fim_em FROM janela_radio"
+                + " WHERE (inicio_em >= " + corteEm + " OR fim_em IS NULL) ORDER BY radio, inicio_em";
+    }
 
     /** Espelho do catalogo em memoria, para a loja operar sem reler o banco. */
     public static String[] popularTags(CatalogoTags catalogo, long agoraMs) {

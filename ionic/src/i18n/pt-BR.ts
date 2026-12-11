@@ -247,5 +247,51 @@ export const ptBR = {
   'calibragem.saved': 'Calibragem gravada no aparelho.',
   'calibragem.refused': 'Nada deste lote foi gravado. O aparelho respondeu:',
   'calibragem.empty': 'O aparelho ainda não manda a lista de ajustes. Atualize o Eco para calibrar.',
-  'error.calibrationWrite': 'Não foi possível gravar a calibragem. Nada foi alterado.'
+  'error.calibrationWrite': 'Não foi possível gravar a calibragem. Nada foi alterado.',
+  // Perfil por fonte: a mesma disciplina da calibragem, uma folha apartada. Os números daqui mandam
+  // em zona nova, sondagem e cabo USB-C, não na contagem de hoje.
+  'perfil.open': 'Perfil por fonte',
+  'perfil.title': 'Perfil por fonte',
+  'perfil.intro': 'Cada fonte tem o seu jogo de números. O que você mudar aqui vale para a fonte '
+    + 'aberta na aba, e nada muda a contagem de hoje.',
+  'perfil.scope': 'Estes ajustes não reescrevem as visitas já contadas: eles valem para o que o '
+    + 'aparelho ainda vai medir.',
+  'perfil.fontes': 'Fontes',
+  'perfil.empty': 'O aparelho ainda não manda os perfis por fonte. Atualize o Eco para mexer neles.',
+  'perfil.semForca': 'Esta fonte não mede força de sinal no caminho de leitura de hoje.',
+  'perfil.aviso': 'O aparelho avisa:',
+  'perfil.save': 'Gravar nesta fonte',
+  'perfil.saved': 'Perfil gravado no aparelho.',
+  'perfil.refused': 'Nada deste lote foi gravado. O aparelho respondeu:',
+  'perfil.undo': 'Desfazer o que foi digitado',
+  'perfil.reset': 'Voltar ao padrão desta fonte',
+  'perfil.resetTitle': 'Voltar ao padrão em {nome}?',
+  'perfil.resetFato1': 'Os ajustes que a loja escreveu nesta fonte saem do aparelho.',
+  'perfil.resetFato2': 'Visitas, sessões e alertas ficam onde estão.',
+  'perfil.resetFato3': 'As outras fontes não são tocadas.',
+  'perfil.resetDoFeito': 'Nada foi apagado.',
+  'perfil.resetOk': 'A fonte {nome} voltou ao padrão da casa. Ajustes apagados: {count}.',
+  'perfil.close': 'Fechar perfil',
+  'perfil.sondagem': 'Sondagem guardada em {nome}',
+  'perfil.sondagemItem': '{chave}: {valor}',
+  'perfil.confiabilidade': 'Confiança que a sonda deu para si: {valor}.',
+  'perfil.sondagemSuperada': 'Algum número mudou depois da sondagem, então ela não pode ser usada. '
+    + 'Rode a sondagem de novo no aparelho.',
+  'perfil.sondagemSemNumero': 'A sondagem não deixou número nenhum para aplicar.',
+  'perfil.usarSondagem': 'Usar estes números',
+  'perfil.descartar': 'Jogar a sondagem fora',
+  'perfil.aplicado': 'Os números da sondagem foram gravados em {nome}.',
+  'perfil.descartado': 'Sondagem jogada fora em {nome}. Ordens apagadas: {count}.',
+  'perfil.ponteIntro': 'Um clique no que a ponte do cabo USB-C está vendo agora: se há adaptador, se '
+    + 'há espera de resposta e o que o barramento respondeu.',
+  'perfil.testarPonte': 'Testar a ponte do cabo',
+  'perfil.ponteTestando': 'A ponte ainda responde em instantes...',
+  'perfil.ponteContagem': '{tentativas} tentativas · sequência enviada {sequencia} · '
+    + '{fora} respostas fora da espera · {bytes} bytes sem quadro.',
+  'error.profileWrite': 'Não foi possível gravar o perfil. Nada foi alterado.',
+  'error.profileReset': 'Não foi possível voltar ao padrão. Nada foi apagado.',
+  'error.profileSource': 'Escolha a fonte cujo perfil você quer mexer.',
+  'error.suggestionApply': 'Não foi possível usar a sondagem. Nada foi alterado.',
+  'error.surveyDiscard': 'Não foi possível jogar a sondagem fora. Ela continua guardada.',
+  'error.usbBridge': 'Não foi possível consultar a ponte do cabo.'
 } as const;

@@ -299,6 +299,21 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='index'
             THEN '  [ok]   indice (radio, inicio_em) criado: a leitura do historico nao varre a tabela toda'
             ELSE '  [FALHA] idx_janela_radio_onde ausente' END;
 
+-- A reabertura do historico nao le a tabela toda: o recorte e o prazo de retencao, e a
+-- janela que ainda esta aberta entra nele qualquer que seja a idade. Sem a segunda metade
+-- da clausula, um Bluetooth desligado ha oito meses perderia o comeco do proprio trecho,
+-- porque o projector nao teria id para fechar e o proximo flap nasceria como outra linha.
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('BLUETOOTH', 1, 2500, 2600, 2600);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio
+                  WHERE (inicio_em >= 3000 OR fim_em IS NULL)) = 2
+             AND (SELECT COUNT(*) FROM janela_radio
+                  WHERE (inicio_em >= 3000 OR fim_em IS NULL) AND fim_em IS NOT NULL) = 0
+            THEN '  [ok]   recorte de reabertura: janela vencida e fechada fica fora, aberta fica dentro'
+            ELSE '  [FALHA] recorte: ' || (SELECT COUNT(*) FROM janela_radio
+                 WHERE (inicio_em >= 3000 OR fim_em IS NULL)) || ' linha(s) no recorte' END;
+
 -- Marcador de fim de corrida: se as linhas acima pararem antes desta, o
 -- script foi cortado no meio (erro de sintaxe) e a contagem do .bat denuncia.
 SELECT '  [fim] prova encerrada';

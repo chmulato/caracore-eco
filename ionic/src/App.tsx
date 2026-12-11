@@ -14,20 +14,28 @@ import {
   IonToolbar
 } from '@ionic/react';
 import {
+  applySurveySuggestion,
+  discardSurvey,
   isAndroidCoverageAvailable,
   refreshCoverageDashboard,
   resetCoverageCount,
+  resetProfileSource,
   saveCalibration,
+  saveProfiles,
   selectCoverageSource,
-  setBluetoothActive
+  setBluetoothActive,
+  testUsbBridge
 } from './services/ecoCoverage';
 import type {
   CalibrationRow,
   CoverageDashboard,
   CoveragePoint,
   CoverageSource,
+  ProfileSurvey,
   RadioWindows,
-  ReportPeriod
+  ReportPeriod,
+  SourceProfile,
+  UsbBridgeTest
 } from './services/ecoCoverage';
 import {
   blocosDaCalibragem,
@@ -40,6 +48,14 @@ import {
   tipoDeCampo
 } from './services/calibragemState';
 import type { CalibrationBlock, CalibrationEdits } from './services/calibragemState';
+import {
+  mudancasDoPerfil,
+  perfilDaTela,
+  perfisNaTela,
+  sondagemSuperada,
+  sondagemUsavel,
+  temAlteracaoNoPerfil
+} from './services/perfisState';
 import {
   chartEmptyReason,
   readingIndicator,
@@ -67,7 +83,13 @@ const bridgeErrorKeys: Record<string, TranslationKey> = {
   BLUETOOTH_START_FAILED: 'error.bluetoothStart',
   REPORT_UNAVAILABLE: 'error.reportUnavailable',
   RESET_FAILED: 'error.reset',
-  CALIBRATION_WRITE_FAILED: 'error.calibrationWrite'
+  CALIBRATION_WRITE_FAILED: 'error.calibrationWrite',
+  PROFILE_WRITE_FAILED: 'error.profileWrite',
+  PROFILE_RESET_FAILED: 'error.profileReset',
+  PROFILE_SOURCE_REQUIRED: 'error.profileSource',
+  SUGGESTION_APPLY_FAILED: 'error.suggestionApply',
+  SURVEY_DISCARD_FAILED: 'error.surveyDiscard',
+  USB_BRIDGE_FAILED: 'error.usbBridge'
 };
 
 function formatDuration(milliseconds: number, t: Translator): string {
@@ -536,6 +558,129 @@ function BlocoDaCalibragem({
   );
 }
 
+/**
+ * A foto que a sondagem de uma fonte deixou no disco.
+ *
+ * As duas saidas sao diferentes e a tela nao as troca: "usar" escreve os numeros propostos,
+ * "jogar fora" apaga a foto sem tocar no numero vigente. Quando o aparelho diz que a foto nao
+ * confere mais com o disco -- um vizinho mudou depois -- a primeira tecla fica apagada com a
+ * palavra do porque ao lado, e nao escondida: a loja precisa saber que houve uma sondagem.
+ */
+function CartaoDaSondagem({
+  nome,
+  foto,
+  travado,
+  onUsar,
+  onJogarFora
+}: {
+  nome: string;
+  foto: ProfileSurvey | undefined;
+  travado: boolean;
+  onUsar: () => void;
+  onJogarFora: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!foto || !foto.guardada) return null;
+  const usavel = sondagemUsavel(foto);
+  const propostas = Object.keys(foto.pedidos).sort();
+  return (
+    <div className="perf-survey">
+      <p className="perf-survey-title"><LocalizedLabel id="perfil.sondagem" values={{ nome }} /></p>
+      {propostas.length > 0 && (
+        <ul className="perf-survey-list">
+          {propostas.map((chave) => (
+            <li key={chave}>{t('perfil.sondagemItem', { chave, valor: foto.pedidos[chave] })}</li>
+          ))}
+        </ul>
+      )}
+      {foto.confiabilidade && (
+        <p className="perf-survey-note">
+          {t('perfil.confiabilidade', { valor: foto.confiabilidade })}
+        </p>
+      )}
+      {sondagemSuperada(foto) && (
+        <p className="perf-survey-note"><LocalizedLabel id="perfil.sondagemSuperada" /></p>
+      )}
+      {usavel && propostas.length === 0 && (
+        <p className="perf-survey-note"><LocalizedLabel id="perfil.sondagemSemNumero" /></p>
+      )}
+      <div className="perf-actions">
+        <IonButton
+          className="perf-apply"
+          expand="block"
+          disabled={travado || !usavel}
+          onClick={onUsar}
+        >
+          <LocalizedLabel id="perfil.usarSondagem" />
+        </IonButton>
+        <IonButton
+          className="perf-discard"
+          expand="block"
+          fill="outline"
+          disabled={travado}
+          onClick={onJogarFora}
+        >
+          <LocalizedLabel id="perfil.descartar" />
+        </IonButton>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * O teste de um clique da ponte do USB-C. A tela nao deduz nada do conector: mostra a palavra que
+ * o dominio escolheu para o estado, os contadores da maquina e o historico do barramento como ele
+ * veio. Sem adaptador no aparelho, e isso que aparece -- e honesto justamente por nao estar vazio.
+ */
+function PainelDaPonteUsb({
+  resultado,
+  ocupada,
+  travado,
+  erro,
+  onTestar
+}: {
+  resultado: UsbBridgeTest | null;
+  ocupada: boolean;
+  travado: boolean;
+  erro: string;
+  onTestar: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="perf-bridge">
+      <p className="perf-bridge-intro"><LocalizedLabel id="perfil.ponteIntro" /></p>
+      <IonButton
+        className="perf-bridge-test"
+        expand="block"
+        disabled={travado || ocupada}
+        onClick={onTestar}
+      >
+        <LocalizedLabel id={ocupada ? 'perfil.ponteTestando' : 'perfil.testarPonte'} />
+      </IonButton>
+      {erro && <p className="perf-bridge-error" role="alert">{erro}</p>}
+      {resultado && (
+        <div className="perf-bridge-answer" role="status">
+          <p className="perf-bridge-state">{resultado.estadoDeBalcao}</p>
+          {resultado.motivo && <p className="perf-bridge-note">{resultado.motivo}</p>}
+          <p className="perf-bridge-count">
+            {t('perfil.ponteContagem', {
+              tentativas: resultado.tentativasUsadas,
+              sequencia: resultado.sequenciaEnviada,
+              fora: resultado.respostasForaDaEspera,
+              bytes: resultado.bytesSemQuadro
+            })}
+          </p>
+          {resultado.historico.length > 0 && (
+            <ul className="perf-bridge-log">
+              {resultado.historico.map((linha) => <li key={linha}>{linha}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const { t } = useTranslation();
   const nativeAvailable = isAndroidCoverageAvailable();
@@ -564,6 +709,19 @@ function App() {
   const [calibragemEdits, setCalibragemEdits] = useState<CalibrationEdits>({});
   const [calibragemRecusas, setCalibragemRecusas] = useState<string[]>([]);
   const [calibragemAviso, setCalibragemAviso] = useState('');
+  // O perfil por fonte e uma tela apartada da calibragem dos radios, e nao mais um bloco dela: os
+  // numeros governam coisas diferentes (a contagem de hoje de um, zona nova e ponte serial do
+  // outro) e vao por portas diferentes. O que a loja digitou fica separado de proposito, porque um
+  // lote misturado o aparelho recusa inteiro.
+  const [perfilAberta, setPerfilAberta] = useState(false);
+  const [perfilEdits, setPerfilEdits] = useState<CalibrationEdits>({});
+  const [perfilRecusas, setPerfilRecusas] = useState<string[]>([]);
+  const [perfilAviso, setPerfilAviso] = useState('');
+  const [perfilPendente, setPerfilPendente] = useState('');
+  const [fonteDoPerfil, setFonteDoPerfil] = useState('');
+  const [ponteResultado, setPonteResultado] = useState<UsbBridgeTest | null>(null);
+  const [ponteOcupada, setPonteOcupada] = useState(false);
+  const [ponteErro, setPonteErro] = useState('');
 
   const requestDashboard = useCallback(async (
     request: () => Promise<CoverageDashboard>,
@@ -693,6 +851,9 @@ function App() {
   // As alavancas que a tela mostra: sempre as que o aparelho mandou, nunca uma faixa escrita aqui.
   const linhasDaCalibragem = useMemo<CalibrationRow[]>(() => dashboard?.calibragem ?? [], [dashboard]);
   const blocosNaTela = useMemo(() => blocosDaCalibragem(linhasDaCalibragem), [linhasDaCalibragem]);
+  // As fontes que o aparelho trouxe, na ordem dele: a tela nao reenumera quatro palavras.
+  const perfisDaTela = useMemo<SourceProfile[]>(() => perfisNaTela(dashboard?.perfis), [dashboard]);
+  const perfilAberto = useMemo(() => perfilDaTela(perfisDaTela, fonteDoPerfil), [perfisDaTela, fonteDoPerfil]);
 
   const abrirCalibragem = () => {
     setCalibragemEdits({});
@@ -735,6 +896,133 @@ function App() {
       if (recusas.length === 0) setCalibragemEdits({});
       return resultado;
     }, true);
+  };
+
+  // A aba aberta e a que o painel tem: fonte que sumiu do disco cai na primeira da lista, e todo
+  // pedido sai com a fonte resolvida pelo aparelho, nunca com a palavra que a tela guardou.
+  const fonteAlvo = perfilAberto?.fonte ?? '';
+
+  const abrirPerfis = () => {
+    setPerfilEdits({});
+    setPerfilRecusas([]);
+    setPerfilAviso('');
+    setPerfilPendente('');
+    setFonteDoPerfil('');
+    setPonteResultado(null);
+    setPonteErro('');
+    setPerfilAberta(true);
+  };
+
+  const fecharPerfis = () => {
+    setPerfilAberta(false);
+    setPerfilEdits({});
+    setPerfilRecusas([]);
+    setPerfilAviso('');
+    setPerfilPendente('');
+    setPonteResultado(null);
+    setPonteErro('');
+  };
+
+  // Uma caixa por chave do disco, e as chaves de perfil carregam a fonte no nome
+  // (PerfilDeCalibragem.chaveDeDisco), entao o mapa serve as abas sem uma escolha vazar para a
+  // outra: trocar de aba nao apaga o que foi digitado, porque nada ali pertence a outra fonte.
+  const escreverPerfil = (chave: string, valor: string) => {
+    setPerfilAviso('');
+    setPerfilEdits((atual) => {
+      const proximo: Record<string, string> = { ...atual };
+      proximo[chave] = valor;
+      return proximo;
+    });
+  };
+
+  const trocarFonteDoPerfil = (fonte: string) => {
+    setFonteDoPerfil(fonte);
+    setPerfilRecusas([]);
+    setPerfilAviso('');
+    setPerfilPendente('');
+  };
+
+  const gravarPerfil = () => {
+    const pedidos = mudancasDoPerfil(perfisDaTela, fonteAlvo, perfilEdits);
+    setPerfilRecusas([]);
+    setPerfilAviso('');
+    return requestDashboard(async () => {
+      const resultado = await saveProfiles(pedidos, period, anchor);
+      const recusas = resultado.perfisRecusas ?? [];
+      setPerfilRecusas(recusas);
+      setPerfilAviso(recusas.length === 0 ? t('perfil.saved') : '');
+      if (recusas.length === 0) setPerfilEdits({});
+      return resultado;
+    }, true);
+  };
+
+  // "Voltar ao padrao" e o unico gesto desta folha que apaga alguma coisa, entao ele pede um toque
+  // a mais e diz quantas ordens o aparelho pretende tirar do disco. O contador vem na resposta: a
+  // tela nao sabe, e nao pode inventar, quantos ajustes a loja tinha escrito naquela fonte.
+  const confirmarRestaurarPerfil = () => {
+    const fonte = fonteAlvo;
+    const nome = perfilAberto?.nome ?? fonte;
+    setPerfilPendente('');
+    setPerfilRecusas([]);
+    setPerfilAviso('');
+    return requestDashboard(async () => {
+      const resultado = await resetProfileSource(fonte, period, anchor);
+      if ((resultado.limpezaFonte ?? '') !== fonte) {
+        setPerfilAviso(t('perfil.resetDoFeito'));
+        return resultado;
+      }
+      setPerfilEdits({});
+      setPerfilAviso(t('perfil.resetOk', {
+        nome,
+        count: resultado.perfilChavesApagadas ?? 0
+      }));
+      return resultado;
+    }, true);
+  };
+
+  const aplicarSugestaoDaFonte = () => {
+    const fonte = fonteAlvo;
+    const nome = perfilAberto?.nome ?? fonte;
+    setPerfilRecusas([]);
+    setPerfilAviso('');
+    return requestDashboard(async () => {
+      const resultado = await applySurveySuggestion(fonte, period, anchor);
+      const recusas = resultado.perfisRecusas ?? [];
+      setPerfilRecusas(recusas);
+      if (recusas.length === 0) setPerfilEdits({});
+      setPerfilAviso(recusas.length === 0 ? t('perfil.aplicado', { nome }) : '');
+      return resultado;
+    }, true);
+  };
+
+  const descartarSondagemDaFonte = () => {
+    const fonte = fonteAlvo;
+    const nome = perfilAberto?.nome ?? fonte;
+    setPerfilAviso('');
+    return requestDashboard(async () => {
+      const resultado = await discardSurvey(fonte, period, anchor);
+      setPerfilAviso(t('perfil.descartado', {
+        nome,
+        count: resultado.sondagemChavesApagadas ?? 0
+      }));
+      return resultado;
+    }, true);
+  };
+
+  // A ponte nao devolve painel, devolve a maquina de estados do cabo: por isso ela nao passa pelo
+  // pedido que troca o dashboard, que jogaria fora a resposta de uma porta que nao e a dela.
+  const testarPonte = async () => {
+    if (!nativeAvailable || ponteOcupada) return;
+    setPonteOcupada(true);
+    setPonteErro('');
+    try {
+      setPonteResultado(await testUsbBridge());
+    } catch (reason) {
+      setPonteResultado(null);
+      setPonteErro(errorMessage(reason, t));
+    } finally {
+      setPonteOcupada(false);
+    }
   };
 
   // Pilula, botao e linha de orientacao saem do mesmo estado, calculado uma vez.
@@ -969,6 +1257,18 @@ function App() {
               <LocalizedLabel id="calibragem.open" />
             </IonButton>
 
+            {/* A terceira folha do painel, no mesmo degrau da calibragem: um toque aqui, nada na
+                primeira dobra. Fica apagada enquanto ela esta aberta para a tela nao se dobrar. */}
+            <IonButton
+              className="perfil-button"
+              expand="block"
+              fill="outline"
+              disabled={!nativeAvailable || perfilAberta}
+              onClick={abrirPerfis}
+            >
+              <LocalizedLabel id="perfil.open" />
+            </IonButton>
+
             {fontePendente === 'WIFI' && (
               <section className="confirm-panel" aria-labelledby="confirm-wifi-title">
                 <h2 id="confirm-wifi-title" className="confirm-title">
@@ -1100,6 +1400,156 @@ function App() {
                   <LocalizedLabel id="calibragem.close" />
                 </IonButton>
               </div>
+            </section>
+          )}
+
+          {/* A terceira folha. Ela nao compete com o grafico nem com a calibragem: so existe quando
+              a loja abre, e cada pedido sai por uma fonte so. */}
+          {perfilAberta && (
+            <section className="panel perfil-panel" aria-labelledby="perfil-title">
+              <h2 id="perfil-title"><LocalizedLabel id="perfil.title" /></h2>
+              <p className="perfil-intro"><LocalizedLabel id="perfil.intro" /></p>
+              <p className="perfil-scope"><LocalizedLabel id="perfil.scope" /></p>
+              {perfisDaTela.length > 0 ? (
+                <>
+                  <nav className="perfil-tabs" aria-label={t('perfil.fontes')}>
+                    {perfisDaTela.map((perfil) => (
+                      <button
+                        key={perfil.fonte}
+                        type="button"
+                        className={perfil.fonte === fonteAlvo ? 'perfil-tab is-on' : 'perfil-tab'}
+                        aria-pressed={perfil.fonte === fonteAlvo}
+                        onClick={() => trocarFonteDoPerfil(perfil.fonte)}
+                      >
+                        {perfil.nome}
+                      </button>
+                    ))}
+                  </nav>
+                  {perfilAberto && (
+                    <div className="perfil-body">
+                      {!perfilAberto.medeForcaDeSinal && (
+                        <p className="perf-strength-note"><LocalizedLabel id="perfil.semForca" /></p>
+                      )}
+                      {perfilAberto.avisos.length > 0 && (
+                        <div className="perf-avisos" role="status">
+                          <p><LocalizedLabel id="perfil.aviso" /></p>
+                          <ul>
+                            {perfilAberto.avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {perfilAberto.linhas.map((linha) => (
+                        <AlavancaDaCalibragem
+                          key={linha.chave}
+                          linha={linha}
+                          edits={perfilEdits}
+                          travado={loading || !nativeAvailable}
+                          onEscrever={escreverPerfil}
+                        />
+                      ))}
+                      <CartaoDaSondagem
+                        nome={perfilAberto.nome}
+                        foto={perfilAberto.sondagem}
+                        travado={loading || !nativeAvailable}
+                        onUsar={() => void aplicarSugestaoDaFonte()}
+                        onJogarFora={() => void descartarSondagemDaFonte()}
+                      />
+                      {perfilAberto.fonte === 'usb' && (
+                        <PainelDaPonteUsb
+                          resultado={ponteResultado}
+                          ocupada={ponteOcupada}
+                          travado={!nativeAvailable}
+                          erro={ponteErro}
+                          onTestar={() => void testarPonte()}
+                        />
+                      )}
+                      <IonButton
+                        className="perfil-reset"
+                        expand="block"
+                        fill="outline"
+                        disabled={loading || !nativeAvailable}
+                        onClick={() => setPerfilPendente(perfilAberto.fonte)}
+                      >
+                        <LocalizedLabel id="perfil.reset" />
+                      </IonButton>
+                      {perfilPendente === perfilAberto.fonte && (
+                        <section className="confirm-panel" aria-labelledby="perfil-reset-title">
+                          <h3 id="perfil-reset-title" className="confirm-title">
+                            <LocalizedLabel id="perfil.resetTitle" values={{ nome: perfilAberto.nome }} />
+                          </h3>
+                          <ul className="confirm-facts">
+                            <li><LocalizedLabel id="perfil.resetFato1" /></li>
+                            <li><LocalizedLabel id="perfil.resetFato2" /></li>
+                            <li><LocalizedLabel id="perfil.resetFato3" /></li>
+                          </ul>
+                          <div className="confirm-actions">
+                            <IonButton
+                              className="confirm-action"
+                              expand="block"
+                              disabled={loading}
+                              onClick={() => void confirmarRestaurarPerfil()}
+                            >
+                              <LocalizedLabel id="confirm.accept" />
+                            </IonButton>
+                            <IonButton
+                              className="confirm-action confirm-action-cancel"
+                              expand="block"
+                              fill="outline"
+                              disabled={loading}
+                              onClick={() => setPerfilPendente('')}
+                            >
+                              <LocalizedLabel id="confirm.cancel" />
+                            </IonButton>
+                          </div>
+                        </section>
+                      )}
+                    </div>
+                  )}
+                  {perfilRecusas.length > 0 && (
+                    <div className="perf-refusals" role="alert">
+                      <p><LocalizedLabel id="perfil.refused" /></p>
+                      <ul>
+                        {perfilRecusas.map((recusa) => <li key={recusa}>{recusa}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {perfilAviso && <p className="perf-saved" role="status">{perfilAviso}</p>}
+                  <div className="perfil-foot">
+                    <IonButton
+                      className="perf-save"
+                      expand="block"
+                      disabled={loading || !nativeAvailable || !temAlteracaoNoPerfil(perfisDaTela, fonteAlvo, perfilEdits)}
+                      onClick={() => void gravarPerfil()}
+                    >
+                      <LocalizedLabel id="perfil.save" />
+                    </IonButton>
+                    <IonButton
+                      className="perf-undo"
+                      expand="block"
+                      fill="outline"
+                      disabled={!nativeAvailable || !temAlteracaoNoPerfil(perfisDaTela, fonteAlvo, perfilEdits)}
+                      onClick={() => {
+                        setPerfilEdits({});
+                        setPerfilAviso('');
+                      }}
+                    >
+                      <LocalizedLabel id="perfil.undo" />
+                    </IonButton>
+                    <IonButton
+                      className="perf-close"
+                      expand="block"
+                      fill="outline"
+                      onClick={fecharPerfis}
+                    >
+                      <LocalizedLabel id="perfil.close" />
+                    </IonButton>
+                  </div>
+                </>
+              ) : (
+                <p className="perf-empty" role="status">
+                  <LocalizedLabel id={!nativeAvailable || loading || !dashboard ? 'source.loading' : 'perfil.empty'} />
+                </p>
+              )}
             </section>
           )}
 

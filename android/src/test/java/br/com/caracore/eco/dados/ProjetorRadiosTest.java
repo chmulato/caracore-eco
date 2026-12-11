@@ -7,7 +7,9 @@ import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -132,6 +134,43 @@ public class ProjetorRadiosTest {
         }
     }
 
+    /**
+     * O prazo que recorta a reabertura e o que a loja escreveu na config, nao um numero que esta
+     * arquivo carrega. Sem esta prova, o corte de ProjetoBancoRetencaoTest e o recorte desta leitura
+     * poderiam divergir em silencio: a tela mostraria menos minutos do que o arquivo guarda.
+     */
+    @Test
+    public void aReaberturaPedeORecorteQueAPadraoDaCasaMarca() {
+        long antes = System.currentTimeMillis();
+        projetor.conectar(radios);
+        long depois = System.currentTimeMillis();
+
+        long corte = corteLido();
+        long dia = 86_400_000L;
+        assertTrue("o recorte veio de outro prazo: " + corte,
+                corte >= antes - EsquemaBanco.RETENCAO_JANELAS_PADRAO_DIAS * dia
+                        && corte <= depois - EsquemaBanco.RETENCAO_JANELAS_PADRAO_DIAS * dia);
+    }
+
+    @Test
+    public void oRecorteDaReaberturaObedeceAPrazoCurtoDaLoja() {
+        exec.config.put(EsquemaBanco.CHAVE_RETENCAO_JANELAS_DIAS, "7");
+        long antes = System.currentTimeMillis();
+        projetor.conectar(radios);
+        long depois = System.currentTimeMillis();
+
+        long dia = 86_400_000L;
+        assertTrue("a config de sete dias nao governou a leitura: " + corteLido(),
+                corteLido() >= antes - 7L * dia && corteLido() <= depois - 7L * dia);
+    }
+
+    private long corteLido() {
+        String sql = exec.ultimaConsultaDeJanelas;
+        assertTrue("o projector nao reler o arquivo na abertura: " + sql, sql != null);
+        String resto = sql.substring(sql.indexOf("inicio_em >= ") + "inicio_em >= ".length());
+        return Long.parseLong(resto.substring(0, resto.indexOf(' ')));
+    }
+
     // ------------------------------------------------------------------ instrumentos
 
     /** As duas ordens do ultimo par abrir-fecha, com o INSERT abreviado: so a forma importa. */
@@ -152,6 +191,9 @@ public class ProjetorRadiosTest {
     private static final class Escrivao implements Executor {
         final List<String> escritas = new ArrayList<String>();
         final List<Executor.Fila> janelas = new ArrayList<Executor.Fila>();
+        final Map<String, String> config = new HashMap<String, String>();
+        /** A ultima SELECT de janelas recebida, para a prova do prazo ler o corte pedido. */
+        String ultimaConsultaDeJanelas;
         boolean rowidRecusado;
         private long ultimoRowid;
 
@@ -171,8 +213,17 @@ public class ProjetorRadiosTest {
 
         @Override
         public List<Executor.Fila> consultar(String sql) {
+            if (sql.startsWith("SELECT valor FROM config WHERE chave = ")) {
+                String valor = config.get(sql.substring(sql.indexOf('\'') + 1, sql.lastIndexOf('\'')));
+                return valor == null ? new ArrayList<Executor.Fila>()
+                        : Arrays.asList(new Executor.Fila(new String[] { valor }));
+            }
             assertTrue("so a consulta das janelas de radio e esperada aqui: " + sql,
-                    EsquemaBanco.CONSULTA_JANELAS_RADIO.equals(sql));
+                    sql.startsWith("SELECT id, radio, ligado, inicio_em, fim_em FROM janela_radio"
+                            + " WHERE (inicio_em >= "));
+            assertTrue("a reabertura tem de chamar a janela em andamento seja ela mais velha que o prazo: "
+                    + sql, sql.contains("OR fim_em IS NULL) ORDER BY radio, inicio_em"));
+            ultimaConsultaDeJanelas = sql;
             return new ArrayList<Executor.Fila>(janelas);
         }
 

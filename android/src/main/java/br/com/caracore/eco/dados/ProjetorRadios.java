@@ -22,9 +22,9 @@ import java.util.Map;
  * um comecando no relogio de hoje. Reler o arquivo e o que devolve o comeco.
  *
  * O que esta classe nao faz:
- * - nao apaga janela vencida. Radio muda poucas vezes por dia, entao a tabela cresce
- *   alguns milhares de linhas por ano e a retencao curto-prazo de `leitura` nao se
- *   aplica a ela; se um dia crescer demais, e decisao de politica, nao deste arquivo;
+ * - nao apaga janela vencida: o corte mora em {@code ProjetorBanco.purgarVencidas()}, que le
+ *   `retencao_janelas_dias` da config. Radio muda poucas vezes por dia, entao a tabela cresce
+ *   devagar, mas cresce -- e decisao de politica, nao deste arquivo, ate onde crescer;
  * - nao deduz transicao que o dominio nao viu: se o ouvidor recebe um fechamento
  *   sem abertura guardada, ele registra a recusa em vez de inventar a linha.
  *
@@ -58,11 +58,20 @@ public final class ProjetorRadios implements EstadoDosRadios.OuvidorDeRadios {
         historico.definirOuvidor(this);
     }
 
-    /** Le o arquivo e devolve o historico reconstruido, sem escrever nada. */
+    /**
+     * Le o arquivo e devolve o historico reconstruido, sem escrever nada.
+     *
+     * O recorte e o mesmo numero que purgarVencidas() usa para apagar: leria mais, a memoria do
+     * celular guardaria janela que ja nao esta no disco; leria menos, o gravado pareceria menor do
+     * que e. Quem manda no prazo e a config, nunca esta classe.
+     */
     public void restaurarNo(EstadoDosRadios historico) {
         linhaAberta.clear();
+        long dias = ProjetorBanco.diasDeConfig(exec, EsquemaBanco.CHAVE_RETENCAO_JANELAS_DIAS,
+                EsquemaBanco.RETENCAO_JANELAS_PADRAO_DIAS);
+        long corteEm = System.currentTimeMillis() - dias * 86_400_000L;
         List<EstadoDosRadios.Janela> janelas = new ArrayList<EstadoDosRadios.Janela>();
-        for (Executor.Fila linha : exec.consultar(EsquemaBanco.CONSULTA_JANELAS_RADIO)) {
+        for (Executor.Fila linha : exec.consultar(EsquemaBanco.consultaJanelasRadio(corteEm))) {
             EstadoDosRadios.Radio radio = radioDe(linha.texto(1));
             if (radio == null) {
                 recusas++;

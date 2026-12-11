@@ -51,6 +51,6 @@ public class EsquemaBancoSementeTest {
                 configs++;
             }
         }
-        assertEquals("onze ajustes de politica nascem com o arquivo", 11, configs);
+        assertEquals("doze ajustes de politica nascem com o arquivo", 12, configs);
     }
 }

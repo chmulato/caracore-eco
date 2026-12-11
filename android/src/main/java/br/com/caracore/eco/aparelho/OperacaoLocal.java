@@ -1090,7 +1090,8 @@ public final class OperacaoLocal {
                 .append(fusoAnotadoNestaAbertura ? " (anotado nesta abertura)"
                         : " (ja estava no arquivo)").append('\n');
         sb.append("retencao: leituras cortadas=").append(corteDeRetencao[0])
-                .append(" amostras cortadas=").append(corteDeRetencao[1]).append('\n');
+                .append(" amostras cortadas=").append(corteDeRetencao[1])
+                .append(" janelas cortadas=").append(corteDeRetencao[4]).append('\n');
 
         sb.append("abertas do motor: ").append(motor.abertas().size());
         sb.append(" | modo: ").append(motor.estaDormindo() ? "dormindo" : "acordado");

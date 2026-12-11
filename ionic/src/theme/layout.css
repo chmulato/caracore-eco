@@ -344,10 +344,11 @@ ion-button,
   font-weight: 600;
 }
 
-/* Zerar e abrir a calibragem ficam de contorno de proposito: a tecla cheia da tela e a da barra
-   de cima, nao as que refazem a conta ou mexem no aparelho. */
+/* Zerar, abrir a calibragem e abrir o perfil ficam de contorno de proposito: a tecla cheia da tela
+   e a da barra de cima, nao as que refazem a conta ou mexem no aparelho. */
 .reset-button,
-.calibragem-button {
+.calibragem-button,
+.perfil-button {
   min-height: var(--eco-touch-target);
   margin: 0;
   --color: #42575c;
@@ -680,6 +681,224 @@ ion-button,
   --box-shadow: none;
 }
 
+/*
+ * A terceira folha: perfil por fonte. Mesma espinha da calibragem, porque a loja ja sabe ler
+ * aquela folha, e folha nova que muda de layout cobra um aprendizado por nada. As caixas de
+ * numero sao as mesmas (.calib-*), e esta folha so acrescenta o que ela tem de propio: as abas, a
+ * foto da sondagem, a resposta da ponte e o apagamento da fonte inteira.
+ */
+.perfil-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.perfil-panel h2,
+.perfil-panel h3 {
+  margin: 0;
+}
+
+.perfil-intro,
+.perfil-scope,
+.perf-empty,
+.perf-strength-note {
+  margin: 0;
+  color: #42575c;
+}
+
+/* O recorte do que a folha nao alcanga vai frizado, como na calibragem: e a frase que impede a
+   loja de achar que mexeu na contagem de hoje ao gravar um numero de perfil. */
+.perfil-scope {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #9fb6b5;
+  background: #eef3f1;
+}
+
+/* As fontes vem do aparelho, em numero que a tela nao conhece: a faixa rola sozinha quando a
+   soma das palavras nao cabe, em vez de cortar o nome de uma fonte ao meio. */
+.perfil-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid #d5d9d3;
+  border-radius: 999px;
+  background: #f2f5f1;
+}
+
+.perfil-tab {
+  min-width: 0;
+  min-height: var(--eco-touch-target);
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #42575c;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.perfil-tab[aria-pressed="true"] {
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+}
+
+.perfil-tab:focus-visible {
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: 2px;
+}
+
+/* O corpo da aba carregada herda o espaco das alavancas e ganha uma coluna propria para a
+   sondagem e a ponte, que nao sao caixas de numero. */
+.perfil-body {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.perf-avisos,
+.perf-refusals {
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  line-height: 1.5;
+}
+
+.perf-avisos {
+  border: 1px solid #c9a227;
+  background: #fdf4dd;
+  color: #7a5c00;
+}
+
+.perf-avisos p,
+.perf-refusals p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.perf-avisos ul,
+.perf-refusals ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.perf-survey {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid #9fb6b5;
+  border-radius: 0.75rem;
+  background: #eef3f1;
+}
+
+.perf-survey-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.perf-survey-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-survey-note {
+  margin: 0;
+  color: #3c555b;
+  line-height: 1.5;
+}
+
+.perf-actions,
+.perfil-foot {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.perf-apply,
+.perf-discard,
+.perf-save,
+.perf-undo,
+.perf-close,
+.perfil-reset,
+.perf-bridge-test {
+  min-height: var(--eco-touch-target);
+  margin: 0;
+}
+
+.perf-discard,
+.perf-undo,
+.perf-close,
+.perfil-reset {
+  --color: #42575c;
+  --border-color: #b9c2bd;
+  --box-shadow: none;
+}
+
+.perf-bridge {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid #d5d9d3;
+  border-radius: 0.75rem;
+  background: #fbfdfc;
+}
+
+.perf-bridge-intro {
+  margin: 0;
+  color: #42575c;
+  line-height: 1.5;
+}
+
+.perf-bridge-error {
+  margin: 0;
+  color: #74251e;
+  font-weight: 600;
+}
+
+.perf-bridge-answer {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid #e1e5df;
+  border-radius: 0.5rem;
+  background: #ffffff;
+}
+
+.perf-bridge-state {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.perf-bridge-note,
+.perf-bridge-count {
+  margin: 0;
+  color: #42575c;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-bridge-log {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #3c555b;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-refusals {
+  border: 1px solid #b75a52;
+  background: #fff0ee;
+  color: #74251e;
+}
+
+.perf-saved {
+  margin: 0;
+  color: #173c43;
+  font-weight: 600;
+}
+
 .empty-chart {
   display: grid;
   min-height: 9rem;
@@ -808,6 +1027,15 @@ ion-button,
      do lado, e nenhuma delas sai do alcance do polegar ao descer da lista. */
   .calib-actions {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* A mesma regra da calibragem vale na folha de perfil; a da sondagem sao duas. */
+  .perfil-foot {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .perf-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .detail-grid {

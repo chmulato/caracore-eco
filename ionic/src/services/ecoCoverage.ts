@@ -78,6 +78,54 @@ export interface CalibrationTone {
   taxa: number;
 }
 
+/**
+ * A foto que a sondagem de uma fonte deixou guardada no disco.
+ *
+ * `pedidos` vem mais curto que a foto quando algum vizinho mudou desde que a sonda rodou: e o
+ * aparelho que confere, nao a tela. Por isso ele pode vir vazio com `guardada` true -- nesse caso
+ * o "usar estes numeros" nao tem o que usar, e a frase diz por que.
+ */
+export interface ProfileSurvey {
+  guardada: boolean;
+  aplicavel: boolean;
+  /** Epoch ms da foto; zero quando ela nao existe ou o disco guarda texto que nao e numero. */
+  instanteMs: number;
+  confiabilidade: string;
+  pedidos: Record<string, string>;
+}
+
+/**
+ * Um dos perfis por fonte que o aparelho monta em PerfilDeCalibragem.java.
+ *
+ * `fonte` fica como texto e nao como lista fechada de quatro palavras: fonte nova que esta tela
+ * ainda nao conhece tem de aparecer com o nome que o aparelho trouxe, e nao sumir porque a
+ * interface a enumera mal. O mesmo vale para `linhas`.
+ */
+export interface SourceProfile {
+  fonte: string;
+  nome: string;
+  medeForcaDeSinal: boolean;
+  linhas: CalibrationRow[];
+  avisos: string[];
+  sondagem: ProfileSurvey;
+}
+
+/** A resposta do teste de um clique na ponte do USB-C: o estado da maquina, palavra por palavra. */
+export interface UsbBridgeTest {
+  aceito: boolean;
+  estado: string;
+  /** A palavra de balcao que o proprio dominio escreve para o estado. */
+  estadoDeBalcao: string;
+  motivo: string;
+  esperandoResposta: boolean;
+  tentativasUsadas: number;
+  sequenciaEnviada: number;
+  respostasForaDaEspera: number;
+  bytesSemQuadro: number;
+  prazoLimiteMs: number;
+  historico: string[];
+}
+
 export interface CoverageDashboard {
   source: CoverageSource;
   period: ReportPeriod;
@@ -129,6 +177,20 @@ export interface CoverageDashboard {
    * hora, e o que o disco guarda ja esta nas linhas.
    */
   calibragemRecusas?: string[];
+  /**
+   * Os quatro perfis por fonte, na ordem da tela. Veio separado de `calibragem` de proposito: as
+   * alavancas do bloco radio governam a contagem de hoje, os numeros de perfil governam zona nova,
+   * sondagem e barramento serial.
+   */
+  perfis?: SourceProfile[];
+  /** As recusas do ultimo lote de perfil, so na resposta de `setPerfis` e de `aplicarSugestao`. */
+  perfisRecusas?: string[];
+  /** Quantas ordens de apagamento sairam na volta ao padrao; o executor nao devolve linhas tocadas. */
+  perfilChavesApagadas?: number;
+  /** O mesmo par, para o jogar-fora da foto da sondagem. */
+  sondagemChavesApagadas?: number;
+  /** A fonte que a limpeza desta chamada atendeu, na palavra do disco: ble, wifi, classico ou usb. */
+  limpezaFonte?: string;
 }
 
 interface EcoCoveragePlugin {
@@ -144,6 +206,18 @@ interface EcoCoveragePlugin {
     period: ReportPeriod;
     anchor?: number;
   }): Promise<CoverageDashboard>;
+  setPerfis(options: {
+    valores: Record<string, string>;
+    period: ReportPeriod;
+    anchor?: number;
+  }): Promise<CoverageDashboard>;
+  resetPerfil(options: { fonte: string; period: ReportPeriod; anchor?: number }):
+    Promise<CoverageDashboard>;
+  aplicarSugestao(options: { fonte: string; period: ReportPeriod; anchor?: number }):
+    Promise<CoverageDashboard>;
+  descartarSondagem(options: { fonte: string; period: ReportPeriod; anchor?: number }):
+    Promise<CoverageDashboard>;
+  testarPonteUsb(options: Record<string, never>): Promise<UsbBridgeTest>;
 }
 
 const EcoCoverage = registerPlugin<EcoCoveragePlugin>('EcoCoverage');
@@ -204,4 +278,56 @@ export async function resetCoverageCount(
   anchor?: number
 ): Promise<CoverageDashboard> {
   return EcoCoverage.resetCount({ period, anchor });
+}
+
+/**
+ * Grava os numeros que a loja escreveu no perfil de uma fonte. Mesma regra da calibragem: texto
+ * para o dominio, painel inteiro de volta. O lote vai por fonte porque a recusa e do lote todo --
+ * misturar duas fontes num pedido so faria uma escolha errada em uma desfazer a outra.
+ */
+export async function saveProfiles(
+  valores: Record<string, string>,
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.setPerfis({ valores, period, anchor });
+}
+
+/**
+ * Volta o perfil de uma fonte ao padrao da casa. Visita, sessao e alerta ficam onde estao: a
+ * porta apaga chaves de perfil, nada de contagem.
+ */
+export async function resetProfileSource(
+  fonte: string,
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.resetPerfil({ fonte, period, anchor });
+}
+
+/** Aceita a foto que a sondagem deixou guardada. O "usar" passa pela mesma cerca do numero digitado. */
+export async function applySurveySuggestion(
+  fonte: string,
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.aplicarSugestao({ fonte, period, anchor });
+}
+
+/** Joga fora a foto da sondagem de uma fonte. O numero vigente da fonte nao e tocado. */
+export async function discardSurvey(
+  fonte: string,
+  period: ReportPeriod,
+  anchor?: number
+): Promise<CoverageDashboard> {
+  return EcoCoverage.descartarSondagem({ fonte, period, anchor });
+}
+
+/**
+ * O teste de um clique da ponte do USB-C. Nao devolve o painel: devolve a resposta da maquina de
+ * estados, com a palavra do dominio e o historico do barramento. Sem adaptador no aparelho, a ponte
+ * vem sobre o transporte que nao ha, e a frase que chega e a que o proprio dominio escreveu.
+ */
+export async function testUsbBridge(): Promise<UsbBridgeTest> {
+  return EcoCoverage.testarPonteUsb({});
 }
