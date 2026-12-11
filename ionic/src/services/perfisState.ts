@@ -64,6 +64,16 @@ export function temAlteracaoNoPerfil(
   return Object.keys(mudancasDoPerfil(perfis, fonte, edits)).length > 0;
 }
 
+/**
+ * Ha nesta fonte ajuste gravado pela loja? O restaurar da folha inteira so acende com esta
+ * resposta: numa fonte recem-saida de fabrica o pedido nao teria chave nenhuma para apagar e a
+ * tela so diria "Nada foi apagado" depois de uma ida ao aparelho. E a mesma pergunta que a
+ * calibragem faz linha a linha antes de acender a tecla de voltar ao padrao.
+ */
+export function fonteTemAjuste(perfil: SourceProfile | undefined): boolean {
+  return !!perfil && perfil.linhas.some((linha) => linha.ajustada);
+}
+
 /** Ha foto e os numeros dela ainda conferem com o disco de hoje: o "usar" tem o que usar. */
 export function sondagemUsavel(foto: ProfileSurvey | undefined): boolean {
   return !!foto && foto.guardada && foto.aplicavel;

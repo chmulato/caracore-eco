@@ -4645,9 +4645,14 @@ identicos ao controle. O 4,41 s contra 8,30 s do `npm run build` e tempo de maqu
 bundle; o branch fica em 2.958, dentro da faixa 2.956-2.959 ja registrada como oscilacao entre
 corridas da mesma arvore, com o total parado em 3.770.
 
-**Lacunas nomeadas.** Bancada fisica HF-01 a HF-14 segue `NAO EXECUTADO`; o pacote 1.0.7/codigo 8
-assinado em disco precede a ponta e tem de ser reempacotado do SHA homologado; a chave e o
-`latest.json` sao do Release Builder; o upgrade oficial 1.0.1 -> 1.0.7 segue `NAO EXECUTADO`. Os
+**Lacunas nomeadas.** Bancada fisica HF-01 a HF-14 segue `NAO EXECUTADO`; **vencida em 11/12/2026,
+na ronda de build no aparelho:** o pacote 1.0.7/codigo 8 assinado em disco precedia a ponta e
+precisava de reempacotamento -- reempacotado do SHA `53ad95b`, o `app-release.apk` mede
+**3.472.904 B** com sha256
+`fb5dde1bdd45f028e5546ab4446dfd3efe49d5acc06b3314b35555dfa594009d`, o `adb install -r` respondeu
+`Success` em 11/12/2026 13:16:25 e o `base.apk` puxado do aparelho saiu byte a byte igual ao
+compilado (o pacote anterior, do `f0f6739`, medira 3.472.792 B e sha256 `93c13638...6fef`); a chave
+e o `latest.json` sao do Release Builder; o upgrade oficial 1.0.1 -> 1.0.7 segue `NAO EXECUTADO`. Os
 criterios objetivos do marco de 30/12/2026 ficaram em `docs/04`, secao "Consolidacao pre-bancada",
 com sete degraus e o dono de cada pendencia.
 

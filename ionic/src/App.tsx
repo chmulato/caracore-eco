@@ -49,6 +49,7 @@ import {
 } from './services/calibragemState';
 import type { CalibrationBlock, CalibrationEdits } from './services/calibragemState';
 import {
+  fonteTemAjuste,
   mudancasDoPerfil,
   perfilDaTela,
   perfisNaTela,
@@ -725,6 +726,7 @@ function App() {
   const [menuAberto, setMenuAberto] = useState(false);
   const menuToggleRef = useRef<HTMLButtonElement | null>(null);
   const menuCloseRef = useRef<HTMLButtonElement | null>(null);
+  const menuDrawerRef = useRef<HTMLElement | null>(null);
 
   const requestDashboard = useCallback(async (
     request: () => Promise<CoverageDashboard>,
@@ -860,12 +862,35 @@ function App() {
     menuToggleRef.current?.focus();
   };
 
-  // Com a gaveta aberta, o foco vai para o fechar e o Esc funciona de qualquer ponto dela.
+  // Com a gaveta aberta, o foco vai para o fechar, o Esc sai de qualquer ponto dela e o Tab
+  // circula dentro dela. Sem a armadilha, o teclado atravessava para o relatorio atras do fundo
+  // escurecido, que a loja enxerga como uma tela so.
   useEffect(() => {
     if (!menuAberto) return undefined;
     menuCloseRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') fecharMenu();
+      if (event.key === 'Escape') {
+        fecharMenu();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const gaveta = menuDrawerRef.current;
+      if (!gaveta) return;
+      const focaveis = Array.from(gaveta.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), select:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ));
+      if (focaveis.length === 0) return;
+      const primeiro = focaveis[0];
+      const ultimo = focaveis[focaveis.length - 1];
+      const ativo = document.activeElement;
+      const fora = !ativo || !gaveta.contains(ativo);
+      if (event.shiftKey && (fora || ativo === primeiro)) {
+        event.preventDefault();
+        ultimo.focus();
+      } else if (!event.shiftKey && (fora || ativo === ultimo)) {
+        event.preventDefault();
+        primeiro.focus();
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -889,6 +914,9 @@ function App() {
   // As fontes que o aparelho trouxe, na ordem dele: a tela nao reenumera quatro palavras.
   const perfisDaTela = useMemo<SourceProfile[]>(() => perfisNaTela(dashboard?.perfis), [dashboard]);
   const perfilAberto = useMemo(() => perfilDaTela(perfisDaTela, fonteDoPerfil), [perfisDaTela, fonteDoPerfil]);
+  // Numa fonte recem-saida de fabrica nao ha chave para apagar: o restaurar fica apagado em vez de
+  // prometer uma limpeza que o aparelho devolveria com "Nada foi apagado".
+  const ajusteNaFonte = fonteTemAjuste(perfilAberto);
 
   const abrirCalibragem = () => {
     setCalibragemEdits({});
@@ -1133,7 +1161,7 @@ function App() {
               aria-label={t('menu.open')}
               aria-haspopup="dialog"
               aria-expanded={menuAberto}
-              aria-controls="app-menu"
+              aria-controls={menuAberto ? 'app-menu' : undefined}
               onClick={abrirMenu}
             >
               <span aria-hidden="true">{'\u2630'}</span>
@@ -1448,7 +1476,7 @@ function App() {
                         className="perfil-reset"
                         expand="block"
                         fill="outline"
-                        disabled={loading || !nativeAvailable}
+                        disabled={loading || !nativeAvailable || !ajusteNaFonte}
                         onClick={() => setPerfilPendente(perfilAberto.fonte)}
                       >
                         <LocalizedLabel id="perfil.reset" />
@@ -1597,6 +1625,7 @@ function App() {
           <div className="menu-scrim" aria-hidden="true" onClick={fecharMenu} />
           <aside
             id="app-menu"
+            ref={menuDrawerRef}
             className="menu-drawer"
             role="dialog"
             aria-modal="true"

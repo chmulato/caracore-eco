@@ -25,6 +25,7 @@ for (const nome of ['calibragemState', 'perfisState']) {
 }
 const { temAlteracao } = await import(pathToFileURL(join(directory, 'calibragemState.js')));
 const {
+  fonteTemAjuste,
   mudancasDoPerfil,
   perfilDaTela,
   perfisNaTela,
@@ -107,6 +108,21 @@ test('o lote de escrita so leva o que a loja tocou nesta fonte', () => {
     'chave que o aparelho nao mandou nao tem porta');
   assert.deepEqual(mudancasDoPerfil(asQuatro, 'sumiu', edits), {},
     'fonte que nao esta no painel nao recebe pedido nenhum');
+});
+
+test('o restaurar da fonte so acende quando ha ajuste gravado para apagar', () => {
+  assert.equal(fonteTemAjuste(asQuatro[0]), false,
+    'fonte recem-saida de fabrica nao tem o que restaurar');
+  assert.equal(fonteTemAjuste(undefined), false);
+  assert.equal(fonteTemAjuste(fonte('ble', {
+    linhas: [linha({ chave: 'ble_raio_cm', ajustada: true, valor: 240, igualAoPadrao: false })]
+  })), true);
+  assert.equal(fonteTemAjuste(fonte('ble', {
+    linhas: [linha({ chave: 'ble_raio_cm', ajustada: true, valor: 180, igualAoPadrao: true })]
+  })), true,
+    'chave gravada pela loja continua sendo ajuste a apagar, mesmo com o numero do padrao');
+  assert.match(pagina, /disabled=\{loading \|\| !nativeAvailable \|\| !ajusteNaFonte\}/,
+    'a tecla ficaria viva numa fonte que nunca foi ajustada');
 });
 
 test('as teclas da aba obedecem a esta aba, nao ao lote inteiro', () => {
