@@ -117,26 +117,31 @@ LocalizedLabel({ id: 'not.a.translation' });
   assert.deepEqual(errors, []);
 });
 
-test('Bluetooth diagnostics gain accents while preserving the Android error number', () => {
+test('Bluetooth diagnostics gain accents without exposing the Android error number', () => {
+  // D89: o codigo (erro N) e diagnostico interno; a tela diz o que falhou e o que fazer. O modo
+  // principal e a ajuda do Bluetooth sao os nomes de balcao que a folha de ajustes ja usa.
   assert.equal(localizeBluetoothStatus('Permissoes ausentes. Toque em retomar para autorizar a leitura.', translate),
-    'Permissões ausentes. Toque em tentar de novo para autorizar a leitura.');
-  assert.equal(localizeBluetoothStatus('BLE indisponivel (erro 7); descoberta classica continua', translate),
-    'BLE indisponível (erro 7); descoberta clássica continua');
+    'Permissões ausentes. Autorize e tente de novo.');
+  const falhou = localizeBluetoothStatus('BLE indisponivel (erro 7); descoberta classica continua', translate);
+  assert.equal(falhou, 'O modo principal falhou; a ajuda do Bluetooth continua.');
+  assert.equal(/\d/.test(falhou), false, 'o numero do erro nao pode vazar para a tela');
   assert.equal(localizeBluetoothStatus('Descoberta classica ativa; BLE indisponivel; Android pode limitar leituras em segundo plano', translate),
-    'Descoberta clássica ativa; BLE indisponível; Android pode limitar leituras em segundo plano');
+    'Ajuda ativa: o modo principal do Bluetooth está indisponível; o Android pode limitar em segundo plano');
 });
 
 test('interrupted capture stays stopped and offers a concrete recovery action', () => {
-  assert.equal(localizeBluetoothStatus('Leitura interrompida: BLE falhou (erro 7). Toque em retomar para tentar novamente.', translate),
-    'Leitura interrompida: BLE falhou (erro 7). Toque em tentar de novo.');
+  const interrompida = localizeBluetoothStatus(
+    'Leitura interrompida: BLE falhou (erro 7). Toque em retomar para tentar novamente.', translate);
+  assert.equal(interrompida, 'Leitura interrompida: o modo principal falhou. Toque em tentar de novo.');
+  assert.equal(/\d/.test(interrompida), false, 'o numero do erro nao pode vazar para a tela');
   assert.equal(localizeBluetoothStatus('Bluetooth desligado no aparelho', translate),
-    'Bluetooth desligado no aparelho. Ligue o Bluetooth nas configurações e toque em tentar de novo.');
+    'Bluetooth desligado. Ligue nas configurações e tente de novo.');
   assert.equal(localizeBluetoothStatus('Android nao iniciou a descoberta Bluetooth. Toque em retomar.', translate),
-    'Android não iniciou a descoberta Bluetooth. Confira Bluetooth e localização nas configurações e toque em tentar de novo.');
+    'O Android não iniciou a busca Bluetooth. Confira as permissões e tente de novo.');
   assert.equal(localizeBluetoothStatus('Leitura interrompida pelo Android. Toque em retomar.', translate),
     'Leitura interrompida pelo Android. Toque em tentar de novo.');
   assert.equal(localizeBluetoothStatus('Leitura BLE solicitada; descoberta classica indisponivel; Android pode limitar leituras em segundo plano', translate),
-    'Leitura BLE solicitada; descoberta clássica indisponível; Android pode limitar leituras em segundo plano');
+    'Só o modo principal ativo: a ajuda do Bluetooth está indisponível; o Android pode limitar em segundo plano');
 });
 
 test('a reading nobody started is never called a pause', () => {
@@ -172,26 +177,26 @@ test('unknown native diagnostics remain intact, including prototype-like names',
 
 test('channel keeps device limitation and cadence, without claiming a successful update', () => {
   assert.equal(localizeChannelStatus('canal parado: este Android nao fala Ed25519 nativo; canal: proximo contato em 15 min', translate),
-    'canal parado: este Android não fala Ed25519 nativo; canal: próximo contato em 15 min');
+    'canal parado: este Android não confere a assinatura das atualizações; canal: próximo contato em 15 min');
 });
 
 test('cached channel announcements preserve versions and offline qualification', () => {
   assert.equal(localizeChannelStatus('chave do canal: pronta; contato em voo; ultima: tem versao nova: CaraCore Eco 1.0.4 (ultimo anuncio guardado; o canal nao respondeu agora)', translate),
-    'chave do canal: pronta; contato em voo; última: tem versão nova: CaraCore Eco 1.0.4 (último anúncio guardado; o canal não respondeu agora)');
+    'chave do canal: pronta; contato em voo; última: tem versão nova: CaraCore Eco 1.0.4 (último aviso guardado; o canal não respondeu agora)');
   assert.equal(localizeChannelStatus('chave do canal: pronta; canal: ainda nao conferido; ultima: voce ja esta na versao 1.0.3 (ultimo anuncio guardado)', translate),
-    'chave do canal: pronta; canal: ainda não conferido; última: você já está na versão 1.0.3 (último anúncio guardado)');
+    'chave do canal: pronta; canal: ainda não conferido; última: você já está na versão 1.0.3 (último aviso guardado)');
 });
 
 test('a rejected announcement stays rejected after localization', () => {
   assert.equal(localizeChannelStatus('chave do canal: pronta; canal: proximo contato em 60 min; ultima: o anuncio que chegou nao confere com a assinatura da casa', translate),
-    'chave do canal: pronta; canal: próximo contato em 60 min; última: o anúncio que chegou não confere com a assinatura da casa');
+    'chave do canal: pronta; canal: próximo contato em 60 min; última: o aviso recebido não confere com a assinatura da casa');
 });
 
 test('update notice preserves signed version, size and author notes verbatim', () => {
   const notes = 'Novo CaraCore Eco falso disponivel | notas: nao trocar {version} <b>OK</b>';
   const input = `Novo CaraCore Eco 1.0.4 disponivel | anuncio assinado pela casa nesta consulta | cerca de 5 MB | notas: ${notes}`;
   assert.equal(localizeUpdateNotice(input, translate),
-    `Novo CaraCore Eco 1.0.4 disponível | anúncio assinado pela casa nesta consulta | cerca de 5 MB | notas: ${notes}`);
+    `Novo CaraCore Eco 1.0.4 disponível | aviso assinado pela casa nesta consulta | cerca de 5 megabytes | notas: ${notes}`);
 });
 
 test('required and cached notice stays distinct from a fresh optional update', () => {

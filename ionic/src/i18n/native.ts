@@ -69,10 +69,13 @@ export function localizeBluetoothStatus(text: string, t: Translator): string {
       return t('bluetooth.backgroundLimit', { status: knownMessage(status, bluetoothMessages, t) });
     }
   }
-  const interruption = /^Leitura interrompida: BLE falhou \(erro (-?\d+)\)\. Toque em retomar para tentar novamente\.$/.exec(text);
-  if (interruption) return t('bluetooth.bleInterrupted', { code: interruption[1] });
-  const error = /^BLE indisponivel \(erro (-?\d+)\); descoberta classica continua$/.exec(text);
-  return error ? t('bluetooth.bleError', { code: error[1] }) : knownMessage(text, bluetoothMessages, t);
+  // O numero do erro do Android e diagnostico interno: a tela diz o que falhou e o que fazer,
+  // sem expor o codigo (D89).
+  if (/^Leitura interrompida: BLE falhou \(erro -?\d+\)\. Toque em retomar para tentar novamente\.$/.test(text)) {
+    return t('bluetooth.bleInterrupted');
+  }
+  return /^BLE indisponivel \(erro -?\d+\); descoberta classica continua$/.test(text)
+    ? t('bluetooth.bleError') : knownMessage(text, bluetoothMessages, t);
 }
 
 /** Estado da escuta do segmento local: a frase nativa vira texto da loja, sem endereco. */
