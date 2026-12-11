@@ -47,6 +47,12 @@ export interface RadioWindows {
   desde: number;
   /** O recorte inteiro esta a frente do relogio: zero minutos aqui ainda nao e uma medida. */
   futuro: boolean;
+  /**
+   * O Eco viu o periodo inteiro de olhos abertos? Vem do aparelho (`radioFullyObserved`), que e
+   * quem sabe quando a vigia comecou e se o registro do receptor pegou. Sem isto, zero minutos
+   * no grafico e a soma de "nao desligou" com "ninguem estava olhando".
+   */
+  observado: boolean;
 }
 
 /**
@@ -167,6 +173,14 @@ export interface CoverageDashboard {
   bluetoothOffByBucket: number[];
   /** Epoch ms do instante mais antigo que o aparelho viu os radios mudarem; 0 = nunca viu. */
   radioHistorySince: number;
+  /**
+   * Epoch ms da primeira anotacao viva deste processo; 0 = a vigia ainda nao olhou. Diferente de
+   * `radioHistorySince`, que conhece a janela antiga vinda do arquivo e, portanto, nao jura pelo
+   * tempo em que o aplicativo esteve fechado.
+   */
+  radioObservedFrom: number;
+  /** O periodo inteiro do relatorio ficou sob os olhos do aparelho? Sem isto, zero minutos nao e medida. */
+  radioFullyObserved: boolean;
   points: CoveragePoint[];
   /** As nove alavancas da calibragem, na ordem em que o aparelho as guarda. */
   calibragem?: CalibrationRow[];

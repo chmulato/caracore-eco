@@ -203,8 +203,8 @@ public final class ProvaCamadaDados {
 
         verificar("esquema aceito pelo SQLite sem recusa", true, ordens.length + " ordens, "
                 + padroes.length + " padroes");
-        verificar("11 tabelas no arquivo", um("SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
-                + " AND name NOT LIKE 'sqlite_%'") == 11L, "");
+        verificar("12 tabelas no arquivo", um("SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
+                + " AND name NOT LIKE 'sqlite_%'") == 12L, "");
         verificar("5 consultas prontas no arquivo", um("SELECT COUNT(*) FROM sqlite_master"
                 + " WHERE type='view'") == 5L, "");
 
@@ -369,6 +369,24 @@ public final class ProvaCamadaDados {
                 "emendas=" + um("SELECT contador_emendas FROM sessao WHERE codigo_tag='MESA01'"));
         verificar("a prova de radio ficou com o fato, nao com a conta", um("SELECT COUNT(*) FROM transicao")
                 >= 8L, "transicoes=" + um("SELECT COUNT(*) FROM transicao"));
+
+        // Amostra sem medida de sinal: ela nao pode virar numero, nem no radio cru nem na decisao.
+        long cruAntes = um("SELECT COUNT(*) FROM leitura");
+        long semSinalAntes = projetor.totalDeLeiturasSemSinal();
+        projetor.gravarLeitura(new Leitura("MUDA01", "SALAO", null, fimDoTurno, fimDoTurno, "sonda",
+                Tecnologia.BLE));
+        verificar("a amostra sem medida nao virou linha no radio cru e ficou contada como ausencia",
+                um("SELECT COUNT(*) FROM leitura") == cruAntes
+                        && projetor.totalDeLeiturasSemSinal() == semSinalAntes + 1L,
+                "novas=" + (um("SELECT COUNT(*) FROM leitura") - cruAntes) + " contadas="
+                        + (projetor.totalDeLeiturasSemSinal() - semSinalAntes));
+        projetor.transicao(Transicao.nenhuma("MUDA01@SALAO", fimDoTurno, "decisao sem medida de sinal"));
+        verificar("a decisao sem medida escreveu NULL, e nao o zero dBm que passa como presenca",
+                um("SELECT COUNT(*) FROM transicao WHERE rssi_ultimo IS NULL") >= 1L
+                        && um("SELECT COUNT(*) FROM transicao WHERE rssi_ultimo=0") == 0L,
+                "nulas=" + um("SELECT COUNT(*) FROM transicao WHERE rssi_ultimo IS NULL") + " zeros="
+                        + um("SELECT COUNT(*) FROM transicao WHERE rssi_ultimo=0"));
+
         verificar("o inventario amostrado gerou serie de ocupacao", um("SELECT COUNT(*)"
                 + " FROM inventario_amostra") >= 1L, "amostras=" + um("SELECT COUNT(*)"
                         + " FROM inventario_amostra"));
@@ -880,6 +898,15 @@ public final class ProvaCamadaDados {
                 recomposer.transicoesAvulsas().size() == um("SELECT COUNT(*) FROM transicao"
                         + " WHERE sessao_id IS NULL"), "avulsas=" + recomposer.transicoesAvulsas().size()
                         + " linhas=" + um("SELECT COUNT(*) FROM transicao WHERE sessao_id IS NULL"));
+        Transicao solta = null;
+        for (Transicao t : recomposer.transicoesAvulsas()) {
+            if ("MUDA01@SALAO".equals(t.chaveSerie())) {
+                solta = t;
+            }
+        }
+        verificar("a coluna de sinal anulavel volta do arquivo como ausencia, nao como zero dBm",
+                solta != null && solta.rssiUltimo() == null,
+                "de volta=" + (solta == null ? "a linha nao voltou" : String.valueOf(solta.rssiUltimo())));
 
         Sessao deTeste = new Sessao("SCASCATA", "MESA09", "SALAO", UnidadeSessao.MESA, "09", T0 + 20 * MIN,
                 Confianca.ALTA, "visita para o teste de cascata");

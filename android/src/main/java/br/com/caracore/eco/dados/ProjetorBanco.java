@@ -68,6 +68,9 @@ public final class ProjetorBanco implements OuvidorDoMotor {
     private long escritas;
     private long saltos;
 
+    /** Amostras que chegaram sem medida de sinal: a coluna `leitura.rssi` nao aceita NULL. */
+    private long leiturasSemSinal;
+
     public ProjetorBanco(Executor exec) {
         if (exec == null) {
             throw new IllegalArgumentException("executor obrigatorio");
@@ -103,6 +106,11 @@ public final class ProjetorBanco implements OuvidorDoMotor {
 
     public long totalDeSaltos() {
         return saltos;
+    }
+
+    /** Quantas amostras ficaram fora de `leitura` por nao terem sinal medido, e nao por capricho. */
+    public long totalDeLeiturasSemSinal() {
+        return leiturasSemSinal;
     }
 
     /** Guarda o fuso em vigor na tabela config, para a recomposicao nao depender do aparelho. */
@@ -426,7 +434,7 @@ public final class ProjetorBanco implements OuvidorDoMotor {
                 + t.instanteFato() + ", " + t.instanteDecisao() + ", "
                 + EsquemaBanco.texto(t.confianca().name()) + ", "
                 + EsquemaBanco.textoOpcional(t.motivo()) + ", " + t.amostrasDentro() + ", "
-                + t.amostrasFora() + ", " + t.rssiUltimo() + ", "
+                + t.amostrasFora() + ", " + EsquemaBanco.numeroOpcional(t.rssiUltimo()) + ", "
                 + EsquemaBanco.texto(t.tecnologia().name()) + ", " + relogioDoAparelho() + ")");
         if (rowidPorTransicao.size() >= MEMORIA_DE_VINCULO) {
             rowidPorTransicao.clear();
@@ -558,6 +566,13 @@ public final class ProjetorBanco implements OuvidorDoMotor {
     public void gravarLeitura(Leitura leitura) {
         if (!radioCruLigado) {
             saltos++;
+            return;
+        }
+        if (!leitura.temSinal()) {
+            // `leitura` e o buffer do radio cru: linha sem medida nao e amostra. Escrever zero
+            // para nao perder a linha seria gravar a leitura mais forte possivel (0 dBm passa
+            // na guarda de faixa e vira "dentro do raio"), que e a mentira que D46 fecha.
+            leiturasSemSinal++;
             return;
         }
         escrever("INSERT INTO leitura (codigo_tag, codigo_zona, leitor, rssi, instante_captura,"

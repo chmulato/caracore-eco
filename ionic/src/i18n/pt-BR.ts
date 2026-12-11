@@ -34,6 +34,10 @@ export const ptBR = {
   'chart.radio.desligadoSemMarca': 'Bluetooth ficou desligado {count} min com a rede ligada '
     + 'neste período.',
   'chart.radio.nunca': 'Neste período o Bluetooth não ficou desligado enquanto a rede estava ligada.',
+  // Zero minutos sem observacao continua nao e medida de zero: e ausencia de testemunha. A frase
+  // nao pode afirmar que o radio nao desligou porque o app ficou fechado ou a vigia nao respondeu.
+  'chart.radio.semObservacao': 'O Eco não acompanhou o período inteiro, então não tem como '
+    + 'dizer se o Bluetooth desligou enquanto a rede media.',
   'chart.radio.semHistorico': 'Sem histórico de rádio ainda: o Eco passa a anotar quando o '
     + 'Bluetooth ou a rede mudam.',
   // Balde inteiro a frente do relogio: nenhuma janela de radio aconteceu ali, entao a frase

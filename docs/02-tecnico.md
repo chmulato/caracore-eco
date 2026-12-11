@@ -364,11 +364,11 @@ classifica cada amostra contra os dois limiares **[codigo]**:
 | `DENTRO` | `rssi >= rssiEntrada` | evidencia de presenca |
 | `FAIXA` | `rssiSaida <= rssi < rssiEntrada` | **nao decide nada** — e a banda que absorve a oscilacao |
 | `FORA` | `rssi < rssiSaida` | evidencia de ausencia |
-| `RUIDO` | `rssi < rssiPiso` | nao vota, nao sustenta deriva: a pilha de radio devolve `-120` quando nao mediu nada |
+| `RUIDO` | `rssi < rssiPiso`, ou nenhuma medida | nao vota, nao sustenta deriva: a pilha de radio devolve `-120` quando nao mediu nada, e o anuncio que chega sem medida e o mesmo caso |
 
-Os limites fisicos tambem estao no codigo: `Leitura` recusa RSSI fora de
-`[-120, 0]` ([`Leitura.java:28-30`](../android/src/main/java/br/com/caracore/eco/dominio/Leitura.java)),
-`ZonaConfig` recusa banda invertida e banda menor que 6 dB
+Os limites fisicos estao no codigo: o sinal de `Leitura` e anulavel (`Integer` + `temSinal()`), e a guarda aceita
+ausencia sem aceitar numero fora de `[-120, 0]` ([`Leitura.java:34-36`](../android/src/main/java/br/com/caracore/eco/dominio/Leitura.java));
+a amostra sem medida nao vira linha em `leitura` nem numero em `transicao`. `ZonaConfig` recusa banda invertida e banda menor que 6 dB
 ([`ZonaConfig.java:43-50`](../android/src/main/java/br/com/caracore/eco/dominio/ZonaConfig.java)),
 e o mesmo trio virou `CHECK` no DDL (secao 3.2). Regra repetida nos dois lados de
 proposito: a tela de cadastro nao pode salvar o que o motor recusaria.
@@ -417,7 +417,7 @@ posicionar a unidade no recinto.
 | Item | Etiqueta |
 |---|---|
 | `Tecnologia.BLE` como origem primaria de leitura | [codigo] [`Tecnologia.java:10`](../android/src/main/java/br/com/caracore/eco/dominio/Tecnologia.java) |
-| `Leitura.ble(tag, zona, rssi, instante, leitor)` — fabrica normalizada | [codigo] [`Leitura.java:41-43`](../android/src/main/java/br/com/caracore/eco/dominio/Leitura.java) |
+| `Leitura.ble(tag, zona, rssi, instante, leitor)` — fabrica normalizada, com `rssi` nulo quando o anuncio veio sem medida | [codigo] [`Leitura.java:50-52`](../android/src/main/java/br/com/caracore/eco/dominio/Leitura.java) |
 | Deduplicacao de eco por `(tag, zona, leitor)`, com leitores diferentes contando como prova independente | [codigo] [`DeduplicadorLeituras.java`](../android/src/main/java/br/com/caracore/eco/dominio/DeduplicadorLeituras.java); caso G no replay de bancada |
 | Tag por **objeto** (mesa, comanda, pulseira credenciada, cartao), servico UUID proprio, sem MAC de pessoa no caminho | **especificacao** o scanner ([`docs/00` secao 6](00-alinhamento-produto-e-arquitetura.md) — nao ha `sensor/` na arvore); **o criterio ja e [codigo]**, duas linhas abaixo |
 | `FiltroDeVarredura.porServicoProprio(uuid, catalogo)` — o unico criterio construivel e o servico proprio de 128 bits; endereco de aparelho, UUID nulo, numero curto de 16 bits e escuta sem catalogo sao recusados com motivo nomeado, e o tipo nao tem como representar filtro por endereco | [codigo] [`FiltroDeVarredura.java`](../android/src/main/java/br/com/caracore/eco/dominio/FiltroDeVarredura.java); quem chama hoje e a cartilha, e a cadencia efetiva de quem chama continua onda 4 |

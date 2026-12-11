@@ -583,6 +583,12 @@ public final class EcoCoveragePlugin extends Plugin {
         JSArray pontos = new JSArray();
         JSArray desligadoPorBalde = new JSArray();
         VigiaDeRadios vigia = aplicativo.radios();
+        if (vigia != null) {
+            // Aparelho que abriu o app sem a permissao concedida, ou cujo registro do receptor
+            // falhou, ganha outra tentativa a cada leitura do relatorio: `vigiar()` refaz so o
+            // degrau que faltou, e a vigia nao fica muda ate o proximo reinicio.
+            vigia.vigiar();
+        }
         EstadoDosRadios historico = vigia == null ? null : vigia.historico();
         // O balde so ganha numero quando o radio foi de fato visto nele: historico que
         // comecou ha cinco minutos nao pode responder "zero minutos desligado" para um dia
@@ -622,6 +628,13 @@ public final class EcoCoveragePlugin extends Plugin {
         }
         resposta.put("points", pontos);
         resposta.put("radioHistorySince", historico == null ? 0L : historico.primeiroInstanteVisto());
+        resposta.put("radioObservedFrom", historico == null ? 0L : historico.observacaoDesde());
+        // "Neste periodo o Bluetooth nao ficou desligado" so pode ser dito do tempo que a vigia
+        // acompanhou: janela restaurada do arquivo atravessa o trecho em que o app esteve fechado,
+        // e sem o receptor registrado nenhum flap chegou. Fora dai, zero minutos e falta de
+        // observacao, nao resultado -- e a tela tem de dizer isso com palavras.
+        resposta.put("radioFullyObserved", historico != null && vigia != null && vigia.vigiando()
+                && primeiroBalde != 0L && historico.observavaDesde(primeiroBalde));
         resposta.put("bluetoothOffWifiOnMinutes", historico == null || primeiroBalde == 0L
                 || ultimoBaldeVisto <= primeiroBalde ? 0L
                 : historico.minutosBluetoothDesligadoComWifiLigado(primeiroBalde, ultimoBaldeVisto));

@@ -18,7 +18,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2015, module: ts.ModuleKind.ESNext }
 });
 await writeFile(join(directory, 'coverageState.js'), outputText);
-const { chartEmptyReason, readingIndicator, stayWithoutContinuousStretch,
+const { chartEmptyReason, radioNoteKey, readingIndicator, stayWithoutContinuousStretch,
   wifiSwitchNeedsConfirmation } = await import(
   pathToFileURL(join(directory, 'coverageState.js')));
 
@@ -351,6 +351,67 @@ test('the reset button asks before restarting the count and says what survives',
   const tecla = catalog.match(/'action\.reset': '([^']*)'/)[1].toLowerCase();
   assert.ok(catalog.match(/'error\.reset': '([^']*)'/)[1].toLowerCase().includes(tecla),
     'a falha precisa apontar para a tecla que tenta de novo');
+});
+
+/**
+ * A faixa de radio nao pode negar um desligamento sobre o tempo em que o aplicativo
+ * esteve fechado: zero minutos sem vigia registrada e ausencia de testemunha, nao uma
+ * medida de zero. As seis frases dizem coisas diferentes, e a que afirma a existencia de
+ * uma janela desligada continua valendo mesmo com buraco de observacao depois dela.
+ */
+test('the radio note only denies what the device actually watched', () => {
+  const radio = (over = {}) => ({
+    futuro: false, desde: 1_000, minutos: 0, observado: true, ...over
+  });
+
+  // Recorte inteiro a frente do relogio: nenhuma janela aconteceu ali ainda.
+  assert.equal(radioNoteKey(radio({ futuro: true, desde: 0 })), 'chart.radio.todoFuturo');
+  // Sem historia o zero e ignorancia do aparelho, e nao resultado medido.
+  assert.equal(radioNoteKey(radio({ desde: 0 })), 'chart.radio.semHistorico');
+  // Minutos contados sao prova de existencia: a marca so sai quando ha coluna.
+  assert.equal(radioNoteKey(radio({ minutos: 12 }), true), 'chart.radio.desligado');
+  assert.equal(radioNoteKey(radio({ minutos: 12 }), false), 'chart.radio.desligadoSemMarca');
+  assert.equal(radioNoteKey(radio({ minutos: 12, observado: false }), true), 'chart.radio.desligado',
+    'a janela ja vista nao deixa de existir porque a vigia parou depois');
+  // Zero minutos com a vigia de olhos abertos desde o inicio e o unico caso da negativa.
+  assert.equal(radioNoteKey(radio()), 'chart.radio.nunca');
+  // Zero minutos sem observacao continua nao e medida: e falta de testemunha.
+  assert.equal(radioNoteKey(radio({ observado: false })), 'chart.radio.semObservacao');
+  // Pacote velho sem o campo: a tela nao jura o que nao viu, cai na frase honesta.
+  assert.equal(radioNoteKey({ futuro: false, desde: 1_000, minutos: 0 }), 'chart.radio.semObservacao');
+
+  const chaves = ['chart.radio.todoFuturo', 'chart.radio.semHistorico', 'chart.radio.semObservacao',
+    'chart.radio.nunca', 'chart.radio.desligado', 'chart.radio.desligadoSemMarca'];
+  const frases = {};
+  // O arquivo pode vir com final de linha de Windows: a busca do fim da entrada e por linha.
+  const textoDoCatalogo = catalog.replace(/\r\n/g, '\n');
+  for (const key of chaves) {
+    const inicio = textoDoCatalogo.indexOf(`'${key}':`);
+    assert.ok(inicio >= 0, `frase da faixa de radio sem texto no catalogo: ${key}`);
+    const entrada = textoDoCatalogo.slice(inicio, textoDoCatalogo.indexOf(',\n', inicio) + 1);
+    // A frase pode ser escrita em pedacos concatenados: a prova e sobre o texto inteiro.
+    const texto = [...entrada.matchAll(/'([^']*)'/g)].slice(1).map((pedaco) => pedaco[1]).join('');
+    assert.notEqual(texto, '', `frase da faixa de radio vazia: ${key}`);
+    frases[key] = texto;
+  }
+  assert.equal(new Set(Object.values(frases)).size, chaves.length,
+    'as seis frases dizem coisas diferentes e nao podem repetir texto');
+
+  // A frase nova nega a capacidade de responder, nunca o que o radio fez. A comparacao
+  // remove o acento para que o arquivo de prova continue ASCII por byte: a prova e sobre a
+  // palavra dita, nao sobre o byte em que ela foi escrita.
+  const despido = (frase) => frase.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const semObservacao = despido(frases['chart.radio.semObservacao']);
+  assert.ok(!semObservacao.includes('nao ficou desligado'),
+    'sem observacao nao pode afirmar que o bluetooth nao desligou');
+  assert.ok(!semObservacao.includes('ficou ligado'),
+    'sem observacao nao pode afirmar que o bluetooth ficou ligado');
+  assert.ok(/nao acompanhou|nao tem como/.test(semObservacao),
+    'a frase precisa nomear a ausencia de observacao');
+  assert.ok(semObservacao.includes('bluetooth'),
+    'a frase precisa dizer de quem ela nao pode falar');
+  assert.ok(despido(frases['chart.radio.nunca']).includes('nao ficou desligado'),
+    'a negativa continua sendo a frase do periodo acompanhado de ponta a ponta');
 });
 
 test('every key the interface can emit exists in the catalog', async () => {

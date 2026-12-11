@@ -576,6 +576,26 @@ public class MotorResidenciaBancadaTest {
         }
     }
 
+    /**
+     * O que o radio nunca mediu nao pode sair do rastreador como numero. Antes de D46 o campo valia 0,
+     * e 0 dBm e a leitura mais forte do mundo: ia para o arquivo como prova de presenca.
+     */
+    @Test
+    public void rastreadorQueNuncaMediuNaoHerdaSinalDeAmostraAusente() {
+        ZonaConfig zona = ZonaConfig.padraoRecinto("SALAO", "Salao");
+        RastreadorPresenca r = new RastreadorPresenca("MESA01", zona);
+        Transicao recusada = r.marcarSaidaManual(BASE);
+
+        assertNull("o rastreador nasceu com um numero: " + recusada.rssiUltimo(), recusada.rssiUltimo());
+        assertEquals(TipoTransicao.NENHUMA, recusada.tipo());
+
+        r.registrar(Leitura.ble("MESA01", "SALAO", FORTE, BASE + S, "balcao"));
+        assertEquals(Integer.valueOf(FORTE), r.rssiUltimo());
+
+        r.registrar(Leitura.ble("MESA01", "SALAO", null, BASE + 2 * S, "balcao"));
+        assertNull("anuncio sem medida nao pode carregar o numero da amostra de antes", r.rssiUltimo());
+    }
+
     @Test
     public void rastreadorSemSessaoEVisitaFechadaReAdotadaNaoInventamSaida() {
         ZonaConfig zona = ZonaConfig.padraoRecinto("SALAO", "Salao");

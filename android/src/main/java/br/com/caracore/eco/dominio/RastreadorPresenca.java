@@ -60,7 +60,9 @@ public final class RastreadorPresenca {
     private long inicioCorridaDentroEm = SEM_INSTANTE;
     private long inicioCorridaForaEm = SEM_INSTANTE;
     private int votosForaCorrida;
-    private int rssiUltimo;
+
+    /** A ultima medida de sinal desta serie, ou {@code null} enquanto nenhuma chegou. */
+    private Integer rssiUltimo;
     private long cursorCaptura = Long.MIN_VALUE;
     private boolean perdaEmitida;
 
@@ -233,7 +235,7 @@ public final class RastreadorPresenca {
             if (votos >= zona.votosEntrada() && t - inicioCorridaDentroEm >= zona.janelaConfirmacaoEntradaMs()) {
                 Transicao entrada = nova(TipoTransicao.ENTRADA, inicioCorridaDentroEm, t,
                         confiancaEntrada(votos), "dentre=" + votos + " em " + (t - inicioCorridaDentroEm)
-                                + " ms, rssi=" + leitura.rssi());
+                                + " ms, rssi=" + rssiDe(leitura.rssi()));
                 estado = EstadoPresenca.PRESENTE;
                 ultimoForteEm = t;
                 inicioCorridaDentroEm = SEM_INSTANTE;
@@ -278,7 +280,7 @@ public final class RastreadorPresenca {
             if (votosSuficientes && tempoSuficiente) {
                 Transicao saida = nova(TipoTransicao.SAIDA, ultimoForteEm, t,
                         confiancaSaida(semForteHa), "fora=" + votosForaCorrida + " sem forte ha "
-                                + semForteHa + " ms, rssi=" + leitura.rssi());
+                                + semForteHa + " ms, rssi=" + rssiDe(leitura.rssi()));
                 fecharComoAusente();
                 return Collections.singletonList(saida);
             }
@@ -457,6 +459,14 @@ public final class RastreadorPresenca {
         return Confianca.ESTREITA;
     }
 
+    /**
+     * A palavra da casa para o sinal que nao existe: o motivo gravado na transicao e lido por
+     * quem audita o arquivo, e a palavra {@code null} la dentro seria lida como dado.
+     */
+    private static String rssiDe(Integer valor) {
+        return valor == null ? "sem sinal" : valor.toString();
+    }
+
     private Transicao nova(TipoTransicao tipo, long fato, long decisao, Confianca confianca, String motivo) {
         return new Transicao(chaveSerie, tipo, fato, decisao, confianca, motivo, votosDentroNaJanela(),
                 votosForaCorrida, rssiUltimo, Tecnologia.BLE);
@@ -488,7 +498,7 @@ public final class RastreadorPresenca {
         return ultimoObservadoEm;
     }
 
-    public int rssiUltimo() {
+    public Integer rssiUltimo() {
         return rssiUltimo;
     }
 
@@ -526,7 +536,8 @@ public final class RastreadorPresenca {
 
     @Override
     public String toString() {
-        return chaveSerie + "=" + estado + " rssi=" + rssiUltimo + " dentro=" + votosDentroNaJanela()
+        return chaveSerie + "=" + estado + " rssi=" + rssiDe(rssiUltimo)
+                + " dentro=" + votosDentroNaJanela()
                 + " fora=" + votosForaCorrida;
     }
 }

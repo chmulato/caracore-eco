@@ -37,10 +37,23 @@ public class RegrasConfiguracaoTest {
 
     @Test
     public void leituraValidaFaixaDeRssiEOrdemDosInstantes() {
-        assertEquals(-120, Leitura.ble("T1", "Z", -120, 10L, "L1").rssi());
-        assertEquals(0, Leitura.ble("T2", "Z", 0, 10L, "L1").rssi());
+        assertEquals(Integer.valueOf(-120), Leitura.ble("T1", "Z", -120, 10L, "L1").rssi());
+        assertEquals(Integer.valueOf(0), Leitura.ble("T2", "Z", 0, 10L, "L1").rssi());
         assertEquals(5L, new Leitura("T3", "Z", -70, 10L, 15L, "L1", Tecnologia.BLE)
                 .atrasoEntregaMs());
+    }
+
+    /**
+     * A amostra que o radio entregou sem medida vale pela ausencia dela: zero passaria na guarda de
+     * faixa e classificar como presenca dentro do raio, e -120 chutado contaria como saida.
+     */
+    @Test
+    public void leituraSemMedidaDeSinalNaoInventaNumero() {
+        Leitura muda = Leitura.ble("T4", "Z", null, 10L, "L1");
+        assertNull(muda.rssi());
+        assertFalse(muda.temSinal());
+        assertFalse(Leitura.manual("T6", "Z", 10L).temSinal());
+        assertTrue(Leitura.ble("T5", "Z", -70, 10L, "L1").temSinal());
     }
 
     @Test(expected = IllegalArgumentException.class)
@@ -81,6 +94,7 @@ public class RegrasConfiguracaoTest {
         assertEquals(ClasseSinal.FAIXA, sala.classificar(-84));
         assertEquals(ClasseSinal.FORA, sala.classificar(-90));
         assertEquals(ClasseSinal.RUIDO, sala.classificar(-96));
+        assertEquals(ClasseSinal.RUIDO, sala.classificar(null));
 
         ZonaConfig ponto = ZonaConfig.padraoPonto("caixa", "Caixa");
         assertFalse(ponto.ehArea());

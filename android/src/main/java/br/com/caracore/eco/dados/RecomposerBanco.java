@@ -261,7 +261,7 @@ public final class RecomposerBanco {
             Executor.Fila l = linhas.get(i);
             avulsas.add(new Transicao(l.texto(0), TipoTransicao.valueOf(l.texto(1)), l.longo(2),
                     l.longo(3), Confianca.valueOf(l.texto(4)), l.texto(5), l.inteiro(6), l.inteiro(7),
-                    l.inteiro(8), Tecnologia.valueOf(l.texto(9))));
+                    l.inteiroOpcional(8), Tecnologia.valueOf(l.texto(9))));
         }
         return avulsas;
     }

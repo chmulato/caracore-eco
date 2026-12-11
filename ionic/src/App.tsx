@@ -58,6 +58,7 @@ import {
 } from './services/perfisState';
 import {
   chartEmptyReason,
+  radioNoteKey,
   readingIndicator,
   stayWithoutContinuousStretch,
   wifiSwitchNeedsConfirmation
@@ -115,33 +116,14 @@ function errorMessage(error: unknown, t: Translator): string {
 }
 
 /**
- * A frase que acompanha a faixa de radio. As cinco dizem coisas diferentes e nao sao
- * intercambiaveis: recorte todo no futuro nao tem medida nenhuma, sem historia o zero e
- * ignorancia do aparelho, com historia e zero minutos e um resultado medido, e com minutos
- * a tela aponta onde eles aconteceram -- so aponta a marca se o grafico esta desenhado,
- * porque estado vazio nao tem coluna.
- */
-function chaveDoRadio(radio: RadioWindows, comMarca: boolean): TranslationKey {
-  if (radio.futuro) {
-    return 'chart.radio.todoFuturo';
-  }
-  if (radio.desde === 0) {
-    return 'chart.radio.semHistorico';
-  }
-  if (radio.minutos === 0) {
-    return 'chart.radio.nunca';
-  }
-  return comMarca ? 'chart.radio.desligado' : 'chart.radio.desligadoSemMarca';
-}
-
-/**
  * Uma linha so, sem lista: a mesma frase serve ao grafico desenhado e ao estado vazio,
  * porque balde zerado nao apaga o fato de o radio ter ficado desligado com a rede ligada.
+ * A escolha da frase mora em `radioNoteKey`, junto das outras decisoes da tela.
  */
 function NotaDoRadio({ radio, comMarca }: { radio: RadioWindows; comMarca: boolean }) {
   return (
     <p className="chart-radio-note" role="status">
-      <LocalizedLabel id={chaveDoRadio(radio, comMarca)} values={{ count: radio.minutos }} />
+      <LocalizedLabel id={radioNoteKey(radio, comMarca)} values={{ count: radio.minutos }} />
     </p>
   );
 }
@@ -1047,9 +1029,10 @@ function App() {
       minutos: dashboard.bluetoothOffWifiOnMinutes,
       porBalde: dashboard.bluetoothOffByBucket,
       desde: dashboard.radioHistorySince,
-      futuro: periodoTodoFuturo(chartPoints, dashboard.referenceMs)
+      futuro: periodoTodoFuturo(chartPoints, dashboard.referenceMs),
+      observado: dashboard.radioFullyObserved
     }
-    : { minutos: 0, porBalde: [], desde: 0, futuro: false }, [dashboard, chartPoints]);
+    : { minutos: 0, porBalde: [], desde: 0, futuro: false, observado: false }, [dashboard, chartPoints]);
   // O recorte aberto e dito pelos baldes que o aparelho desenhou: o nivel vem do relatorio,
   // nao de um estado que a tela manteve depois de um pedido recusado.
   const recorteAberto = useMemo<RecorteDoGrafico | null>(() => (dashboard

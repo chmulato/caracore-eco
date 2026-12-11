@@ -10,7 +10,7 @@ package br.com.caracore.eco.dominio;
  * vem.
  *
  * O que o Eco nao pode prometer: uma agenda de transacoes futuras (pagamento,
- * pedido, reserva, evento). Medido em 28/11/2026, o modelo tem 11 tabelas e 5
+ * pedido, reserva, evento). Medido em 11/12/2026, o modelo tem 12 tabelas e 5
  * views e nenhuma delas e uma transacao de negocio; a palavra "transacao" em
  * {@code src/main} existe em tres arquivos e em seis linhas, todas no sentido de
  * transacao SQLite. {@link #semAgendaDeTransacoes()} devolve a recusa com nome,

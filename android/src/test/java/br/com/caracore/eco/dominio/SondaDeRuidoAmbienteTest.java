@@ -392,6 +392,25 @@ public class SondaDeRuidoAmbienteTest {
         assertEquals(1_000L, sonda.intervaloMedioDentroMs());
     }
 
+    /**
+     * A sonda desenha o chao de radio do recinto. Um numero chutado no lugar da ausencia viraria piso
+     * de zona, e o piso errado decide entrada e saida para sempre -- por isso a recusa e o resultado.
+     */
+    @Test
+    public void aLeituraSemMedidaNaoViraAmostraDaSonda() {
+        Relogio.Falso relogio = new Relogio.Falso(T0);
+        SondaDeRuidoAmbiente sonda = abrirSonda(relogio);
+        ZonaConfig zona = ZonaConfig.padraoRecinto("SALA", "Sala");
+
+        String recusa = sonda.registrar(Leitura.ble("TAG1", zona.codigo(), null, relogio.agoraMillis(),
+                "bancada"), true);
+
+        assertNotNull("a sonda tinha de dizer que nao contou", recusa);
+        assertTrue("a frase nao nomeia a ausencia: " + recusa, recusa.contains("sem medida de sinal"));
+        assertEquals(0, sonda.amostrasDentro());
+        assertEquals(SondaDeRuidoAmbiente.Fase.VAZIA, sonda.fase());
+    }
+
     @Test
     public void oRitmoInexistenteNAoInventaVotosNemDeixaOCaboSemJanela() {
         Relogio.Falso relogio = new Relogio.Falso(T0);

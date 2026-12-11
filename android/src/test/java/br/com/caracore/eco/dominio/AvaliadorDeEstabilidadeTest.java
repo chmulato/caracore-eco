@@ -342,6 +342,14 @@ public class AvaliadorDeEstabilidadeTest {
         } catch (IllegalArgumentException esperado) {
             assertTrue(esperado.getMessage().contains("nenhuma leitura para avaliar"));
         }
+
+        try {
+            aval.registrar(Leitura.ble("TAG2", zona.codigo(), null, T0 + 1_000L, "bancada"));
+            fail("sem medida nao ha trilha: um dBm inventado diria estavel o que o radio nunca respondeu");
+        } catch (IllegalArgumentException esperado) {
+            assertTrue(esperado.getMessage().contains("leitura sem medida de sinal"));
+        }
+        assertEquals("a recusa nao virou passo da trilha", 1, aval.amostras());
     }
 
     @Test

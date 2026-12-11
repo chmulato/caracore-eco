@@ -42,6 +42,10 @@ public final class VigiaDeRadios {
     private BluetoothAdapter adaptador;
     private WifiManager rede;
     private long falhasDeRegistro;
+    private long sondasRecusadas;
+    private long registrosRecusados;
+    private boolean arquivoReligado;
+    private boolean vigiando;
 
     /**
      * @param projetor quem grava as janelas no arquivo; {@code null} deixa a vigia em
@@ -58,25 +62,34 @@ public final class VigiaDeRadios {
     }
 
     /**
-     * Comeca a ouvir os dois radios. A ordem importa: primeiro o projector le o arquivo e
-     * religa a janela que estava aberta quando o processo morreu, depois a semente diz em
-     * que estado os radios estao agora, e so entao o receptor entra. Deixar a semente
-     * antes da leitura abriria uma janela nova em cima da que ja tinha comeco ontem, e o
-     * trecho que atravessou a noite sairia do relatorio em pedacos.
+     * Comeca a ouvir os dois radios, e tenta de novo o que uma chamada anterior nao conseguiu.
+     *
+     * A ordem dos degraus importa: primeiro o projector le o arquivo e religa a janela que estava
+     * aberta quando o processo morreu, depois a semente diz em que estado os radios estao agora, e
+     * so entao o receptor entra. Deixar a semente antes da leitura abriria uma janela nova em cima
+     * da que ja tinha comecado ontem, e o trecho que atravessou a noite sairia do relatorio em
+     * pedacos.
+     *
+     * Os tres degraus falham sozinhos, e cada um que falha deixa os outros acontecerem: sem
+     * {@code BLUETOOTH_CONNECT} o adaptador recusa a pergunta, sem registro o aparelho fica mudo
+     * ate a proxima chamada, e sem arquivo a sessao nao atravessa a morte do processo. Subir a
+     * excecao do primeiro deles custava o ultimo -- que e o que faz a vigia existir. Por isso o
+     * metodo e idempotente: quem chega depois de conceder a permissao pode chamar de novo e so o
+     * que faltou e refeito.
      */
     public void vigiar() {
-        if (projetor != null) {
-            try {
-                projetor.conectar(historico);
-            } catch (RuntimeException arquivoRecusado) {
-                // Banco ilegivel no instante de abrir nao pode calar a vigia: sem o
-                // projector religado, as janelas desta sessao continuam no historico em
-                // memoria e o relatorio sai, so nao atravessa a morte do processo.
-                falhasDeRegistro++;
-            }
-        }
+        religarArquivo();
         semearEstadoAtual();
         registrarReceptor();
+    }
+
+    /**
+     * A vigia esta de fato ouvindo? {@code false} e o caso do aparelho sem permissao concedida e
+     * o do registro recusado: ali o relatorio so tem o que a semente viu, e dizer "o Bluetooth nao
+     * desligou neste periodo" seria afirmar sobre um tempo que ninguem observou.
+     */
+    public boolean vigiando() {
+        return vigiando;
     }
 
     /** Contas de gravacao: quantas janelas foram escritas e quantas o arquivo recusou. */
@@ -97,39 +110,117 @@ public final class VigiaDeRadios {
         return falhasDeRegistro;
     }
 
+    /**
+     * Perguntas de estado que o sistema nao respondeu, seja por permissao faltando (no Android
+     * 12+, ler o adaptador sem {@code BLUETOOTH_CONNECT} estoura aqui) seja por radio ausente.
+     * Contadas porque a ausencia de resposta nao e "desligado": quem le o relatorio precisa
+     * poder dizer que houve um tempo em que a vigia nao sabe nada.
+     */
+    public long sondasRecusadas() {
+        return sondasRecusadas;
+    }
+
+    /** Tentativas de registro do receptor que o sistema recusou. Cada uma delas e um periodo mudo. */
+    public long registrosRecusados() {
+        return registrosRecusados;
+    }
+
+    private void religarArquivo() {
+        if (projetor == null || arquivoReligado) {
+            return;
+        }
+        try {
+            projetor.conectar(historico);
+            arquivoReligado = true;
+        } catch (RuntimeException arquivoRecusado) {
+            // Banco ilegivel no instante de abrir nao pode calar a vigia: sem o
+            // projector religado, as janelas desta sessao continuam no historico em
+            // memoria e o relatorio sai, so nao atravessa a morte do processo.
+            falhasDeRegistro++;
+        }
+    }
+
     private void semearEstadoAtual() {
         long agora = System.currentTimeMillis();
-        BluetoothAdapter bluetooth = bluetooth();
-        if (bluetooth != null) {
-            registrar(EstadoDosRadios.Radio.BLUETOOTH,
-                    bluetooth.getState() == BluetoothAdapter.STATE_ON, agora);
+        Boolean estadoBlue = bluetoothLigado();
+        if (estadoBlue != null) {
+            registrar(EstadoDosRadios.Radio.BLUETOOTH, estadoBlue.booleanValue(), agora);
         }
-        WifiManager wifi = wifi();
-        if (wifi != null) {
-            registrar(EstadoDosRadios.Radio.WIFI, wifi.isWifiEnabled(), agora);
+        Boolean estadoRede = redeLigada();
+        if (estadoRede != null) {
+            registrar(EstadoDosRadios.Radio.WIFI, estadoRede.booleanValue(), agora);
         }
     }
 
     private void registrarReceptor() {
+        if (vigiando) {
+            return;
+        }
         IntentFilter filtro = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
         filtro.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
-        receptor = new BroadcastReceiver() {
+        final BroadcastReceiver novoReceptor = new BroadcastReceiver() {
             @Override
             public void onReceive(Context contexto, Intent intent) {
                 anotar(intent.getAction());
             }
         };
-        if (Build.VERSION.SDK_INT >= 33) {
-            // EXPORTED e o que a casa ja usa no receptor do scanner (ServicoLeituraBluetooth
-            // :252) pela mesma razao: estes broadcasts sao protegidos e saem do UID do
-            // sistema, nao do UID do app, entao um registro NOT_EXPORTED no Android 13+ do
-            // moto g(50) deixa de entregar o aviso -- a janela simplesmente nao aparece.
-            // Ficar exposto abriria a porta para estado inventado por outro aplicativo, e
-            // isso se neutraliza la embaixo: o aviso so toca a campainha, o valor gravado
-            // e o que o adaptador responde quando a campainha toca.
-            contexto.registerReceiver(receptor, filtro, Context.RECEIVER_EXPORTED);
-        } else {
-            contexto.registerReceiver(receptor, filtro);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                // EXPORTED e o que a casa ja usa no receptor do scanner (ServicoLeituraBluetooth
+                // :252) pela mesma razao: estes broadcasts sao protegidos e saem do UID do
+                // sistema, nao do UID do app, entao um registro NOT_EXPORTED no Android 13+ do
+                // moto g(50) deixa de entregar o aviso -- a janela simplesmente nao aparece.
+                // Ficar exposto abriria a porta para estado inventado por outro aplicativo, e
+                // isso se neutraliza la embaixo: o aviso so toca a campainha, o valor gravado
+                // e o que o adaptador responde quando a campainha toca.
+                contexto.registerReceiver(novoReceptor, filtro, Context.RECEIVER_EXPORTED);
+            } else {
+                contexto.registerReceiver(novoReceptor, filtro);
+            }
+            receptor = novoReceptor;
+            vigiando = true;
+        } catch (RuntimeException registroRecusado) {
+            // Contexto sem fila de broadcast, ou registro negado pela plataforma: a vigia
+            // continua com a semente que ja tem e tenta de novo na proxima chamada. Guardar o
+            // receptor antes da hora faria um `unregisterReceiver` futuro estourar por algo
+            // que nunca foi registrado.
+            registrosRecusados++;
+        }
+    }
+
+    /**
+     * O extremo que o adaptador mostra, ou {@code null} para "ele nao respondeu".
+     *
+     * {@code null} cobre os tres casos que a vigia nao pode confundir com desligado: a pergunta
+     * que o sistema recusa por permissao, o aparelho sem Bluetooth e o aviso que chegou no meio do
+     * caminho ({@code STATE_TURNING_ON}/{@code STATE_TURNING_OFF}). Responder {@code false} em
+     * qualquer um deles abriria no arquivo um desligamento que alguem nunca viu.
+     */
+    private Boolean bluetoothLigado() {
+        try {
+            BluetoothAdapter bluetooth = bluetooth();
+            if (bluetooth == null) {
+                return null;
+            }
+            int estado = bluetooth.getState();
+            if (estado == BluetoothAdapter.STATE_ON) {
+                return Boolean.TRUE;
+            }
+            return estado == BluetoothAdapter.STATE_OFF ? Boolean.FALSE : null;
+        } catch (RuntimeException consultaRecusada) {
+            sondasRecusadas++;
+            return null;
+        }
+    }
+
+    /** O mesmo tres-valores da leitura do Bluetooth para a rede: sem resposta, nao ha janela. */
+    private Boolean redeLigada() {
+        try {
+            WifiManager wifi = wifi();
+            return wifi == null ? null : Boolean.valueOf(wifi.isWifiEnabled());
+        } catch (RuntimeException consultaRecusada) {
+            sondasRecusadas++;
+            return null;
         }
     }
 
@@ -138,26 +229,24 @@ public final class VigiaDeRadios {
      * {@code ACTION_STATE_CHANGED} fora de ordem, repetido ou enviado por outro
      * aplicativo no maximo faz uma passada de leitura no adaptador; o que entra no
      * historico passa pelos dois unicos valores que ele aceita como transicao.
+     *
+     * Nada aqui sobe para a fila do sistema: um lanca-fogo dentro de
+     * {@code onReceive} derruba o processo inteiro no toque do lojista em ligar o radio.
      */
     private void anotar(String acao) {
         long agora = System.currentTimeMillis();
         if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(acao)) {
-            BluetoothAdapter bluetooth = bluetooth();
-            if (bluetooth == null) {
-                return;
-            }
-            int estado = bluetooth.getState();
-            if (estado == BluetoothAdapter.STATE_ON || estado == BluetoothAdapter.STATE_OFF) {
-                registrar(EstadoDosRadios.Radio.BLUETOOTH, estado == BluetoothAdapter.STATE_ON, agora);
+            Boolean estadoBlue = bluetoothLigado();
+            if (estadoBlue != null) {
+                registrar(EstadoDosRadios.Radio.BLUETOOTH, estadoBlue.booleanValue(), agora);
             }
             return;
         }
         if (WifiManager.WIFI_STATE_CHANGED_ACTION.equals(acao)) {
-            WifiManager wifi = wifi();
-            if (wifi == null) {
-                return;
+            Boolean estadoRede = redeLigada();
+            if (estadoRede != null) {
+                registrar(EstadoDosRadios.Radio.WIFI, estadoRede.booleanValue(), agora);
             }
-            registrar(EstadoDosRadios.Radio.WIFI, wifi.isWifiEnabled(), agora);
         }
     }
 

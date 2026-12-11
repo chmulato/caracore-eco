@@ -52,8 +52,11 @@ public final class EcoAplicacao extends Application {
             this.radios.vigiar();
         } catch (RuntimeException falhaNaVigia) {
             // Ouvir os radios e acessorio do relatorio de cobertura, nao o caminho que o
-            // lojista atravessa para medir a loja. Se o registro falhar neste aparelho, o
-            // app abre sem as janelas de radio em vez de fechar no primeiro toque no icone.
+            // lojista atravessa para medir a loja. A vigia ja nao deixa nenhuma das tres
+            // perguntas subir (arquivo, semente, registro), entao isto aqui e a rede por
+            // baixo: se ainda assim este aparelho recusar o inicio, o app abre sem as janelas
+            // de radio, e a proxima leitura do relatorio tenta de novo -- `vigiar()` refaz
+            // apenas o degrau que faltou.
         }
     }
 

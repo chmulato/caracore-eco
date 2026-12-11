@@ -229,6 +229,11 @@ public final class AvaliadorDeEstabilidade {
         if (leitura == null) {
             throw new IllegalArgumentException("nenhuma leitura para avaliar");
         }
+        if (!leitura.temSinal()) {
+            // Estabilidade e conta de numero contra numero. Sem medida nao ha trilha: inventar
+            // um dBm aqui transformaria ausencia em "estavel" ou em "oscilante".
+            throw new IllegalArgumentException("leitura sem medida de sinal: " + leitura);
+        }
         return registrar(leitura.rssi(), leitura.instanteCaptura());
     }
 

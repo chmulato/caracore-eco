@@ -177,3 +177,38 @@ export function chartEmptyReason(
   if (contagem) return null;
   return amostrasDaFonte > 0 ? 'sem-contagem' : 'sem-amostras';
 }
+
+export type RadioNoteKey =
+  | 'chart.radio.todoFuturo'
+  | 'chart.radio.semHistorico'
+  | 'chart.radio.semObservacao'
+  | 'chart.radio.nunca'
+  | 'chart.radio.desligado'
+  | 'chart.radio.desligadoSemMarca';
+
+/** O que a faixa de radio sabe de si, nas mesmas palavras que o aparelho entrega. */
+export interface RadioNoteInput {
+  futuro: boolean;
+  desde: number;
+  minutos: number;
+  observado: boolean;
+}
+
+/**
+ * A frase que acompanha a faixa de radio. As seis dizem coisas diferentes e nao sao
+ * intercambiaveis: recorte todo no futuro nao tem medida nenhuma, sem historia o zero e
+ * ignorancia do aparelho, com minutos a tela aponta onde eles aconteceram -- so aponta a
+ * marca se o grafico esta desenhado, porque estado vazio nao tem coluna.
+ *
+ * A ordem das duas ultimas importa. Minutos maiores que zero sao prova de existencia: uma
+ * janela desligada aconteceu e foi vista, e nenhum buraco de observacao desfaz isso. Zero
+ * minutos e uma negacao, e negar so vale sobre o tempo que o Eco acompanhou -- app aberto
+ * desde o comeco do periodo e vigia de radio registrada. Sem essa segunda condicao, o
+ * silencio do aplicativo estaria sendo lido como "o Bluetooth nao desligou".
+ */
+export function radioNoteKey(radio: RadioNoteInput, comMarca: boolean): RadioNoteKey {
+  if (radio.futuro) return 'chart.radio.todoFuturo';
+  if (radio.desde === 0) return 'chart.radio.semHistorico';
+  if (radio.minutos > 0) return comMarca ? 'chart.radio.desligado' : 'chart.radio.desligadoSemMarca';
+  return radio.observado ? 'chart.radio.nunca' : 'chart.radio.semObservacao';
+}

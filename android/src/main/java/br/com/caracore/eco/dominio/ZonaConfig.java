@@ -178,8 +178,16 @@ public final class ZonaConfig {
         return rssiEntrada - rssiSaida;
     }
 
-    public ClasseSinal classificar(int rssi) {
-        if (rssi < rssiPiso) {
+    /**
+     * Classe da amostra contra os limiares da zona. Sem numero e o mesmo caso do chao de
+     * radio: nada que conte entrada, saida ou deriva, e {@code RUIDO} e a classe que a casa
+     * ja traduz como "radio sem resposta".
+     */
+    public ClasseSinal classificar(Integer rssi) {
+        if (rssi == null) {
+            return ClasseSinal.RUIDO;
+        }
+        if (rssi.intValue() < rssiPiso) {
             // Amostra de chao de radio: nao decide entrada, saida, nem deriva.
             return ClasseSinal.RUIDO;
         }

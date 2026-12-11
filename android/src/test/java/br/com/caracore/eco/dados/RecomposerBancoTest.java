@@ -160,6 +160,23 @@ public class RecomposerBancoTest {
         assertEquals("BLE", transicoes.get(0).tecnologia().name());
     }
 
+    /**
+     * Lida com {@code inteiro}, um NULL da coluna de sinal viria 0 dBm: a leitura mais forte que
+     * existe, que passa na guarda de faixa e contaria como prova de presenca dentro do raio.
+     */
+    @Test
+    public void transicaoSemMedidaDeSinalNaoViraZeroDbm() {
+        ExecutorFalso exec = new ExecutorFalso();
+        exec.transicoes = Collections.singletonList(fila(
+                "T1@SALAO", "ENTRADA", "1000", "1100", "ALTA", "entrada", "3", "0", null, "BLE"));
+
+        List<br.com.caracore.eco.dominio.Transicao> transicoes =
+                new RecomposerBanco(exec).transicoesAvulsas();
+
+        assertEquals(1, transicoes.size());
+        assertNull(transicoes.get(0).rssiUltimo());
+    }
+
     @Test
     public void fusoDoRelatorioVoltaDaConfiguracaoDaInstalacao() {
         RecomposerBanco recomposer = new RecomposerBanco(new ExecutorFalso());

@@ -1,6 +1,7 @@
 package br.com.caracore.eco.dominio;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -252,6 +253,30 @@ public class EstadoDosRadiosTest {
         assertEquals("redeclarar o estado lido do adaptador nao reabre a janela", 5 * MINUTO,
                 radios.janelaEmAndamento(EstadoDosRadios.Radio.WIFI).inicioMs);
         assertEquals(1, radios.janelasNoPeriodo(EstadoDosRadios.Radio.WIFI, true, 0L, 20 * MINUTO).size());
+    }
+
+    /**
+     * A janela que veio do arquivo continua valendo como historia, mas o tempo em que o app ficou
+     * fechado nao tem testemunha. E a diferenca entre "o radio estava ligado quando o app morreu"
+     * e "o radio ficou ligado o periodo inteiro" -- e so a segunda permite a frase da tela.
+     */
+    @Test
+    public void restaurarJanelaNaoFazOHistoricoParecerObservado() {
+        EstadoDosRadios radios = new EstadoDosRadios();
+        List<EstadoDosRadios.Janela> doArquivo = new ArrayList<EstadoDosRadios.Janela>();
+        doArquivo.add(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.WIFI, true, MINUTO, 0L));
+        radios.restaurar(doArquivo);
+
+        assertEquals("restaurar nao e olhar", 0L, radios.observacaoDesde());
+        assertFalse("o periodo anterior a primeira anotacao viva nao foi observado",
+                radios.observavaDesde(MINUTO));
+
+        radios.registrar(EstadoDosRadios.Radio.WIFI, true, 20 * MINUTO);
+
+        assertEquals(20 * MINUTO, radios.observacaoDesde());
+        assertTrue("da primeira anotacao viva para frente a vigia responde pelo radio",
+                radios.observavaDesde(20 * MINUTO));
+        assertFalse("o trecho de antes continua sem quem o tenha visto", radios.observavaDesde(19 * MINUTO));
     }
 
     @Test

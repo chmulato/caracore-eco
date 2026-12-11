@@ -139,6 +139,11 @@ public final class SondaDeRuidoAmbiente {
         if (leitura == null) {
             return "nenhuma leitura chegou: a sonda nao contou nada";
         }
+        if (!leitura.temSinal()) {
+            // A sonda mede o chao de radio. Um numero inventado no lugar da ausencia viraria
+            // piso de zona, e o piso errado decide entrada e saida para sempre.
+            return "leitura sem medida de sinal: a sonda nao contou nada";
+        }
         return registrar(leitura.rssi(), presente);
     }
 

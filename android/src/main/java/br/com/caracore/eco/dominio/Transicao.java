@@ -19,11 +19,13 @@ public final class Transicao {
     private final String motivo;
     private final int amostrasDentro;
     private final int amostrasFora;
-    private final int rssiUltimo;
+
+    /** A ultima medida de sinal da serie, ou {@code null} quando a serie nunca mediu sinal. */
+    private final Integer rssiUltimo;
     private final Tecnologia tecnologia;
 
     public Transicao(String chaveSerie, TipoTransicao tipo, long instanteFato, long instanteDecisao,
-            Confianca confianca, String motivo, int amostrasDentro, int amostrasFora, int rssiUltimo,
+            Confianca confianca, String motivo, int amostrasDentro, int amostrasFora, Integer rssiUltimo,
             Tecnologia tecnologia) {
         this.chaveSerie = chaveSerie;
         this.tipo = tipo;
@@ -39,7 +41,7 @@ public final class Transicao {
 
     public static Transicao nenhuma(String chaveSerie, long instante, String motivo) {
         return new Transicao(chaveSerie, TipoTransicao.NENHUMA, instante, instante, Confianca.ESTREITA,
-                motivo, 0, 0, 0, Tecnologia.BLE);
+                motivo, 0, 0, null, Tecnologia.BLE);
     }
 
     /** A maquina so afirma depois de acumular; o fato aconteceu antes. */
@@ -79,7 +81,7 @@ public final class Transicao {
         return amostrasFora;
     }
 
-    public int rssiUltimo() {
+    public Integer rssiUltimo() {
         return rssiUltimo;
     }
 

@@ -586,4 +586,13 @@ public final class EsquemaBanco {
     public static String numero(Long valor) {
         return valor == null ? "NULL" : String.valueOf(valor.longValue());
     }
+
+    /**
+     * O mesmo do {@code numero} para a coluna anulavel que guarda medida de sinal: sem numero
+     * escreve NULL, e nao zero. Zero em coluna de dBm e uma leitura de verdade, e a mais
+     * otimista que existe.
+     */
+    public static String numeroOpcional(Integer valor) {
+        return valor == null ? "NULL" : String.valueOf(valor.intValue());
+    }
 }

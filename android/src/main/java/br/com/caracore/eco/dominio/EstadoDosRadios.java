@@ -92,6 +92,17 @@ public final class EstadoDosRadios {
     private final List<Janela> fechadas = new ArrayList<Janela>();
     private OuvidorDeRadios ouvidor;
 
+    /**
+     * O instante da primeira anotacao viva deste processo; zero enquanto ela nao aconteceu.
+     *
+     * {@link #restaurar} nao mexe aqui de proposito: a janela que vem do arquivo diz como o
+     * radio estava quando o app morreu, e nao o que ele fez enquanto o app esteve fechado. Uma
+     * janela que atravessa o morte do processo continua aberta no arquivo -- o radio nao parou de
+     * existir -- mas o tempo dela la dentro ninguem observou, e contar aquilo como medida seria
+     * afirmar sobre um trecho que a vigia nao viu.
+     */
+    private long observacaoDesdeMs;
+
     /** Quem anota as janelas no arquivo. Nulo ate la: o dominio funciona sozinho na cartilha. */
     public synchronized void definirOuvidor(OuvidorDeRadios ouvidor) {
         this.ouvidor = ouvidor;
@@ -118,6 +129,9 @@ public final class EstadoDosRadios {
         Long anterior = ultimoInstante.get(radio);
         if (anterior != null && instanteMs < anterior.longValue()) {
             return;
+        }
+        if (observacaoDesdeMs == 0L) {
+            observacaoDesdeMs = instanteMs;
         }
         ultimoInstante.put(radio, Long.valueOf(instanteMs));
         Janela aberta = emAndamento.get(radio);
@@ -224,6 +238,26 @@ public final class EstadoDosRadios {
             }
         }
         return maisAntigo;
+    }
+
+    /**
+     * Desde quando este processo esta de fato olhando os radios; zero quando ele nunca olhou.
+     * Diferente de {@link #primeiroInstanteVisto()}, que conhece a janela antiga vinda do arquivo.
+     */
+    public synchronized long observacaoDesde() {
+        return observacaoDesdeMs;
+    }
+
+    /**
+     * A vigia via o radio desde o instante pedido?
+     *
+     * E a cerca de quem vai dizer "neste periodo o Bluetooth nao desligou": a frase so e
+     * verdadeira sobre o tempo que o app acompanhou. Um periodo que comeca antes da primeira
+     * anotacao viva -- app fechado, permissao recusada, processo que acabou de nascer -- nao
+     * tem o que negar, e responder "nao desligou" ali seria contar o silencio como resultado.
+     */
+    public synchronized boolean observavaDesde(long deMs) {
+        return observacaoDesdeMs > 0L && deMs >= observacaoDesdeMs;
     }
 
     /**
