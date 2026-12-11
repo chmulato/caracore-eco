@@ -1165,6 +1165,11 @@ D4 do `ionic/README.md` e dono (Release Builder).
 4. RN-007: tornar repetivel a prova da operacao sem internet. O historico tem
    execucao instrumentada em modo aviao, mas ainda falta uma garantia automatica
    para execucoes futuras. Diferenciar operacao local de atualizacao opcional.
+   **Atendida em 11/12/2026 na parte automatizavel:** a guarda de arquitetura
+   `GuardaDeRedeDoFluxoLocalTest` roda em toda execucao da cartilha e do Gradle e
+   pina a fronteira de rede (ver BUILD.md secao 10.43); a execucao instrumentada em
+   modo aviao continua historica (01/12/2026, AVD `eco-qa-33`) e a bancada fisica
+   segue `NAO EXECUTADO`.
 5. Considerar a margem da meta: 80,47% de linhas sao 0,47 ponto percentual acima
    de 80% (e 0,45 ponto acima dos 80,02% medidos em 01/12/2026); continuar
    melhorando cobertura sem sacrificar o foco nas regras. A margem e estreita o

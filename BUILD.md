@@ -4522,3 +4522,85 @@ acrescentou condição.
   execução espera aparelho (#171).
 - **A tabela de instrumentos do topo do arquivo continua fotografia datada** (JUnit 380, Gradle 380,
   esquema 33), como a §10.41 registrou; a régua viva desta ronda é a tabela acima.
+
+### 10.43 A guarda de rede da RN-007: o fluxo local nao importa internet, e isso roda em todo portao (2026-12-11)
+
+Ordem do dono nesta ronda: "siga para a proxima rodada de evolucao rumo ao marco de 30/12/2026,
+respeitando o GUARDRAILS.md, sem push nem tags e com 1 commit local". O item nao veio numerado; a
+rodada escolhida e a pendencia 4 de `docs/04` -- "tornar repetivel a prova da operacao sem
+internet" -- cujo remedio o proprio inventario (`docs/03`, lacuna da RN-007) ja nomeava: "adicionar
+uma guarda de arquitetura contra dependencias de rede no fluxo operacional".
+
+**O que a arvore media antes da guarda, em 11/12/2026.** Censo do codigo principal
+(`android/src/main/java/br/com/caracore/eco`): **110** fontes -- `dominio` 63, `dados` 6,
+`aparelho` 21, `atualizacao` 17, `comum` 3. Destas, **so quatro** importam `java.net`:
+`aparelho/EscutaAnunciosMulticast.java` (DatagramPacket, InetAddress, MulticastSocket,
+NetworkInterface, SocketException, SocketTimeoutException), `aparelho/LeitorRedeLocal.java`
+(InetAddress, NetworkInterface), `atualizacao/ClienteDeCanal.java` (HttpURLConnection, URI,
+URISyntaxException, URL) e `atualizacao/ManifestoEco.java` (URI, URISyntaxException). Zero
+ocorrencias de `okhttp`, `retrofit`, `java.net.http` e `javax.net`. Ou seja: a conta (`dominio`) e a
+persistencia (`dados`) nao tocam rede nenhuma, os dois de `aparelho` usam so a rede local (mDNS e
+interfaces) e os dois de `atualizacao` sao o canal opcional (RN-008).
+
+**A guarda.** `android/src/test/java/br/com/caracore/eco/comum/GuardaDeRedeDoFluxoLocalTest.java`
+(4 casos, sem Android e sem aparelho):
+
+| caso | o que ele morde |
+| --- | --- |
+| `oFluxoDeContagemEDadosNaoImportaRedeNenhuma` | qualquer `java.net` em `dominio/` ou `dados/`; censo minimo de 69 fontes |
+| `aRedeDoCodigoPrincipalInteiroSaoSoOsQuatroArquivosPinados` | a lista exata dos quatro arquivos e, em cada um, o conjunto exato de imports de rede medido hoje; censo minimo de 110 fontes |
+| `nenhumaBibliotecaDeRedeDeTerceirosEntraNoCodigoPrincipal` | `java.net.http`, `javax.net`, `okhttp`, `retrofit` em qualquer fonte principal |
+| `aVarreduraAcusaALinhaForjadaEEntendeOImportComum` | a mesma funcao que varre o disco tem de acusar `import java.net.Socket;` e nao acusar `java.util.List` nem `android.net.Uri` |
+
+A raiz de `src/main/java` se descobre por dois candidatos (`android/src/main/java` a partir do
+repositorio e `src/main/java` a partir do modulo) -- a cartilha roda da raiz e o Gradle, de
+`android/`, e as duas posicoes foram exercitadas nos portoes.
+
+**A prova de que a guarda morde, em dois degraus.** (1) Sintetica: o caso da linha forjada usa a
+mesma funcao da varredura real. (2) No disco, sem tocar a arvore: copia inteira de `src/main/java`
+em `ferramentas/out/guarda-mutacao`, `import java.net.URL;` injetado em `dominio/ModoOperacao.java`
+e a mesma classe rodada contra a copia -- `Tests run: 4, Failures: 2`, as duas nomeando
+`br/com/caracore/eco/dominio/ModoOperacao.java` (a do fluxo e a do pino). A copia foi apagada
+depois; a arvore original passou verde.
+
+**Placar dos portoes, na arvore congelada.** O unico arquivo de codigo do lote foi congelado em
+`ferramentas/out/gate-j2-11-12/congelado.sha256` (sha256 `f0d2d882...feca60`) e os sete portoes
+rodaram em seguida, com os logs na mesma pasta.
+
+| instrumento | medido agora (11/12/2026) | controle (§10.42, mesmo `HEAD bf10be7`) |
+| --- | --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (787 tests)` -- PORTAO VERDE | `OK (783 tests)` |
+| `validar-esquema.bat` | 37 provas, zero falhas (esquema nao tocado) | 37 |
+| `validar-camada-dados.bat` | `545 \| 892` e `verificacoes: 116 \| falhas: 0` (instrumento nao tocado) | idêntico |
+| `validar-canal-atualizacao.bat` | 232 em 6 blocos (30/147/26/9/10/10), zero falhas | idêntico |
+| `npm test` / `npm run build` (em `ionic/`) | 95/95/0; `built in 8.30s` | 95/95; 3.42s |
+| Gradle `unitTestCoverage` (em `android/`) | duas corridas: `BUILD SUCCESSFUL in 41s` e `in 29s`; **787 testes, 0 falhas, 0 pulos em 54 classes**; LINE **5.930/6.796 = 87,26%** (nas duas); BRANCH **2.958/3.770 = 78,46%** e **2.956/3.770 = 78,41%**; INSTRUCTION 31.645/37.361 = 84,70%; CLASS 176/180 | 783 em 53; LINE idem 5.930/6.796; BRANCH 2.959/3.770 = 78,49%; INSTRUCTION idem |
+
+**Por que o controle é comparável, e o que oscila.** Mesma arvore, mesmo `HEAD`; os **+4** testes
+sao os quatro casos do arquivo novo e a classe de teste foi de 53 para 54. Nenhuma linha de
+producao mudou, entao LINE e INSTRUCTION ficaram identicos -- o lote e so de teste. O `npm run
+build` demorou 8,30 s contra 3,42 s do controle com o mesmo bundle (`index-D2bUJABO.js`, 458,60 kB):
+tempo de maquina, nao de codigo. **Branch oscila entre corridas da mesma arvore**: o controle deu
+2.959 cobertas, e as duas desta rodada deram 2.958 e 2.956, com o total parado em 3.770 (variacao de
+tres branches, 0,08 ponto). A causa nao foi medida; fica registrada como oscilacao, nao como
+regressao -- o piso (linha) nao oscilou. Quem fixar a regua de branch daqui para frente deve citar
+a faixa, nao um numero solto.
+
+**Lacunas nomeadas, nao varridas para dentro do placar.**
+
+- **A guarda e estatica: ela prova que o fluxo nao importa rede, nao executa o fluxo sem rede.** A
+  execucao instrumentada em modo aviao continua a foto de 01/12/2026 no AVD `eco-qa-33`, e a
+  bancada fisica segue `NAO EXECUTADO` (HF-08 do checklist de 10/12).
+- **Dependencia transitiva do canal nao e varrida.** A guarda barra o import direto; um chamador de
+  `atualizacao` continua existindo nos servicos de turno. O contrato que sustenta a regra e o de
+  `docs/04:195` (sem rede, falha silenciosa e nao bloqueante) e nao foi re-medido nesta ronda.
+- **`ionic/android` fica fora.** O plugin da trilha React nao e varrido por esta guarda (pasta
+  bloqueada por `EBUSY` nas rondas anteriores), e ele nao tem import de rede proprio.
+- **Os quatro pins sao uma fotografia datada.** Se um dos quatro arquivos deixar de usar uma classe,
+  a guarda fica vermelha pedindo a atualizacao do pino -- e o comportamento desejado: a lista muda
+  por decisao registrada, nao por deriva silenciosa.
+
+**Registros atualizados.** `docs/03`: a tabela de cobertura da RN-002 a RN-007 ganhou o arquivo novo
+e a linha da lacuna da RN-007 recebeu o estado datado. `docs/04`: a pendencia 4 ganhou a marca de
+atendida na parte automatizavel. O arquivo novo e ASCII por byte; os documentos, UTF-8 sem BOM e
+sem U+FFFD. Nada foi enviado: sem push, sem tag, sem release; o commit e local.
