@@ -37,7 +37,7 @@ códigos de falha padrão.
 | `ferramentas\compilar-e-rodar-bancada.bat` | o motor de histerese e a conta de tempo de residência, por replay escrito de trilha de RSSI (oscilação, silêncio, emenda, passante, duplicata, Little, disparos, equação 4.5, catálogo) | `verificacoes: 66 \| falhas: 0` → `PORTAO VERDE` |
 | `ferramentas\rodar-testes-unitarios.bat` | JUnit 4 para domínio, dados, canal e comum; cada `*Test.java` é descoberto automaticamente. Veja a rastreabilidade entre regras e classes de teste em `docs/03-inventario-regras-negocio.md`. O runner é independente de Android SDK; também verifica retenção através de executor falso, sem alegar que substitui o SQLite real. | `OK (380 tests)` em 03/12/2026 (9,314 s) → `PORTAO VERDE` (a contagem inclui os testes atuais de domínio, dados, canal e comum; varia conforme novos casos entram) |
 | `android\gradlew.bat unitTestCoverage` | executa `testDebugUnitTest` com JaCoCo e mede linhas e branches nas camadas de domínio, dados, atualização e comum. Só instrumenta a variante de teste `debug`, nunca o APK de produção. | Medição em 03/12/2026, na árvore `52484ce`, com `--rerun-tasks`: **80,47% de linhas** (3.717/4.619) e **70,93% de branches** (1.847/2.604), com 380 testes. A corrida anterior, na mesma árvore e sem forçar reexecução, deu 71,01% (1.849/2.604): o numerador de branch oscila cerca de 2 entre execuções e o de linha não. Substitui a linha de base de 01/12/2026 (80,02% e 70,73%, com 359 testes). HTML em `android\build\reports\jacoco\debugUnitTest\html\index.html`; XML em `android\build\reports\jacoco\debugUnitTest\report.xml`. |
-| `ferramentas\validar-esquema.bat` | a ordem de organização do banco contra SQLite de verdade: 11 tabelas, 5 visões, índices, padrões, as guardas que barram entrada impossível e as contas que as telas fazem | `PORTAO VERDE - 26 provas no banco, zero falhas` |
+| `ferramentas\validar-esquema.bat` | a ordem de organização do banco contra SQLite de verdade: 12 tabelas, 5 visões, índices, padrões, as guardas que barram entrada impossível e as contas que as telas fazem | `PORTAO VERDE - 33 provas no banco, zero falhas` (re-medido 11/12/2026 07:28 em `ferramentas\out\blindagem-11-12\esquema.log`, com `esquema v2 criado: 13 tabelas, 5 visoes, 15 indices` — a 13ª é a `sqlite_sequence` do SQLite; eram 26 provas com 11 tabelas, ver seção 10.39) |
 | `ferramentas\validar-camada-dados.bat` | ida e volta da camada de dados: escrever um turno inteiro, fechar, reabrir a partir do arquivo e conferir cada conta, mais as guardas do banco valendo para a escrita do app. A lista de fontes inclui `comum\` porque este portão compila `ferramentas\*.java` inteiro, e o instrumento do canal lê as palavras do cartão — quem prova o cartão é a sessão 11 do portão do canal, não este | **`verificacoes: 96 \| falhas: 0` → `PORTÃO VERDE`** (medido 29/11/2026 à tarde em `ferramentas\out\gate-k\t10-camada-depois.log`, com as 15 verificações novas da seção 13 do instrumento — duas emendas na mesma visita, área trocada, ponto visto com a visita fechada e o replay de cada uma; eram `81 | 0` de manhã, no `t3-camada.log`; reconfirmado `96 | 0` às 14:09 na árvore congelada, no `t11-camada.log`, e uma terceira vez às 14:38 na árvore da etapa de empacotamento, no `t12-camada.log`) — as 6 causas de 28/11, o buraco de emenda e os três defeitos do caminho do arquivo achados por esta seção estão fechados; a régua continua valendo: **nada deve ser empacotado enquanto isso estiver vermelho** |
 | `ferramentas\validar-canal-atualizacao.bat` | o canal de atualização de ponta a ponta, sem rede e sem a chave privada da casa (ela não existe nesta máquina): assinatura Ed25519 sobre os bytes recebidos, espelho aberto ignorado, guardas de campo com nome, portão de versão (downgrade), SHA-256 na pasta privada com descarte imediato, `SHA256SUMS.txt`, ordem de instalacao e cadência offline-first; a sessão 10, que confere se a loja da casa e o gateway apontam para o mesmo arquivo e se a vitrine diz a verdade sobre o que ainda não existe; a sessão 11, que compara as palavras do `ConviteDaCasa` com as da vitrine lida de `docs/index.html` da árvore — os dois endereços, os dois nomes longos, os dois rótulos, a data-alvo e a ausência dos vocabulários internos (12 asserções); e, desde 05/12/2026, as quatro corridas com a linha da chave em **variante** (`ferramentas\chave\`): a de exemplo, o texto colado errado, o base64 que não é chave e a linha zerada, cada uma numa cópia temporária do arquivo da chave — a árvore já traz a pública oficial colada desde 05/12/2026, e a asserção de abertura de cada corrida lê o arquivo real para conferir isso; a assinada por outra chave, o payload trocado por baixo da assinatura, a assinatura ausente ou virada e o `key_id` mentiroso continuam recusados, e a chave colada errado devolve "não dá para conferir" sem lançar. O transporte em si não passa por aqui: ele é conferido na cartilha JUnit da linha acima | `verificacoes: 30 \| falhas: 0` (ponte Android) + `verificacoes: 147 \| falhas: 0` (canal) + `verificacoes: 51 \| falhas: 0` (chave embutida, 25+8+9+9 nas quatro corridas) → `PORTAO VERDE`; medido 05/12/2026 na árvore congelada. Eram `132` em 03/12 (a contagem sobe com cada sessão nova). E `[ok] todo arquivo de aparelho\ compila contra o SDK` — o `[2/3]` hoje compila **16** arquivos de `aparelho\` (medido; a linha dizia cinco); é o ponto mais perto de um "build do APK" que existe sem projeto Gradle, e garante escrita, não pixel |
 | `powershell -NoProfile -File ferramentas\gera-checksums.ps1` | a soma SHA-256 dos baixáveis de `dist/`, no formato do `sha256sum -c` | somado contra arquivos reais: `[ok] 1 arquivo(s)`; contra `dist/` de hoje: `[NADA]` com saída 1 |
@@ -754,26 +754,28 @@ recomposto depois do reinício é **igual** ao que a tela mostrava antes. Casos 
 `validar-camada-dados.bat`, `rodar-testes-unitarios.bat`, `compilar-e-rodar-bancada.bat`,
 `validar-esquema.bat` e `validar-canal-atualizacao.bat`. Esperado: os cinco verdes **no commit do
 artefato**, com o `git rev-parse HEAD` e o `sha256sum` de cada log no relatório — placar de ontem
-não vale para o pacote de hoje. A régua foi re-medida em 09/12/2026 no `5fcc8ca`, a ponta do tronco
-depois da vitrine da 1.0.5, rodando da raiz do repositório; os cinco fecharam verdes e o canal
-voltou a 147/0 depois de a vitrine devolver o cartão padronizado:
+não vale para o pacote de hoje. A régua foi re-medida em 09/12/2026 no `94a2fca`, a ponta do tronco
+na hora desta passada, rodando da raiz do repositório; os cinco fecharam verdes com o mesmo placar da
+medida anterior no `5fcc8ca`, ou seja, o placar não se mexeu entre os dois SHAs:
 
 | Portão | Denominador | Placar medido | Log e mtime (09/12/2026) |
 |---|---|---|---|
-| `rodar-testes-unitarios.bat` | cartilha do domínio | `OK (522 tests)` | `regua-p7/unitarios.log`, 12:40:32 |
-| `validar-esquema.bat` | provas no banco | `26` provas, `0` falhas | `regua-p7/esquema.log`, 12:40:37 |
-| `validar-camada-dados.bat` | verificações da camada | `101`, `0` falhas | `regua-p7/camada.log`, 12:41:14 |
-| `compilar-e-rodar-bancada.bat` | histerese e conta de residência | `66`, `0` falhas | `regua-p7/bancada.log`, 12:41:20 |
-| `validar-canal-atualizacao.bat` | 7 sub-portões, o do canal somando 147 | `147`, `0` falhas | `regua-p7/canal.log`, 12:41:52 |
+| `rodar-testes-unitarios.bat` | cartilha do domínio | `OK (522 tests)` | `regua-p7b/unitarios.log`, 12:53:06 |
+| `validar-esquema.bat` | provas no banco | `26` provas, `0` falhas | `regua-p7b/esquema.log`, 12:53:19 |
+| `validar-camada-dados.bat` | verificações da camada | `101`, `0` falhas | `regua-p7b/camada.log`, 12:55:01 |
+| `compilar-e-rodar-bancada.bat` | histerese e conta de residência | `66`, `0` falhas | `regua-p7b/bancada.log`, 12:55:19 |
+| `validar-canal-atualizacao.bat` | 7 sub-portões, o do canal somando 147 | `147`, `0` falhas | `regua-p7b/canal.log`, 12:56:20 |
 
 Os caminhos são relativos a `ferramentas/out/`, que o git ignora; os sha256 dos cinco logs nesta
-mesma medida foram unitários `568eecbbe9c9`, esquema `12c47b735757`, camada `4312ef608b81`,
-bancada `48217270b8b2` e canal `aa2ed77d5378`. Os denominadores de 29/11 ficam como história: a
-cartilha ia de `239` para `251` quando entrou `DescodificadorBase64Test` (12 casos, remedido em
-29/11 às 17:24 no `ferramentas/out/v7b-unitarios.log`) e hoje é `522`; a camada ia de `96/0` para
-`101/0`; e o canal ia de `132/0` para `147/0` quando o cartão passou a ler a própria conta. O placar
-é do código -- esta regravação é só de documento, então os portões acima rodaram no código do
-`5fcc8ca` e nenhum byte dele muda com este parágrafo.
+mesma medida foram unitários `cd5c59e46c4e`, esquema `4b788cce62c2`, camada `a02099f8abc1`,
+bancada `e731b9d1c5ae` e canal `98a4b76b6d82`. A rodada anterior fica como história: no `5fcc8ca`
+os cinco fecharam o mesmo placar em `regua-p7/`, com mtimes 12:40:32, 12:40:37, 12:41:14, 12:41:20 e
+12:41:52 e sha256 `568eecbbe9c9`, `12c47b735757`, `4312ef608b81`, `48217270b8b2` e `aa2ed77d5378`.
+Os denominadores de 29/11 também ficam como história: a cartilha ia de `239` para `251` quando entrou
+`DescodificadorBase64Test` (12 casos, remedido em 29/11 às 17:24 no `ferramentas/out/v7b-unitarios.log`)
+e hoje é `522`; a camada ia de `96/0` para `101/0`; e o canal ia de `132/0` para `147/0` quando o
+cartão passou a ler a própria conta. O placar é do código -- esta regravação é só de documento, então
+os portões acima rodaram no código do `94a2fca` e nenhum byte dele muda com este parágrafo.
 
 **P-8 — canal com a chave real.** `latest.json` no gateway respondendo com corpo íntegro, assinatura
 conferida no aparelho, pacote adulterado desaparecendo da pasta (V-51) e a âncora da loja recusando
@@ -3945,3 +3947,183 @@ e a casa recusa simular dados na pagina, entao a primeira dobra limpa foi provad
 posicao do codigo (gatilho e tela vem depois de `settings-title`), nao por pixel; (iii) o que a loja faz com
 as faixas -- se 30 s a 120 s de cadencia cabe no gosto do balcao -- e medida de rua, nao de cartilha;
 (iv) a onda que liga as chaves ao observador e ao relatorio segue por abrir, com nome e data do dono.
+
+### 10.38 O backend da calibragem por fonte: perfil com faixa, sonda de ruído e ponte serial (2026-12-10)
+
+**O que entra.** Dezenove arquivos, **+6512/−17** (`git show --stat` do commit `24d48bd`, medido depois do
+congelado e batendo com o `--numstat` da árvore). Quatro peças novas no domínio, uma camada de dados
+acrescida, e a porta do Capacitor expondo os dois:
+
+| Arquivo | Linhas | O que é |
+| --- | --- | --- |
+| `android/.../dominio/PerfilDeCalibragem.java` | +716 | o perfil de cada fonte: o enum `Chave` com chão, teto, padrão e unidade, a ordem entre vizinhos, `linhasDaTela()`, `pedidosDaSondagem()`, `temSondagem()` por fonte e a divergência nomeada contra a `ZonaConfig` |
+| `android/.../dominio/FonteDeCalibragem.java` | +82 | as quatro fontes com chave de disco (`ble`, `wifi`, `classico`, `usb`), nome de loja e a resposta honesta de quem mede dBm hoje (só o BLE) |
+| `android/.../dominio/SugestaoDePerfil.java` | +236 | a sugestão inerte: números propostos, medidas de origem, confiança (alta/rasoada/apertada) e a foto em `sondagem_<fonte>_*` |
+| `android/.../dominio/SondaDeRuidoAmbiente.java` | +422 | a janela de sondagem que colhe nos dois pontos, conta as nuvens e propõe limiar, silêncio e permanência — ou recusa com a frase do que falta |
+| `android/.../dominio/AvaliadorDeEstabilidade.java` | +438 | o veredicto centralizado de permanência/entrada/saída, sem `Activity`, sem `Fragment`, sem View |
+| `android/.../dominio/PacoteSerialUsb.java` | +389 | o codec do quadro do USB-C: marca, tipo, sequência, corpo, checksum, e o particionamento de um quadro chegado em dois pedaços |
+| `android/.../dominio/TransporteSerialUsb.java` | +102 | o cano injetável (abrir/escrever/ler/aindaAberto/fechar) com o `NENHUM` que responde "este aparelho não expõe porta serial" |
+| `android/.../dominio/PonteDeSinalUsb.java` | +622 | a máquina de estados da sessão: desligada, sem permissão, sem periférico, pronta, aguardando, desconectada, falha; prazo, tentativas, histórico de 64 linhas |
+| `android/.../dados/EsquemaBanco.java` | +16 | `apagarConfig(chave)`: restaurar o padrão é apagar a linha, não gravar o número da casa por cima |
+| `android/.../dados/ProjetorBanco.java` | +163 | `gravarPerfis`, `gravarSondagem`, `restaurarPadraoDaFonte`, `descartarSondagem` e o apagamento em transação |
+| `android/.../aparelho/OperacaoLocal.java` | +120 | os casos de uso que a tela chama: ler perfis, gravar, restaurar, abrir sondagem, guardar/aceitar/descartar a foto, montar a ponte |
+| `android/.../dominio/AceitacaoDeCalibragem.java` | +8/−2 | `recusa()` publicada: a recusa de ordem não nasce mais só da conta de faixa |
+| `ionic/android/.../aparelho/EcoCoveragePlugin.java` | +268/−15 | `dashboard()` passa a anexar `perfis`; a porta ganha `setPerfis`, `resetPerfil`, `aplicarSugestao`, `descartarSondagem`, `testarPonteUsb` |
+| testes novos (6 arquivos, 107 casos) | +2930 | `PerfilDeCalibragemTest` 26, `SondaDeRuidoAmbienteTest` 15, `AvaliadorDeEstabilidadeTest` 18, `PacoteSerialUsbTest` 17, `PonteDeSinalUsbTest` 20, `ProjetorBancoPerfisTest` 11 |
+
+**As três decisões, aprovadas pelo dono antes de editar.** (a) **O perfil por fonte fornece o padrão, a
+`ZonaConfig` continua sendo a autoridade da contagem de hoje** — discordar não é erro: `divergeDe(zona)`
+devolve frases de balcão dizendo qual dos dois o aparelho está usando, porque número que conta hoje é o da
+zona gravada no cadastro. (b) **Persistência na tabela `config` com chaves nomeadas**, `perfil_<fonte>_*`
+para o vigente e `sondagem_<fonte>_*` para a foto; nenhuma tabela nova, nenhuma migração, e nada disso entra
+em `popularPadroes` — um aparelho recém-instalado continua sem essas linhas no disco (caso
+`asChavesNovasNAoAparecemNoPovoamentoDoPrimeiroDia`). (c) **USB-C é codec + máquina de estados com transporte
+injetado**: nenhum `UsbManager`, nenhuma linha de manifesto, nenhuma permissão nova. Trocar por cano de
+verdade é uma chamada de `configurarTransporteUsb`.
+
+**A foto espera a loja.** A sondagem escreve os números dela na família `sondagem_` e o placar da loja não se
+mexe: o caso `aFotoDaSondagemSobreviveAoDiaSeguinteSemMudarAContagem` confere que a foto sobrevive ao dia
+seguinte sem tocar em `perfil_`, `descartarAFotoNaoTocaNoNumeroVigente` confere o descartar, e
+`restaurarAPadraoApagaSoAquelaFonteEContinuaRecemInstalado` confere que restaurar o BLE não encosta no Wi-Fi.
+Aceitar a foto (`aplicarSugestaoGuardada`) passa pela **mesma cerca** do número digitado — `pedidosDaSondagem`
+traduz e revalida contra o disco de hoje, e o número que hoje passaria da faixa fica de fora em vez de derrubar
+o lote inteiro.
+
+**A porta não reescreve faixa nenhuma.** `anexarPerfis` atravessa o `JSObject` com o chão e o teto que o
+domínio calcula, e `setPerfis` traduz JSON em texto (número inteiro sem casa decimal, booleano em 0/1) e
+devolve o painel inteiro reescrito com `perfisRecusas`. `testarPonteUsb` devolve o que a máquina de estados
+respondeu, com a palavra de balcão do próprio domínio: `nomeDoEstado()` deixou de ser privado para a tela não
+precisar inventar legenda por estado — legenda escrita na interface apodrece quando o domínio ganha um estado.
+
+**Achado remediado no lugar.** `PerfilDeCalibragem.temSondagem(disco)` tinha javadoc dizendo "para esta fonte"
+e varria o prefixo `sondagem_` do disco inteiro — a foto do Bluetooth faria a aba da rede anunciar sugestão que
+não tem. Entrou a sobrecarga `temSondagem(disco, fonte)` cobrindo a família toda da fonte (inclusive o carimbo
+de instante e confiança, que é a mesma família que `descartarSondagem` apaga) e o javadoc da versão do disco
+inteiro foi corrigido para dizer o que ela responde. Prova em `aFotoDaSondagemERespondidaPorFonte`.
+
+**Os placares medidos.** Serial, na mesma árvore, com o congelado de 19 arquivos re-confereido `19 OK` antes do
+primeiro portão e o blob de cada arquivo do commit byte-identico ao congelado (19/19):
+
+| Portão | Resultado | Log e mtime |
+| --- | --- | --- |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (743 tests)`, `Time: 7,954`, PORTÃO VERDE, saída 0 | `calibragem-10-12/unitarios.log`, 22:59:01, `4bd11bc84399` |
+| Gradle canônico `ionic/android --rerun-tasks testDebugUnitTest` | `BUILD SUCCESSFUL in 52s`, `49 actionable tasks: 49 executed`; XML: **744 testes / 0 falhas / 0 erros / 0 pulos** | `calibragem-10-12/gradle.log`, 23:00:41, `a64f82353f4b` |
+| `npm test` em `ionic/` | `# tests 80 / # pass 80 / # fail 0`, saída 0 | `calibragem-10-12/npm-test.log`, 23:00:59, `875569fd0c97` |
+| `npm run build` (`tsc --noEmit` + vite) | saída 0, `built in 4.15s` | `calibragem-10-12/npm-build.log`, 23:01:09, `648d2fa7539c` |
+| `ferramentas\validar-esquema.bat` | PORTÃO VERDE, `32 provas no banco, zero falhas`, saída 0 | `calibragem-10-12/esquema.log`, 22:59:13, `532a0178641d` |
+| `ferramentas\validar-camada-dados.bat` | **PORTÃO VERMELHO**, `101 [ok] / 1 [FALHA]`, saída 1 | `calibragem-10-12/camada.log`, 22:59:42, `997ec896ac6d` |
+
+A aritmética fecha no dígito: a cartilha era **636** no `395c350` (contado `@Test` por arquivo em
+`git ls-tree`) e os seis arquivos novos somam **107** — `636 + 107 = 743`, o número do portão. O `+1` do
+Gradle sobre a mesa continua sendo `com.getcapacitor.myapp.ExampleUnitTest` (744). Na web nada se mexeu,
+porque este lote não toca arquivo nenhum de `ionic/src/` nem `ionic/tests/`: **80** ontem, **80** hoje.
+
+**O portão vermelho não é deste lote — provado de novo, em árvore separada.** `[FALHA] 11 tabelas no
+arquivo` (`ferramentas/ProvaCamadaDados.java:206`) pinou onze tabelas quando o esquema tem doze desde
+`c50e921` ("janelas de radio no banco e marca do desligado no grafico"), que entrou depois da medida
+`regua-p7b` de 09/12. A prova fresca: `git worktree add --detach` no `395c350` — a ponta antes deste lote — e
+o mesmo portão ali fechou **101 [ok] / 1 [FALHA]** (`calibragem-10-12/camada-HEAD-395c350.log`, 23:03:01,
+`6c7698e42ef1`). Além disso, o `git diff` deste lote em `EsquemaBanco.java` é `+16/−0` com **zero** linhas
+`CREATE TABLE` acrescentadas (13 ocorrências no `395c350`, 13 na árvore), e o `101` do denominador é o mesmo
+número que a 10.37 registrou. O log desta corrida é byte-idêntico ao da onda anterior (`997ec896ac6d`), o que
+dispensa comparar texto: o vermelho não se mexeu. Remendar o contador alheio não entra aqui; fica como item
+do dono, junto das outras réguas vencidas da seção 10.36.
+
+**Onde a sonda ainda não tem o que sondar.** A guarda vale escrita, não presumida: `OperacaoLocal.observarBluetooth`
+e `MotorResidencia` continuam sem receber sinal ao vivo, então a sonda é alimentada por `registrar(...)`
+explícito de quem chama — a bancada hoje, e o escaner quando a onda de sensores existir. A porta não expõe
+`abrirSondagem`: expor uma sondagem que devolve `-120` de todo mundo seria inventar um RSSI ativo. Da mesma
+forma, `ponteUsb()` vem montada sobre `TransporteSerialUsb.NENHUM` até existir o adaptador do aparelho, e o
+`testarPonteUsb` de hoje responde "sem porta serial neste aparelho" com o app contando visitas normalmente.
+O contrato de `ler(byte[] destino)` que devolve **mais** bytes do que o pedido está fora do contrato e
+continuou sem prova — o adaptador real chama `conn.read(destino, 0, destino.length, timeout)`, que respeita o
+teto, mas isso é hipótese declarada, não medição.
+
+**O que não foi provado aqui.** (i) **nenhum aparelho**: nenhum `UsbManager`, nenhum `PluginCall` real,
+nenhum `INSERT`/`DELETE` que tenha saído do SQLite de bancada; (ii) **nenhuma medição de rua**: as faixas de
+limiar, a janela de 30 s e o teto de 15 s de espera serial são números da casa, e a sonda nunca mediu a sala
+de ninguém; (iii) as **regras novas ainda não estão no inventário** — `docs/03-inventario-regras-negocio.md`
+termina em RN-110 e continua assim neste lote, porque entrar com RN-111 em diante exige recontar o "110
+regras" de `docs/04:444` e `docs/06:29`/`:39`, acrescentar a linha na matriz de rastreabilidade (§14) e o
+cenário canônico por regra (§15): pedido próprio, com dono e data; (iv) `BUILD.md` **não entra no commit**
+deste lote: o arquivo carrega a passada `regua-p7b` (+17/−15) de outra frente, que a diretriz manda preservar
+intacta, então a seção fica na árvore suja e o commit só de documento vem em pedido próprio.
+**Vencido em 11/12/2026**: a ordem do dono desta rodada manda registrar D44/D45/D58 em arquivo
+rastreado e consolidar a passada que estava na árvore, então `BUILD.md` entra no commit levando a
+passada `regua-p7b` junto, preservada. Registro na seção 10.39.
+
+### 10.39 Os sete achados do Eco Validator que só viviam em mensagem de commit (2026-12-11)
+
+**Por que esta seção existe.** `git log --format='%h %B' origin/master..HEAD` devolve exatamente
+sete identificadores, em dois commits: **D44, D45, D46, D58** em `df1eefb` e **D50, D51, D52** em
+`b89373d` (a varredura `grep -oE '\bD[0-9]{1,2}\b' | sort -u` sobre a faixa não enviada fecha nesses
+sete; não há D47, D48, D49 nem D53–D57 neste tronco). Antes desta seção, nenhum dos sete aparecia em
+arquivo versionado nenhum — `grep -rn` por identificador em `BUILD.md`, `README.md` e `docs/` voltava
+**0** ocorrências. Identificador que só mora no `git log` não é achado registrado: quem recupera a
+trilha pelo arquivo não sabe o que já foi remediado, e a mesa de retomada passa a ler esta seção.
+
+| Achado | Commit | O que estava errado | O que entrou | A prova que fecha |
+| --- | --- | --- | --- | --- |
+| **D44** | `df1eefb` | `VigiaDeRadios.vigiar()` era um degrau só: se o registro do receptor falasse, a semeadura do estado atual e o arquivo do disco iam junto no silêncio, e a pergunta de rádio que estourava exceção de permissão calava a vigia inteira | três degraus independentes e reentrantes (`vigiar()` → religar arquivo, semear estado, registrar receptor), cada pergunta de rádio devolvendo **três** respostas (ligado, desligado, sem resposta) em vez de exceção, com contador do silêncio: `sondasRecusadas`, `registrosRecusados`, `vigiando()` | `aparelho/VigiaDeRadios.java` (+134/−45), `aparelho/EcoAplicacao.java` (+5/−2); cartilha `OK (755 tests)` |
+| **D45** | `df1eefb` | a tela negava o que não viu: "o Bluetooth não ficou desligado" saía para um período que o app acompanhou em parte, contando o silêncio como resultado | `EstadoDosRadios` marca `observacaoDesde()` **só** com anotação viva (restaurar do arquivo não jura pelo tempo em que o app esteve fechado), o plugin devolve `radioObservedFrom` e `radioFullyObserved`, e a escolha da frase saiu de `App.tsx` para `coverageState.radioNoteKey()` | `dominio/EstadoDosRadios.java:248`/`:259`, `services/coverageState.ts` (`radioNoteKey`), `tests/coverage-state.test.mjs` (caso novo, 6 frases distintas), `i18n/pt-BR.ts` (`chart.radio.semObservacao`) |
+| **D46** | `df1eefb` | amostra sem medida de sinal virava número: `Leitura` carregava `int` e o `0` do SQLite lido por `inteiro()` significava "nenhuma medida" para quem só sabe ler dBm | `Leitura` passa a carregar `Integer` com `temSinal()`, `manual()` entrega ausência, a guarda de faixa só confere quem mediu, `ZonaConfig.classificar(null)` é `RUIDO`; `ProjetorBanco` escreve NULL em `transicao.rssi_ultimo` e **não** grava linha em `leitura` para amostra muda (a ausência fica contada em `totalDeLeiturasSemSinal()`); `RecomposerBanco` lê a coluna anulável com `inteiroOpcional` | cartilha nova `ProjetorBancoRadioCruTest` (4 casos) + casos em Regras, Recomposer, Avaliador, Sonda e MotorResidencia: **9 métodos a mais (746 → 755)** |
+| **D50** | `b89373d` | o pacote web que o Android carregava era o anterior: a casca estava com `assets/public` defasado em relação a `ionic/dist` | `npm run build` + `cap sync android` — e a comparação volta a fechar no hash, não no blob (a pasta é ignorada pelo git) | re-medido 11/12/2026: `diff -rq dist android/app/src/main/assets/public` só com `cordova.js` e `cordova_plugins.js` a mais; entry `index-D2bUJABO.js` 458.596 B com sha256 `c5cb99ca4f48…d89bc1ff` **idêntico** nos dois lados |
+| **D51** | `b89373d` | o aparelho já respondia cinco métodos de perfil e a página não chamava nenhum: a calibragem por fonte existia no domínio sem gesto na tela | folha "Perfil por fonte", a terceira tela do painel, com gravar (`setPerfis`), voltar ao padrão (`resetPerfil`), usar a sondagem guardada (`aplicarSugestao`), jogar a foto fora (`descartarSondagem`) e testar a ponte do cabo (`testarPonteUsb`, só na fonte usb); payload `perfis` consumido na ordem do aparelho | nenhum número de faixa escrito na interface (chão, teto e motivo vêm do aparelho) e calibrar não muda a contagem de hoje; `npm test` **95/95** |
+| **D52** | `b89373d` | `janela_radio` crescia sem prazo e sem recorte: a reabertura do processo lia a tabela inteira | config `retencao_janelas_dias` (padrão da casa: 180) semeada junto das outras duas retenções, `purgarVencidas()` cortando a janela vencida e poupando a linha ainda aberta, e a leitura de reabertura passando pelo **mesmo** parser de dias — corte que apaga e corte que leem não podem divergir em silêncio | casos de retenção na cartilha de dados; esquema ainda em 12 tabelas (nada de tabela nova) |
+| **D58** | `df1eefb` | o portão da camada de dados estava vermelho por contagem e não por regra: `ferramentas/ProvaCamadaDados.java:206` pinava **11** tabelas quando o esquema tem **12** desde `c50e921` (`janela_radio`), o que deixava a suíte inteira vermelha e cega para o resto | o pino sobe para 12, a seção passa a conferir que a janela de rádio fecha na mesma transação, e a alegação vencida de "11 tabelas" escrita dentro de `LinhaDeOperacao` é re-datada | `verificacoes: 108 \| falhas: 0` (`remessas ao sqlite3: 524`) — antes `101 / 1`; `validar-esquema.bat` em 33 provas, zero falhas |
+
+**Os placares desta blindagem, reexecutados em 11/12/2026 na árvore de `df1eefb` + só documento.**
+Corrida serial, depois do último toque de código; o que mudou depois disto foi `BUILD.md` (esta
+seção e a linha 40) e o novo `GUARDRAILS.md`, e **nenhum instrumento lê os dois** — a única
+ocorrência de `BUILD.md` em `ferramentas/` é um comentário em `ProvaCanalAtualizacao.java:1229`, e
+`GUARDRAILS.md` não é citado por instrumento nenhum. Logs em `ferramentas\out\blindagem-11-12\`.
+
+| Portão | Medido | Log, mtime e sha256 |
+| --- | --- | --- |
+| `ferramentas\rodar-testes-unitarios.bat` | `OK (755 tests)` em `Time: 8,072` → **PORTAO VERDE**, saída 0 | `unitarios.log`, 07:28:13, `06a59dd5dd6c` |
+| `ferramentas\validar-esquema.bat` | **PORTÃO VERDE** — `33 provas no banco, zero falhas`, com `[ok] 12 tabelas criadas`, `[ok] 5 visoes de leitura criadas` e o cabeçalho `esquema v2 criado: 13 tabelas, 5 visoes, 15 indices` | `esquema.log`, 07:28:23, `53f0e9e618d3` |
+| `ferramentas\validar-camada-dados.bat` | **PORTÃO VERDE** — `verificacoes: 108 \| falhas: 0`, `remessas ao sqlite3: 524 \| ordens escritas: 797` | `camada.log`, 07:29:14, `0c53c4ea41a9` |
+| `npm test` (em `ionic/`) | `# tests 95 / # pass 95 / # fail 0 / # skipped 0`, saída 0 | `npm-test.log`, 07:29:28, `e1c01087e65a` |
+| `npm run build` (`tsc --noEmit` + vite) | saída 0, `built in 3.20s`, entry `index-D2bUJABO.js` **458,60 kB** (teto da casa: 500 kB) | `npm-build.log`, 07:29:41, `fe4a38a70032` |
+| `android\gradlew.bat unitTestCoverage` | `BUILD SUCCESSFUL in 57s`, 21 tarefas (6 executadas, 15 cacheadas); XML: **755 testes / 0 falhas / 0 erros / 0 pulos** em 52 classes; JaCoCo **LINE 5.824/6.691 = 87,04%**, **BRANCH 2.921/3.734 = 78,23%** | `gradle-root.log`, 07:31:25, `d5f625b11753` |
+
+Duas coisas que esta corrida ensina e ficam escritas. **(1)** A paridade fecha dígito a dígito:
+**755** na mesa (javac puro, sem Gradle) e **755** no Gradle do projeto `android/`, com **0 pulos**
+dos dois lados — o `+1` de `ExampleUnitTest` é do projeto do Capacitor (`ionic/android`), não deste.
+**(2)** O comando documentado na seção 2 como "rode da raiz do repositório" não vale para o wrapper:
+executado da raiz ele responde `Could not determine the dependencies of task ':testDebugUnitTest'`
+depois de reclamar da falta de `settings.gradle`, porque o `gradlew.bat` não troca de diretório —
+roda-se de dentro de `android/`, com `JAVA_HOME` de JDK 17 e `ANDROID_HOME` do SDK (a máquina tem
+17, 21 e 25 no PATH como 21, e o `unitTestCoverage` da casa é JDK 17).
+
+**D58 e as alegações de "11 tabelas" que ficaram para trás.** A linha 40 desta seção 2 era uma
+alegação viva sem data e foi corrigida no lugar, **neutra em linhas** (1 linha → 1 linha), porque os
+ponteiros `arquivo:linha` que a casa cita por fora não podem mover. As alegações que continuam nos
+registros datados **não** se reescrevem: `BUILD.md:1603` (cabeçalho de log de 30/11), `:3921` e
+`:4021-4022` (as duas passagens que provaram o vermelho em árvore separada) são história e dizem o
+que estava pinado na data em que foram medidas. Fora deste arquivo, ficam **declaradas e não tocadas**
+— a cerca desta rodada nomeia `BUILD.md` e `GUARDRAILS.md` — : `docs/02-tecnico.md:185`
+("Esquema v1: 11 tabelas, 5 visoes, 14 indices"), `docs/02-tecnico.md:1088` ("esperado: 11 tabelas /
+5 visoes / 14 indices") e `docs/00-alinhamento-produto-e-arquitetura.md:2874` ("cobram as 11 tabelas
+pelo nome"), que hoje são 12 tabelas, 5 visões e **15** índices. Alinhamento da lauda em `docs/` é
+pedido próprio.
+
+**O que continua sem prova, declarado antes de qualquer push.** (i) **`ionic/android` não configura**:
+reproduzido nesta rodada às 07:31:51 (`cap-sync.log`, `5212594bbce3`) — `npx cap sync android` copia
+os ativos de `dist` para `assets/public` (por isso a D50 fecha no hash) e morre em
+`EBUSY: resource busy or locked, unlink ...capacitor-cordova-android-plugins\build\intermediates\
+merged_res\release\mergeReleaseResources\drawable-hdpi-v4\abc_scrubber_control_to_pressed_mtrl_005.png`,
+deixando a subpasta com **só** `build/` — sem `build.gradle` nem `cordova.variables.gradle`, o Gradle
+do shell Capacitor nem começa. É handle de fora do repositório (OneDrive/IDE) em arquivo **ignorado**
+pelo git; o conserto é regenerar a subpasta ou liberar o arquivo, e nada disto é defeito do lote. A
+prova de compilação dos três arquivos Android-dependentes de D44/D45 (`VigiaDeRadios`, `EcoAplicacao`,
+`EcoCoveragePlugin`) continua a sonda `javac` contra `android.jar` da API 35 descrita na mensagem de
+`df1eefb`, agora somada ao Gradle verde do projeto `android/`. (ii) **Nenhum aparelho**: o ensaio
+`1.0.5 → 1.0.6` e o roteiro `HF-01` a `HF-14` seguem abertos, e as janelas de rádio de D44/D45 só
+foram vistas em cartilha e bancada. (iii) **Nada publicado**: sem etiqueta, sem release, sem canal, e
+`origin/master` continua em `41da1aa` com 18 commits locais na frente.
+
+**A cerca agora tem arquivo.** As proibições que a casa vinha repetindo em §6, §9 e nas ordens do dono
+— não publicar sem pedido nominal, não tocar cofre de chaves, não invadir a vitrine nem a release —
+estão reunidas em [`GUARDRAILS.md`](GUARDRAILS.md) (43 linhas, UTF-8 sem BOM), na raiz do
+repositório, para que a fronteira se leia antes da primeira edição e não depois do primeiro susto.
