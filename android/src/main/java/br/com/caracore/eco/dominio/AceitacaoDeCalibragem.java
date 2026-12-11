@@ -37,8 +37,14 @@ public final class AceitacaoDeCalibragem {
         return new AceitacaoDeCalibragem(true, valor, padrao, motivo);
     }
 
-    /** Recusa nunca traz numero: {@link #valor()} vale zero para que nada seja gravado. */
-    private static AceitacaoDeCalibragem recusa(String motivo) {
+    /**
+     * Recusa nunca traz numero: {@link #valor()} vale zero para que nada seja gravado.
+     *
+     * Publica porque a faixa de um numero nao e a unica razao de recusa: o perfil de calibragem
+     * ({@link PerfilDeCalibragem#validar}) tambem recusa quando o numero digitado esta certo e a
+     * ordem com os vizinhos esta errada, e essa frase nao nasce da conta de faixa.
+     */
+    public static AceitacaoDeCalibragem recusa(String motivo) {
         return new AceitacaoDeCalibragem(false, 0L, false, motivo);
     }
 

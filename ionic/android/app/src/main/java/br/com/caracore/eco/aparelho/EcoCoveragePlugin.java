@@ -30,8 +30,11 @@ import br.com.caracore.eco.dominio.CalibragemDosRadios;
 import br.com.caracore.eco.dominio.EstadoDaLeitura;
 import br.com.caracore.eco.dominio.FilaDeCalibragem;
 import br.com.caracore.eco.dominio.EstadoDosRadios;
-import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
+import br.com.caracore.eco.dominio.FonteDeCalibragem;
+import br.com.caracore.eco.dominio.PerfilDeCalibragem;
 import br.com.caracore.eco.dominio.PerfilDeSinalUsb;
+import br.com.caracore.eco.dominio.PonteDeSinalUsb;
+import br.com.caracore.eco.dominio.PoliticaDeLeituraBluetooth;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
 
 @CapacitorPlugin(
@@ -190,15 +193,184 @@ public final class EcoCoveragePlugin extends Plugin {
     private void resolverCalibragem(PluginCall call, List<String> recusas) {
         try {
             JSObject resposta = dashboard(periodo(call.getString("period")), ancoraDaChamada(call));
-            JSArray linhas = new JSArray();
-            for (int i = 0; i < recusas.size(); i++) {
-                linhas.put(recusas.get(i));
-            }
-            resposta.put("calibragemRecusas", linhas);
+            resposta.put("calibragemRecusas", linhasComoArray(recusas));
             call.resolve(resposta);
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
             call.reject("Nao foi possivel reler o painel depois da calibragem.", "REPORT_UNAVAILABLE", e);
         }
+    }
+
+    /**
+     * O painel inteiro reescrito, com as recusas da operacao ao lado.
+     *
+     * A releitura faz parte do contrato: uma recusa em meio ao lote nao pode deixar a tela mostrando o
+     * numero que o disco recusou, e a loja precisa ver a linha ja recalculada com o seu motivo.
+     */
+    private void resolverPerfis(PluginCall call, List<String> recusas) {
+        try {
+            JSObject resposta = dashboard(periodo(call.getString("period")), ancoraDaChamada(call));
+            resposta.put("perfisRecusas", linhasComoArray(recusas));
+            call.resolve(resposta);
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            call.reject("Nao foi possivel reler o painel depois do perfil.", "REPORT_UNAVAILABLE", e);
+        }
+    }
+
+    /**
+     * A fonte que a tela pediu, na unica palavra que o disco usa: ble, wifi, classico ou usb.
+     *
+     * Aceitar tambem o nome do enum criaria duas maneiras de escrever a mesma escolha numa chamada que a
+     * loja pode repetir; null devolve a chamada para o recado de balcao, que nomeia as quatro palavras.
+     */
+    private FonteDeCalibragem fontePedida(PluginCall call) {
+        return FonteDeCalibragem.deChave(call.getString("fonte"));
+    }
+
+    /**
+     * Devolve o painel depois de uma limpeza, dizendo quantas ordens de apagamento sairam.
+     *
+     * O numero e contado como o dominio o conta: uma ordem por chave da familia, existisse a linha no disco
+     * ou nao. Prometer "chaves apagadas" seria um numero chutado -- o executor nao devolve linhas tocadas.
+     */
+    private void resolverLimpeza(PluginCall call, FonteDeCalibragem fonte, int ordens, String campo) {
+        try {
+            JSObject resposta = dashboard(periodo(call.getString("period")), ancoraDaChamada(call));
+            resposta.put(campo, (long) ordens);
+            resposta.put("limpezaFonte", fonte.chave());
+            call.resolve(resposta);
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            call.reject("Nao foi possivel reler o painel depois da limpeza.", "REPORT_UNAVAILABLE", e);
+        }
+    }
+
+    /**
+     * Grava os numeros que a loja escreveu no perfil de uma ou mais fontes.
+     *
+     * Mesma regra da calibragem dos radios: a porta traduz JSON em texto e entrega as chaves ao dominio,
+     * que e o unico lugar onde a faixa de cada numero e a ordem com os vizinhos estao escritos. Chave que
+     * nao e de perfil desce tambem e e recusada la embaixo, com o nome da chave na frase.
+     */
+    @PluginMethod
+    public void setPerfis(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            Map<String, String> pedidos = pedidosDeCalibragem(call.getData() == null ? null
+                    : call.getData().optJSONObject("valores"));
+            List<String> recusas;
+            try {
+                recusas = operacao().gravarPerfis(pedidos);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel gravar o perfil da fonte.", "PROFILE_WRITE_FAILED", e);
+                return;
+            }
+            resolverPerfis(call, recusas);
+        });
+    }
+
+    /**
+     * Volta o perfil de uma fonte ao padrao da casa. Visita, sessao e alerta ficam onde estao.
+     */
+    @PluginMethod
+    public void resetPerfil(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            FonteDeCalibragem fonte = fontePedida(call);
+            if (fonte == null) {
+                call.reject("A fonte do perfil e obrigatoria: ble, wifi, classico ou usb.",
+                        "PROFILE_SOURCE_REQUIRED");
+                return;
+            }
+            int ordens;
+            try {
+                ordens = operacao().restaurarPadraoDaFonte(fonte);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel restaurar o perfil da fonte.", "PROFILE_RESET_FAILED", e);
+                return;
+            }
+            resolverLimpeza(call, fonte, ordens, "perfilChavesApagadas");
+        });
+    }
+
+    /**
+     * Aceita a sugestao que a sondagem deixou guardada para uma fonte.
+     *
+     * Nao existe atalho pela porta: o que a loja aperta aqui passa pela mesma cerca do numero digitado,
+     * entao uma foto antiga cujo vizinho mudou e recusada em vez de gravada pela metade.
+     */
+    @PluginMethod
+    public void aplicarSugestao(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            FonteDeCalibragem fonte = fontePedida(call);
+            if (fonte == null) {
+                call.reject("A fonte da sugestao e obrigatoria: ble, wifi, classico ou usb.",
+                        "PROFILE_SOURCE_REQUIRED");
+                return;
+            }
+            List<String> recusas;
+            try {
+                recusas = operacao().aplicarSugestaoGuardada(fonte);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel aplicar a sugestao guardada.", "SUGGESTION_APPLY_FAILED", e);
+                return;
+            }
+            resolverPerfis(call, recusas);
+        });
+    }
+
+    /**
+     * Joga fora a foto da sondagem de uma fonte. O numero vigente da fonte nao e tocado.
+     */
+    @PluginMethod
+    public void descartarSondagem(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            FonteDeCalibragem fonte = fontePedida(call);
+            if (fonte == null) {
+                call.reject("A fonte da sondagem e obrigatoria: ble, wifi, classico ou usb.",
+                        "PROFILE_SOURCE_REQUIRED");
+                return;
+            }
+            int ordens;
+            try {
+                ordens = operacao().descartarSondagem(fonte);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel descartar a sondagem.", "SURVEY_DISCARD_FAILED", e);
+                return;
+            }
+            resolverLimpeza(call, fonte, ordens, "sondagemChavesApagadas");
+        });
+    }
+
+    /**
+     * O teste de um clique da ponte do USB-C: pede "esta ai?" e devolve o que a placa respondeu.
+     *
+     * A porta nao toca o conector por fora da ponte nem inventa estado: o que vem e a resposta da maquina
+     * de estados, com o nome tecnico e a palavra de balcao que o proprio dominio escreve. Sem adaptador no
+     * aparelho ainda, a ponte vem sobre o transporte que nao ha e a frase diz isso -- a tela so mostra.
+     */
+    @PluginMethod
+    public void testarPonteUsb(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            PonteDeSinalUsb ponte;
+            PonteDeSinalUsb.Resultado resultado;
+            try {
+                ponte = operacao().ponteUsb();
+                resultado = ponte.testarPonte();
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                call.reject("Nao foi possivel testar a ponte do USB-C.", "USB_BRIDGE_FAILED", e);
+                return;
+            }
+            JSObject resposta = new JSObject();
+            resposta.put("aceito", resultado.aceito());
+            resposta.put("estado", resultado.estado().name());
+            resposta.put("estadoDeBalcao", ponte.nomeDoEstado());
+            resposta.put("motivo", resultado.motivo());
+            resposta.put("esperandoResposta", ponte.esperandoResposta());
+            resposta.put("tentativasUsadas", (long) ponte.tentativasUsadas());
+            resposta.put("sequenciaEnviada", (long) ponte.sequenciaEnviada());
+            resposta.put("respostasForaDaEspera", (long) ponte.respostasForaDaEspera());
+            resposta.put("bytesSemQuadro", (long) ponte.bytesSemQuadro());
+            resposta.put("prazoLimiteMs", ponte.prazoLimiteMs());
+            resposta.put("historico", linhasComoArray(ponte.historico()));
+            call.resolve(resposta);
+        });
     }
 
     @PluginMethod
@@ -404,7 +576,9 @@ public final class EcoCoveragePlugin extends Plugin {
         resposta.put("picoWifi", resultado.picoEstacoesWifi);
         resposta.put("amostrasWifi", resultado.amostrasWifi);
         resposta.put("amostrasBluetooth", resultado.amostrasBluetooth);
-        anexarCalibragem(resposta, operacao.calibragemDoDisco());
+        Map<String, String> disco = operacao.calibragemDoDisco();
+        anexarCalibragem(resposta, disco);
+        anexarPerfis(resposta, disco);
 
         JSArray pontos = new JSArray();
         JSArray desligadoPorBalde = new JSArray();
@@ -469,6 +643,84 @@ public final class EcoCoveragePlugin extends Plugin {
         PerfilDeSinalUsb tom = PerfilDeSinalUsb.deConfig(disco);
         List<FilaDeCalibragem> linhas = new ArrayList<FilaDeCalibragem>(radios.linhasDaTela());
         linhas.addAll(tom.linhasDaTela());
+        resposta.put("calibragem", filasComoArray(linhas));
+        JSObject doTom = new JSObject();
+        doTom.put("formato", tom.formatoAberto());
+        doTom.put("amostras", tom.amostras());
+        doTom.put("periodoEmAmostras", tom.periodoEmAmostras());
+        doTom.put("pico", tom.alturaDePico());
+        doTom.put("taxa", (long) PerfilDeSinalUsb.TAXA_POR_SEGUNDO);
+        resposta.put("tom", doTom);
+    }
+
+    /**
+     * Os quatro perfis por fonte: as linhas de cada um, os furos de ordem do disco e a foto da sondagem.
+     *
+     * Vem num campo separado de {@code calibragem} de proposito. As alavancas do bloco acima governam a
+     * contagem de hoje; os numeros de perfil governam zona nova, sondagem e barramento serial. Misturados
+     * numa lista so, a tela teria de adivinhar qual numero manda -- que e exatamente a distincao que o
+     * manual desta casa escreve.
+     *
+     * A faixa atravessa a ponte do mesmo jeito: o chao e o topo saem do dominio, e a porta nao reescreve
+     * numero nenhum. A foto da sondagem entra porque e uma decisao pendente da loja, nao um numero vigente:
+     * enquanto ninguem apertar "usar estes numeros", a contagem da loja continua a que estava.
+     */
+    private void anexarPerfis(JSObject resposta, Map<String, String> disco) {
+        JSArray conjunto = new JSArray();
+        for (FonteDeCalibragem fonte : PerfilDeCalibragem.fontesNaOrdemDaTela()) {
+            PerfilDeCalibragem perfil = PerfilDeCalibragem.deChaves(fonte, disco);
+            JSObject item = new JSObject();
+            item.put("fonte", fonte.chave());
+            item.put("nome", fonte.nomeDeLoja());
+            item.put("medeForcaDeSinal", fonte.medeForcaDeSinal());
+            item.put("linhas", filasComoArray(perfil.linhasDaTela()));
+            item.put("avisos", linhasComoArray(perfil.avisos()));
+            item.put("sondagem", anexarSondagem(disco, fonte));
+            conjunto.put(item);
+        }
+        resposta.put("perfis", conjunto);
+    }
+
+    /**
+     * A foto de uma fonte: se ha, quando rodou, com que confianca e quais numeros ela propoe hoje.
+     *
+     * {@code pedidos} vem de {@link PerfilDeCalibragem#pedidosDaSondagem}, ja traduzido para chave de perfil
+     * e ja conferido contra o disco de hoje -- por isso ele pode vir mais curto que a foto. O numero que a
+     * foto guarda e texto, como o disco o tem: a porta nao converte o que nao le, senao o "usar" da tela
+     * gravaria um numero que a sonda nunca propunha.
+     */
+    private JSObject anexarSondagem(Map<String, String> disco, FonteDeCalibragem fonte) {
+        Map<String, String> pedidos = PerfilDeCalibragem.pedidosDaSondagem(disco, fonte);
+        JSObject foto = new JSObject();
+        foto.put("guardada", PerfilDeCalibragem.temSondagem(disco, fonte));
+        foto.put("aplicavel", !pedidos.isEmpty());
+        String instante = disco.get(PerfilDeCalibragem.chaveDeSondagem(fonte, PerfilDeCalibragem.SUFIXO_INSTANTE));
+        foto.put("instanteMs", textoParaInstante(instante));
+        String confianca = disco
+                .get(PerfilDeCalibragem.chaveDeSondagem(fonte, PerfilDeCalibragem.SUFIXO_CONFIABILIDADE));
+        foto.put("confiabilidade", confianca == null ? "" : confianca.trim());
+        JSObject propostas = new JSObject();
+        for (Map.Entry<String, String> entrada : pedidos.entrySet()) {
+            propostas.put(entrada.getKey(), entrada.getValue());
+        }
+        foto.put("pedidos", propostas);
+        return foto;
+    }
+
+    /** O instante da foto em epoch ms; zero quando a foto nao existe ou o disco guarda texto que nao e numero. */
+    private static long textoParaInstante(String crua) {
+        if (crua == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(crua.trim());
+        } catch (NumberFormatException naoNumero) {
+            return 0L;
+        }
+    }
+
+    /** As linhas de um perfil, ou as recusas de um lote, sempre no mesmo formato que a tela ja conhece. */
+    private static JSArray filasComoArray(List<FilaDeCalibragem> linhas) {
         JSArray conjunto = new JSArray();
         for (int i = 0; i < linhas.size(); i++) {
             FilaDeCalibragem linha = linhas.get(i);
@@ -487,14 +739,15 @@ public final class EcoCoveragePlugin extends Plugin {
             item.put("motivo", linha.motivo());
             conjunto.put(item);
         }
-        resposta.put("calibragem", conjunto);
-        JSObject doTom = new JSObject();
-        doTom.put("formato", tom.formatoAberto());
-        doTom.put("amostras", tom.amostras());
-        doTom.put("periodoEmAmostras", tom.periodoEmAmostras());
-        doTom.put("pico", tom.alturaDePico());
-        doTom.put("taxa", (long) PerfilDeSinalUsb.TAXA_POR_SEGUNDO);
-        resposta.put("tom", doTom);
+        return conjunto;
+    }
+
+    private static JSArray linhasComoArray(List<String> linhas) {
+        JSArray conjunto = new JSArray();
+        for (int i = 0; i < linhas.size(); i++) {
+            conjunto.put(linhas.get(i));
+        }
+        return conjunto;
     }
 
     private RelatorioCobertura.Periodo periodo(String valor) {

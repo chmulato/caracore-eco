@@ -493,6 +493,22 @@ public final class EsquemaBanco {
     }
 
     /**
+     * Apaga uma chave de `config` para que a leitura volte ao padrao da casa.
+     *
+     * Existe porque "restaurar o padrao" e uma coisa e "gravar o numero do padrao" e outra.
+     * Gravando o numero, a linha passa a existir no disco e a tela passa a dizer que a loja
+     * ajustou aquilo -- que e exatamente a mentira que {@code FilaDeCalibragem} carrega o
+     * campo `ajustada` para nao contar. Apagando, a chave volta ao estado de aparelho recem
+     * instalado: quem le devolve o padrao com o motivo "o disco nao tem esta chave".
+     *
+     * So se aponta para chave de calibragem da tela, nunca para ajuste de outro dono: a
+     * purga de dados por tempo continua sendo parametro de retencao e nao DELETE escondido.
+     */
+    public static String apagarConfig(String chave) {
+        return "DELETE FROM config WHERE chave = " + texto(chave);
+    }
+
+    /**
      * A janela que acabou de abrir. `fim_em` nasce NULL e so ganha valor quando o
      * radio muda: a linha existe desde o primeiro instante do trecho, entao um
      * aparelho que morre no meio de um Bluetooth desligado nao perde o comeco.

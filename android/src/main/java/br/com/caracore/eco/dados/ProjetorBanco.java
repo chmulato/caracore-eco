@@ -5,11 +5,13 @@ import br.com.caracore.eco.dominio.Alerta;
 import br.com.caracore.eco.dominio.AvaliadorAlerta;
 import br.com.caracore.eco.dominio.CalibragemDosRadios;
 import br.com.caracore.eco.dominio.CatalogoTags;
+import br.com.caracore.eco.dominio.FonteDeCalibragem;
 import br.com.caracore.eco.dominio.FormatadorTempo;
 import br.com.caracore.eco.dominio.Inventario;
 import br.com.caracore.eco.dominio.Leitura;
 import br.com.caracore.eco.dominio.OuvidorDoMotor;
 import br.com.caracore.eco.dominio.PeriodoOperacao;
+import br.com.caracore.eco.dominio.PerfilDeCalibragem;
 import br.com.caracore.eco.dominio.PerfilDeSinalUsb;
 import br.com.caracore.eco.dominio.PoliticaSessao;
 import br.com.caracore.eco.dominio.RegraAlerta;
@@ -201,6 +203,167 @@ public final class ProjetorBanco implements OuvidorDoMotor {
             return CalibragemDosRadios.validar(alavanca, crua);
         }
         return PerfilDeSinalUsb.validar(chave, crua);
+    }
+
+    // ------------------------------------------------------------------ os perfis por fonte
+
+    /**
+     * Os numeros de um perfil de fonte viram linha de `config` -- ou nao viram nenhuma.
+     *
+     * Mesma disciplina de {@link #gravarCalibragem(Map, long)}: tudo ou nada por lote, uma transacao, e a
+     * recusa devolvida em frases. O que muda aqui e que a cerca nao e so a faixa do numero: cada chave e
+     * conferida contra o lote inteiro em andamento (por isso o mapa candidato cresce a cada aceite), porque a
+     * loja costuma mexer em dois vizinhos de uma vez -- baixar a saida e subir a entrada -- e conferir cada
+     * um contra o disco velho recusaria uma troca que, junta, e exatamente o que a casa quer.
+     *
+     * Chave que nao e de perfil fica de fora com motivo: os perfis nao sao um editor generico de config, e as
+     * alavancas do radio e o tom do fone ja tem caminho e dono.
+     *
+     * @param disco   o que o arquivo guarda hoje, para a ordem ser conferida contra os vizinhos
+     * @param pedidos as chaves e os valores digitados na tela
+     * @return as recusas; lista vazia quando tudo foi gravado
+     */
+    public List<String> gravarPerfis(Map<String, String> disco, Map<String, String> pedidos, long agoraMs) {
+        List<String> recusas = new ArrayList<String>();
+        final List<String> ordens = new ArrayList<String>();
+        if (pedidos != null && !pedidos.isEmpty()) {
+            Map<String, String> candidato = disco == null ? new HashMap<String, String>()
+                    : new HashMap<String, String>(disco);
+            Map<String, String> emOrdem = new TreeMap<String, String>(pedidos);
+            for (Map.Entry<String, String> entrada : emOrdem.entrySet()) {
+                String chave = entrada.getKey();
+                PerfilDeCalibragem.PontoDePerfil ponto = PerfilDeCalibragem.deChaveDeDisco(chave);
+                if (ponto == null) {
+                    recusas.add("[" + chave + "] nao e chave de perfil, nada foi gravado");
+                    continue;
+                }
+                AceitacaoDeCalibragem aceite = PerfilDeCalibragem.validar(ponto.fonte(), ponto.chave(), candidato,
+                        entrada.getValue());
+                if (!aceite.aceita()) {
+                    recusas.add(aceite.motivo());
+                    continue;
+                }
+                candidato.put(chave, aceite.valorComoTexto());
+                ordens.add(EsquemaBanco.insertConfig(chave, aceite.valorComoTexto(), agoraMs));
+            }
+        }
+        if (!recusas.isEmpty() || ordens.isEmpty()) {
+            return recusas;
+        }
+        exec.emTransacao(new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < ordens.size(); i++) {
+                    escrever(ordens.get(i));
+                }
+            }
+        });
+        return recusas;
+    }
+
+    /**
+     * Guarda a foto da ultima sondagem de ruido, para a sugestao sobreviver a fechamento de tela.
+     *
+     * Nega qualquer chave fora da familia `sondagem_<fonte>_`: a foto e escrita pelo app a partir de uma conta
+     * ja conferida, e nao e um lugar de guardar o que a loja digitar por outros caminhos.
+     *
+     * @return as recusas; lista vazia quando tudo foi gravado
+     */
+    public List<String> gravarSondagem(Map<String, String> chaves, long agoraMs) {
+        List<String> recusas = new ArrayList<String>();
+        final List<String> ordens = new ArrayList<String>();
+        if (chaves != null && !chaves.isEmpty()) {
+            Map<String, String> emOrdem = new TreeMap<String, String>(chaves);
+            for (Map.Entry<String, String> entrada : emOrdem.entrySet()) {
+                if (!ehChaveDeSondagem(entrada.getKey())) {
+                    recusas.add("[" + entrada.getKey() + "] nao e foto de sondagem, nada foi gravado");
+                    continue;
+                }
+                ordens.add(EsquemaBanco.insertConfig(entrada.getKey(), entrada.getValue(), agoraMs));
+            }
+        }
+        if (!recusas.isEmpty() || ordens.isEmpty()) {
+            return recusas;
+        }
+        exec.emTransacao(new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < ordens.size(); i++) {
+                    escrever(ordens.get(i));
+                }
+            }
+        });
+        return recusas;
+    }
+
+    /**
+     * Apaga a foto da sondagem de uma fonte: e o botao "descartar".
+     *
+     * @return quantas ordens de apagamento sairam -- uma por chave da familia, existisse a linha no disco ou
+     *         nao. {@link Executor#executar} nao devolve linhas tocadas, entao prometer "chaves apagadas"
+     *         seria um numero chutado: a tela diz quantas chaves desta fonte a casa mandou embora.
+     */
+    public int descartarSondagem(FonteDeCalibragem fonte) {
+        if (fonte == null) {
+            return 0;
+        }
+        final List<String> ordens = ordensDeApagar(PerfilDeCalibragem.chavesDeSondagemDe(fonte));
+        return apagarEmTransacao(ordens);
+    }
+
+    /**
+     * Volta uma fonte ao padrao da casa, apagando o que a loja gravou nela.
+     *
+     * Apaga em vez de escrever o numero da casa: gravando o padrao, a linha passaria a existir no disco e a
+     * tela diria "ajuste da loja" para um numero que a loja acabou de mandar embora. Visita, sessao, alerta e
+     * janela de radio ficam onde estao -- restaurar um limiar nao e apagar a historia da loja, e o preco de
+     * confundir os dois e o caixa perder o turno de hoje.
+     *
+     * @return quantas ordens de apagamento sairam, no mesmo criterio de {@link #descartarSondagem}: uma por
+     *         chave do perfil e da foto daquela fonte.
+     */
+    public int restaurarPadraoDaFonte(FonteDeCalibragem fonte) {
+        if (fonte == null) {
+            return 0;
+        }
+        List<String> chaves = new ArrayList<String>(PerfilDeCalibragem.chavesDePerfilDe(fonte));
+        chaves.addAll(PerfilDeCalibragem.chavesDeSondagemDe(fonte));
+        return apagarEmTransacao(ordensDeApagar(chaves));
+    }
+
+    private List<String> ordensDeApagar(List<String> chaves) {
+        List<String> ordens = new ArrayList<String>();
+        for (int i = 0; i < chaves.size(); i++) {
+            ordens.add(EsquemaBanco.apagarConfig(chaves.get(i)));
+        }
+        return ordens;
+    }
+
+    private int apagarEmTransacao(final List<String> ordens) {
+        if (ordens.isEmpty()) {
+            return 0;
+        }
+        exec.emTransacao(new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < ordens.size(); i++) {
+                    escrever(ordens.get(i));
+                }
+            }
+        });
+        return ordens.size();
+    }
+
+    private static boolean ehChaveDeSondagem(String chave) {
+        if (chave == null) {
+            return false;
+        }
+        for (FonteDeCalibragem fonte : FonteDeCalibragem.values()) {
+            if (PerfilDeCalibragem.chavesDeSondagemDe(fonte).contains(chave)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ o que a loja cadastra

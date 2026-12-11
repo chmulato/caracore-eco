@@ -7,6 +7,7 @@ import android.content.Context;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -21,16 +22,23 @@ import br.com.caracore.eco.dados.RecomposerBanco;
 import br.com.caracore.eco.dominio.AgendaPeriodos;
 import br.com.caracore.eco.dominio.AvaliadorAlerta;
 import br.com.caracore.eco.dominio.EstadoDaLeitura;
+import br.com.caracore.eco.dominio.FonteDeCalibragem;
 import br.com.caracore.eco.dominio.MotorResidencia;
 import br.com.caracore.eco.dominio.ObservadorBluetooth;
 import br.com.caracore.eco.dominio.ObservadorRedeWifi;
 import br.com.caracore.eco.dominio.PainelDeGestao;
 import br.com.caracore.eco.dominio.PeriodoOperacao;
+import br.com.caracore.eco.dominio.PerfilDeCalibragem;
+import br.com.caracore.eco.dominio.PonteDeSinalUsb;
 import br.com.caracore.eco.dominio.RelatorioCobertura;
+import br.com.caracore.eco.dominio.Relogio;
 import br.com.caracore.eco.dominio.Sessao;
 import br.com.caracore.eco.dominio.SessaoCobertura;
+import br.com.caracore.eco.dominio.SondaDeRuidoAmbiente;
+import br.com.caracore.eco.dominio.SugestaoDePerfil;
 import br.com.caracore.eco.dominio.Tecnologia;
 import br.com.caracore.eco.dominio.Transicao;
+import br.com.caracore.eco.dominio.TransporteSerialUsb;
 import br.com.caracore.eco.dominio.UnidadeSessao;
 import br.com.caracore.eco.dominio.ZonaConfig;
 
@@ -143,6 +151,9 @@ public final class OperacaoLocal {
     private final long[] corteDeRetencao;
     private final boolean arquivoSemVisita;
     private final boolean fusoAnotadoNestaAbertura;
+
+    private TransporteSerialUsb transporteUsb = TransporteSerialUsb.NENHUM;
+    private PonteDeSinalUsb ponteUsb;
 
     private MotorResidencia motor;
     private AvaliadorAlerta avaliador;
@@ -304,6 +315,115 @@ public final class OperacaoLocal {
      */
     public synchronized List<String> gravarCalibragem(Map<String, String> pedidos) {
         return projetor.gravarCalibragem(pedidos, System.currentTimeMillis());
+    }
+
+    // ------------------------------------------------------------------ os perfis por fonte
+
+    /**
+     * Os quatro perfis como o disco os tem agora.
+     *
+     * Le o config uma vez so e reparte: o recorte de qual chave e de qual fonte pertence ao dominio
+     * ({@link PerfilDeCalibragem}), e uma segunda lista aqui envelheceria no dia que a casa acrescentar um
+     * numero.
+     */
+    public synchronized Map<FonteDeCalibragem, PerfilDeCalibragem> perfisDoDisco() {
+        return PerfilDeCalibragem.todos(calibragemDoDisco());
+    }
+
+    /**
+     * Grava os numeros que a loja escreveu num perfil. Devolve as recusas e nao grava metade: a faixa do
+     * numero e a ordem com os vizinhos sao conferidos juntos, na camada de dados.
+     */
+    public synchronized List<String> gravarPerfis(Map<String, String> pedidos) {
+        List<String> recusas = projetor.gravarPerfis(calibragemDoDisco(), pedidos, System.currentTimeMillis());
+        if (recusas.isEmpty()) {
+            ponteUsb = null;
+        }
+        return recusas;
+    }
+
+    /**
+     * Volta uma fonte ao padrao da casa apagando o que ela gravou -- e so ela.
+     *
+     * Visita, sessao e alerta ficam onde estao: restaurar limiar nao e apagar a historia da loja.
+     *
+     * @return quantas ordens de apagamento sairam: uma por chave do perfil e da foto daquela fonte, existisse
+     *         a linha no disco ou nao
+     */
+    public synchronized int restaurarPadraoDaFonte(FonteDeCalibragem fonte) {
+        int limpas = projetor.restaurarPadraoDaFonte(fonte);
+        ponteUsb = null;
+        return limpas;
+    }
+
+    /**
+     * Abre uma sondagem de ruido ambiente na fonte pedida, com o perfil e o relogio de quem chama.
+     *
+     * O relogio entra por parametro de proposito: a janela de trinta segundos e o que a loja vive, e o que a
+     * bancada reproduz sem esperar de verdade.
+     */
+    public synchronized SondaDeRuidoAmbiente.Abertura abrirSondagem(FonteDeCalibragem fonte, Relogio relogio) {
+        return SondaDeRuidoAmbiente.abrir(fonte, PerfilDeCalibragem.deChaves(fonte, calibragemDoDisco()), relogio);
+    }
+
+    /** Guarda a foto de uma sugestao para a loja decidir depois. Recusa nao tem foto: nada e escrito. */
+    public synchronized List<String> gravarSondagem(SugestaoDePerfil sugestao, long instanteMs) {
+        if (sugestao == null || !sugestao.utilizavel()) {
+            return Collections.singletonList(sugestao == null ? "nenhuma sugestao para guardar"
+                    : sugestao.motivo());
+        }
+        return projetor.gravarSondagem(sugestao.paraChavesDeSondagem(instanteMs), instanteMs);
+    }
+
+    /**
+     * Os numeros que a foto da sondagem guarda, ja traduzidos para chave de perfil e ja conferidos contra o
+     * disco de hoje. Lista vazia significa que nao ha foto, ou que a loja mudou algum vizinho desde entao.
+     */
+    public synchronized Map<String, String> sugestaoGuardada(FonteDeCalibragem fonte) {
+        return PerfilDeCalibragem.pedidosDaSondagem(calibragemDoDisco(), fonte);
+    }
+
+    /** Aceita a sugestao guardada: mesmo caminho, mesma cerca, do numero digitado na tela. */
+    public synchronized List<String> aplicarSugestaoGuardada(FonteDeCalibragem fonte) {
+        Map<String, String> pedidos = sugestaoGuardada(fonte);
+        if (pedidos.isEmpty()) {
+            return Collections.singletonList("nao ha sugestao guardada para " + fonte.nomeDeLoja());
+        }
+        List<String> recusas = projetor.gravarPerfis(calibragemDoDisco(), pedidos, System.currentTimeMillis());
+        if (recusas.isEmpty()) {
+            ponteUsb = null;
+        }
+        return recusas;
+    }
+
+    /** Descarta a foto da sondagem. O numero vigente da fonte nao e tocado. */
+    public synchronized int descartarSondagem(FonteDeCalibragem fonte) {
+        return projetor.descartarSondagem(fonte);
+    }
+
+    /**
+     * A ponte do USB-C, montada sobre o transporte configurado.
+     *
+     * Sem adaptador no aparelho ainda, a ponte vem sobre {@link TransporteSerialUsb#NENHUM}: ela responde
+     * "este aparelho nao expoe porta serial" em vez de estourar, e a tela mostra a frase. Trocar por um
+     * transporte de verdade e uma linha de {@link #configurarTransporteUsb}, sem tocar na ponte.
+     */
+    public synchronized PonteDeSinalUsb ponteUsb() {
+        if (ponteUsb == null) {
+            ponteUsb = PonteDeSinalUsb.montar(transporteUsb,
+                    PerfilDeCalibragem.deChaves(FonteDeCalibragem.USB_SERIAL, calibragemDoDisco()),
+                    new Relogio.DoSistema());
+        }
+        return ponteUsb;
+    }
+
+    /** Troca o cano serial da ponte (adaptador do aparelho, ou simulacao de bancada). */
+    public synchronized void configurarTransporteUsb(TransporteSerialUsb transporte) {
+        if (transporte == null) {
+            throw new IllegalArgumentException("o transporte serial e obrigatorio");
+        }
+        transporteUsb = transporte;
+        ponteUsb = null;
     }
 
     /** Troca a escuta do segmento local por outra (bancada, ou adaptador do roteador). */
