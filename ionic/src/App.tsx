@@ -415,6 +415,14 @@ function TrilhaDoRecorte({
   );
 }
 
+// O aparelho manda o nome da fonte em ASCII ("Bluetooth classico"): a tela mostra o rotulo
+// acentuado da casa quando conhece a fonte e mantem o nome do aparelho quando nao conhece.
+function rotuloDaFonte(fonte: string, nome: string, t: Translator): string {
+  const chave = `perfil.fonte.${fonte}` as TranslationKey;
+  const rotulo = t(chave);
+  return rotulo === chave ? nome : rotulo;
+}
+
 /**
  * Uma alavanca da calibragem. O numero, a faixa e a frase do motivo vem do aparelho
  * (CalibragemDosRadios.java e PerfilDeSinalUsb.java); a tela so decide o controle: caixa para
@@ -438,6 +446,11 @@ function AlavancaDaCalibragem({
   const botao = tipoDeCampo(linha) === 'botao';
   const alterada = estaAlterado(linha, edits);
   const valorNaCaixa = textoNaCaixa(linha, edits);
+  // O padrao que a tecla de restaurar devolve, dito por extenso: numero com unidade ou a
+  // palavra do liga/desliga. O selo abaixo nunca deixa a loja adivinhar qual era o original.
+  const valorPadrao = botao
+    ? (linha.padrao === 1 ? t('calibragem.ligado') : t('calibragem.desligado'))
+    : `${linha.padrao} ${linha.unidade}`;
   return (
     <div className={alterada ? 'calib-row is-edited' : 'calib-row'}>
       {botao ? (
@@ -477,6 +490,9 @@ function AlavancaDaCalibragem({
           onChange={(event) => onEscrever(linha.chave, event.currentTarget.value)}
         />
       )}
+      <span className="calib-default">
+        <LocalizedLabel id="calibragem.padraoValor" values={{ valor: valorPadrao }} />
+      </span>
       <p className="calib-range">
         {botao
           ? (linha.padrao === 1
@@ -485,8 +501,7 @@ function AlavancaDaCalibragem({
           : t('calibragem.faixa', {
             minimo: linha.minimo,
             maximo: linha.maximo,
-            unidade: linha.unidade,
-            padrao: linha.padrao
+            unidade: linha.unidade
           })}
       </p>
       <p className="calib-reason" role={alterada ? 'status' : undefined}>
@@ -981,7 +996,7 @@ function App() {
   // tela nao sabe, e nao pode inventar, quantos ajustes a loja tinha escrito naquela fonte.
   const confirmarRestaurarPerfil = () => {
     const fonte = fonteAlvo;
-    const nome = perfilAberto?.nome ?? fonte;
+    const nome = perfilAberto ? rotuloDaFonte(perfilAberto.fonte, perfilAberto.nome, t) : fonte;
     setPerfilPendente('');
     setPerfilRecusas([]);
     setPerfilAviso('');
@@ -1002,7 +1017,7 @@ function App() {
 
   const aplicarSugestaoDaFonte = () => {
     const fonte = fonteAlvo;
-    const nome = perfilAberto?.nome ?? fonte;
+    const nome = perfilAberto ? rotuloDaFonte(perfilAberto.fonte, perfilAberto.nome, t) : fonte;
     setPerfilRecusas([]);
     setPerfilAviso('');
     return requestDashboard(async () => {
@@ -1017,7 +1032,7 @@ function App() {
 
   const descartarSondagemDaFonte = () => {
     const fonte = fonteAlvo;
-    const nome = perfilAberto?.nome ?? fonte;
+    const nome = perfilAberto ? rotuloDaFonte(perfilAberto.fonte, perfilAberto.nome, t) : fonte;
     setPerfilAviso('');
     return requestDashboard(async () => {
       const resultado = await discardSurvey(fonte, period, anchor);
@@ -1387,7 +1402,7 @@ function App() {
                         aria-pressed={perfil.fonte === fonteAlvo}
                         onClick={() => trocarFonteDoPerfil(perfil.fonte)}
                       >
-                        {perfil.nome}
+                        {rotuloDaFonte(perfil.fonte, perfil.nome, t)}
                       </button>
                     ))}
                   </nav>
@@ -1414,7 +1429,7 @@ function App() {
                         />
                       ))}
                       <CartaoDaSondagem
-                        nome={perfilAberto.nome}
+                        nome={rotuloDaFonte(perfilAberto.fonte, perfilAberto.nome, t)}
                         foto={perfilAberto.sondagem}
                         travado={loading || !nativeAvailable}
                         onUsar={() => void aplicarSugestaoDaFonte()}
@@ -1441,7 +1456,8 @@ function App() {
                       {perfilPendente === perfilAberto.fonte && (
                         <section className="confirm-panel" aria-labelledby="perfil-reset-title">
                           <h3 id="perfil-reset-title" className="confirm-title">
-                            <LocalizedLabel id="perfil.resetTitle" values={{ nome: perfilAberto.nome }} />
+                            <LocalizedLabel id="perfil.resetTitle"
+                              values={{ nome: rotuloDaFonte(perfilAberto.fonte, perfilAberto.nome, t) }} />
                           </h3>
                           <ul className="confirm-facts">
                             <li><LocalizedLabel id="perfil.resetFato1" /></li>

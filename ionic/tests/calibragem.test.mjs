@@ -244,6 +244,17 @@ test('a tela nao simula leitura de forca de sinal', () => {
   assert.equal(/rssi/i.test(fonte), false);
 });
 
+test('o valor padrao fica em selo proprio e a tecla devolve ele por extenso', () => {
+  // O selo existe para a loja ver o numero original sem precisar restaurar para descobrir: a
+  // frase carrega o valor (com unidade) e a tecla ao lado devolve exatamente esse numero.
+  assert.match(pagina, /className="calib-default"/);
+  assert.match(pagina, /calibragem\.padraoValor/);
+  assert.match(catalogo, /'calibragem\.padraoValor': 'Padrão: \{valor\}'/);
+  assert.match(pagina, /values=\{\{ valor: valorPadrao \}\}/);
+  assert.match(pagina, /const valorPadrao = botao[\s\S]{0,220}calibragem\.ligado/,
+    'o padrao do liga/desliga e dito por palavra, nao por 1 e 0');
+});
+
 test('a tela nao escreve faixa nenhuma: o chao e o teto vem do aparelho', () => {
   assert.match(pagina, /min=\{linha\.minimo\}[\s\S]{0,40}max=\{linha\.maximo\}/);
   assert.equal(/min=\{\d+\}|max=\{\d+\}/.test(pagina), false,
@@ -301,8 +312,9 @@ test('a tela de calibragem sobe para o aparelho no pacote de producao', async ()
   const code = result.output.filter((saida) => saida.type === 'chunk')
     .map((chunk) => chunk.code)
     .join('');
-  for (const literal of ['calibragem-panel', 'calib-row', 'calib-badge', 'calib-refusals',
-    'calibragem.semRssi', 'calibragem.comecaLigado', 'calibragem.pendente']) {
+  for (const literal of ['calibragem-panel', 'calib-row', 'calib-badge', 'calib-default',
+    'calib-refusals', 'calibragem.semRssi', 'calibragem.comecaLigado', 'calibragem.pendente',
+    'calibragem.padraoValor']) {
     assert.ok(code.includes(literal), `${literal} ficou fora do pacote`);
   }
 });

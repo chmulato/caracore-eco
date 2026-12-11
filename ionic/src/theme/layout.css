@@ -694,6 +694,19 @@ ion-button,
   color: #ffffff;
 }
 
+/* O valor que o aparelho chama de padrao fica em selo escuro proprio: a loja ve o numero de
+   volta sem tocar em nada, e a tecla de restaurar abaixo nunca deixa duvida sobre o original. */
+.calib-default {
+  justify-self: start;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  background: #173c43;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .calib-number:disabled,
 .calib-choice:disabled,
 .calib-back:disabled {
@@ -813,34 +826,32 @@ ion-button,
   background: #eef3f1;
 }
 
-/* As fontes vem do aparelho, em numero que a tela nao conhece: a faixa rola sozinha quando a
-   soma das palavras nao cabe, em vez de cortar o nome de uma fonte ao meio. */
+/* As fontes vem do aparelho, em numero que a tela nao conhece: cada uma ganha um retangulo
+   inteiro na grade, com margem e alvo de polegar, em vez de pastilhas ovais espremidas na
+   mesma linha. Nome comprido quebra dentro do proprio botao, nunca corta a fonte ao meio. */
 .perfil-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid #d5d9d3;
-  border-radius: 999px;
-  background: #f2f5f1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.5rem;
 }
 
 .perfil-tab {
   min-width: 0;
   min-height: var(--eco-touch-target);
-  padding: 0 0.85rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #42575c;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid #b9c2bd;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #173c43;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
 .perfil-tab[aria-pressed="true"] {
+  border-color: var(--ion-color-primary);
   background: var(--ion-color-primary);
   color: var(--ion-color-primary-contrast);
 }

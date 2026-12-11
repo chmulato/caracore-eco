@@ -219,87 +219,91 @@ export const ptBR = {
   // aparelho; aqui mora o que a tela diz sobre si mesma e o aviso honesto do que ela ainda nao
   // manda fazer.
   'calibragem.open': 'Ajustar tempos da leitura',
-  'calibragem.title': 'Calibragem dos canais',
-  'calibragem.close': 'Fechar calibragem',
-  'calibragem.intro': 'Estes números ficam guardados no aparelho. Nesta versão, a leitura ainda '
-    + 'roda com os tempos padrão da casa: gravar aqui não muda a contagem de hoje.',
-  'calibragem.semRssi': 'A força do sinal não é ajustável aqui: o Eco ainda não usa intensidade de '
-    + 'sinal para decidir se alguém está presente.',
-  'calibragem.bloco.ble': 'Bluetooth (leitura principal)',
-  'calibragem.dica.ble': 'Quanto tempo sem ver o aparelho fecha a visita e de quanto em quanto '
-    + 'tempo o Eco olha de novo.',
-  'calibragem.bloco.wifi': 'Wi-Fi (rede local)',
-  'calibragem.dica.wifi': 'O tempo da varredura da rede e o silêncio que encerra a visita contada por ela.',
-  'calibragem.bloco.classico': 'Bluetooth clássico (ajuda)',
-  'calibragem.dica.classico': 'Ajuda extra para reencontrar aparelhos. A casa deixa ligado, e isso '
-    + 'gasta mais bateria: desligue se a loja não precisar. O intervalo é o descanso entre uma busca e outra.',
-  'calibragem.bloco.audio': 'Sinal de áudio no fone USB',
-  'calibragem.dica.audio': 'Recurso opcional e ainda em prova: o toque que sairia no fone USB ao '
-    + 'chamar o cliente. Nada aqui exige fone ligado para a loja trabalhar.',
-  'calibragem.faixa': 'Entre {minimo} e {maximo} {unidade}. Padrão da casa: {padrao}.',
+  'calibragem.title': 'Tempos da leitura',
+  'calibragem.close': 'Fechar ajustes',
+  'calibragem.intro': 'Estes tempos ficam guardados no aparelho. Nesta versão, o Eco ainda usa os tempos de fábrica para contar: gravar aqui não muda a contagem de hoje.',
+  'calibragem.semRssi': 'A força do sinal do celular não é ajustável aqui: o Eco não usa essa medida para decidir se alguém está na loja.',
+  'calibragem.bloco.ble': 'Bluetooth — leitura principal',
+  'calibragem.dica.ble': 'Exemplo: 90 segundos sem ver o celular fecham a visita, e o Eco olha de novo a cada 30 segundos.',
+  'calibragem.bloco.wifi': 'Wi-Fi — rede local',
+  'calibragem.dica.wifi': 'Tempo de cada varredura da rede e o silêncio que encerra a visita contada pelo Wi-Fi.',
+  'calibragem.bloco.classico': 'Bluetooth clássico — ajuda',
+  'calibragem.dica.classico': 'Ajuda extra para reencontrar celulares. Vem ligado e gasta mais bateria; desligue se a loja não precisar. O intervalo é o descanso entre uma busca e outra.',
+  'calibragem.bloco.audio': 'Toque no fone USB (em prova)',
+  'calibragem.dica.audio': 'Em prova: o toque que o Eco daria no fone USB ao chamar o cliente. A loja trabalha sem fone ligado.',
+  'calibragem.faixa': 'Aceita de {minimo} a {maximo} {unidade}.',
+  // O numero que o aparelho chama de padrao aparece em selo proprio: a loja ve o valor de volta
+  // sem tocar em nada, e a tecla de restaurar nunca deixa duvida sobre qual era o original.
+  'calibragem.padraoValor': 'Padrão: {valor}',
   // A alavanca de ligar nao tem faixa em milissegundos: os dois botoes dizem a escolha, e a frase
   // nomeia qual deles o aparelho usa quando ninguem calibrou.
-  'calibragem.comecaLigado': 'A casa começa ligado.',
-  'calibragem.comecaDesligado': 'A casa começa desligado.',
+  'calibragem.comecaLigado': 'Começa ligado de fábrica.',
+  'calibragem.comecaDesligado': 'Começa desligado de fábrica.',
   // A caixa mudou e o disco ainda nao: a frase do aparelho descreve o numero gravado, nao o que
   // esta escrito na tela, entao a linha de baixo nao pode repetir ela como se fosse o digitado.
   'calibragem.pendente': 'Ainda não gravado.',
   'calibragem.padrao': 'Voltar ao padrão',
   'calibragem.ligado': 'Ligado',
   'calibragem.desligado': 'Desligado',
-  'calibragem.ajustada': 'Ajuste da loja',
-  'calibragem.tom': 'O sinal pronto para o fone: {formato}',
+  'calibragem.ajustada': 'Ajustado pela loja',
+  'calibragem.tom': 'Som que iria para o fone: {formato}',
   'calibragem.tomPico': 'Altura do pico: {pico} amostras.',
-  'calibragem.save': 'Gravar calibragem',
-  'calibragem.clear': 'Desfazer o que foi digitado',
-  'calibragem.saved': 'Calibragem gravada no aparelho.',
+  'calibragem.save': 'Salvar ajustes',
+  'calibragem.clear': 'Desfazer o que digitei',
+  'calibragem.saved': 'Tempos salvos no aparelho.',
   'calibragem.refused': 'Nada deste lote foi gravado. O aparelho respondeu:',
-  'calibragem.empty': 'O aparelho ainda não manda a lista de ajustes. Atualize o Eco para calibrar.',
-  'error.calibrationWrite': 'Não foi possível gravar a calibragem. Nada foi alterado.',
+  'calibragem.empty': 'O aparelho ainda não manda a lista de tempos. Atualize o Eco para ajustar.',
+  'error.calibrationWrite': 'Não foi possível salvar os tempos. Nada foi alterado.',
   // Perfil por fonte: a mesma disciplina da calibragem, uma folha apartada. Os números daqui mandam
   // em zona nova, sondagem e cabo USB-C, não na contagem de hoje.
   'perfil.open': 'Ajustar cada tipo de leitura',
-  'perfil.title': 'Perfil por fonte',
-  'perfil.intro': 'Cada fonte tem o seu jogo de números. O que você mudar aqui vale para a fonte '
-    + 'aberta na aba, e nada muda a contagem de hoje.',
-  'perfil.scope': 'Estes ajustes não reescrevem as visitas já contadas: eles valem para o que o '
-    + 'aparelho ainda vai medir.',
-  'perfil.fontes': 'Fontes',
-  'perfil.empty': 'O aparelho ainda não manda os perfis por fonte. Atualize o Eco para mexer neles.',
-  'perfil.semForca': 'Esta fonte não mede força de sinal no caminho de leitura de hoje.',
+  'perfil.title': 'Ajustes de cada leitura',
+  'perfil.intro': 'Cada tipo de leitura tem os seus números. O que você mudar aqui vale para a '
+    + 'leitura aberta e não muda a contagem de hoje.',
+  'perfil.scope': 'Mexer aqui não reescreve visitas já contadas: vale para o que o aparelho ainda '
+    + 'vai medir.',
+  'perfil.fontes': 'Escolha a leitura',
+  // O aparelho manda o nome da fonte em ASCII ("Bluetooth classico"); a tela mostra a versao
+  // acentuada da casa para as fontes que conhece e mantem o nome do aparelho para as demais.
+  'perfil.fonte.ble': 'Bluetooth',
+  'perfil.fonte.wifi': 'Wi-Fi',
+  'perfil.fonte.classico': 'Bluetooth clássico',
+  'perfil.fonte.usb': 'Cabo USB-C',
+  'perfil.empty': 'O aparelho ainda não manda os ajustes por leitura. Atualize o Eco para mexer neles.',
+  'perfil.semForca': 'Esta leitura não usa a força do sinal do celular.',
   'perfil.aviso': 'O aparelho avisa:',
-  'perfil.save': 'Gravar nesta fonte',
-  'perfil.saved': 'Perfil gravado no aparelho.',
+  'perfil.save': 'Salvar esta leitura',
+  'perfil.saved': 'Leitura salva no aparelho.',
   'perfil.refused': 'Nada deste lote foi gravado. O aparelho respondeu:',
-  'perfil.undo': 'Desfazer o que foi digitado',
-  'perfil.reset': 'Voltar ao padrão desta fonte',
+  'perfil.undo': 'Desfazer o que digitei',
+  'perfil.reset': 'Voltar esta leitura ao padrão',
   'perfil.resetTitle': 'Voltar ao padrão em {nome}?',
-  'perfil.resetFato1': 'Os ajustes que a loja escreveu nesta fonte saem do aparelho.',
+  'perfil.resetFato1': 'Os ajustes escritos nesta leitura saem do aparelho.',
   'perfil.resetFato2': 'Visitas, sessões e alertas ficam onde estão.',
-  'perfil.resetFato3': 'As outras fontes não são tocadas.',
+  'perfil.resetFato3': 'As outras leituras não são tocadas.',
   'perfil.resetDoFeito': 'Nada foi apagado.',
-  'perfil.resetOk': 'A fonte {nome} voltou ao padrão da casa. Ajustes apagados: {count}.',
-  'perfil.close': 'Fechar perfil',
-  'perfil.sondagem': 'Sondagem guardada em {nome}',
+  'perfil.resetOk': 'A leitura {nome} voltou ao padrão da casa. Ajustes apagados: {count}.',
+  'perfil.close': 'Fechar ajustes',
+  'perfil.sondagem': 'Medição de teste guardada em {nome}',
   'perfil.sondagemItem': '{chave}: {valor}',
-  'perfil.confiabilidade': 'Confiança que a sonda deu para si: {valor}.',
-  'perfil.sondagemSuperada': 'Algum número mudou depois da sondagem, então ela não pode ser usada. '
-    + 'Rode a sondagem de novo no aparelho.',
-  'perfil.sondagemSemNumero': 'A sondagem não deixou número nenhum para aplicar.',
+  'perfil.confiabilidade': 'A medição de teste confiou {valor} no que mediu.',
+  'perfil.sondagemSuperada': 'A medição de teste ficou velha: algum número mudou depois dela. '
+    + 'Faça a medição de novo no aparelho.',
+  'perfil.sondagemSemNumero': 'A medição de teste não deixou número nenhum para aplicar.',
   'perfil.usarSondagem': 'Usar estes números',
-  'perfil.descartar': 'Jogar a sondagem fora',
-  'perfil.aplicado': 'Os números da sondagem foram gravados em {nome}.',
-  'perfil.descartado': 'Sondagem jogada fora em {nome}. Ordens apagadas: {count}.',
-  'perfil.ponteIntro': 'Um clique no que a ponte do cabo USB-C está vendo agora: se há adaptador, se '
-    + 'há espera de resposta e o que o barramento respondeu.',
+  'perfil.descartar': 'Descartar a medição de teste',
+  'perfil.aplicado': 'Os números da medição de teste foram gravados em {nome}.',
+  'perfil.descartado': 'Medição de teste descartada em {nome}. Ordens apagadas: {count}.',
+  'perfil.ponteIntro': 'Um teste rápido do que a ponte do cabo USB-C vê agora: se há adaptador, se '
+    + 'há espera de resposta e o que o cabo devolveu.',
   'perfil.testarPonte': 'Testar a ponte do cabo',
-  'perfil.ponteTestando': 'A ponte ainda responde em instantes...',
-  'perfil.ponteContagem': '{tentativas} tentativas · sequência enviada {sequencia} · '
-    + '{fora} respostas fora da espera · {bytes} bytes sem quadro.',
-  'error.profileWrite': 'Não foi possível gravar o perfil. Nada foi alterado.',
+  'perfil.ponteTestando': 'Testando a ponte agora...',
+  'perfil.ponteContagem': '{tentativas} tentativas · {sequencia} na sequência enviada · '
+    + '{fora} respostas fora do esperado · {bytes} bytes sem quadro.',
+  'error.profileWrite': 'Não foi possível salvar esta leitura. Nada foi alterado.',
   'error.profileReset': 'Não foi possível voltar ao padrão. Nada foi apagado.',
-  'error.profileSource': 'Escolha a fonte cujo perfil você quer mexer.',
-  'error.suggestionApply': 'Não foi possível usar a sondagem. Nada foi alterado.',
-  'error.surveyDiscard': 'Não foi possível jogar a sondagem fora. Ela continua guardada.',
+  'error.profileSource': 'Escolha a leitura que você quer ajustar.',
+  'error.suggestionApply': 'Não foi possível usar a medição de teste. Nada foi alterado.',
+  'error.surveyDiscard': 'Não foi possível descartar a medição de teste. Ela continua guardada.',
   'error.usbBridge': 'Não foi possível consultar a ponte do cabo.'
 } as const;

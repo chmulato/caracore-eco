@@ -201,6 +201,27 @@ test('apagar o perfil de uma fonte pede um toque a mais', () => {
     'a folha precisa dizer que zerar o perfil nao apaga a contagem');
 });
 
+test('a fonte troca de nome acentuado e as abas nao sao pastilhas ovais', async () => {
+  // O aparelho manda "Bluetooth classico" em ASCII; a tela mostra o rotulo da casa com acento
+  // e mantem o nome do aparelho quando a fonte e desconhecida.
+  assert.match(catalogo, /'perfil\.fonte\.classico': 'Bluetooth clássico'/);
+  assert.match(catalogo, /'perfil\.fonte\.ble': 'Bluetooth'/);
+  assert.match(pagina, /rotuloDaFonte\(perfil\.fonte, perfil\.nome, t\)/);
+  assert.match(pagina, /rotulo === chave \? nome : rotulo/,
+    'fonte que o catalogo nao conhece nao pode perder o nome que o aparelho mandou');
+  const css = await readFile(new URL('../src/theme/layout.css', import.meta.url), 'utf8');
+  const blocos = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map((achado) => ({ seletores: achado[1].split(',').map((um) => um.trim()), corpo: achado[2] }));
+  const abas = blocos.find((bloco) => bloco.seletores.includes('.perfil-tabs'));
+  assert.ok(abas, 'a faixa das fontes perdeu a regra');
+  assert.equal(/999px/.test(abas.corpo), false,
+    'a escolha da fonte voltou a ser uma pastilha oval espremida');
+  assert.match(abas.corpo, /grid-template-columns/,
+    'as fontes precisam de colunas proprias, com margem para o dedo');
+  const aba = blocos.find((bloco) => bloco.seletores.includes('.perfil-tab'));
+  assert.match(aba.corpo, /border-radius:\s*0\.5rem/);
+});
+
 test('a ponte do cabo so aparece na fonte que tem cabo', () => {
   assert.match(pagina, /perfilAberto\.fonte === 'usb' && \(/);
   assert.match(pagina, /PainelDaPonteUsb/);
