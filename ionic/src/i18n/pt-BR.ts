@@ -136,8 +136,8 @@ export const ptBR = {
   'confirm.wifiRadio': 'O Wi-Fi do celular será ligado para a escuta da rede local.',
   'confirm.wifiAside': 'Os dados do Bluetooth ficam guardados à parte e não somam na rede.',
   'confirm.wifiCounting': 'A contagem passa a ser pelo Wi-Fi; o Bluetooth para de medir.',
-  'confirm.resetTitle': 'Zerar a contagem',
-  'confirm.resetBody': 'A contagem recomeça do zero, só na fonte selecionada.',
+  'confirm.resetTitle': 'Zerar a contagem do {nome}?',
+  'confirm.resetBody': 'A contagem do {nome} recomeça do zero, a partir de agora. Não há como desfazer pela tela.',
   'confirm.resetHistory': 'O histórico já gravado no aparelho permanece guardado.',
   'indicators.label': 'Indicadores do período',
   'indicators.passages': 'Passagens observadas',
@@ -218,7 +218,7 @@ export const ptBR = {
   // A tela de calibragem. Os nomes das alavancas, as unidades e as frases de recusa vem do
   // aparelho; aqui mora o que a tela diz sobre si mesma e o aviso honesto do que ela ainda nao
   // manda fazer.
-  'calibragem.open': 'Ajustar tempos da leitura',
+  'calibragem.open': 'Tempos da leitura',
   'calibragem.title': 'Tempos da leitura',
   'calibragem.close': 'Fechar ajustes',
   'calibragem.intro': 'Estes tempos ficam guardados no aparelho. Nesta versão, o Eco ainda usa os tempos de fábrica para contar: gravar aqui não muda a contagem de hoje.',
@@ -256,12 +256,13 @@ export const ptBR = {
   'error.calibrationWrite': 'Não foi possível salvar os tempos. Nada foi alterado.',
   // Perfil por fonte: a mesma disciplina da calibragem, uma folha apartada. Os números daqui mandam
   // em zona nova, sondagem e cabo USB-C, não na contagem de hoje.
-  'perfil.open': 'Ajustar cada tipo de leitura',
+  'perfil.open': 'Ajustes de cada leitura',
   'perfil.title': 'Ajustes de cada leitura',
-  'perfil.intro': 'Cada tipo de leitura tem os seus números. O que você mudar aqui vale para a '
-    + 'leitura aberta e não muda a contagem de hoje.',
-  'perfil.scope': 'Mexer aqui não reescreve visitas já contadas: vale para o que o aparelho ainda '
-    + 'vai medir.',
+  'perfil.intro': 'Cada tipo de leitura tem os seus números. No cabo USB-C, o ajuste vale para o '
+    + 'leitor do cabo, quando ele está ligado. Nas outras leituras, o número fica guardado no aparelho '
+    + 'e não muda a contagem de hoje.',
+  'perfil.scope': 'Mexer aqui não reescreve visitas já contadas. Fora do cabo, o ajuste fica '
+    + 'guardado no aparelho e o relatório continua contando como antes.',
   'perfil.fontes': 'Escolha a leitura',
   // O aparelho manda o nome da fonte em ASCII ("Bluetooth classico"); a tela mostra a versao
   // acentuada da casa para as fontes que conhece e mantem o nome do aparelho para as demais.

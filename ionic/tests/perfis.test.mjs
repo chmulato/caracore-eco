@@ -138,6 +138,16 @@ test('as teclas da aba obedecem a esta aba, nao ao lote inteiro', () => {
     'reabrir o numero do disco nao acende gravar numa folha nem apaga na outra');
 });
 
+test('a folha promete o cabo ao leitor do cabo e guarda o resto sem mexer na contagem', () => {
+  assert.match(catalogo,
+    /'perfil\.intro':[\s\S]{0,260}?leitor do cabo[\s\S]{0,200}?guardado no aparelho[\s\S]{0,120}?não muda a contagem de hoje/,
+    'a promessa por fonte precisa separar o cabo das leituras sem leitor ativo');
+  assert.match(catalogo, /'perfil\.scope':[\s\S]{0,140}?não reescreve visitas já contadas/,
+    'a folha precisa dizer que nada aqui reescreve o que ja foi contado');
+  assert.match(pagina, /<LocalizedLabel id="perfil\.intro" \/>/);
+  assert.match(pagina, /<LocalizedLabel id="perfil\.scope" \/>/);
+});
+
 test('a foto da sondagem tem tres estados e a tela nao os troca', () => {
   assert.equal(sondagemUsavel(foto()), true);
   assert.equal(sondagemSuperada(foto()), false);

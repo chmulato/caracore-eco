@@ -1128,6 +1128,9 @@ function App() {
     ? recorteDeAgora(chartPoints, dashboard.referenceMs)
     : anchor === undefined;
   const isBluetooth = dashboard?.source !== 'WIFI';
+  // O nome da fonte que esta valendo, na palavra do cartao: a confirmacao de zerar e o titulo
+  // do cartao dizem o mesmo nome, senao a loja confirma uma fonte e le outra.
+  const nomeDaFonte = t(dashboard?.source === 'WIFI' ? 'source.wifi' : 'source.bluetooth');
   const passageLabel = t(isBluetooth ? 'indicators.passages' : 'indicators.wifiPeak');
   const passageValue = dashboard
     ? isBluetooth ? dashboard.totalPassagens : dashboard.picoWifi
@@ -1288,7 +1291,7 @@ function App() {
             <IonCard className="indicator-card">
               <IonCardHeader>
                 <IonCardSubtitle><LocalizedLabel id="indicators.sourceState" /></IonCardSubtitle>
-                <IonCardTitle>{t(dashboard?.source === 'WIFI' ? 'source.wifi' : 'source.bluetooth')}</IonCardTitle>
+                <IonCardTitle>{nomeDaFonte}</IonCardTitle>
               </IonCardHeader>
               <IonCardContent>{sourceState}</IonCardContent>
             </IonCard>
@@ -1313,10 +1316,10 @@ function App() {
             {zeramentoPendente && (
               <section className="confirm-panel" aria-labelledby="confirm-reset-title">
                 <h2 id="confirm-reset-title" className="confirm-title">
-                  <LocalizedLabel id="confirm.resetTitle" />
+                  <LocalizedLabel id="confirm.resetTitle" values={{ nome: nomeDaFonte }} />
                 </h2>
                 <ul className="confirm-facts">
-                  <li><LocalizedLabel id="confirm.resetBody" /></li>
+                  <li><LocalizedLabel id="confirm.resetBody" values={{ nome: nomeDaFonte }} /></li>
                   <li><LocalizedLabel id="confirm.resetHistory" /></li>
                 </ul>
                 <div className="confirm-actions">

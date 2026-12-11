@@ -23,6 +23,7 @@ const { chartEmptyReason, radioNoteKey, readingIndicator, stayWithoutContinuousS
   pathToFileURL(join(directory, 'coverageState.js')));
 
 const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
+const pagina = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
 const dashboard = (over = {}) => ({
   source: 'BLUETOOTH',
@@ -342,9 +343,22 @@ test('the reset button asks before restarting the count and says what survives',
     'confirm.resetBody', 'confirm.resetHistory', 'error.reset']) {
     assert.ok(catalog.includes(`'${key}'`), `chave do zeramento sem texto no catalogo: ${key}`);
   }
+  const titulo = catalog.match(/'confirm\.resetTitle': '([^']*)'/)[1];
+  assert.ok(titulo.includes('{nome}'),
+    'D78: o titulo da confirmacao precisa nomear a fonte afetada');
   const corpo = catalog.match(/'confirm\.resetBody': '([^']*)'/)[1].toLowerCase();
-  assert.ok(corpo.includes('fonte selecionada'),
-    'o painel tem de dizer que so a fonte selecionada recomeca do zero');
+  assert.ok(corpo.includes('{nome}'),
+    'D78: o corpo da confirmacao repete a fonte que recomeca');
+  assert.ok(corpo.includes('a partir de agora'),
+    'D77: o painel tem de dizer que o recomeco vale de agora em diante');
+  assert.ok(corpo.includes('desfazer'),
+    'D77: o painel tem de dizer que a tela nao desfaz o recomeco');
+  assert.match(pagina, /const nomeDaFonte = t\(dashboard\?\.source === 'WIFI' \? 'source\.wifi' : 'source\.bluetooth'\)/,
+    'o nome da fonte nao sai da fonte que esta valendo');
+  assert.match(pagina, /confirm\.resetTitle" values=\{\{ nome: nomeDaFonte \}\}/,
+    'o titulo da tela nao recebe o nome da fonte');
+  assert.match(pagina, /confirm\.resetBody" values=\{\{ nome: nomeDaFonte \}\}/,
+    'o corpo da tela nao recebe o nome da fonte');
   const sobra = catalog.match(/'confirm\.resetHistory': '([^']*)'/)[1].toLowerCase();
   assert.ok(sobra.includes('permanece'),
     'o painel tem de dizer o que continua guardado no aparelho');
