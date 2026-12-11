@@ -1,5 +1,8 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
+rem A prova le "docs/index.html", "dist/README.md" e "dist" por caminho relativo: a raiz do
+rem repositorio e fixada aqui, e nao presumida do diretorio de onde a janela foi aberta.
+cd /d "%~dp0.."
 rem ============================================================================================
 rem  CaraCore Eco - prova do canal de atualizacao (manifesto assinado + pacote + instalacao)
 rem

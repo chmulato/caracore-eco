@@ -4604,3 +4604,49 @@ a faixa, nao um numero solto.
 e a linha da lacuna da RN-007 recebeu o estado datado. `docs/04`: a pendencia 4 ganhou a marca de
 atendida na parte automatizavel. O arquivo novo e ASCII por byte; os documentos, UTF-8 sem BOM e
 sem U+FFFD. Nada foi enviado: sem push, sem tag, sem release; o commit e local.
+
+### 10.44 A consolidacao pre-bancada: o canal nao depende da pasta de onde foi chamado (2026-12-11)
+
+Ordem do dono nesta ronda: revisar residuos antes da prova em aparelho fisico, alinhar `docs/04` e
+este arquivo ao marco de 30/12/2026 e rodar os sete portoes com um commit local. Base `54b404f`;
+sem push, sem tag, sem release; nenhum aparelho, emulador ou chave usados.
+
+**Diagnostico dos residuos.** `ProjetorRadios` e `GuardaDeRedeDoFluxoLocalTest` foram recompilados
+com `javac --release 8 -Xlint:all` e nao emitiram aviso de codigo -- so os tres avisos de opcao
+`source/target 8` --, entao nenhum ajuste foi aplicado neles. O residuo real era de instrumento:
+`ferramentas/ProvaCanalAtualizacao.java` le `docs/index.html` (`:668`, `:730`), `dist/README.md`
+(`:669`), `ferramentas/exemplos/latest.exemplo.json` (`:820`) e `dist/` (`:1251`) por caminho
+relativo, mas `ferramentas/validar-canal-atualizacao.bat` so pedia a chamada da raiz em comentario.
+Chamado de `ferramentas/`, o portao dava **21 falhas falsas** (a licao de instrumento da 10.41); da
+raiz, 232/0.
+
+**O ajuste.** Tres linhas inseridas logo apos o `setlocal`: um comentario curto e `cd /d "%~dp0.."`,
+espelhando `rodar-testes-unitarios.bat:42`. Diff contra o original: **+3/-0**, CR 0 (LF preservado),
+**0** bytes acima de 127. O arquivo congelado em `ferramentas/out/gate-j3-11-12/congelado.sha256`
+tem sha256 `b519122ce5879700e64caa198551363894f83513efbb9b3e93816c8f801ada6a`, e `sha256sum -c`
+seguiu OK depois do ultimo portao. **A prova e a corrida, nas duas posicoes**: chamado de
+`ferramentas/` e da raiz, o portao fecha **232 verificacoes em 6 blocos (30/147/26/9/10/10), zero
+falhas**; o log da primeira fica em `canal-de-ferramentas.log`, o da segunda em `canal-raiz.log`.
+
+**Placar dos sete portoes, na arvore congelada (11/12/2026, 11:07-11:13).**
+
+| instrumento | medido agora | controle (10.43, `HEAD bf10be7`) |
+| --- | --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (787 tests)` | `OK (787 tests)` |
+| `validar-esquema.bat` | 37 provas, zero falhas | 37 |
+| `validar-camada-dados.bat` | `545 \| 892` e `verificacoes: 116 \| falhas: 0` | idem |
+| `validar-canal-atualizacao.bat` | 232 em 6 blocos, zero falhas, **da raiz e de `ferramentas/`** | 232, so da raiz |
+| `npm test` / `npm run build` (em `ionic/`) | 95/95/0 em 15,39 s; `built in 4.41s`, bundle `index-D2bUJABO.js` 458,60 kB | 95/95; 8,30 s, mesmo bundle |
+| Gradle `unitTestCoverage` (em `android/`) | `BUILD SUCCESSFUL in 40s`, 21 tarefas executadas; **787 testes, 0/0/0 em 54 classes**; LINE **5.930/6.796 = 87,26%**; BRANCH **2.958/3.770 = 78,46%**; INSTRUCTION 31.645/37.361 = 84,70%; CLASS 176/180 | 787 em 54; LINE idem; BRANCH 2.958 e 2.956; INSTR idem |
+
+**Por que o controle e comparavel.** O unico arquivo de codigo do lote e o `.bat`, e nenhum dos sete
+instrumentos o consome: por isso teste, schema, camada, cobertura de linha e de instrucao sairam
+identicos ao controle. O 4,41 s contra 8,30 s do `npm run build` e tempo de maquina com o mesmo
+bundle; o branch fica em 2.958, dentro da faixa 2.956-2.959 ja registrada como oscilacao entre
+corridas da mesma arvore, com o total parado em 3.770.
+
+**Lacunas nomeadas.** Bancada fisica HF-01 a HF-14 segue `NAO EXECUTADO`; o pacote 1.0.7/codigo 8
+assinado em disco precede a ponta e tem de ser reempacotado do SHA homologado; a chave e o
+`latest.json` sao do Release Builder; o upgrade oficial 1.0.1 -> 1.0.7 segue `NAO EXECUTADO`. Os
+criterios objetivos do marco de 30/12/2026 ficaram em `docs/04`, secao "Consolidacao pre-bancada",
+com sete degraus e o dono de cada pendencia.

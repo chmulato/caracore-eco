@@ -1153,6 +1153,92 @@ repositorio (`tools/desktop-launcher.mjs` nao existe aqui) e o processo ja tinha
 quando foi consultado. A perna oficial do upgrade continua `NAO EXECUTADO`, com roteiro no
 D4 do `ionic/README.md` e dono (Release Builder).
 
+## Consolidacao pre-bancada (11/12/2026): o fechado, o que espera bancada e a regua de 30/12
+
+Ordem do dono: revisar residuos antes da prova em aparelho fisico, alinhar este
+status e o `BUILD.md` ao marco de 30/12/2026 e rodar os sete portoes com um
+commit local. Codigo de referencia: `54b404f`, pai do commit que carrega este
+registro. Nada foi publicado, nenhuma etiqueta foi criada e nenhum aparelho,
+emulador ou chave foi usado nesta rodada.
+
+### Residuos medidos
+
+- `ProjetorRadios` e `GuardaDeRedeDoFluxoLocalTest` compilam com
+  `javac --release 8 -Xlint:all` sem aviso de codigo (so os avisos de opcao
+  `source/target 8`); nenhum ajuste neles.
+- O residuo real era de instrumento: `ferramentas/ProvaCanalAtualizacao.java` le
+  `docs/index.html`, `dist/README.md`,
+  `ferramentas/exemplos/latest.exemplo.json` e `dist/` por caminho relativo,
+  mas `ferramentas/validar-canal-atualizacao.bat` so mandava chamar da raiz em
+  comentario. Chamado de `ferramentas/`, o portao dava 21 falhas falsas
+  (BUILD.md secao 10.41). O script agora faz `cd /d "%~dp0.."` logo apos o
+  `setlocal` -- insercao pura de 3 linhas, LF e ASCII preservados, sha256
+  `b519122c...ada6a` -- e a prova foi feita nas duas posicoes: 232 verificacoes
+  em 6 blocos, zero falhas, chamado de `ferramentas/` e da raiz.
+
+### Placar dos sete portoes, na arvore do lote (11/12/2026, 11:07-11:13)
+
+| instrumento | resultado |
+| --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (787 tests)` |
+| `validar-esquema.bat` | 37 provas, zero falhas |
+| `validar-camada-dados.bat` | `545 \| 892` remessas/ordens e `116 \| 0` verificacoes |
+| `validar-canal-atualizacao.bat` | 232 em 6 blocos (30/147/26/9/10/10), zero falhas, da raiz e de `ferramentas/` |
+| `npm test` | 95 de 95, zero falha |
+| `npm run build` | `built in 4.41s`, bundle `index-D2bUJABO.js` 458,60 kB |
+| Gradle `unitTestCoverage` (`--rerun-tasks`) | `BUILD SUCCESSFUL in 40s`, 787 testes em 54 classes, zero falha/erro/pulo; LINE 5.930/6.796 = 87,26%; BRANCH 2.958/3.770 = 78,46% (dentro da faixa 2.956-2.959); INSTRUCTION 84,70%; CLASS 176/180 |
+
+Os numeros de teste, linha e instrucao sao identicos aos do controle de 10.43:
+o unico arquivo de codigo do lote e o `.bat`, que nenhum desses instrumentos
+consome. Os logs estao em `ferramentas/out/gate-j3-11-12/`, e o congelado
+(`sha256sum -c`) seguia OK depois do ultimo portao.
+
+### O que ja esta fechado no codigo
+
+- A guarda de rede da RN-007 (BUILD.md 10.43) roda em toda cartilha e em todo
+  Gradle.
+- O portao do canal funciona de qualquer diretorio, provado nas duas posicoes.
+- Os sete instrumentos acima fecham verdes na arvore deste registro.
+- Os 37 testes instrumentados passaram em 05/12/2026 no emulador isolado
+  `eco-qa-33` (API 33), como registra o
+  [checklist de homologacao](09-checklist-homologacao-2026-12-10.md).
+
+### O que depende de bancada fisica, aparelho e assinatura sob custodia
+
+- HF-01 a HF-14 do [checklist](09-checklist-homologacao-2026-12-10.md) seguem
+  `NAO EXECUTADO`: exigem aparelho.
+- O unico pacote 1.0.7/codigo 8 assinado em disco precede a ponta atual (o
+  checklist media tres commits de atraso em 10/12); reempacotar do SHA que sera
+  homologado.
+- A chave de assinatura e o `latest.json` sao do Release Builder/dono; o upgrade
+  oficial 1.0.1 -> 1.0.7 segue `NAO EXECUTADO`.
+- Testes instrumentados em aparelho real e Wi-Fi com fonte autorizada continuam
+  pendentes (pendencias 6 e 7 acima).
+
+### Criterios objetivos do marco de 30/12/2026 (trilha React)
+
+O marco esta cumprido quando, nesta ordem e com cada passo como pedido proprio:
+
+1. **Decisoes (a) a (c)** fechadas pelo dono. A (a) ja esta no codigo:
+   `ionic/android/app/build.gradle:27-28` declara `versionCode 8`/`1.0.7`
+   (commit `e86e17f`). A (b), canal na trilha React, e a (c), telas Java
+   secundarias, seguem abertas.
+2. **Lote de codigo** depois das decisoes: manifesto conforme a (b), ajuste de
+   `ionic/README.md:53` e destino declarado das classes que o `-sourcepath`
+   embarca sem manifesto.
+3. **Pacote local assinado** a partir de SHA medido: `cap:android:sync`,
+   `assembleRelease -PecoAssinarRelease=true`, com certificado, `versionName`,
+   `versionCode`, SHA-256 e tamanho medidos e `apksigner` dizendo `Verifies`.
+4. **`install -r`** provado no aparelho dedicado, ou registrado `NAO EXECUTADO`
+   com o motivo.
+5. **HF-01 a HF-14** executados com veredito por caso, nao com impressao geral.
+6. **Sete portoes verdes no SHA do pacote** -- os mesmos sete instrumentos, na
+   arvore exata de onde o pacote saiu.
+7. **O que sobrar nomeado com dono**, sem ser varrido para dentro do placar.
+
+Publicacao, `latest.json` e release continuam exigindo pedido explicito, como
+nas restricoes de continuidade; o marco nao publica nada por si.
+
 ## Pendencias para a proxima IA
 
 1. Transformar a matriz da secao 14 em rastreabilidade por ID `C-RN`, indicando
