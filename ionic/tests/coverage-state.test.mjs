@@ -18,8 +18,9 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2015, module: ts.ModuleKind.ESNext }
 });
 await writeFile(join(directory, 'coverageState.js'), outputText);
-const { chartEmptyReason, networkSettleDelay, radioNoteKey, readingIndicator,
-  stayWithoutContinuousStretch, wifiSwitchNeedsConfirmation, REDE_SETTLE_MS } = await import(
+const { chartEmptyReason, networkSettleStep, radioNoteKey, readingIndicator,
+  stayWithoutContinuousStretch, wifiSwitchNeedsConfirmation, REDE_SETTLE_MS,
+  REDE_SETTLE_TENTATIVAS } = await import(
   pathToFileURL(join(directory, 'coverageState.js')));
 
 const catalog = await readFile(new URL('../src/i18n/pt-BR.ts', import.meta.url), 'utf8');
@@ -267,41 +268,70 @@ test('switching to the network asks first and says the three facts', () => {
 });
 
 /**
- * A troca para a rede devolve a foto tirada antes da escuta que ela dispara, e o ciclo
- * da tela so rele no proximo meio minuto: nesse vao o grafico mostra o retrato velho
- * enquanto a contagem ja avanca. A tela precisa conferir de novo assim que a janela
- * termina, e o laco tem de se encerrar quando a janela entrega ou o aparelho bloqueia.
+ * A espera curta da rede e um laco fechado: arma na troca para a rede e na abertura
+ * direto nela, confere o painel a cada seis segundos e para sozinha quando a janela
+ * entrega o resultado, quando o aparelho bloqueia ou pausa, ou quando o teto de
+ * tentativas acaba. A sequencia inteira (espera, rele, para de esperar) e o que este
+ * teste percorre, passo a passo.
  */
-test('the network switch re-reads as soon as the listening window ends', () => {
-  assert.equal(REDE_SETTLE_MS, 6_000);
-  // Fora da rede nao ha janela de escuta para esperar.
-  assert.equal(networkSettleDelay(null, false), null);
-  assert.equal(networkSettleDelay(dashboard(), false), null);
-  // A troca feita na tela pede a conferida mesmo antes de a foto nova chegar.
-  assert.equal(networkSettleDelay(null, true), REDE_SETTLE_MS);
-  assert.equal(networkSettleDelay(dashboard(), true), REDE_SETTLE_MS);
-  // Abrir direto na rede com a primeira janela em andamento: a tela nao espera o ciclo.
-  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI', readingState: 'ATIVO' }),
-    false), REDE_SETTLE_MS);
-  // Janela entregue, aparelho bloqueado ou pacote antigo sem o campo: nada a repetir.
-  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI', readingState: 'ATIVO',
-    wifiListening: true }), false), null);
-  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI',
-    readingState: 'BLOQUEADO_ACAO_NECESSARIA' }), false), null);
-  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI',
-    readingState: 'NAO_INICIADO' }), false), null);
-  assert.equal(networkSettleDelay(dashboard({ source: 'WIFI' }), false), null);
+test('a espera da rede espera, rele e para de esperar sem laco aberto', () => {
+  const fotoDaRede = (over = {}) => dashboard({ source: 'WIFI', ...over });
 
-  // A fiação da tela usa a decisao acima: a troca para a rede liga o pedido de
-  // releitura curta e o grafico le a fonte que o aparelho devolveu.
-  assert.match(pagina, /const trocouParaRede = useRef\(false\)/,
-    'a troca para a rede precisa de um marco para a releitura curta');
-  assert.match(pagina, /trocouParaRede\.current = source === 'WIFI'/,
-    'so a troca para a rede arma a releitura curta');
-  assert.match(pagina, /const espera = networkSettleDelay\(dashboard, trocouParaRede\.current\)/,
-    'a tela precisa consultar a decisao da releitura curta');
-  assert.match(pagina, /window\.setTimeout\(\(\) => void refresh\(true\), espera\)/,
-    'a releitura curta precisa reler o painel sem tela de carregamento');
+  // Espera: foto da rede sem a janela entregue, com a contagem descendo a cada passo.
+  assert.equal(REDE_SETTLE_MS, 6_000);
+  assert.ok(REDE_SETTLE_TENTATIVAS >= 1);
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'ATIVO' }),
+    REDE_SETTLE_TENTATIVAS),
+  { esperarMs: REDE_SETTLE_MS, restantes: REDE_SETTLE_TENTATIVAS - 1 });
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'NAO_INICIADO' }), 3),
+    { esperarMs: REDE_SETTLE_MS, restantes: 2 });
+
+  // A sequencia inteira sobre a foto que nunca entrega termina no teto, nunca antes.
+  const passos = [];
+  let restantes = REDE_SETTLE_TENTATIVAS;
+  for (;;) {
+    const passo = networkSettleStep(fotoDaRede({ readingState: 'ATIVO' }), restantes);
+    passos.push(passo);
+    if (passo.esperarMs === null) break;
+    restantes = passo.restantes;
+  }
+  assert.equal(passos.length, REDE_SETTLE_TENTATIVAS + 1, 'a espera tem de encerrar no teto');
+  assert.ok(passos.slice(0, -1).every((passo) => passo.esperarMs === 6_000),
+    'cada conferida ate o teto espera o tempo da janela');
+  assert.deepEqual(passos.at(-1), { esperarMs: null, restantes: 0 },
+    'o passo depois da ultima conferida para de esperar');
+
+  // Encerramento por entrega: a janela aconteceu, mesmo sem aparelho algum.
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'ATIVO', wifiListening: true }), 4),
+    { esperarMs: null, restantes: 0 });
+  // Encerramento por bloqueio e por pausa: sem o operador nao ha janela nova.
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'BLOQUEADO_ACAO_NECESSARIA' }), 4),
+    { esperarMs: null, restantes: 0 });
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'PAUSADO_PELO_OPERADOR' }), 4),
+    { esperarMs: null, restantes: 0 });
+  // Ultima conferida permitida e depois dela o silencio, com ou sem foto.
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'ATIVO' }), 1),
+    { esperarMs: REDE_SETTLE_MS, restantes: 0 });
+  assert.deepEqual(networkSettleStep(fotoDaRede({ readingState: 'ATIVO' }), 0),
+    { esperarMs: null, restantes: 0 });
+  // Pacote antigo sem o estado: a espera segue, limitada pelo mesmo teto.
+  assert.deepEqual(networkSettleStep(fotoDaRede(), 2), { esperarMs: REDE_SETTLE_MS, restantes: 1 });
+  // Fora da rede (padrao Bluetooth ou sem foto) nada e esperado nem armado.
+  assert.deepEqual(networkSettleStep(null, 4), { esperarMs: null, restantes: 0 });
+  assert.deepEqual(networkSettleStep(dashboard(), 4), { esperarMs: null, restantes: 0 });
+
+  // A fiacao da tela: a troca arma a espera depois da resposta, a abertura direto na
+  // rede arma uma vez, e cada passo rele em segundo plano sem tela de carregamento.
+  assert.match(pagina, /const \[redeSettle, setRedeSettle\] = useState\(0\)/,
+    'a espera precisa de estado, nao de um marco de troca');
+  assert.match(pagina, /void pedido\.then\(\(\) => setRedeSettle\(REDE_SETTLE_TENTATIVAS\)\)/,
+    'a troca para a rede arma a espera depois que a fonte nova responde');
+  assert.match(pagina, /if \(dashboard\.source === 'WIFI'\) setRedeSettle\(REDE_SETTLE_TENTATIVAS\)/,
+    'abrir direto na rede arma a mesma espera, uma vez por abertura');
+  assert.match(pagina, /const passo = networkSettleStep\(dashboard, redeSettle\)/,
+    'a tela precisa consultar a decisao da espera');
+  assert.match(pagina, /setRedeSettle\(passo\.restantes\);\s*void refresh\(true\);/,
+    'cada conferida rele o painel em segundo plano e conta a tentativa');
   assert.match(pagina, /source=\{dashboard\?\.source \?\? 'BLUETOOTH'\}/,
     'o grafico le a fonte que o aparelho devolveu, nunca o seletor');
   assert.match(pagina, /amostras=\{amostrasDaFonte\}/,

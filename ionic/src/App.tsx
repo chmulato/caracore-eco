@@ -59,9 +59,10 @@ import {
 } from './services/perfisState';
 import {
   chartEmptyReason,
-  networkSettleDelay,
+  networkSettleStep,
   radioNoteKey,
   readingIndicator,
+  REDE_SETTLE_TENTATIVAS,
   stayWithoutContinuousStretch,
   wifiSwitchNeedsConfirmation
 } from './services/coverageState';
@@ -696,9 +697,10 @@ function App() {
   const [error, setError] = useState('');
   const requestSequence = useRef(0);
   const requestInFlight = useRef(false);
-  // A troca feita na tela pede uma releitura curta depois da escuta que ela dispara:
-  // o aparelho devolve a foto anterior ao comando, nao o resultado da janela.
-  const trocouParaRede = useRef(false);
+  // A fonte da rede devolve a foto anterior a janela de escuta que ela mesma disparou:
+  // esta espera conta quantas conferidas curtas ainda cabem (zero = desligada).
+  const [redeSettle, setRedeSettle] = useState(0);
+  const abriuNaRede = useRef(false);
   // As duas trocas que mudam o que o aparelho mede ou recomecam a contagem so saem
   // depois de um toque a mais. O painel aberto segura o seletor na fonte que ja esta
   // valendo, para a tela nunca mostrar Wi-Fi enquanto a troca esta por confirmar.
@@ -801,17 +803,29 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [dashboard, refresh]);
 
-  // A fonte da rede devolve a foto anterior a janela de escuta que a troca disparou, e
-  // o ciclo so rele no proximo meio minuto. A tela confere de novo assim que a janela
-  // termina, para o grafico refletir a primeira amostra da rede sem esperar o ciclo; a
-  // espera se repete so enquanto a escuta estiver ativa sem ter entregue a janela.
+  // Abrir a tela direto na rede (a fonte persiste entre aberturas) arma a mesma espera
+  // da troca, uma vez por abertura: a primeira foto chega antes de a janela terminar.
   useEffect(() => {
-    const espera = networkSettleDelay(dashboard, trocouParaRede.current);
-    if (espera === null) return undefined;
-    trocouParaRede.current = false;
-    const timer = window.setTimeout(() => void refresh(true), espera);
+    if (!dashboard || abriuNaRede.current) return;
+    abriuNaRede.current = true;
+    if (dashboard.source === 'WIFI') setRedeSettle(REDE_SETTLE_TENTATIVAS);
+  }, [dashboard]);
+
+  // A espera curta da rede, em passos: cada passo confere o painel em segundo plano e
+  // conta uma tentativa. A decisao de esperar ou parar mora em networkSettleStep, e o
+  // teto impede releitura eterna de um aparelho que nao entrega janela nenhuma.
+  useEffect(() => {
+    const passo = networkSettleStep(dashboard, redeSettle);
+    if (passo.esperarMs === null) {
+      if (passo.restantes !== redeSettle) setRedeSettle(passo.restantes);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setRedeSettle(passo.restantes);
+      void refresh(true);
+    }, passo.esperarMs);
     return () => window.clearTimeout(timer);
-  }, [dashboard, refresh]);
+  }, [dashboard, redeSettle, refresh]);
 
   // Abrir uma unidade do calendario. A faixa de periodo manda na unidade de agora (ancora
   // indefinida) e o toque no grafico manda numa escolha, sempre com o instante que o proprio
@@ -843,8 +857,14 @@ function App() {
 
   const selectSource = (source: CoverageSource) => {
     setFontePendente(null);
-    trocouParaRede.current = source === 'WIFI';
-    return requestDashboard(() => selectCoverageSource(source, period, anchor), true);
+    if (source !== 'WIFI') setRedeSettle(0);
+    const pedido = requestDashboard(() => selectCoverageSource(source, period, anchor), true);
+    if (source === 'WIFI') {
+      // A espera arma depois da resposta: a foto que volta ja e a da fonte nova, e as
+      // conferidas nao sao gastas julgando o retrato antigo do Bluetooth.
+      void pedido.then(() => setRedeSettle(REDE_SETTLE_TENTATIVAS));
+    }
+    return pedido;
   };
 
   // Ir para a rede e o unico passo da tela que liga a escuta do Wi-Fi e para o

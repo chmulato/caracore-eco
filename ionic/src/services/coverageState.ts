@@ -158,25 +158,48 @@ export function wifiSwitchNeedsConfirmation(
 
 /** A janela de escuta da rede leva cinco segundos; seis cobrem a primeira foto. */
 export const REDE_SETTLE_MS = 6_000;
+/** Teto de conferidas: cobre uma batida inteira do turno (trinta segundos). */
+export const REDE_SETTLE_TENTATIVAS = 5;
+
+/** A proxima conferida da espera da rede, ou o fim dela. */
+export interface NetworkSettleStep {
+  /** Quanto falta para reler o painel; null encerra a espera. */
+  esperarMs: number | null;
+  /** Conferidas que ainda podem acontecer depois da proxima. */
+  restantes: number;
+}
 
 /**
- * Quanto esperar para reler depois que a fonte da rede entra em cena.
+ * A espera curta da fonte da rede, em passos.
  *
- * O aparelho troca para a rede e ja devolve a foto tirada ANTES da janela de escuta
- * que ele mesmo disparou; o ciclo da tela so rele no proximo meio minuto. Nesse vao o
- * grafico mostra o retrato velho enquanto a contagem de amostras ja avancou, e o
- * operador le "nao atualiza". A troca feita na tela pede uma conferida unica assim que
- * a janela termina; e a leitura ativa sem a primeira janela entregue (aparelho aberto
- * direto na rede) pede a mesma conferida, que se repetiria so enquanto a escuta nao
- * terminasse nem bloqueasse, entao o laco se encerra sozinho.
+ * O aparelho troca para a rede e devolve a foto tirada ANTES da janela de escuta que
+ * ele mesmo disparou, e o painel so relia no ciclo de meio minuto: nesse vao o grafico
+ * mostrava o retrato velho enquanto a contagem de amostras ja avancava. A espera e um
+ * laco fechado, armado por dois fatos da tela (a troca para a rede e a abertura direto
+ * na rede) e encerrado por tres fatos do painel:
+ *
+ * - a janela entregou o resultado (`wifiListening`), mesmo que nenhum aparelho tenha se
+ *   anunciado: acabou o que se esperava;
+ * - o aparelho bloqueou ou pausou a leitura: nenhuma conferida nova entrega janela, e a
+ *   linha de orientacao da tela e quem explica o passo que falta;
+ * - o teto de conferidas acabou, para a tela nunca reler para sempre um aparelho que
+ *   nao entrega (fim da janela de espera).
+ *
+ * O estado "lendo com a escuta desligada" nao entra na regra: ele significa janela em
+ * voo por poucos segundos, e a tela nao tem como observa-lo a tempo. Esperar pela
+ * entrega, pelo bloqueio ou pelo teto e o que o painel de fato publica.
  */
-export function networkSettleDelay(
+export function networkSettleStep(
   dashboard: CoverageDashboard | null | undefined,
-  trocouParaRede: boolean
-): number | null {
-  if (trocouParaRede) return REDE_SETTLE_MS;
-  if (!dashboard || dashboard.source !== 'WIFI') return null;
-  return dashboard.readingState === 'ATIVO' && !dashboard.wifiListening ? REDE_SETTLE_MS : null;
+  restantes: number
+): NetworkSettleStep {
+  const parar: NetworkSettleStep = { esperarMs: null, restantes: 0 };
+  if (restantes <= 0) return parar;
+  if (!dashboard || dashboard.source !== 'WIFI') return parar;
+  if (dashboard.wifiListening) return parar;
+  const estado = dashboard.readingState;
+  if (estado === 'BLOQUEADO_ACAO_NECESSARIA' || estado === 'PAUSADO_PELO_OPERADOR') return parar;
+  return { esperarMs: REDE_SETTLE_MS, restantes: restantes - 1 };
 }
 
 export type ChartEmptyReason = 'sem-amostras' | 'sem-contagem' | null;
