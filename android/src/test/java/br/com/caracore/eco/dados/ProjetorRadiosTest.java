@@ -132,6 +132,55 @@ public class ProjetorRadiosTest {
     }
 
     @Test
+    public void recusaNoFechamentoDoSaramentoViraTravadaSemMexerNoMapa() {
+        exec.janelas.add(linha(5L, "BLUETOOTH", false, 3 * MINUTO, null));
+        projetor.conectar(radios);
+
+        exec.insertsRecusados = 1;
+        exec.fechamentoDoSaramentoRecusado = true;
+        projetor.janelaAberta(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.BLUETOOTH,
+                true, 10 * MINUTO, 0L));
+
+        assertEquals("o saramento tentou fechar a linha velha onde a nova comecaria",
+                "UPDATE janela_radio SET fim_em = " + (10 * MINUTO) + " WHERE radio = 'BLUETOOTH'"
+                        + " AND fim_em IS NULL",
+                exec.escritas.get(1));
+        assertEquals("ordem recusada nao conta como escrita", 0L, projetor.escritas());
+        assertEquals("a abertura que nao passou fica contada", 1L, projetor.aberturasTravadas());
+        assertEquals(0L, projetor.aberturasRecuperadas());
+        assertEquals(0L, projetor.recusas());
+
+        projetor.janelaFechada(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.BLUETOOTH,
+                true, 10 * MINUTO, 12 * MINUTO));
+        assertTrue("o mapa continua na linha que o arquivo tambem manteve aberta: " + exec.escritas,
+                exec.escritas.contains("UPDATE janela_radio SET fim_em = " + (12 * MINUTO)
+                        + " WHERE id = 5"));
+        assertEquals(1L, projetor.escritas());
+    }
+
+    @Test
+    public void aberturaNovaRecusadaDepoisDoFechamentoSoltaOIdVelhoDoMapa() {
+        exec.janelas.add(linha(5L, "BLUETOOTH", false, 3 * MINUTO, null));
+        projetor.conectar(radios);
+
+        exec.insertsRecusados = 2;
+        projetor.janelaAberta(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.BLUETOOTH,
+                true, 10 * MINUTO, 0L));
+
+        assertEquals("so o fechamento da linha velha venceu", 1L, projetor.escritas());
+        assertEquals(1L, projetor.aberturasTravadas());
+        assertEquals(0L, projetor.aberturasRecuperadas());
+
+        projetor.janelaFechada(new EstadoDosRadios.Janela(EstadoDosRadios.Radio.BLUETOOTH,
+                true, 10 * MINUTO, 12 * MINUTO));
+        assertEquals("sem linha aberta no mapa, o fechamento e recusado em vez de inventar",
+                1L, projetor.recusas());
+        for (String sql : exec.escritas) {
+            assertTrue("UPDATE por id de linha que ja fechou: " + sql, !sql.contains("WHERE id = "));
+        }
+    }
+
+    @Test
     public void relerOArquivoReligaAJanelaSemReescrever() {
         exec.janelas.add(linha(1L, "BLUETOOTH", false, 3 * MINUTO, null));
         exec.janelas.add(linha(7L, "WIFI", true, MINUTO, 2 * MINUTO));
@@ -261,11 +310,18 @@ public class ProjetorRadiosTest {
         boolean rowidRecusado;
         /** Quantos INSERT ainda recusam com a mensagem da trava, para a prova do saramento. */
         int insertsRecusados;
+        /** Recusa o UPDATE de fechamento do saramento, como o CHECK faria com o relogio recuado. */
+        boolean fechamentoDoSaramentoRecusado;
         private long ultimoRowid;
 
         @Override
         public void executar(String sql) {
             escritas.add(sql);
+            if (fechamentoDoSaramentoRecusado && sql.contains(" WHERE radio = '")
+                    && sql.endsWith(" AND fim_em IS NULL")) {
+                throw new IllegalStateException(
+                        "CHECK constraint failed: fim_em >= inicio_em (codigo 1)");
+            }
         }
 
         @Override

@@ -4435,3 +4435,90 @@ O vermelho era do meu jeito de chamar, não do produto -- reexecutado da raiz, v
 mesmos 6 blocos do controle. E a régua do `validar-esquema.bat` repetiu o papel da §10.40: prova
 nova no `.sql` com `ESPERADAS` velho é portão vermelho, e somar na régua (35 -> 37) é parte da
 prova.
+
+### 10.42 O saramento também pode falhar fechando, e o mapa só guarda id de linha aberta (2026-12-11)
+
+Ordem do dono nesta ronda: `D61` (a recusa do fechamento forçado no `ProjetorRadios`), `D62`
+(semântica inequívoca dos contadores) e o alinhamento das contagens de esquema em `docs/02` e
+`docs/00` ao **v3** -- 12 tabelas de negócio (+ `sqlite_sequence` no arquivo de bancada), 5 visões e
+16 índices, incluindo o único parcial `idx_janela_radio_aberta`. Sem push, sem etiqueta, sem tocar
+`ionic/android`.
+
+**O `D61`, medido no fonte.** A §10.41 deixou `janelaAberta` capturando a recusa do `INSERT` e
+chamando o fechamento da linha velha, mas o `exec.executar(fecharJanelaAbertaDoRadio(...))` ficava
+fora de qualquer `try`: se o próprio `UPDATE` fosse recusado -- o caso concreto é o `CHECK (fim_em >=
+inicio_em)` disparando quando o relógio do aparelho recuou entre processos, e o fechamento chega com
+um instante anterior ao `inicio_em` da linha órfã -- a exceção subia por dentro de
+`EstadoDosRadios.registrar` e virava falha de registro da ronda, sem contador e sem arrumação. Duas
+correções, cada uma com sua consequência:
+
+- **fechamento recusado:** a exceção é capturada; a janela velha segue aberta no disco, o mapa
+  **não muda** (ele continua apontando a linha que o arquivo também mantém aberta) e a abertura entra
+  em `aberturasTravadas`. Nada de escrita contada: ordem recusada não é escrita.
+- **fechamento vence e a abertura nova recusa:** aqui o mapa ficava dessincronizado -- apontava um id
+  que o `UPDATE` por rádio tinha acabado de fechar. O fechamento seguinte daquela janela usaria esse
+  id e **reescreveria o `fim_em` de uma linha já fechada**, esticando o trecho antigo por cima dos
+  seguintes. Agora o id velho sai do mapa (`linhaAberta.remove`) antes de contar `aberturasTravadas`:
+  no disco não há janela aberta daquele rádio, e o fechamento seguinte cai em `recusas` em vez de
+  escrever por id órfão.
+
+**O `D62`: o que cada contador quer dizer.** Os quatro passaram a ter Javadoc próprio, sem
+sobreposição:
+
+| contador | conta | não conta |
+| --- | --- | --- |
+| `escritas()` | ordens de escrita que o disco aceitou: abertura, fechamento e o fechamento do saramento | linha afetada (UPDATE de zero linhas conta) nem tentativa recusada |
+| `recusas()` | eventos que o projector deixou de gravar sem retentativa: rádio desconhecido no arquivo, abertura sem rowid, fechamento sem linha na memória | a recusa da trava, que tem contador próprio |
+| `aberturasRecuperadas()` | aberturas que a trava recusou e o saramento resolveu (fechou a velha e abriu a nova); cada uma soma 2 em `escritas()` | abertura que só fechou |
+| `aberturasTravadas()` | aberturas que o saramento não resolveu, por inteiro ou em parte: fechamento recusado, ou fechamento venceu e abertura não | escrita vencida, que seria mentira |
+
+O Javadoc de `aberturasTravadas()` registra também que **nenhum dos quatro viaja hoje no payload da
+tela**: expô-los é edição em `ionic/android`, frente separada (vedada por `EBUSY` nesta ronda); até
+lá, quem lê é a cartilha e o suporte.
+
+**Os testes novos.** Dois casos em `ProjetorRadiosTest`, com um dublê que recusa o `UPDATE` de
+saramento (`fechamentoDoSaramentoRecusado`, lançando a mensagem do `CHECK`): o primeiro restaura uma
+janela aberta (id 5), recusa o `INSERT` e o fechamento, e prova que a tentativa de fechar foi feita,
+que nada virou escrita, que `travadas` é 1 e que o fechamento seguinte vai **na linha 5** -- o mapa
+ficou onde o arquivo ficou; o segundo recusa os dois `INSERT` e deixa o fechamento vencer, e prova
+que o fechamento seguinte **não** usa `WHERE id` (o id velho foi solto em vez de reescrever linha já
+fechada) e cai em `recusas`. 783 testes na cartilha = 781 + 2.
+
+**As linhas de `docs/`.** Três referências vivas foram atualizadas; registros datados ficaram
+intactos. Em `docs/02-tecnico.md`, a linha do quadro de persistência virou "Esquema v3: 12 tabelas de
+negócio ..., 5 visões e 16 índices -- 15 comuns e o único parcial `idx_janela_radio_aberta`"
+(`:185`), e o roteiro da seção 8 passou a esperar v3, com a quarta contagem `CREATE UNIQUE INDEX`
+acrescentada e a nota de que a contagem crua de `CREATE TABLE` imprime 13 porque um Javadoc cita
+`CREATE TABLE IF NOT EXISTS` (`:1088-1094`). Em `docs/00`, a seção 7 virou "Doze tabelas
+(`EsquemaBanco`, v3 ...)" com `janela_radio` na lista e a linha dos dezesseis índices nomeando o
+parcial (`:307-320`). O que ficou como estava: a leitura de AVD de 30/11 em `docs/02:186`, a seção
+9.2 (escrita em 28/11), as tabelas de ondas e os vereditos V-72/V-74/V-78 em `docs/00` -- todos são
+fotografias datadas, e reescrevê-las trocaria o registro pelo número novo.
+
+**Placar dos portões, na árvore congelada.** Os dois arquivos de código foram congelados às 09:46:48
+(`ferramentas/out/gate-i-11-12/congelado-codigo.sha256`); os sete portões rodaram entre 09:47:07 e
+09:49:15 com `sha256sum -c` batendo 2/2 logo antes desta escrita, e os logs estão na mesma pasta. O
+Gradle rodou com `--rerun-tasks` (21 de 21 tarefas executadas).
+
+| instrumento | medido agora (11/12/2026, 09:46-09:49) | controle (§10.41, 09:08-09:12) |
+| --- | --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (783 tests)` -- PORTAO VERDE | `OK (781 tests)` em 8,268 s |
+| `validar-esquema.bat` | **37 provas, zero falhas**; `esquema v3 criado: 13 tabelas, 5 visoes, 16 indices` | 37 provas |
+| `validar-camada-dados.bat` | `remessas ao sqlite3: 545 \| ordens escritas: 892`; `verificacoes: 116 \| falhas: 0` | idêntico 545/892 e 116/0 |
+| `validar-canal-atualizacao.bat` | 232 em 6 blocos (30/147/26/9/10/10), zero falhas | idêntico |
+| `npm test` / `npm run build` (em `ionic/`) | 95/95/0; `built in 3.42s` | 95/95; 3.82s |
+| Gradle `unitTestCoverage` (em `android/`) | `BUILD SUCCESSFUL in 28s`; 783 testes, 0 falhas, 0 pulos em **53** classes; LINE **5.930/6.796 = 87,26%**, BRANCH **2.959/3.770 = 78,49%**, INSTRUCTION **31.645/37.361 = 84,70%**, CLASS 176/180 | 781 em 53; LINE 5.925/6.791 = 87,25%; BRANCH 2.959/3.770 = 78,49%; INSTRUCTION 31.630/37.346 = 84,69% |
+
+**Por que o controle é comparável.** Mesma árvore, mesmo `HEAD 9c07cc0`; os +2 testes são os dois
+casos novos e as +5 linhas de JaCoCo são o `catch` e o `remove` do `janelaAberta`, todas cobertas
+(`missed` de linha parado em 866). Branch não mudou de total nem de coberto -- o caminho novo não
+acrescentou condição.
+
+**Lacunas nomeadas, não varridas para dentro do placar.**
+
+- **Os contadores continuam sem payload.** Os quatro seguem só na cartilha e no suporte; publicá-los
+  é edição em `ionic/android`, como registra o Javadoc.
+- **`EcoBancoInstrumentadoTest` não foi tocado nesta ronda**, e continua provado só compilando -- a
+  execução espera aparelho (#171).
+- **A tabela de instrumentos do topo do arquivo continua fotografia datada** (JUnit 380, Gradle 380,
+  esquema 33), como a §10.41 registrou; a régua viva desta ronda é a tabela acima.

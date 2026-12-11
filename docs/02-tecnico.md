@@ -182,7 +182,7 @@ A divisao de trabalho e rigida:
 | Fato | Onde | Etiqueta |
 |---|---|---|
 | Nome do arquivo de banco: `caracore_eco.db`, na pasta privada do app | [`EcoBanco.java:50`](../android/src/main/java/br/com/caracore/eco/aparelho/EcoBanco.java) | [codigo] |
-| Esquema v1: 11 tabelas, 5 visoes, 14 indices (contados com `grep -c` hoje) | [`EsquemaBanco.java`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java) | [codigo] |
+| Esquema v3: 12 tabelas de negócio (`sqlite_sequence` aparece à parte no arquivo de bancada), 5 visões e 16 índices — 15 comuns e o único parcial `idx_janela_radio_aberta`, que deixa no máximo uma janela aberta por rádio (contados com `grep -c` em 11/12/2026) | [`EsquemaBanco.java`](../android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java) | [codigo] |
 | As 11 tabelas da casa sobem de fato no celular: aparecem como **12** em `sqlite_master`, porque o Android acrescenta a `android_metadata`, junto com 5 visoes e 1 gatilho. Leitura do arquivo criado pelo app, em AVD API 33, 30/11/2026 (`user_version = 1`, `journal_mode = wal`, 3 zonas / 2 periodos / 11 chaves de config / 5 regras; `sessao`, `leitura` e `alerta` em zero). A mesma leitura marca `foreign_keys = 0` porque o pragma e por conexao e o leitor de mesa nao o liga — nao e contradicao com a linha de baixo, e o mesmo alcance medido do `busy_timeout` | [`EcoBancoInstrumentadoTest.java`](../android/src/androidTest/java/br/com/caracore/eco/aparelho/EcoBancoInstrumentadoTest.java) e `ferramentas/out/eco-qa-33-banco-lido.log` | [medido em aparelho] |
 | `PRAGMA foreign_keys` ligado **por conexao**, em `onConfigure` (nao no meio do `onCreate`, onde seria no-op dentro de transacao) | [`EcoBanco.java:97`](../android/src/main/java/br/com/caracore/eco/aparelho/EcoBanco.java) | [codigo] |
 | **WAL** ligado (`enableWriteAheadLogging()`) | [`EcoBanco.java:98`](../android/src/main/java/br/com/caracore/eco/aparelho/EcoBanco.java) | [codigo] |
@@ -1085,10 +1085,13 @@ grep -rn "^import android" android/src/main/java --include=*.java | grep -v "/ap
 grep -rniE "imei|msisdn|advertisingid|android_id|mac_address|cpf|passaporte" \
   android/src/main/java --include=*.java | grep -viE "primeiro|primeira"
 
-# 4. As guardas do esquema que a pagina nao mostra (esperado: 11 tabelas / 5 visoes / 14 indices)
+# 4. As guardas do esquema que a pagina nao mostra (v3, 11/12/2026: 12 tabelas, 5 visoes e
+#    16 indices = 15 `CREATE INDEX` + 1 `CREATE UNIQUE INDEX` parcial; a primeira contagem
+#    imprime 13 porque um javadoc de EsquemaBanco cita `CREATE TABLE IF NOT EXISTS`)
 grep -c "CREATE TABLE" android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 grep -c "CREATE VIEW"  android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 grep -c "CREATE INDEX" android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
+grep -c "CREATE UNIQUE INDEX" android/src/main/java/br/com/caracore/eco/dados/EsquemaBanco.java
 
 # 5. O esqueleto de radio e de tela e realmente vazio (re-medido 29/11: sensor=0, ui=0 e
 #    comum=3 — comum esta no tronco desde 7501f35. A linha de baixo mudou de expected:

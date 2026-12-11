@@ -304,13 +304,20 @@ endereco.
 
 ## 7. Modelo de dados local (SQLite)
 
-Onze tabelas (`EsquemaBanco`, v1, provadas contra SQLite de escritorio):
+Doze tabelas (`EsquemaBanco`, v3, provadas contra SQLite de escritorio):
 
 `zona`, `tag`, `sessao`, `segmento`, `transicao`, `leitura`, `alerta`, `regra_alerta`,
-`periodo`, `inventario_amostra`, `config`.
+`periodo`, `inventario_amostra`, `config`, `janela_radio` (as janelas de ligar e desligar
+dos rádios, acrescentada na v2; no `sqlite_master` do arquivo de bancada o `sqlite_sequence`
+do SQLite aparece à parte).
 
 Cinco visoes que sao, na pratica, as telas em SQL: `v_ocupacao_atual`, `v_resumo_turno`,
 `v_arquivo_sessoes`, `v_segmentos` (a equacao 4.5 em forma de tabela), `v_revisao`.
+
+Dezesseis índices de consulta, entre eles o único parcial `idx_janela_radio_aberta`
+(`ON janela_radio(radio) WHERE fim_em IS NULL`): no disco, no máximo uma janela aberta por
+rádio, e a subida para a v3 fecha as duplicatas legadas antes de criar a trava
+([`BUILD.md` seção 10.41](../BUILD.md)).
 
 Decisoes gravadas no DDL, nao em conversa:
 

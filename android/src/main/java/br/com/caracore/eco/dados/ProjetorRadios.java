@@ -24,10 +24,20 @@ import java.util.Map;
  * O disco guarda a mesma regra: `idx_janela_radio_aberta` recusa, no SQLite, a segunda
  * janela aberta do mesmo radio. Quando o INSERT bate nela -- aparelho que veio da v2 sem
  * o saneamento, ou projector que abriu sem reler o arquivo --, este arquivo fecha a
- * linha velha no instante em que a nova comecou e tenta de novo uma unica vez. Se o
- * disco recusar de novo, o caso entra em {@code aberturasTravadas} e o mapa de linhas
- * abertas nao muda: a memoria e o arquivo continuam contando a mesma historia, e a
- * recusa nao vira erro engolido.
+ * linha velha no instante em que a nova comecou e tenta de novo uma unica vez.
+ *
+ * O saramento pode falhar em dois pontos, e cada um tem uma consequencia propria:
+ * - o fechamento da linha velha recusado (por exemplo o `CHECK (fim_em >= inicio_em)`
+ *   quando o relogio do aparelho recuou entre processos): a janela velha segue aberta no
+ *   disco, o mapa nao muda -- ele continua apontando a linha que o arquivo tambem mantem
+ *   aberta -- e o caso entra em {@code aberturasTravadas};
+ * - o fechamento vence e a abertura nova recusa: no disco nao ha mais janela aberta deste
+ *   radio, entao o id velho sai do mapa. Deixar o id ali faria o fechamento seguinte
+ *   reescrever o fim de uma linha que ja fechou -- e essa seria a memoria contando uma
+ *   historia que o arquivo nao conta. O caso tambem conta em {@code aberturasTravadas}.
+ *
+ * Em ambos, a recusa nao vira erro engolido: fica num contador que a tela de suporte pode
+ * nomear.
  *
  * O que esta classe nao faz:
  * - nao apaga janela vencida: o corte mora em {@code ProjetorBanco.purgarVencidas()}, que le
@@ -107,12 +117,25 @@ public final class ProjetorRadios implements EstadoDosRadios.OuvidorDeRadios {
             // A trava recusou: o arquivo tem uma janela aberta que este processo nao
             // conhece. Fecha a velha onde a nova comeca e tenta uma vez so -- recusa de
             // disco nao melhora repetindo.
-            exec.executar(EsquemaBanco.fecharJanelaAbertaDoRadio(janela.radio.name(),
-                    janela.inicioMs));
+            try {
+                exec.executar(EsquemaBanco.fecharJanelaAbertaDoRadio(janela.radio.name(),
+                        janela.inicioMs));
+            } catch (RuntimeException fechamentoRecusado) {
+                // O proprio fechamento foi recusado (o CHECK `fim_em >= inicio_em` quando o
+                // relogio recuou, por exemplo). A linha velha segue aberta no disco e o mapa
+                // fica como esta: soltar o id aqui deixaria a memoria sem a unica linha que
+                // ainda tem para fechar.
+                aberturasTravadas++;
+                return;
+            }
             escritas++;
             try {
                 id = inserir(janela);
             } catch (RuntimeException segundaRecusa) {
+                // O fechamento venceu: no disco nao ha mais janela aberta deste radio. Soltar
+                // o id velho evita que o fechamento seguinte reescreva o fim de uma linha ja
+                // fechada -- memoria e arquivo seguem contando a mesma historia.
+                linhaAberta.remove(janela.radio);
                 aberturasTravadas++;
                 return;
             }
@@ -142,21 +165,41 @@ public final class ProjetorRadios implements EstadoDosRadios.OuvidorDeRadios {
         escritas++;
     }
 
-    /** Quantas linhas este projector escreveu e quantas ele recusou -- a tela de suporte le. */
+    /**
+     * Ordens de escrita que o disco aceitou: abertura, fechamento e o fechamento do
+     * saramento. Conta ordens, nao linhas afetadas (um UPDATE que casa zero linhas conta)
+     * e nao inclui tentativa recusada -- essas vivem nos contadores de recusa.
+     */
     public long escritas() {
         return escritas;
     }
 
+    /**
+     * Eventos que este projector deixou de gravar sem retentativa: radio desconhecido na
+     * leitura do arquivo, abertura sem rowid e fechamento sem linha na memoria. E a recusa
+     * silenciosa de quem le e nao inventa; a recusa da trava tem contador proprio.
+     */
     public long recusas() {
         return recusas;
     }
 
-    /** Aberturas que a trava recusou e o saramento resolveu fechando a linha velha. */
+    /**
+     * Aberturas que a trava recusou e o saramento resolveu: o fechamento da linha velha e
+     * a abertura nova venceram. Cada uma soma duas ordens em {@link #escritas()}.
+     */
     public long aberturasRecuperadas() {
         return aberturasRecuperadas;
     }
 
-    /** Aberturas que nem o saramento salvou: o radio ficou sem linha, e a tela nomeia. */
+    /**
+     * Aberturas que o saramento nao resolveu, por inteiro ou em parte: o fechamento da
+     * linha velha foi recusado, ou ele venceu e a abertura nova nao. O radio fica sem
+     * linha aberta nova; quando o fechamento venceu, o id velho sai do mapa para nao
+     * reescrever linha ja fechada.
+     *
+     * Nenhum destes quatro contadores viaja hoje no payload da tela: expo-los e edicao em
+     * {@code ionic/android}, frente separada. Ate la, quem le e a cartilha e o suporte.
+     */
     public long aberturasTravadas() {
         return aberturasTravadas;
     }
