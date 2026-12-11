@@ -21,6 +21,14 @@ import java.util.Map;
  * de manha ganha um trecho so, das 21h ate a hora em que acendeu -- e nao dois, nem
  * um comecando no relogio de hoje. Reler o arquivo e o que devolve o comeco.
  *
+ * O disco guarda a mesma regra: `idx_janela_radio_aberta` recusa, no SQLite, a segunda
+ * janela aberta do mesmo radio. Quando o INSERT bate nela -- aparelho que veio da v2 sem
+ * o saneamento, ou projector que abriu sem reler o arquivo --, este arquivo fecha a
+ * linha velha no instante em que a nova comecou e tenta de novo uma unica vez. Se o
+ * disco recusar de novo, o caso entra em {@code aberturasTravadas} e o mapa de linhas
+ * abertas nao muda: a memoria e o arquivo continuam contando a mesma historia, e a
+ * recusa nao vira erro engolido.
+ *
  * O que esta classe nao faz:
  * - nao apaga janela vencida: o corte mora em {@code ProjetorBanco.purgarVencidas()}, que le
  *   `retencao_janelas_dias` da config. Radio muda poucas vezes por dia, entao a tabela cresce
@@ -40,6 +48,8 @@ public final class ProjetorRadios implements EstadoDosRadios.OuvidorDeRadios {
 
     private long escritas;
     private long recusas;
+    private long aberturasRecuperadas;
+    private long aberturasTravadas;
 
     public ProjetorRadios(Executor exec) {
         if (exec == null) {
@@ -90,14 +100,35 @@ public final class ProjetorRadios implements EstadoDosRadios.OuvidorDeRadios {
 
     @Override
     public void janelaAberta(EstadoDosRadios.Janela janela) {
-        long id = exec.inserir(EsquemaBanco.insertJanelaRadio(janela.radio.name(), janela.ligado,
-                janela.inicioMs, System.currentTimeMillis()));
+        long id;
+        try {
+            id = inserir(janela);
+        } catch (RuntimeException recusadaPeloDisco) {
+            // A trava recusou: o arquivo tem uma janela aberta que este processo nao
+            // conhece. Fecha a velha onde a nova comeca e tenta uma vez so -- recusa de
+            // disco nao melhora repetindo.
+            exec.executar(EsquemaBanco.fecharJanelaAbertaDoRadio(janela.radio.name(),
+                    janela.inicioMs));
+            escritas++;
+            try {
+                id = inserir(janela);
+            } catch (RuntimeException segundaRecusa) {
+                aberturasTravadas++;
+                return;
+            }
+            aberturasRecuperadas++;
+        }
         if (id < 0L) {
             recusas++;
             return;
         }
         linhaAberta.put(janela.radio, Long.valueOf(id));
         escritas++;
+    }
+
+    private long inserir(EstadoDosRadios.Janela janela) {
+        return exec.inserir(EsquemaBanco.insertJanelaRadio(janela.radio.name(), janela.ligado,
+                janela.inicioMs, System.currentTimeMillis()));
     }
 
     @Override
@@ -118,6 +149,16 @@ public final class ProjetorRadios implements EstadoDosRadios.OuvidorDeRadios {
 
     public long recusas() {
         return recusas;
+    }
+
+    /** Aberturas que a trava recusou e o saramento resolveu fechando a linha velha. */
+    public long aberturasRecuperadas() {
+        return aberturasRecuperadas;
+    }
+
+    /** Aberturas que nem o saramento salvou: o radio ficou sem linha, e a tela nomeia. */
+    public long aberturasTravadas() {
+        return aberturasTravadas;
     }
 
     /** Nome de radio vindo do arquivo. Desconhecido devolve null: radio novo nao derruba a leitura. */

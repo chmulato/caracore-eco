@@ -92,6 +92,16 @@ public final class VigiaDeRadios {
         return projetor == null ? 0L : projetor.recusas();
     }
 
+    /** Aberturas que a trava do arquivo recusou e o projector sarou fechando a linha velha. */
+    public long aberturasRecuperadas() {
+        return projetor == null ? 0L : projetor.aberturasRecuperadas();
+    }
+
+    /** Aberturas que nem o saramento salvou: o radio ficou sem linha e a contagem nomeia. */
+    public long aberturasTravadas() {
+        return projetor == null ? 0L : projetor.aberturasTravadas();
+    }
+
     /**
      * Avisos que chegaram mas nao viraram janela por culpa do arquivo (disco cheio, banco
      * fechado). Diferente de recusa: a recusa e o projector sem linha para fechar, aqui e a

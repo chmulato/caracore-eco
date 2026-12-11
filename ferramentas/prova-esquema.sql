@@ -314,36 +314,54 @@ SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio
             ELSE '  [FALHA] recorte: ' || (SELECT COUNT(*) FROM janela_radio
                  WHERE (inicio_em >= 3000 OR fim_em IS NULL)) || ' linha(s) no recorte' END;
 
--- O que os comentarios de EsquemaBanco e ProjetorBanco prometeram durante um tempo: um
--- "indice unico" que recusaria a segunda linha aberta. Medido aqui, ele nao existe -- e
--- bem: a unicidade de janela aberta mora na memoria do ProjetorRadios (radio -> id da
--- linha), porque so quem criou a linha sabe qual tem de fechar. Um indice unico no disco
--- nao reaproveitaria a linha que ja estava aberta: o INSERT de EsquemaBanco.insertJanelaRadio
--- e cru, entao a recusa do SQLite subiria como excecao dentro de janelaAberta() e o trecho
--- viraria conta perdida em falhasDeRegistro -- nao linha fechada na hora certa.
-SELECT CASE WHEN (SELECT COUNT(*) FROM sqlite_master WHERE type='index'
-                   AND tbl_name='janela_radio' AND upper(sql) LIKE '%UNIQUE%') = 0
-            THEN '  [ok]   nenhum indice unico em janela_radio: a guarda e de codigo, nao de esquema'
-            ELSE '  [FALHA] indice unico em janela_radio: '
-               || (SELECT group_concat(name, ', ') FROM sqlite_master WHERE type='index'
-                    AND tbl_name='janela_radio' AND upper(sql) LIKE '%UNIQUE%') END;
+-- A trava da v3, medida no proprio arquivo: o indice parcial existe e so vale para a
+-- linha aberta. UNIQUE na coluna inteira proibiria o radio de piscar de novo; o WHERE
+-- e o que deixa varias janelas fechadas do mesmo radio conviverem.
+SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='index'
+                           AND name='idx_janela_radio_aberta'
+                           AND upper(sql) LIKE '%WHERE FIM_EM IS NULL%')
+            THEN '  [ok]   trava unica parcial da janela aberta criada no esquema (radio + fim_em NULL)'
+            ELSE '  [FALHA] idx_janela_radio_aberta ausente ou sem a clausula parcial' END;
 
--- A consequencia medida, e nao presumida: duas linhas abertas do mesmo radio passam no
--- banco. E exatamente por isso que o recorte de reabertura acima nao pode cortar a janela
--- antiga -- se o banco barasse a segunda linha, o recorte seria detalhe; como ele nao
--- barra, o recorte e a unica guarda que existe entre "o trecho das 21h de ontem" e dois
--- trechos menores que a loja leria como verdade.
+-- O WIFI ja esta aberto desde 2000: a segunda abertura do mesmo radio e recusada pelo
+-- banco mesmo com o INSERT cru. Quem trata a recusa e o ProjetorRadios; o esquema e que
+-- nao deixa a duplicata nascer. O aviso do SQLite vai para prova-aviso.log, como os da
+-- chave estrangeira.
 INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
     VALUES ('WIFI', 0, 9000, NULL, 9000);
-INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
-    VALUES ('WIFI', 1, 9100, NULL, 9100);
 
-SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio
-                  WHERE radio='WIFI' AND fim_em IS NULL AND inicio_em >= 9000) = 2
-            THEN '  [ok]   o esquema aceita duas linhas abertas do mesmo radio (nada barra por disco)'
-            ELSE '  [FALHA] abertas do WIFI a partir de 9000: '
-               || (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL
-                    AND inicio_em >= 9000) END;
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL) = 1
+             AND (SELECT COUNT(*) FROM janela_radio WHERE inicio_em = 9000) = 0
+            THEN '  [ok]   segunda janela aberta do mesmo radio recusada pelo SQLite'
+            ELSE '  [FALHA] a segunda janela aberta passou: abertas do WIFI='
+               || (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL) END;
+
+-- Janela fechada nao entra na trava: o mesmo radio pode ter quantas fechadas o dia tiver.
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 0, 9000, 9500, 9500);
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 1, 9600, 9700, 9700);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI'
+                  AND inicio_em IN (9000, 9600) AND fim_em IS NOT NULL) = 2
+            THEN '  [ok]   varias janelas fechadas do mesmo radio convivem sem a trava reclamar'
+            ELSE '  [FALHA] janelas fechadas do WIFI: '
+               || (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI'
+                    AND inicio_em IN (9000, 9600)) END;
+
+-- Fechar a aberta libera a proxima: e a sequencia que o ProjetorRadios faz quando o radio
+-- muda (fecha a linha velha e abre a nova no mesmo instante).
+UPDATE janela_radio SET fim_em = 9800 WHERE radio='WIFI' AND fim_em IS NULL;
+
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 0, 9800, NULL, 9800);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL) = 1
+             AND (SELECT COUNT(*) FROM janela_radio
+                  WHERE inicio_em = 9800 AND fim_em IS NULL) = 1
+            THEN '  [ok]   fechar a janela aberta libera a proxima do mesmo radio no mesmo instante'
+            ELSE '  [FALHA] abertas do WIFI apos a virada: '
+               || (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL) END;
 
 -- Marcador de fim de corrida: se as linhas acima pararem antes desta, o
 -- script foi cortado no meio (erro de sintaxe) e a contagem do .bat denuncia.

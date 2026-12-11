@@ -127,10 +127,10 @@ public class EcoBancoInstrumentadoTest {
     @Test
     public void a_subida_de_versao_cria_o_que_falta_sem_apagar_dado() {
         // A subida real da loja: o arquivo que ja tem acervo no esquema 1 encontra o
-        // app do esquema 2. Como `ordensPara(1, VERSAO)` devolve as mesmas ordens
-        // idempotentes de `todasAsOrdens()`, retirar a tabela nova e o dado velho da
-        // outra tabela fotografam os dois lados do contrato -- o que falta nasce, e o
-        // que existe fica onde estava.
+        // app do esquema atual (v3). Como `ordensPara(1, VERSAO)` devolve as mesmas ordens
+        // idempotentes de `todasAsOrdens()`, com o saneamento da janela aberta antes da
+        // trava, retirar a tabela nova e o dado velho da outra tabela fotografam os dois
+        // lados do contrato -- o que falta nasce, e o que existe fica onde estava.
         banco.executar(EsquemaBanco.insertConfig("sonda_subida", "guardado", 1L));
         banco.executar("DROP TABLE janela_radio");
         assertTrue("a sonda precisa comecar com a tabela do esquema 1 faltando",
@@ -140,6 +140,8 @@ public class EcoBancoInstrumentadoTest {
         assertEquals("a subida nao recriou o que faltava", tabelasAntes + 1, nomes("table").size());
         assertTrue("a subida recriou a tabela sem o indice",
                 nomes("index").contains("idx_janela_radio_onde"));
+        assertTrue("a subida recriou a tabela sem a trava da janela aberta",
+                nomes("index").contains("idx_janela_radio_aberta"));
         assertEquals("o dado sumiu na subida", "guardado",
                 valor("SELECT valor FROM config WHERE chave = 'sonda_subida'"));
         assertNull("a subida idempotente nao pode deixar falha: " + EcoBanco.falhaDeSubida(),

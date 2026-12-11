@@ -8,9 +8,10 @@ import java.util.List;
  *
  * A regra que esta classe materializa: subir a versao do banco nunca apaga
  * linha da loja e nunca derruba o app em ciclo. Por isso a subida e composta
- * apenas de ordens idempotentes -- as mesmas de {@link EsquemaBanco}, com
- * `IF NOT EXISTS` -- e nao repete a semeadura de padroes, que escreveria de
- * novo o que a loja ja editou.
+ * de ordens idempotentes -- as mesmas de {@link EsquemaBanco}, com
+ * `IF NOT EXISTS` -- e de um unico passo nomeado: o saneamento da v3, um
+ * `UPDATE` que so olha janela ainda aberta. Ela nao repete a semeadura de
+ * padroes, que escreveria de novo o que a loja ja editou.
  *
  * O que a subida ainda NAO faz, e precisa ganhar no dia em que uma versao nova
  * mudar coluna de tabela existente: `ALTER TABLE ... ADD COLUMN` com guarda
@@ -18,10 +19,12 @@ import java.util.List;
  * coluna a tabela que ja existe, entao quem escrever essa versao precisa somar
  * esse passo aqui, com o numero da versao de origem.
  *
- * A v2 e o caso que ja existe: ela acrescenta a tabela `janela_radio` e nenhuma
- * coluna a tabela alheia, entao o laco abaixo cobre a subida inteira sem passo
- * nomeado -- o banco v1 que ja tem acervo ganha a tabela nova, e o que ele tinha
- * fica onde estava.
+ * A v2 acrescentou a tabela `janela_radio` e nenhuma coluna de tabela alheia: o
+ * laco cobre a subida inteira. A v3 acrescentou a trava unica parcial da janela
+ * aberta, e trava sobre historia precisa de historia arrumada antes: o passo
+ * nomeado fecha as duplicatas que a v2 deixou passar e mora entre a criacao da
+ * tabela e a criacao do indice, entao o aparelho da v1 que sobe direto para a v3
+ * tambem acerta.
  *
  * Sem Android de proposito: esta classe e conferida no portao de mesa.
  */
@@ -34,18 +37,28 @@ public final class SubidaDeEsquema {
 
     /**
      * As ordens para sair da versao {@code antigo} e chegar na {@code novo}.
-     * Sem subida (novo menor ou igual ao antigo) devolve lista vazia. O
-     * resultado nunca contem ordem que apaga dado: DROP, DELETE, UPDATE e
-     * INSERT ficam de fora por construcao.
+     * Sem subida (novo menor ou igual ao antigo) devolve lista vazia.
+     *
+     * O resultado nunca contem ordem que apaga dado: DROP, DELETE e INSERT ficam
+     * de fora. A unica escrita e o saneamento da v3, um `UPDATE` que so toca
+     * janela ainda aberta (`WHERE fim_em IS NULL`) e por isso nunca reescreve
+     * historico fechado.
      */
     public static String[] ordensPara(int antigo, int novo) {
         if (novo <= antigo) {
             return NADA;
         }
         List<String> ordens = new ArrayList<String>();
-        // A partir da v2, cada versao acrescenta o seu passo guardado aqui.
+        boolean sanea = antigo < 3 && novo >= 3;
+        String trava = idempotente(EsquemaBanco.INDICE_JANELA_ABERTA);
         for (String ordem : EsquemaBanco.todasAsOrdens()) {
-            ordens.add(idempotente(ordem));
+            String pronta = idempotente(ordem);
+            if (sanea && pronta.equals(trava)) {
+                // Antes da trava e depois da tabela: o aparelho da v1 que sobe direto
+                // para a v3 precisa da tabela criada para o UPDATE ter alvo.
+                ordens.add(EsquemaBanco.FECHAR_DUPLICATAS_ABERTAS);
+            }
+            ordens.add(pronta);
         }
         return ordens.toArray(new String[ordens.size()]);
     }
@@ -60,6 +73,13 @@ public final class SubidaDeEsquema {
         String limpa = ordem.trim();
         if (limpa.startsWith("CREATE TABLE ")) {
             return "CREATE TABLE IF NOT EXISTS " + limpa.substring("CREATE TABLE ".length());
+        }
+        if (limpa.startsWith("CREATE UNIQUE INDEX ")) {
+            if (limpa.contains("IF NOT EXISTS")) {
+                return limpa;
+            }
+            return "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    + limpa.substring("CREATE UNIQUE INDEX ".length());
         }
         if (limpa.startsWith("CREATE INDEX ")) {
             return "CREATE INDEX IF NOT EXISTS " + limpa.substring("CREATE INDEX ".length());

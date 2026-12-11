@@ -68,6 +68,70 @@ public class ProjetorRadiosTest {
     }
 
     @Test
+    public void aberturaRecusadaPelaTravaFechaALinhaVelhaETentaDeNovo() {
+        exec.insertsRecusados = 1;
+        radios.definirOuvidor(projetor);
+
+        radios.registrar(EstadoDosRadios.Radio.BLUETOOTH, true, 10 * MINUTO);
+
+        assertTrue("a primeira tentativa e o INSERT recusado: " + exec.escritas.get(0),
+                exec.escritas.get(0).startsWith("INSERT INTO janela_radio"));
+        assertEquals("o saramento fecha a linha velha onde a nova comeca",
+                "UPDATE janela_radio SET fim_em = " + (10 * MINUTO) + " WHERE radio = 'BLUETOOTH'"
+                        + " AND fim_em IS NULL",
+                exec.escritas.get(1));
+        assertTrue("e tenta o INSERT de novo: " + exec.escritas.get(2),
+                exec.escritas.get(2).startsWith("INSERT INTO janela_radio"));
+        assertEquals("fechar a velha e abrir a nova contam duas escritas", 2L, projetor.escritas());
+        assertEquals(1L, projetor.aberturasRecuperadas());
+        assertEquals(0L, projetor.aberturasTravadas());
+        assertEquals(0L, projetor.recusas());
+
+        radios.registrar(EstadoDosRadios.Radio.BLUETOOTH, false, 12 * MINUTO);
+        assertEquals("a janela que valeu e a que foi fechada pela propria id",
+                "UPDATE janela_radio SET fim_em = " + (12 * MINUTO) + " WHERE id = 1",
+                exec.escritas.get(3));
+    }
+
+    @Test
+    public void aRecusaQueNemOSaramentoCedeViraContadorSemMentirParaAMemoria() {
+        exec.insertsRecusados = 99;
+        radios.definirOuvidor(projetor);
+
+        radios.registrar(EstadoDosRadios.Radio.WIFI, true, 0L);
+
+        assertEquals("fechar a linha velha ainda e uma escrita no disco", 1L, projetor.escritas());
+        assertEquals("a abertura que nao valeu fica contada, e nao engolida", 1L,
+                projetor.aberturasTravadas());
+        assertEquals(0L, projetor.aberturasRecuperadas());
+        assertEquals(0L, projetor.recusas());
+
+        radios.registrar(EstadoDosRadios.Radio.WIFI, false, MINUTO);
+        assertEquals("fechar o que nao tem linha continua sendo recusa contada", 1L, projetor.recusas());
+        for (String sql : exec.escritas) {
+            assertTrue("fechamento de id que o banco nunca criou: " + sql, !sql.contains("WHERE id = "));
+        }
+    }
+
+    @Test
+    public void aRecusaDeUmRadioNaoDerrubaOLivroDoOutro() {
+        projetor.conectar(radios);
+        radios.registrar(EstadoDosRadios.Radio.WIFI, true, 0L);
+
+        exec.insertsRecusados = 99;
+        radios.registrar(EstadoDosRadios.Radio.BLUETOOTH, true, MINUTO);
+        assertEquals(1L, projetor.aberturasTravadas());
+
+        exec.insertsRecusados = 0;
+        radios.registrar(EstadoDosRadios.Radio.WIFI, false, 2 * MINUTO);
+        assertTrue("a janela do WIFI que ja estava na memoria fecha pela propria id: " + exec.escritas,
+                exec.escritas.contains("UPDATE janela_radio SET fim_em = " + (2 * MINUTO)
+                        + " WHERE id = 1"));
+        assertEquals("a recusa do outro radio nao virou recusa do WIFI", 1L,
+                projetor.aberturasTravadas());
+    }
+
+    @Test
     public void relerOArquivoReligaAJanelaSemReescrever() {
         exec.janelas.add(linha(1L, "BLUETOOTH", false, 3 * MINUTO, null));
         exec.janelas.add(linha(7L, "WIFI", true, MINUTO, 2 * MINUTO));
@@ -195,6 +259,8 @@ public class ProjetorRadiosTest {
         /** A ultima SELECT de janelas recebida, para a prova do prazo ler o corte pedido. */
         String ultimaConsultaDeJanelas;
         boolean rowidRecusado;
+        /** Quantos INSERT ainda recusam com a mensagem da trava, para a prova do saramento. */
+        int insertsRecusados;
         private long ultimoRowid;
 
         @Override
@@ -207,6 +273,11 @@ public class ProjetorRadiosTest {
             escritas.add(sql);
             if (rowidRecusado) {
                 return -1L;
+            }
+            if (insertsRecusados > 0) {
+                insertsRecusados--;
+                throw new IllegalStateException(
+                        "UNIQUE constraint failed: index 'idx_janela_radio_aberta'");
             }
             return ++ultimoRowid;
         }

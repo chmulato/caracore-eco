@@ -657,8 +657,9 @@ public final class ProjetorBanco implements OuvidorDoMotor {
         escrever("DELETE FROM leitura WHERE instante_captura < " + corteLeituras);
         escrever("DELETE FROM inventario_amostra WHERE instante < " + corteAmostas);
         // O AND fim_em IS NOT NULL e o que deixa a janela em andamento sobreviver ao prazo: sem
-        // ela, um Bluetooth desligado ha oito meses perderia o comeco do proprio trecho, e como o
-        // idx_janela_radio_onde e comum, nada no esquema impediria a segunda linha aberta do flap.
+        // ela, um Bluetooth desligado ha oito meses perderia o comeco do proprio trecho. A trava
+        // idx_janela_radio_aberta garante no disco que essa linha aberta e uma so por radio, e e
+        // nela que um projector restaurado se apoia para fechar o trecho.
         escrever("DELETE FROM janela_radio WHERE inicio_em < " + corteJanelas
                 + " AND fim_em IS NOT NULL");
         return new long[] { antesLeituras - exec.contar("leitura"),

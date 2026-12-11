@@ -38,8 +38,13 @@ public final class EsquemaBanco {
 
     public static final String NOME_ARQUIVO = "caracore_eco.db";
 
-    /** Versionar o esquema e a unica forma de migrar sem perder acervo. */
-    public static final int VERSAO = 2;
+    /**
+     * Versionar o esquema e a unica forma de migrar sem perder acervo.
+     *
+     * v2: a tabela `janela_radio`. v3: a trava unica parcial da janela aberta, com o
+     * saneamento que {@link SubidaDeEsquema} roda antes dela.
+     */
+    public static final int VERSAO = 3;
 
     // ------------------------------------------------------------------ tabelas
 
@@ -253,6 +258,45 @@ public final class EsquemaBanco {
         "CREATE INDEX idx_janela_radio_onde ON janela_radio(radio, inicio_em)",
     };
 
+    /**
+     * A trava da v3: no maximo uma janela aberta por radio, cobrada pelo disco.
+     *
+     * `fim_em IS NULL` e a janela em andamento, e ela e a unica que o projector precisa
+     * fechar. Duas abertas do mesmo radio significam dois comecos para um fechamento so:
+     * o trecho que fica de fora some da conta sem ninguem perceber. Indice parcial, e nao
+     * UNIQUE na coluna: janela fechada se repete quantas vezes o radio piscar no dia.
+     *
+     * Escrito sem `IF NOT EXISTS`, como os indices de cima; quem cria a versao guardada e
+     * {@link SubidaDeEsquema}.
+     */
+    public static final String INDICE_JANELA_ABERTA = "CREATE UNIQUE INDEX"
+            + " idx_janela_radio_aberta ON janela_radio(radio) WHERE fim_em IS NULL";
+
+    /**
+     * O saneamento da v3, rodado pela subida antes de a trava nascer.
+     *
+     * Fecha cada janela aberta que tem outra do mesmo radio comecada depois, no instante
+     * em que a seguinte comecou: o trecho antigo continua contando ate a virada, em vez de
+     * ser apagado (perder linha) ou ficar aberto para sempre (perder o fechamento). A mais
+     * nova de cada radio fica aberta, e a unica que um projector restaurado sabe fechar.
+     *
+     * A subconsulta le so `inicio_em` e `id`, nunca `fim_em`, entao o resultado nao depende
+     * da ordem em que o SQLite visita as linhas. Linha ja fechada nao entra no WHERE:
+     * historico fechado e prova e nao se reescreve.
+     */
+    public static final String FECHAR_DUPLICATAS_ABERTAS = "UPDATE janela_radio SET fim_em ="
+            + " (SELECT MIN(seguinte.inicio_em) FROM janela_radio seguinte"
+            + "   WHERE seguinte.radio = janela_radio.radio"
+            + "     AND (seguinte.inicio_em > janela_radio.inicio_em"
+            + "          OR (seguinte.inicio_em = janela_radio.inicio_em"
+            + "              AND seguinte.id > janela_radio.id)))"
+            + " WHERE fim_em IS NULL"
+            + "   AND EXISTS (SELECT 1 FROM janela_radio seguinte"
+            + "   WHERE seguinte.radio = janela_radio.radio"
+            + "     AND (seguinte.inicio_em > janela_radio.inicio_em"
+            + "          OR (seguinte.inicio_em = janela_radio.inicio_em"
+            + "              AND seguinte.id > janela_radio.id)))";
+
     // ------------------------------------------------------------------ visoes
 
     /** O painel: o que esta na area agora, com o relogio correndo por fora. */
@@ -348,6 +392,7 @@ public final class EsquemaBanco {
         for (String indice : INDICES) {
             ordens.add(indice);
         }
+        ordens.add(INDICE_JANELA_ABERTA);
         for (String visao : VISOES) {
             ordens.add(visao);
         }
@@ -527,6 +572,10 @@ public final class EsquemaBanco {
      * A janela que acabou de abrir. `fim_em` nasce NULL e so ganha valor quando o
      * radio muda: a linha existe desde o primeiro instante do trecho, entao um
      * aparelho que morre no meio de um Bluetooth desligado nao perde o comeco.
+     *
+     * Abrir a segunda janela do mesmo radio sem fechar a anterior e recusado pelo
+     * indice `idx_janela_radio_aberta`. Quem recebe a recusa e o {@code ProjetorRadios},
+     * que sara a linha velha e conta o caso em vez de engolir.
      */
     public static String insertJanelaRadio(String radio, boolean ligado, long inicioMs, long agoraMs) {
         return "INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em) VALUES ("
@@ -543,6 +592,20 @@ public final class EsquemaBanco {
     }
 
     /**
+     * Fecha a janela aberta do radio quando o id dela se perdeu -- o saramento do
+     * {@code ProjetorRadios} para a recusa do indice unico.
+     *
+     * Fecha no instante em que a janela nova comecou, e nao agora: o trecho antigo
+     * termina exatamente onde o novo comeca, sem buraco e sem sobreposicao. Com a trava
+     * no lugar existe no maximo uma linha aberta por radio; sem ela, o UPDATE fecha
+     * todas, que e o estado que o saneamento da v3 deixa.
+     */
+    public static String fecharJanelaAbertaDoRadio(String radio, long fimMs) {
+        return "UPDATE janela_radio SET fim_em = " + fimMs + " WHERE radio = " + texto(radio)
+                + " AND fim_em IS NULL";
+    }
+
+    /**
      * A historia de energia dentro da janela de retencao, na ordem em que aconteceu.
      *
      * A janela entra na consulta porque ela e lida em toda abertura de processo e cada linha vira
@@ -552,8 +615,9 @@ public final class EsquemaBanco {
      *
      * A linha ainda aberta (fim_em NULL) escapa do recorte de proposito. Ela pode ser mais velha
      * que a janela num aparelho que passou meses ligado: sem ela o projector nao tem a linha para
-     * fechar, o fechamento vira recusa e o proximo flap abre outra -- o idx_janela_radio_onde e
-     * comum, o que garante uma janela aberta por radio e a memoria do projector, nao o esquema.
+     * fechar, o fechamento vira recusa e o proximo flap abriria outra. Quem garante que existe no
+     * maximo uma e o `idx_janela_radio_aberta` no disco; a memoria do projector e o caminho para
+     * fechar, nao a trava.
      */
     public static String consultaJanelasRadio(long corteEm) {
         return "SELECT id, radio, ligado, inicio_em, fim_em FROM janela_radio"

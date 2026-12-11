@@ -35,8 +35,9 @@ import java.util.Locale;
  * registra cada falha no diagnostico em vez de lancar: subir de versao nao pode
  * virar ciclo de abertura e fechamento, e o arquivo da loja nao pode ser
  * apagado para "consertar". O pacote publicado de hoje ainda e o esquema 1, entao
- * nenhuma subida rodou em aparelho ainda -- a primeira vai rodar no aparelho que
- * instalar o pacote do esquema 2, e e a cartilha de aparelho que cobre o caminho.
+ * nenhuma subida rodou em aparelho ainda -- o primeiro aparelho a instalar o pacote
+ * do esquema atual sobe direto de 1 para a versao de {@link EsquemaBanco#VERSAO},
+ * com o saneamento da v3 antes da trava, e e a cartilha de aparelho que cobre o caminho.
  *
  * O que a bancada nao pode provar sobre este arquivo: ele importa Android, e o
  * portao de bancada compila dominio + dados sem android.jar. A prova dele e, por
@@ -138,9 +139,9 @@ public final class EcoBanco extends SQLiteOpenHelper implements Executor {
     /**
      * A subida do esquema, sem derrubar o app e sem apagar nada.
      *
-     * Cada ordem vem de {@link SubidaDeEsquema}, que so entrega criacao
-     * idempotente: tabela, indice, visao ou gatilho que ja existe passa reto.
-     * Uma ordem recusada nao vira excecao -- ela entra em
+     * Cada ordem vem de {@link SubidaDeEsquema}: criacao idempotente -- tabela, indice, visao
+     * ou gatilho que ja existe passa reto -- e, na subida para a v3, o saneamento nomeado das
+     * janelas abertas duplicadas antes da trava. Uma ordem recusada nao vira excecao -- ela entra em
      * {@link #falhaDeSubida()} e a abertura segue, porque a alternativa seria o
      * ciclo "abriu, subiu, estourou, fechou" que o pacote 1.0.0 publicado ja
      * mostrou uma vez. O arquivo fica como estava em tudo o que a ordem nao

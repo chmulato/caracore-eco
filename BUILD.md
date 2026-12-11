@@ -2859,7 +2859,8 @@ em `android/src/test/java/br/com/caracore/eco/dados/EsquemaBancoSementeTest.java
 
 **Portoes reexecutados na arvore, todos com zero falha.**
 
-- `ferramentasodar-testes-unitarios.bat`: `OK (515 tests)` em 45,352 s -- PORTAO VERDE. Eram 493;
+- `ferramentas
+odar-testes-unitarios.bat`: `OK (515 tests)` em 45,352 s -- PORTAO VERDE. Eram 493;
   entraram 22 casos (16 de `EstadoDaLeituraTest`, 4 de `EsquemaBancoSementeTest`, 2 de
   `LeitorRedeLocalTest`).
 - `ferramentasalidar-esquema.bat`: 26 provas no banco, 0 falhas.
@@ -4276,3 +4277,161 @@ Recontado sem o `CR`, o hash do blob bate com o do congelado, e a diferença sub
 fazer: com duas provas novas no `.sql` e `ESPERADAS` ainda em 33, o portão fecha vermelho por
 divergência antes de deixar número passar por aprovação. Somar um na régua é parte da prova, não
 burocracia depois dela.
+
+### 10.41 A trava no disco: `janela_radio` recusa a segunda abertura, e a loja que veio da v2 não perde nada (2026-12-11)
+
+A §10.40 nomeou a decisão e três obstáculos medidos: (a) aparelho com duas aberturas antigas
+recusaria a criação do índice; (b) `onUpgrade` transforma ordem recusada em diagnóstico, não em
+exceção, então o índice simplesmente não existiria no aparelho que mais precisava dele; (c)
+`SubidaDeEsquema.idempotente` não reconhecia `CREATE UNIQUE INDEX` e a ordem falharia em toda subida
+futura. Esta ronda ataca os três na ordem da §10.40 -- saneamento, forma idempotente, escrita que
+trata a recusa -- e sobe `VERSAO` de 2 para **3**. Nenhum arquivo `.sql` de migração foi inventado:
+as ordens continuam sendo as de `EsquemaBanco`.
+
+**O DDL.** A regra de memória vira regra de banco com um índice **parcial**, não com `UNIQUE` na
+coluna -- várias janelas fechadas do mesmo rádio continuam convivendo, e o `CHECK (fim_em IS NULL OR
+fim_em >= inicio_em)` da tabela não mudou:
+
+```
+CREATE UNIQUE INDEX idx_janela_radio_aberta ON janela_radio(radio) WHERE fim_em IS NULL
+```
+
+Em `EsquemaBanco`, a ordem vive em `INDICE_JANELA_ABERTA`, declarada sem `IF NOT EXISTS` como os
+outros 15 índices, e `todasAsOrdens()` a acrescenta logo depois do laço de `INDICES`. As ordens
+antigas de DDL e semeadura não foram tocadas. Os três comentários que prometiam outra coisa agora
+dizem a verdade: `insertJanelaRadio` nomeia a recusa e quem a recebe (`ProjetorRadios`),
+`consultaJanelasRadio` separa a trava de disco da memória do projector, e a purga de
+`ProjetorBanco` registra que ela nunca toca janela aberta -- é o que impede a corrida entre purgar e
+fechar.
+
+**O saneamento que destrava a v2.** `FECHAR_DUPLICATAS_ABERTAS` é um único `UPDATE` que fecha toda
+janela aberta que tem outra do mesmo rádio começando depois (ou no mesmo instante com `id` maior),
+no exato instante em que a seguinte começou:
+
+```
+UPDATE janela_radio SET fim_em = (SELECT MIN(seguinte.inicio_em) FROM janela_radio seguinte
+  WHERE seguinte.radio = janela_radio.radio AND (seguinte.inicio_em > janela_radio.inicio_em
+  OR (seguinte.inicio_em = janela_radio.inicio_em AND seguinte.id > janela_radio.id)))
+WHERE fim_em IS NULL AND EXISTS (SELECT 1 FROM janela_radio seguinte
+  WHERE seguinte.radio = janela_radio.radio AND (seguinte.inicio_em > janela_radio.inicio_em
+  OR (seguinte.inicio_em = janela_radio.inicio_em AND seguinte.id > janela_radio.id)))
+```
+
+A subconsulta lê só `inicio_em` e `id`, nunca `fim_em`, então o resultado é o mesmo qualquer que
+seja a ordem em que o SQLite visite as linhas: numa cadeia de três abertas, a de 3 min fecha em 4 e a
+de 4 fecha em 5, sem sobreposição e sem fechar em 3. Só janela aberta entra no `WHERE`, então
+histórico fechado nunca é reescrito, e a única escrita da subida é este `UPDATE` -- nada de `DROP`,
+`DELETE` ou `INSERT`.
+
+**A migração.** `SubidaDeEsquema.idempotente` ganhou o ramo de `CREATE UNIQUE INDEX` (insere
+`IF NOT EXISTS` quando falta, devolve como está quando já tem), e `ordensPara` insere o saneamento
+**imediatamente antes da trava** quando `antigo < 3 && novo >= 3` -- depois do `CREATE TABLE`, porque
+o aparelho da v1 que sobe direto para a v3 precisa da tabela criada para o `UPDATE` ter alvo, e antes
+do índice, porque o índice recusaria as duplicatas que o `UPDATE` acabou de fechar. v1→v2 não
+recebe o passo: `novo = 2` não satisfaz `novo >= 3`. `EcoBanco.onUpgrade` não mudou: cada ordem
+segue em `try/catch` próprio, falha vira linha em `falhaDeSubida` e o app não cai em ciclo -- o que
+mudou é que a ordem sujeita a falhar (o índice) agora encontra o disco arrumado na mesma passada.
+
+**A escrita que encontra a trava.** O único escritor de `janela_radio` é `ProjetorRadios`.
+`janelaAberta` faz o `INSERT`; se o disco recusar (aparelho sem o saneamento, projector que não
+releu o arquivo), ele fecha a janela órfã daquele rádio **no instante em que a nova começou** com
+`fecharJanelaAbertaDoRadio(radio, inicioMs)`, conta em `escritas++` e tenta uma vez só -- recusa de
+disco não melhora repetindo. Deu certo: `aberturasRecuperadas++` e o mapa `radio -> id` aponta a
+linha nova. Recusou de novo: `aberturasTravadas++` e o mapa **não muda** -- a memória e o arquivo
+continuam contando a mesma história, o rádio fica sem linha daquele trecho e a tela de suporte pode
+nomear; nada vira exceção engolida. `id < 0` segue contando `recusas`. `VigiaDeRadios` expõe
+`aberturasRecuperadas()` e `aberturasTravadas()` com o mesmo padrão null-safe dos vizinhos.
+
+| arquivo | o que entrou | linhas |
+| --- | --- | --- |
+| `dados/EsquemaBanco.java` | `VERSAO` 3; a trava parcial, o saneamento e `fecharJanelaAbertaDoRadio`; comentários alinhados | +68/-4 |
+| `dados/SubidaDeEsquema.java` | `CREATE UNIQUE INDEX` idempotente; saneamento antes da trava em `antigo < 3`; javadoc | +32/-12 |
+| `dados/ProjetorRadios.java` | recusa do disco fecha a linha velha e retenta uma vez; contadores; javadoc | +43/-2 |
+| `dados/ProjetorBanco.java` | comentário da purga: nunca toca janela aberta | +3/-2 |
+| `aparelho/EcoBanco.java` | javadoc do `onUpgrade` e da classe: saneamento da v3 antes da trava | +6/-5 |
+| `aparelho/VigiaDeRadios.java` | acessores `aberturasRecuperadas()` e `aberturasTravadas()` | +10/-0 |
+| `aparelho/EcoBancoInstrumentadoTest.java` | espera de esquema atual (v3) e a trava na lista de índices | +6/-4 |
+| `dados/ProjetorRadiosTest.java` | 3 casos novos e o dublê que recusa o `INSERT` | +71/-0 |
+| `dados/SubidaDeEsquemaTest.java` | 4 casos novos; o caso da lista agora pina o único `UPDATE` | +71/-0 |
+| `ferramentas/ProvaCamadaDados.java` | seção 15 `subidaDaTrava()` contra SQLite de arquivo | +89/-0 |
+| `ferramentas/prova-esquema.sql` | quatro provas da trava no lugar das duas antigas | +44/-26 |
+| `ferramentas/validar-esquema.bat` | `ESPERADAS` 35 -> 37 e o comentário do aviso generalizado | +5/-4 |
+
+**As provas.** No `prova-esquema.sql`, quatro leituras contra o SQLite real: (1) o índice existe e o
+`sql` carrega `WHERE fim_em IS NULL`; (2) `INSERT` cru de segunda abertura do WIFI é recusado --
+segue uma aberta e nenhuma linha no instante tentado; (3) duas janelas fechadas do WIFI convivem;
+(4) a virada fechar-e-abrir do projector (`UPDATE ... WHERE radio = 'WIFI' AND fim_em IS NULL` e o
+`INSERT` da nova no mesmo instante) é aceita. A régua subiu de 35 para **37**. Em
+`ProjetorRadiosTest`, três casos: a recusa fecha a linha velha no instante da nova, retenta e fecha
+depois por `WHERE id = 1` (`escritas 2`, `recuperadas 1`); recusa dupla vira `travadas 1` com
+`escritas` parado em 1, fechamento seguinte cai em `recusas` e nenhum `SQL` com `WHERE id` é
+escrito; a recusa de um rádio não derruba o livro do outro. Em `SubidaDeEsquemaTest`, quatro casos e
+um endurecido: a lista da subida tem exatamente **uma** ordem que não é `CREATE`, ela começa
+`UPDATE JANELA_RADIO ` e contém `WHERE FIM_EM IS NULL`; a trava sobe com guarda, idempotente duas
+vezes e com a cláusula parcial; a subida para a v3 insere o saneamento **uma** vez, depois da
+tabela e antes do índice, com `todasAsOrdens().length + 1` ordens e `VERSAO == 3`; o aparelho da v1
+que sobe direto para a v3 mantém essa posição; uma versão seguinte (3→4) não repete o saneamento. Em
+`ProvaCamadaDados`, a seção 15 usa SQLite de arquivo: `DROP INDEX`, semeadura de uma fechada e três
+abertas do BLUETOOTH, `ordensPara(2, 3)` pelo `ExecutorSqlite3` real e a conferência de que nenhuma
+linha se perdeu, sobrou uma aberta do rádio (a mais nova), as duas velhas fecharam no início da
+seguinte, o histórico fechado está intacto, o índice parcial existe, a segunda abertura em T0+6 é
+recusada (`UNIQUE constraint failed: janela_radio.radio (19) (codigo 1)`) e rodar a subida de novo
+não muda linha -- 8 verificações novas, de 108 para **116**.
+
+**Placar dos portões, na árvore congelada.** Os 12 arquivos de código foram congelados às 09:08:50 em
+`ferramentas/out/gate-h-11-12/congelado-12codigo.sha256`; os sete portões rodaram entre 09:09:12 e
+09:12:17 com `sha256sum -c` batendo 12/12 logo antes desta escrita, e os logs estão na mesma pasta.
+O Gradle rodou com `--rerun-tasks` (21 de 21 tarefas executadas), e o `androidTest` alterado, que
+não entra no `unitTestCoverage`, foi compilado à parte (`compileDebugAndroidTestJavaWithJavac`, 1
+tarefa executada).
+
+| instrumento | medido agora (11/12/2026, 09:08-09:12) | controle (§10.40, 08:34-08:39) |
+| --- | --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (781 tests)` em 8,268 s -- PORTAO VERDE | `OK (774 tests)` em 8,513 s |
+| `validar-esquema.bat` | **37 provas no banco, zero falhas** | 35 provas, zero falhas |
+| `validar-camada-dados.bat` | `remessas ao sqlite3: 545 \| ordens escritas: 892` e `verificacoes: 116 \| falhas: 0` | `524 \| 797` e `108 \| 0` |
+| `validar-canal-atualizacao.bat` | 232 verificações em 6 blocos (30/147/26/9/10/10), zero falhas, e `[ok] todo arquivo de aparelho\ compila contra o SDK` | idêntico: 232 em 30/147/26/9/10/10 |
+| `npm test` (em `ionic/`) | `# tests 95`, `# pass 95`, `# fail 0` | 95/95 |
+| `npm run build` (em `ionic/`) | `tsc --noEmit` limpo e `built in 3.82s` | verde, 3.98s |
+| Gradle `unitTestCoverage` (em `android/`) | `BUILD SUCCESSFUL in 26s`; 781 testes, 0 falhas, 0 erros, 0 pulados em **53** classes; LINE **5.925/6.791 = 87,25%**, BRANCH **2.959/3.770 = 78,49%**, INSTRUCTION **31.630/37.346 = 84,69%**, CLASS 176/180 | `BUILD SUCCESSFUL in 28s`, 774 em 53 classes; LINE **5.900/6.766 = 87,20%**, BRANCH **2.944/3.758 = 78,34%**, INSTRUCTION **31.517/37.233 = 84,65%** |
+
+**Por que o controle é comparável.** A §10.40 foi medida hoje de manhã nesta mesma árvore, no mesmo
+`HEAD 253db41` -- o controle e esta ronda partem dos mesmos bytes de código, e a diferença de placar
+é desta ronda. O número de classes de teste não mudou (53): os **+7** testes são os 4 de
+`SubidaDeEsquemaTest` e os 3 de `ProjetorRadiosTest`, acrescentados a arquivos existentes. No
+JaCoCo, as linhas totais subiram 25 (6.766 -> 6.791) e o numerador subiu os mesmos 25 -- as linhas
+novas nasceram cobertas e o `missed` de linha ficou parado em 866, por isso o percentual subiu em
+vez de cair. Em branch, o total subiu 12 (3.758 -> 3.770), o coberto subiu 15 e o `missed` caiu de
+814 para 811; em instrução o `missed` ficou parado em 5.716 com +113 cobertas.
+
+**Prova de que o placar é destas bytes.** Depois do `git add`, 11 dos 12 blobs no índice têm SHA-256
+idêntico ao do congelado. O 12º é `ferramentas/validar-esquema.bat`: a árvore o guarda com 141
+`CRLF` e a casa armazena sem `CR` (`core.autocrlf=true`, sem `.gitattributes`); tirado o `\r`, o
+hash bate com o do congelado, e o blob do **pai** também tem zero `CR` -- convenção do repositório,
+não toque desta ronda. A diferença substantiva para o pai é **+5/-4** na régua e no comentário do
+aviso, com o resto dos bytes igual.
+
+**Lacunas nomeadas, não varridas para dentro do placar.**
+
+- **O caso instrumentado novo é provado só compilando.** `EcoBancoInstrumentadoTest` não roda sem
+  aparelho (#171); nesta bancada ele compilou contra `android-36` no task acima, e a asserção de que
+  `idx_janela_radio_aberta` aparece em `sqlite_master` espera o celular físico.
+- **Os dois contadores novos não têm consumidor.** `aberturasRecuperadas()` e
+  `aberturasTravadas()` aparecem no fonte principal só nas próprias linhas que os delegam; levá-los
+  ao `payload` do plugin é edição em `ionic/android`, vedada nesta ordem -- pedido próprio, como os
+  cinco da §10.40.
+- **Acento antigo em `.java`, de novo.** `EsquemaBanco.java` continua com os 10 bytes não-ASCII
+  pré-existentes (linhas 16, 22, 139 e 574), fora do recorte; as linhas desta ronda são ASCII por
+  byte.
+- **A tabela de instrumentos do topo deste arquivo é fotografia datada.** As linhas do JUnit (380),
+  do Gradle (380 testes, 80,47%) e do esquema (33 provas, 07:28) não foram reescritas -- a régua
+  viva desta ronda é a tabela da §10.41, e atualizar as linhas do topo é pedido próprio para não
+  misturar fotos de datas diferentes.
+
+**Lição de instrumento.** O `validar-canal-atualizacao.bat` lê `docs/index.html` e
+`android/.../ChaveDoCanal.java` por caminho relativo à **raiz** do repositório: chamado de dentro de
+`ferramentas/`, o bloco `[3/3]` deu 21 falhas falsas ("docs/index.html tem 0 caracteres") e parou.
+O vermelho era do meu jeito de chamar, não do produto -- reexecutado da raiz, voltou 232/0 nos
+mesmos 6 blocos do controle. E a régua do `validar-esquema.bat` repetiu o papel da §10.40: prova
+nova no `.sql` com `ESPERADAS` velho é portão vermelho, e somar na régua (35 -> 37) é parte da
+prova.

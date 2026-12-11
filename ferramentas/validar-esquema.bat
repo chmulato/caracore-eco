@@ -33,7 +33,7 @@ set "DADOS=%RAIZ%\android\src\main\java\br\com\caracore\eco\dados"
 set "OUT=%RAIZ%\out\esquema"
 rem Quantas linhas [ok] o prova-esquema.sql deve imprimir. Ao acrescentar uma
 rem prova la, some uma aqui; o portao reclama se as duas pontas divergirem.
-set "ESPERADAS=35"
+set "ESPERADAS=37"
 
 where javac >nul 2>nul
 if errorlevel 1 (
@@ -94,9 +94,10 @@ if errorlevel 1 (
 )
 set "LOG=%OUT%\prova.log"
 set "AVISO=%OUT%\prova-aviso.log"
-rem O aviso que o SQLite cospe quando a prova enfiada (trecho sem visita) e
-rem recusada pela chave estrangeira e esperado, e por isso sai para um arquivo
-rem a parte em vez de aparecer como defeito no portao.
+rem O aviso que o SQLite cospe quando uma prova enfiada e recusada de proposito -- trecho
+rem sem visita barrado pela chave estrangeira, segunda janela aberta barrada pelo indice
+rem unico -- e esperado, e por isso sai para um arquivo a parte em vez de aparecer como
+rem defeito no portao.
 "%SQLITE%" -noheader "%OUT%\prova.db" ".read %RAIZ%\ferramentas\prova-esquema.sql" > "%LOG%" 2> "%AVISO%"
 type "%LOG%"
 

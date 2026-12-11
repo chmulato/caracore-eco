@@ -2,6 +2,7 @@ import br.com.caracore.eco.dados.EsquemaBanco;
 import br.com.caracore.eco.dados.Executor;
 import br.com.caracore.eco.dados.ProjetorBanco;
 import br.com.caracore.eco.dados.RecomposerBanco;
+import br.com.caracore.eco.dados.SubidaDeEsquema;
 
 import br.com.caracore.eco.dominio.AgendaPeriodos;
 import br.com.caracore.eco.dominio.Alerta;
@@ -172,6 +173,11 @@ public final class ProvaCamadaDados {
         secao("14 saida de visita que voltou do arquivo", new Runnable() {
             public void run() {
                 saidaDeRestaurada();
+            }
+        });
+        secao("15 subida da v3: janela aberta unica no arquivo", new Runnable() {
+            public void run() {
+                subidaDaTrava();
             }
         });
 
@@ -1132,6 +1138,89 @@ public final class ProvaCamadaDados {
                 + " estava(m) aberta(s) na reabertura, "
                 + um("SELECT COUNT(*) FROM sessao WHERE saida_em IS NULL")
                 + " continuam abertas e nenhum trecho de residencia foi escrito duas vezes");
+    }
+
+    // ------------------------------------------------------------------ 15
+
+    /**
+     * A subida da v3 num arquivo que ja tem historia: a v2 deixava duas janelas abertas
+     * do mesmo radio nascendo; o saneamento fecha a mais antiga no instante em que a
+     * seguinte comecou, a trava unica parcial nasce depois e passa a recusar a proxima
+     * duplicata. A subida roda pelo proprio codigo de producao (SubidaDeEsquema.ordensPara),
+     * com o sqlite3 de verdade atras do Executor.
+     */
+    private static void subidaDaTrava() {
+        exec.executar("DROP INDEX idx_janela_radio_aberta");
+        long fechadaEm = T0 + MIN;
+        long fimDaFechada = T0 + 2 * MIN;
+        long primeiraAberta = T0 + 3 * MIN;
+        long segundaAberta = T0 + 4 * MIN;
+        long terceiraAberta = T0 + 5 * MIN;
+        exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                + " VALUES ('BLUETOOTH', 1, " + fechadaEm + ", " + fimDaFechada + ", " + T0 + ")");
+        exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                + " VALUES ('BLUETOOTH', 0, " + primeiraAberta + ", NULL, " + T0 + ")");
+        exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                + " VALUES ('BLUETOOTH', 1, " + segundaAberta + ", NULL, " + T0 + ")");
+        exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                + " VALUES ('BLUETOOTH', 0, " + terceiraAberta + ", NULL, " + T0 + ")");
+        exec.flush();
+        long linhasAntes = um("SELECT COUNT(*) FROM janela_radio");
+
+        String[] subida = SubidaDeEsquema.ordensPara(2, 3);
+        for (int i = 0; i < subida.length; i++) {
+            exec.executar(subida[i]);
+        }
+        exec.flush();
+
+        verificar("a subida da v3 nao perdeu linha nenhuma",
+                um("SELECT COUNT(*) FROM janela_radio") == linhasAntes,
+                "antes=" + linhasAntes + " depois=" + um("SELECT COUNT(*) FROM janela_radio"));
+        verificar("sobrou uma janela aberta por radio depois da subida",
+                um("SELECT COUNT(*) FROM janela_radio WHERE radio='BLUETOOTH'"
+                        + " AND fim_em IS NULL") == 1L
+                        && um("SELECT COUNT(*) FROM janela_radio WHERE fim_em IS NULL") == 2L,
+                "abertas=" + um("SELECT COUNT(*) FROM janela_radio WHERE fim_em IS NULL"));
+        verificar("o saneamento fechou a duplicata no instante em que a seguinte comecou",
+                um("SELECT fim_em FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em="
+                        + primeiraAberta) == segundaAberta
+                        && um("SELECT fim_em FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em="
+                                + segundaAberta) == terceiraAberta,
+                "fim da 1a=" + umTexto("SELECT fim_em FROM janela_radio WHERE radio='BLUETOOTH'"
+                        + " AND inicio_em=" + primeiraAberta)
+                        + " fim da 2a=" + umTexto("SELECT fim_em FROM janela_radio"
+                                + " WHERE radio='BLUETOOTH' AND inicio_em=" + segundaAberta));
+        verificar("a janela mais nova do radio continua aberta",
+                um("SELECT COUNT(*) FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em="
+                        + terceiraAberta + " AND fim_em IS NULL") == 1L, "");
+        verificar("historico fechado nao foi tocado pela subida",
+                um("SELECT fim_em FROM janela_radio WHERE radio='BLUETOOTH' AND inicio_em="
+                        + fechadaEm) == fimDaFechada,
+                "fim=" + umTexto("SELECT fim_em FROM janela_radio WHERE radio='BLUETOOTH'"
+                        + " AND inicio_em=" + fechadaEm));
+        verificar("a trava unica parcial nasceu no arquivo",
+                um("SELECT COUNT(*) FROM sqlite_master WHERE type='index'"
+                        + " AND name='idx_janela_radio_aberta'"
+                        + " AND upper(sql) LIKE '%WHERE FIM_EM IS NULL%'") == 1L, "");
+        verificar("a segunda janela aberta do mesmo radio passou a ser recusada pelo disco",
+                recusou("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
+                        + " VALUES ('BLUETOOTH', 1, " + (terceiraAberta + MIN) + ", NULL, " + T0 + ")"),
+                "recusa: " + ultimaRecusa);
+        long linhasDepois = um("SELECT COUNT(*) FROM janela_radio");
+        String[] deNovo = SubidaDeEsquema.ordensPara(2, 3);
+        for (int i = 0; i < deNovo.length; i++) {
+            exec.executar(deNovo[i]);
+        }
+        exec.flush();
+        verificar("rodar a mesma subida de novo nao muda uma linha",
+                um("SELECT COUNT(*) FROM janela_radio") == linhasDepois
+                        && um("SELECT COUNT(*) FROM janela_radio WHERE radio='BLUETOOTH'"
+                                + " AND fim_em IS NULL") == 1L,
+                "linhas=" + um("SELECT COUNT(*) FROM janela_radio"));
+        nota("p", "a loja que veio da versao antiga nao perde nada: os trechos de radio que"
+                + " estavam abertos demais viram trechos emendados, com o comeco preservado, e o"
+                + " proprio arquivo passa a recusar a segunda abertura enquanto a primeira nao"
+                + " fechar");
     }
 
     // ------------------------------------------------------------------ pecas
