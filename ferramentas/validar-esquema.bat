@@ -33,7 +33,7 @@ set "DADOS=%RAIZ%\android\src\main\java\br\com\caracore\eco\dados"
 set "OUT=%RAIZ%\out\esquema"
 rem Quantas linhas [ok] o prova-esquema.sql deve imprimir. Ao acrescentar uma
 rem prova la, some uma aqui; o portao reclama se as duas pontas divergirem.
-set "ESPERADAS=33"
+set "ESPERADAS=35"
 
 where javac >nul 2>nul
 if errorlevel 1 (

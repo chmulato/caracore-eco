@@ -314,6 +314,37 @@ SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio
             ELSE '  [FALHA] recorte: ' || (SELECT COUNT(*) FROM janela_radio
                  WHERE (inicio_em >= 3000 OR fim_em IS NULL)) || ' linha(s) no recorte' END;
 
+-- O que os comentarios de EsquemaBanco e ProjetorBanco prometeram durante um tempo: um
+-- "indice unico" que recusaria a segunda linha aberta. Medido aqui, ele nao existe -- e
+-- bem: a unicidade de janela aberta mora na memoria do ProjetorRadios (radio -> id da
+-- linha), porque so quem criou a linha sabe qual tem de fechar. Um indice unico no disco
+-- nao reaproveitaria a linha que ja estava aberta: o INSERT de EsquemaBanco.insertJanelaRadio
+-- e cru, entao a recusa do SQLite subiria como excecao dentro de janelaAberta() e o trecho
+-- viraria conta perdida em falhasDeRegistro -- nao linha fechada na hora certa.
+SELECT CASE WHEN (SELECT COUNT(*) FROM sqlite_master WHERE type='index'
+                   AND tbl_name='janela_radio' AND upper(sql) LIKE '%UNIQUE%') = 0
+            THEN '  [ok]   nenhum indice unico em janela_radio: a guarda e de codigo, nao de esquema'
+            ELSE '  [FALHA] indice unico em janela_radio: '
+               || (SELECT group_concat(name, ', ') FROM sqlite_master WHERE type='index'
+                    AND tbl_name='janela_radio' AND upper(sql) LIKE '%UNIQUE%') END;
+
+-- A consequencia medida, e nao presumida: duas linhas abertas do mesmo radio passam no
+-- banco. E exatamente por isso que o recorte de reabertura acima nao pode cortar a janela
+-- antiga -- se o banco barasse a segunda linha, o recorte seria detalhe; como ele nao
+-- barra, o recorte e a unica guarda que existe entre "o trecho das 21h de ontem" e dois
+-- trechos menores que a loja leria como verdade.
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 0, 9000, NULL, 9000);
+INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)
+    VALUES ('WIFI', 1, 9100, NULL, 9100);
+
+SELECT CASE WHEN (SELECT COUNT(*) FROM janela_radio
+                  WHERE radio='WIFI' AND fim_em IS NULL AND inicio_em >= 9000) = 2
+            THEN '  [ok]   o esquema aceita duas linhas abertas do mesmo radio (nada barra por disco)'
+            ELSE '  [FALHA] abertas do WIFI a partir de 9000: '
+               || (SELECT COUNT(*) FROM janela_radio WHERE radio='WIFI' AND fim_em IS NULL
+                    AND inicio_em >= 9000) END;
+
 -- Marcador de fim de corrida: se as linhas acima pararem antes desta, o
 -- script foi cortado no meio (erro de sintaxe) e a contagem do .bat denuncia.
 SELECT '  [fim] prova encerrada';

@@ -773,7 +773,7 @@ public final class ProvaCamadaDados {
                 + velho + ", 'SALAO', 1, 0)");
         // Uma janela fechada e uma aberta com o mesmo comeco: e a dupla que o prazo tem de
         // separar. A fechada ja virou numero para a loja; a aberta e o trecho que continua
-        // acontecendo agora, e perde-la faz o proximo flap nascer segunda linha aberta.
+        // acontecendo agora, e perde-la tira do projector a unica linha que ele teria para fechar.
         exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"
                 + " VALUES ('BLUETOOTH', 0, " + janelaVelha + ", " + (janelaVelha + DIA) + ", " + T0 + ")");
         exec.executar("INSERT INTO janela_radio (radio, ligado, inicio_em, fim_em, gravada_em)"

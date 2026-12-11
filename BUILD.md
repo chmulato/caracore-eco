@@ -4127,3 +4127,152 @@ foram vistas em cartilha e bancada. (iii) **Nada publicado**: sem etiqueta, sem 
 — não publicar sem pedido nominal, não tocar cofre de chaves, não invadir a vitrine nem a release —
 estão reunidas em [`GUARDRAILS.md`](GUARDRAILS.md) (43 linhas, UTF-8 sem BOM), na raiz do
 repositório, para que a fronteira se leia antes da primeira edição e não depois do primeiro susto.
+
+### 10.40 A vigia de rádios ganha cartilha, e o "índice único" de `janela_radio` deixa de ser prometido (2026-12-11)
+
+Ordem do dono nesta ronda: teste automatizado para o **D44**, alinhamento do índice de
+`janela_radio` com o que o esquema realmente define, a linha em branco no fim de
+`ProjetorRadios.java`, portões reexecutados e **um commit local** -- sem push, sem etiqueta, sem
+manifesto, sem tocar `ionic/android` (a subpasta segue com o `build/` órfão do `EBUSY` de 10/12) e
+sem cofre de chaves.
+
+**O obstáculo, medido antes de escrever.** `aparelho/VigiaDeRadios.java` importa `android.bluetooth`,
+`android.content`, `android.net.wifi` e `android.os`. A cartilha de mesa compila `dominio`, `dados`,
+`atualizacao`, `comum` e quatro arquivos escolhidos de `aparelho` que não importam Android --
+`FonteClientesWifi.java`, `FonteClientesWifiDoRegistro.java`, `EscutaDeAnuncios.java`,
+`LeitorRedeLocal.java` (`rodar-testes-unitarios.bat:120`) -- e o vigia não está entre eles,
+nem poderia estar sem SDK: não há Robolectric neste projeto. Acrescentar o arquivo à lista da
+cartilha exigiria editar o `include` explícito de `ionic/android/app/build.gradle`, que é justamente
+a pasta vedada nesta ordem. E copiar o corpo do vigia para um arquivo limpo, duplicando a regra,
+deixaria de existir a coisa que se queria provar.
+
+**A costura.** Os três degraus, a ordem entre eles, o que fazer quando um recusa e as três contas
+saem para `dominio/RondaDosRadios.java`, que não importa Android: as perguntas do aparelho entram por
+`Sonda`, o registro do aviso por `Campainha`, o arquivo por `Arquivo`, e o instante entra por
+parâmetro -- o mesmo idioma de `EstadoDosRadios`, que recebe o relógio de fora pela mesma razão. O
+vigia do celular vira o único adaptador (`SondaDoAparelho`, `CampainhaDoAparelho`,
+`ArquivoDoAparelho`, `ReceptorDoAparelho`) e a API pública que `EcoAplicacao` e o plugin consomem
+(`historico()`, `vigiar()`, `vigiando()` e os contadores) não mudou de nome nem de assinatura -- por
+isso `ionic/android` não foi tocado, nem `EcoAplicacao.java`. Uma porta nova em `dominio/` entra
+sozinha nos quatro instrumentos que globam o pacote -- cartilha, canal `[1/3]`, o `include` do app em
+`ionic/android/app/build.gradle:69-70` e o glob de teste `:73` (por isso `RondaDosRadiosTest` também
+aparece no `unitTestCoverage` do Gradle) -- então nenhum arquivo de projeto precisou de edição; uma
+porta nova em `aparelho/` teria exigido, porque ali a lista é arquivo por arquivo (`:60-68`).
+
+| arquivo | o que entrou | linhas |
+| --- | --- | --- |
+| `dominio/RondaDosRadios.java` | novo: os três degraus na ordem, as três respostas da sonda, as três contas, a campainha | 260 (arquivo novo) |
+| `dominio/RondaDosRadiosTest.java` | novo: 19 casos JUnit 4, sem soquete e sem banco | 512 (arquivo novo) |
+| `aparelho/VigiaDeRadios.java` | virou adaptador Android da ronda; API pública intacta; o `IntentFilter` nasceu dentro do `try` | +134/-161 |
+| `dados/EsquemaBanco.java` | comentário de `consultaJanelasRadio` alinhado ao índice real | +3/-3 |
+| `dados/ProjetorBanco.java` | comentário de `purgarVencidas` alinhado ao índice real | +2/-2 |
+| `dados/ProjetorRadios.java` | linha em branco do fim removida; nenhum comportamento tocado | +0/-1 |
+| `ferramentas/ProvaCamadaDados.java` | eco do mesmo mito na seção j, corrigido | +1/-1 |
+| `ferramentas/prova-esquema.sql` | duas provas novas em §6 | +31/-0 |
+| `ferramentas/validar-esquema.bat` | régua `ESPERADAS` de 33 para 35, senão o portão reclama | +1/-1 |
+
+**O que os 19 casos pinam.** A ordem `arquivo -> semente -> campainha` lida no mesmo trilho; a janela
+que atravessa a noite **não** reabre no relógio de hoje (o começo continua em ontem e
+`observacaoDesde()` marca hoje -- é o caso que a ordem invertida quebraria); arquivo que estoura conta
+uma falha de registro e não cala a semente nem a campainha; religar acontece uma vez por processo;
+sonda que estoura conta duas recusas, abre janela nenhuma e soma entre passadas (2 depois 4); sonda
+que responde `null` conta **zero** e não abre janela, porque "não sei" não é "desligado"; campainha
+que estoura e campainha que devolve `false` contam igual e são tentadas de novo; aceito uma vez, o
+registro não se repete; o alarme entregue à campainha roteia para o histórico desta ronda; o aviso
+re-pergunta só o rádio que se mexeu; rádio desconhecido não pergunta nada; relógio para trás perde a
+transição em silêncio sem virar falha; instante impossível vira conta e não exceção no toque do
+lojista; construtor sem porta recusa com nome; `SEM_ARQUIVO` semeia sem contar falha; o histórico é
+um objeto só.
+
+**O índice: o que foi medido.** A tabela nasce em `EsquemaBanco.TABELA_JANELA_RADIO` sem `UNIQUE`
+algum, e o único índice declarado para ela é `idx_janela_radio_onde ON janela_radio(radio,
+inicio_em)` -- **comum**. Duas frases prometiam o contrário: `EsquemaBanco.java:555` dizia "o indice
+unico da tabela recusa o INSERT" e `ProjetorBanco.java:661` dizia "segunda linha aberta, que o indice
+unico recusa" (números do `HEAD ddeb908`, que são os mesmos na árvore atual). As duas foram reescritas
+com a consequência real, que é outra e está em `ProjetorRadios`: a linha aberta vive na memória do
+projector como `radio -> id`; se o recorte de reabertura não trouxer aquela linha, o fechamento cai em
+`linhaAberta.remove(...) == null` -> `recusas++` (`dados/ProjetorRadios.java:105-107`), e o `INSERT` do
+flap seguinte abre uma **segunda** linha (`dados/ProjetorRadios.java:92-99`). O trecho sai partido no
+relatório e a primeira nunca fecha. Nada no banco impede isso -- e é por
+isso que o recorte `(inicio_em >= corte OR fim_em IS NULL)` é a guarda, não detalhe. O eco em
+`ProvaCamadaDados.java:776` não citava índice, só descrevia o flap, e passou a dizer por que perder a
+linha importa: tira do projector a única linha que ele teria para fechar. As duas provas novas de §6
+registram exatamente isto: nenhum índice de `janela_radio` tem `UNIQUE` no DDL, e duas linhas abertas do
+mesmo rádio são aceitas pelo SQLite. A régua do `.bat` subiu de 33 para 35 com elas.
+
+**Decisão que fica com o dono (nomeada, não tomada aqui).** Transformar a regra de memória em regra de
+banco exigiria índice único parcial -- `CREATE UNIQUE INDEX ... ON janela_radio(radio) WHERE
+fim_em IS NULL`. Não foi feito nesta ronda por três motivos medidos no fonte: (a) um aparelho que já
+tenha duas linhas abertas do mesmo rádio -- o caso que a prova acima acabou de demonstrar ser possível
+-- recusaria a criação do índice; (b) `EcoBanco.onUpgrade` não deixa ordem recusada virar exceção: a
+falha entra em `falhaDeSubida()` e a abertura segue, então o índice simplesmente **não existiria**
+justamente no aparelho que mais precisava dele, com um diagnóstico no lugar da garantia; (c)
+`SubidaDeEsquema.idempotente` só reconhece `CREATE TABLE`, `CREATE INDEX`, `CREATE VIEW` e `CREATE TRIGGER`
+-- `CREATE UNIQUE INDEX` passa reto (`SubidaDeEsquema.java:59-73`), e como `ordensPara` repete
+`todasAsOrdens()` inteiras em cada subida futura, a ordem falharia em todas elas e poluiria o
+diagnóstico de forma permanente. Além disso, `EsquemaBanco.insertJanelaRadio` é `INSERT` cru e
+`EcoBanco.inserir` é `compileStatement(...).executeInsert()` (0 tratamento de recusa, `EcoBanco.java:220`),
+então a barreira de disco subiria como exceção dentro de `janelaAberta()`: ela seria pega pelo
+`registrar` da ronda e viraria conta perdida em `falhasDeRegistro`, não linha fechada na hora certa. Se
+a unicidade de disco for desejada, a ordem é: migração que fecha as duplicatas, depois `CREATE UNIQUE
+INDEX` com a forma idempotente somada em `SubidaDeEsquema`, depois o `INSERT` deixa de ser cru --
+pedido próprio. `VERSAO` do esquema continua **2** nesta ronda: nenhum arquivo `.sql` de migração foi
+inventado.
+
+**Portões reexecutados na árvore congelada.** A ordem medida, por relógio do disco: congelado dos 9
+arquivos de código às 08:34:03 (`ferramentas/out/gate-i-11-12/congelado-9codigo.sha256`), com
+`sha256sum -c` batendo antes e depois de cada corrida, e os logs na mesma pasta. Depois do congelado,
+uma única linha mudou de bytes -- o comentário de `ferramentas/prova-esquema.sql` corrigido às
+08:39:24, quando eu li `insertJanelaRadio` e vi que a recusa do disco não passa pelo `id < 0`. Como
+esse arquivo é lido só pelo `validar-esquema.bat` (0 ocorrências nos outros `.bat`), o portão afetado
+foi reexecutado às 08:39:35, já com as bytes atuais; os demais seis portões mediram exatamente o que
+está no disco. Recongelar com os 10 arquivos (os 9 de código + este `BUILD.md`) deu 9 `IDENTICO` e 1
+`MOVEU`, e o `MOVEU` é o próprio `BUILD.md` -- ou seja, depois do último portão nenhum código mudou, e
+a régua do placar continua sendo a lista, não um glob.
+
+| instrumento | medido agora (11/12/2026) | controle (§10.39, 07:31 desta manhã) |
+| --- | --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (774 tests)` em 8,513 s -- PORTAO VERDE | `OK (755 tests)` |
+| `validar-esquema.bat` | **35 provas no banco, zero falhas** | 33 provas, zero falhas |
+| `validar-camada-dados.bat` | `remessas ao sqlite3: 524 \| ordens escritas: 797` e `verificacoes: 108 \| falhas: 0` | idêntico: 108/0 com 524 remessas |
+| `validar-canal-atualizacao.bat` | 232 verificações em 6 blocos (30/147/26/9/10/10), zero falhas, e `[ok] todo arquivo de aparelho\ compila contra o SDK` (android-36) | sem controle: não há `canal.log` em `blindagem-11-12/` |
+| `npm test` (em `ionic/`) | `# tests 95`, `# pass 95`, `# fail 0` | 95/95 |
+| `npm run build` (em `ionic/`) | `tsc --noEmit` limpo e `built in 3.98s` | verde |
+| Gradle `unitTestCoverage` (em `android/`) | `BUILD SUCCESSFUL in 28s`; 774 testes, 0 falhas, 0 erros, 0 pulados em **53** classes; LINE **5.900/6.766 = 87,20%**, BRANCH **2.944/3.758 = 78,34%**, INSTRUCTION **31.517/37.233 = 84,65%**, CLASS 176/180 | `BUILD SUCCESSFUL in 57s`, 755 testes em 52 classes; LINE **5.824/6.691 = 87,04%**, BRANCH **2.921/3.734 = 78,23%** (`blindagem-11-12/gradle-root.log`, 07:31:25) |
+
+**Por que o controle é comparável.** O §10.39 foi medido às 07:31 com o código de `df1eefb`, e o
+`ddeb908` que veio depois é **só doc** (`BUILD.md` + `GUARDRAILS.md`, 0 linhas de `.java`) -- então o
+código do controle e o do `HEAD~1` desta ronda são os mesmos bytes, e a diferença de placar é desta
+ronda. Comparando os dois XMLs do JaCoCo: linhas totais 6.691 -> 6.766 (+75, que é o domínio novo) e
+linhas cobertas 5.824 -> 5.900 (+76) -- uma linha que antes ficava descoberta passou a coberta, e o
+percentual subiu 87,04% para 87,20% em vez de cair pelo código novo.
+
+**Prova de que o placar é destas bytes.** Dos 10 arquivos do lote congelado, 9 entraram no commit com
+o mesmo SHA-256 do congelado. O décimo é `ferramentas/validar-esquema.bat`, que a casa guarda com
+`core.autocrlf=true` e sem `.gitattributes`: a árvore tem 140 `CR`, o blob do commit tem zero -- e o
+blob do **pai** também tinha zero, ou seja, é a convenção do repositório, não um toque desta ronda.
+Recontado sem o `CR`, o hash do blob bate com o do congelado, e a diferença substantiva para o pai é
+**uma** linha, `ESPERADAS=33` -> `ESPERADAS=35`, com os 5.114 bytes iguais nos dois lados.
+
+**Lacunas nomeadas, não varridas para dentro do placar.**
+
+- **O adaptador Android é provado só compilando.** A cartilha não vê `VigiaDeRadios`, e o passo
+  `[2/3]` do canal confirma que todo `aparelho/` compila contra `android-36`; o comportamento de
+  `registerReceiver` com `RECEIVER_EXPORTED`, do `getState()` real e do `BLUETOOTH_CONNECT` negado
+  continuam sendo bancada com aparelho físico (#171), não cartilha de mesa.
+- **Os cinco contadores da vigia não têm consumidor.** `sondasRecusadas()`, `registrosRecusados()`,
+  `falhasDeRegistro()`, `escritas()` e `recusas()` aparecem no fonte principal apenas nas próprias
+  linhas que os delegam (0 chamadores em `android/src/main` e `ionic/android/app/src/main`): o
+  silêncio é contado e ninguém o mostra. Publicá-los no `payload` do plugin é edição em
+  `ionic/android`, vedada nesta ordem -- fica como pedido próprio.
+- **`cap sync android` não foi reexecutado.** O `EBUSY` de 10/12 continua, a subpasta segue só com
+  `build/`, e nenhuma janela foi fechada à força.
+- **Acento antigo em `.java`.** `EsquemaBanco.java` tem 10 bytes não-ASCII (linhas 16, 22, 139 e
+  574), já presentes no `HEAD` -- pré-existentes, fora do recorte desta ronda, deixados como estão
+  para o diff não carregar o que não foi pedido. Os arquivos novos e as linhas desta ronda são ASCII
+  por byte.
+
+**Lição de instrumento.** A régua de contagem do `validar-esquema.bat` fez o que ela existe para
+fazer: com duas provas novas no `.sql` e `ESPERADAS` ainda em 33, o portão fecha vermelho por
+divergência antes de deixar número passar por aprovação. Somar um na régua é parte da prova, não
+burocracia depois dela.

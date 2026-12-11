@@ -551,9 +551,9 @@ public final class EsquemaBanco {
      * as janelas mais velhas de cada radio, que sao justamente as que o corte manda para fora do disco.
      *
      * A linha ainda aberta (fim_em NULL) escapa do recorte de proposito. Ela pode ser mais velha
-     * que a janela num aparelho que passou meses ligado: sem ela o projector nao tem id para fechar,
-     * o proximo flap nasce uma segunda linha aberta e o indice unico da tabela recusa o INSERT --
-     * a janela do trecho atual se perderia por causa de um numero antigo.
+     * que a janela num aparelho que passou meses ligado: sem ela o projector nao tem a linha para
+     * fechar, o fechamento vira recusa e o proximo flap abre outra -- o idx_janela_radio_onde e
+     * comum, o que garante uma janela aberta por radio e a memoria do projector, nao o esquema.
      */
     public static String consultaJanelasRadio(long corteEm) {
         return "SELECT id, radio, ligado, inicio_em, fim_em FROM janela_radio"
