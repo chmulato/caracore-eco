@@ -89,7 +89,10 @@ Esquema de assinatura: v2 apenas, 1 signer -- o mesmo perfil do 1.0.0, do
 1.0.1, do 1.0.3, do 1.0.4, do 1.0.5 e do 1.0.6 publicados. Alinhamento:
 `zipalign -c 4` = 0. Arquivo: 439 entradas no `unzip -l` (as mesmas 439 da
 1.0.6); classes.dex de 7421192 bytes (1.0.6: 7317984, +103208). Delta de
-tamanho do pacote: 3473304 B contra 3417188 B da 1.0.6 = +56116 B.
+tamanho do pacote: 3473304 B contra 3417188 B da 1.0.6 = +56116 B. Os quatro
+numeros atribuidos a 1.0.6 acima (entradas, classes.dex, bundle e soma) foram
+re-medidos direto no pacote dela nesta ordem, e nao copiados da certidao
+anterior; bateram com o que a certidao da 1.0.6 dizia.
 
 O par de numeros que a equipe de eventos confere:
 
@@ -112,10 +115,29 @@ mesmo certificado, valem integralmente aqui.
 Continuidade com a 1.0.6 e o que mudou no banco
 
   O Android recusa instalar por cima um pacote assinado com chave diferente.
-  O upgrade 1.0.6 -> 1.0.7 NAO foi ensaiado em aparelho nesta rodada: nao houve
-  aparelho fisico. O ultimo upgrade medido em aparelho registrado na casa foi
-  1.0.1 -> 1.0.3 em 08/12/2026 (AVD eco-rel-33, API 33): "Success", 16/16
-  linhas preservadas e eco_cobertura.db com user_version = 3.
+  O pacote desta release (3473304 B, SHA-256 `eb1e3f91...fe9a5`) **NAO foi
+  instalado em aparelho nesta ordem**: nao houve aparelho fisico aqui, e a
+  instalacao e prova de frente propria.
+
+  Retificado em 11/12/2026, antes de fechar a entrega: esta linha dizia, por
+  heranca da certidao da 1.0.6, que "o ultimo upgrade medido em aparelho foi
+  1.0.1 -> 1.0.3". A arvore desmente a heranca. `BUILD.md:4648-4655` (secao
+  10.44, datada de hoje, ja dentro da etiqueta `768acc5`) registra que um
+  pacote 1.0.7 reempacotado do SHA `53ad95b`, medindo **3.472.904 B** com
+  SHA-256
+  `fb5dde1bdd45f028e5546ab4446dfd3efe49d5acc06b3314b35555dfa594009d`, foi
+  instalado com `adb install -r` respondendo `Success` as 13:16:25 de
+  11/12/2026, e o `base.apk` puxado do aparelho saiu byte a byte igual ao
+  compilado. Aquele pacote NAO e o desta release: foi gerado de um SHA anterior,
+  cerca de duas horas e quarenta minutos antes do binario publicado aqui (13:16
+  contra 15:57), e e 400 bytes mais curto.
+
+  O que isso muda na leitura, em linguagem de balcao: instalar por cima com esta
+  chave ja funcionou hoje em aparelho, mas com um pacote vizinho, nao com este.
+  O `BUILD.md` da arvore mantem, no mesmo paragrafo, que "o upgrade oficial
+  1.0.1 -> 1.0.7 segue `NAO EXECUTADO`". Ensaiar este binario exato por cima de
+  uma 1.0.6 real continua pendente, e a subida de esquema v1 -> v3 num telefone
+  do campo tambem.
 
   Diferente da 1.0.6, esta rodada MUDA o esquema declarado: `EsquemaBanco.VERSAO`
   era 1 na etiqueta v1.0.6 (linha 42 do arquivo naquela etiqueta) e e 3 no
