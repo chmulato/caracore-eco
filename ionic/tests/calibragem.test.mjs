@@ -70,6 +70,51 @@ const asNove = [
   linha({ chave: 'tom_nivel', nome: 'altura do som', bloco: 'audio', unidade: 'por cento', minimo: 0, maximo: 100, padrao: 60, valor: 60 })
 ];
 
+// As nove linhas reais, lidas das duas fontes Java na hora do teste: se o dominio ganhar uma
+// chave, mudar um bloco ou perder uma linha, o caso abaixo acusa antes de o painel abrir outra
+// tela. O dominio nao e copiado para o teste -- e lido dele, como o pedaco de contrato que e.
+const fonteRadios = await readFile(
+  new URL('../../android/src/main/java/br/com/caracore/eco/dominio/CalibragemDosRadios.java', import.meta.url),
+  'utf8'
+);
+const fonteTom = await readFile(
+  new URL('../../android/src/main/java/br/com/caracore/eco/dominio/PerfilDeSinalUsb.java', import.meta.url),
+  'utf8'
+);
+
+const numero = (texto) => Number(texto.replace(/_/g, ''));
+const radiosReais = [...fonteRadios.matchAll(
+  /\("([a-z_]+)",\s*(\d[\d_]*)L,\s*(\d[\d_]*)L,\s*(\d[\d_]*)L,\s*(true|false),\s*"([^"]+)",\s*"([a-z]+)"\)/g
+)].map((achado) => ({
+  chave: achado[1],
+  nome: achado[6],
+  bloco: achado[7],
+  unidade: achado[5] === 'true' ? 'ligado ou desligado' : 'ms',
+  minimo: numero(achado[2]),
+  maximo: numero(achado[3]),
+  padrao: numero(achado[4]),
+  ligado: achado[5] === 'true'
+}));
+
+const nomeDaConstante = { FREQUENCIA: 'FREQUENCIA_HZ', DURACAO: 'DURACAO_MS', NIVEL: 'NIVEL' };
+const constantesDoTom = Object.fromEntries([...fonteTom.matchAll(
+  /(?:public|private) static final (?:int|long) (PISO|TETO|PADRAO)_([A-Z_]+) = (\d[\d_]*)L?;/g
+)].map((achado) => [`${achado[1]}_${achado[2]}`, numero(achado[3])]));
+const blocoDoTom = fonteTom.match(/public String bloco\(\) \{\s*return "([a-z]+)";/)[1];
+const tomReais = [...fonteTom.matchAll(
+  /(FREQUENCIA|DURACAO|NIVEL)\(CHAVE_\w+,\s*"([^"]+)",\s*"([^"]+)"/g
+)].map((achado) => ({
+  chave: fonteTom.match(new RegExp(`CHAVE_${achado[1]} = "([^"]+)"`))[1],
+  nome: achado[2],
+  unidade: achado[3],
+  bloco: blocoDoTom,
+  minimo: constantesDoTom[`PISO_${nomeDaConstante[achado[1]]}`],
+  maximo: constantesDoTom[`TETO_${nomeDaConstante[achado[1]]}`],
+  padrao: constantesDoTom[`PADRAO_${nomeDaConstante[achado[1]]}`],
+  ligado: false
+}));
+const linhasReais = [...radiosReais, ...tomReais].map((real) => linha({ ...real, valor: real.padrao }));
+
 test('os quatro blocos aparecem na ordem da pagina, cada um com as suas alavancas', () => {
   const blocos = blocosDaCalibragem(asNove);
   assert.deepEqual(blocos.map((bloco) => bloco.chave), ['ble', 'wifi', 'classico', 'audio']);
@@ -80,6 +125,44 @@ test('os quatro blocos aparecem na ordem da pagina, cada um com as suas alavanca
     assert.match(catalogo, new RegExp(`'${bloco.tituloKey}':`), bloco.tituloKey);
     assert.match(catalogo, new RegExp(`'${bloco.dicaKey}':`), bloco.dicaKey);
   }
+});
+
+test('as nove linhas reais do dominio caem nos quatro blocos com rotulo', () => {
+  assert.equal(radiosReais.length, 6, 'a fonte dos radios deixou de entregar seis alavancas');
+  assert.equal(tomReais.length, 3, 'a fonte do tom deixou de entregar tres ajustes');
+  assert.deepEqual(linhasReais.map((uma) => uma.chave), [
+    'janela_sem_sinal_bluetooth_ms', 'amostragem_bluetooth_ms',
+    'janela_sem_sinal_rede_ms', 'varredura_wifi_ms',
+    'intervalo_descoberta_ms', 'descoberta_classica_ligada',
+    'tom_frequencia_hz', 'tom_duracao_ms', 'tom_nivel'
+  ], 'a ordem do aparelho mudou sem a tela saber');
+  const blocos = blocosDaCalibragem(linhasReais);
+  assert.deepEqual(blocos.map((bloco) => bloco.chave), ['ble', 'wifi', 'classico', 'audio']);
+  assert.deepEqual(blocos.map((bloco) => bloco.linhas.length), [2, 2, 2, 3]);
+  for (const bloco of blocos) {
+    assert.ok(bloco.tituloKey, `o bloco real ${bloco.chave} ficou sem titulo`);
+    assert.ok(bloco.dicaKey, `o bloco real ${bloco.chave} ficou sem dica`);
+    assert.match(catalogo, new RegExp(`'${bloco.tituloKey}':`), bloco.tituloKey);
+    assert.match(catalogo, new RegExp(`'${bloco.dicaKey}':`), bloco.dicaKey);
+  }
+  assert.deepEqual(blocos.flatMap((bloco) => bloco.linhas.map((uma) => uma.chave)),
+    linhasReais.map((uma) => uma.chave), 'agrupar nao pode reordenar nem perder linha');
+});
+
+test('um bloco desconhecido chamado usb vai para o fim sem rotulo inventado', () => {
+  const comUsb = [
+    linha({ chave: 'usb_faixa_hz', nome: 'faixa do usb', bloco: 'usb', minimo: 1, maximo: 20, padrao: 10, valor: 10 }),
+    ...linhasReais
+  ];
+  const blocos = blocosDaCalibragem(comUsb);
+  assert.deepEqual(blocos.map((bloco) => bloco.chave), ['ble', 'wifi', 'classico', 'audio', 'usb'],
+    'bloco novo entra depois dos conhecidos, mesmo tendo chegado antes deles');
+  const usb = blocos[4];
+  assert.equal(usb.tituloKey, null, 'a tela nao pode inventar titulo para bloco que nao conhece');
+  assert.equal(usb.dicaKey, null);
+  assert.deepEqual(usb.linhas.map((uma) => uma.chave), ['usb_faixa_hz']);
+  assert.equal(blocos.reduce((total, bloco) => total + bloco.linhas.length, 0), 10,
+    'a linha de bloco desconhecido nao pode sumir');
 });
 
 test('a ordem do aparelho nao muda a ordem da tela', () => {

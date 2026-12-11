@@ -4650,3 +4650,59 @@ assinado em disco precede a ponta e tem de ser reempacotado do SHA homologado; a
 `latest.json` sao do Release Builder; o upgrade oficial 1.0.1 -> 1.0.7 segue `NAO EXECUTADO`. Os
 criterios objetivos do marco de 30/12/2026 ficaram em `docs/04`, secao "Consolidacao pre-bancada",
 com sete degraus e o dono de cada pendencia.
+
+### 10.45 A tela de calibragem ganha contrato: nove linhas, quatro blocos e o bloco que a tela nao conhece (2026-12-11)
+
+Ordem do dono: fechar a lacuna **D67** do laudo do validador -- o contrato da tela de calibragem e
+os quatro blocos -- sobre `5ccb28e`, com 1 commit local, sem push, sem tag e sem tocar
+`ionic/android`. O texto do D67 nao mora neste repositorio (e rotulo do laudo que o dono guarda);
+o contrato implementado e o que a ordem nomeou.
+
+**O que entrou, no dominio de teste.** `ContratoDaTelaDeCalibragemTest.java` (dominio puro, sem
+Android e sem aparelho, 6 casos):
+
+| caso | o que ele morde |
+| --- | --- |
+| `asDuasFontesSomamNoveLinhas` | 6 alavancas de `CalibragemDosRadios.linhasDaTela()` + 3 de `PerfilDeSinalUsb.linhasDaTela()` = 9 |
+| `osQuatroBlocosAparecemNaOrdemDaPagina` | ordem de primeira aparicao `[ble, wifi, classico, audio]` e contagens `[2, 2, 2, 3]` |
+| `cadaLinhaBateComOLiteralMedido` | tabela das 9 chaves com bloco, unidade, minimo, maximo, padrao e liga/desliga; ordem fixa; unicidade; disco vazio mostra o padrao; motivo nunca vazio |
+| `faixaCoerenteEValidadoresAceitamOPadrao` | `minimo <= padrao <= maximo`, unidade nao vazia, so `descoberta_classica_ligada` e 0/1, e `deChave` + `validar(padrao)` aceito com `voltouAoPadrao()` em cada linha |
+| `chaveDeUmaFonteNaoEPadraoNaOutra` | `deChave` cruzado devolve null nos dois sentidos, para chave desconhecida e para null |
+| `linhaComBlocoDesconhecidoNaoSePerdeNemEReescrita` | uma `FilaDeCalibragem` com bloco `usb` mantem chave, nome, unidade, padrao e motivo |
+
+**O que entrou, na trilha React.** `ionic/tests/calibragem.test.mjs` ganhou um fixture que **le as
+duas fontes Java na hora do teste** (regex sobre os seis literais do enum de `CalibragemDosRadios` e
+sobre `CHAVE_*`, `PISO_/TETO_/PADRAO_*` e o `return "audio"` de `PerfilDeSinalUsb`) e dois casos:
+
+- `as nove linhas reais do dominio caem nos quatro blocos com rotulo` -- as 9 chaves na ordem do
+  aparelho, blocos `[ble, wifi, classico, audio]` com `[2, 2, 2, 3]`, `tituloKey`/`dicaKey` sem
+  null e presentes no catalogo, e o agrupamento nao reordena nem perde linha;
+- `um bloco desconhecido chamado usb vai para o fim sem rotulo inventado` -- a linha `usb` entra
+  **antes** das nove no fixture de proposito, e ainda assim aparece depois dos quatro blocos
+  conhecidos, com titulo e dica null e as 10 linhas preservadas.
+
+Os casos anteriores ficaram como estavam. O pedido citava `Map.of()`; os dois instrumentos compilam
+Java 8 (a bancada usa `--release 8` e o modulo Android declara `source/target 1.8`), entao o cenario
+"config vazia" e um `HashMap` vazio -- mesma ausencia de chave, sem quebrar o portao de mesa.
+
+**Placar dos seis portoes, na arvore congelada (11/12/2026, 12:09-12:11).**
+
+| instrumento | medido agora | controle (10.44) |
+| --- | --- | --- |
+| `rodar-testes-unitarios.bat` | `OK (793 tests)` | `OK (787 tests)` |
+| `validar-esquema.bat` | 37 provas, zero falhas | 37 |
+| `validar-camada-dados.bat` | `545 \| 892` e `verificacoes: 116 \| falhas: 0` | idem |
+| `validar-canal-atualizacao.bat` | 232 em 6 blocos (30/147/26/9/10/10), zero falhas | 232 |
+| `npm test` (em `ionic/`) | 97/97/0, zero falha | 95/95 |
+| `npm run build` (em `ionic/`) | `built in 6.89s`, bundle `index-D2bUJABO.js` 458,60 kB | 4,41 s, mesmo bundle |
+
+**Por que o controle e comparavel.** `793 = 787 + 6` (os casos da classe nova) e `97 = 95 + 2` (os
+casos web novos); nenhuma linha de producao mudou, entao schema, camada e canal sairam identicos e o
+bundle tem o mesmo hash -- o unico delta de tempo e de maquina. O congelado cobre os dois arquivos
+de teste (sha256 `e9333359...d60c5e` e `9947dd7d...e411a`) e `sha256sum -c` seguiu OK depois do
+ultimo portao.
+
+**Lacunas nomeadas.** O Gradle nao rodou nesta ronda (fora da lista da ordem); a classe nova e JVM
+pura e entra no `testDebugUnitTest` na proxima corrida. O fixture web e acoplado ao formato dos
+literais Java: renomear chave ou mudar um bloco faz o caso pedir atualizacao, que e o comportamento
+desejado. Nada foi publicado: sem push, sem tag, sem release; o commit e local.
