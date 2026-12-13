@@ -261,8 +261,8 @@ licença anterior (MIT) valeu até 13/12/2026 e continua valendo para quem baixo
 os pacotes publicados antes da troca (`v1.0.0`, de 29/11/2026, e `v1.0.1`, de
 30/11/2026); o que for distribuído a partir de 13/12/2026 segue a GPL-2.0-only. A
 troca toca **cinco superfícies**: `LICENSE`, a seção "Licença" do `README.md`, o
-rodapé de `docs/index.html`, esta seção e o catálogo de suporte da casa — a do
-rodapé da página publicada é a única ainda pendente do Site Builder.
+rodapé de `docs/index.html`, esta seção e o catálogo de suporte da casa — todas
+atualizadas em 13/12/2026.
 
 ## 6. Assinatura do pacote
 

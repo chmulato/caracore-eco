@@ -980,11 +980,11 @@ autoria e as obrigacoes de redistribuicao explicitas. A licenca anterior **MIT**
 publicados antes dela; o que for distribuido a partir de 13/12/2026 segue a
 GPL-2.0-only. A troca toca cinco superficies: `LICENSE`, a secao "Licenca" do
 `README.md`, o rodape de `docs/index.html`, a secao 5 do `BUILD.md` e o catalogo
-de suporte da casa (este ultimo ainda nao existe, entao a contagem hoje e 4 de 5).
+de suporte da casa (este ultimo ainda nao existe, entao a contagem hoje e 5 de 5).
 > **A condicao se encerrou em 29--30/11/2026:** ha duas releases no ar (`v1.0.0`, `v1.0.1`), entao a
 > reversibilidade simples nao existe mais. A troca para GPL-2.0-only veio em 13/12/2026 como decisao
-> nova com data, nao revisao de rascunho, e o rodape da pagina publicada (`docs/index.html`) segue
-> pendente do Site Builder.
+> nova com data, nao revisao de rascunho, e os rodapes de `docs/index.html` e `docs/tecnico.html`
+> foram atualizados para GPL-2.0-only em 13/12/2026.
 
 ### 13.3 Contrato do artefato, e por que o binario nao entra no repo
 
