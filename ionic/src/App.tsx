@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IonButton,

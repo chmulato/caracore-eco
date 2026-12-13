@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 export const ptBR = {
   'app.name': 'CaraCore Eco',
   'app.rootMissing': 'Elemento raiz da aplicação não encontrado.',

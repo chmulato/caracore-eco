@@ -1,4 +1,7 @@
 @echo off
+REM SPDX-License-Identifier: GPL-2.0-only
+REM Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 setlocal EnableExtensions EnableDelayedExpansion
 rem A prova le "docs/index.html", "dist/README.md" e "dist" por caminho relativo: a raiz do
 rem repositorio e fixada aqui, e nao presumida do diretorio de onde a janela foi aberta.

@@ -1,4 +1,7 @@
 @echo off
+REM SPDX-License-Identifier: GPL-2.0-only
+REM Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 rem ============================================================================================
 rem  CaraCore Eco - bancada de tempo de residencia
 rem  Compila o dominio puro (sem Android, sem Gradle, sem internet) e roda o replay de RSSI.

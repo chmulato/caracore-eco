@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+-- Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 -- ============================================================================================
 --  CaraCore Eco - prova do esquema contra SQLite de verdade
 --  Roda sobre um banco criado pelo DerramarEsquema. Cada SELECT abaixo imprime uma linha

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 import type { ProfileSurvey, SourceProfile } from './ecoCoverage';
 import { estaAlterado } from './calibragemState';
 import type { CalibrationEdits } from './calibragemState';

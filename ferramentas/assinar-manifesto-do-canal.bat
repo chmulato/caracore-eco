@@ -1,4 +1,7 @@
 @echo off
+REM SPDX-License-Identifier: GPL-2.0-only
+REM Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 setlocal EnableExtensions EnableDelayedExpansion
 rem ============================================================================================
 rem  CaraCore Eco - assina o manifesto do canal de atualizacao (Ed25519) e grava o latest.json

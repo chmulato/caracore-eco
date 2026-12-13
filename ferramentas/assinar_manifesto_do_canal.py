@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 """Assinador do canal de atualizacao do CaraCore Eco (o latest.json da release).
 
 O que este arquivo faz

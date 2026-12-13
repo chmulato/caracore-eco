@@ -9,6 +9,21 @@
 
 # CaraCore Eco
 
+## Licença e Propriedade Intelectual
+
+O **CaraCore Eco** é o componente de varredura, descoberta e enlace local via
+Wi-Fi e Bluetooth de um sistema de transmissão peer-to-peer (P2P) sem nuvem,
+atuando em conjunto com o **Gaspar** (desktop) e o **Gasparzinho** (mobile).
+
+Este software é distribuído sob a licença **GNU General Public License v2.0
+(GPL-2.0-only)**, com o texto integral em [LICENSE](LICENSE). Qualquer
+redistribuição ou modificação distribuída deve manter o código-fonte aberto sob
+a mesma licença.
+
+Desenvolvido e mantido por **Cara Core Informática**.
+
+Vitrine oficial de downloads: https://download.caracore.com.br
+
 > **Atualizacao de objetivo (02/12/2026):** o produto passa a priorizar a
 > estimativa do tempo medio de residencia de aparelhos na cobertura, sem
 > cadastro. Wi-Fi ambiental e preferencial, mas a API Wi-Fi comum do Android
@@ -39,7 +54,7 @@ um botão de download que não existe.
 | Para quem | restaurante, buffete, evento com pulseira, show, excursão e espaço de atendimento |
 | O que entrega | ocupação, tempo de permanência e onde o fluxo está apertando — no minuto em que ainda dá tempo de agir |
 | Precisa de internet? | não. Funciona sozinho no aparelho da loja, sem conta e sem enviar nada para lugar nenhum |
-| Licença | código aberto, [MIT](LICENSE) — libera o código, não a marca |
+| Licença | código aberto, [GPL-2.0-only](LICENSE) — libera o código, não a marca |
 | Titularidade | **Christian Vladimir Uhdre Mulato** e **Cara Core Informática** — marca, mascote, arte e textos com todos os direitos reservados (Leis nº 9.609/1998 e nº 9.610/1998) |
 
 ## Quem é o Eco
@@ -179,12 +194,20 @@ Nada disso muda o que está escrito acima: esta página é a versão que um dono
 casa, um produtor de evento ou um coordenador de excursão consegue ler de ponta
 a ponta sem precisar de tradutor.
 
-## Licença
+## Licença e Propriedade Intelectual
 
-[MIT](LICENSE). Qualquer pessoa pode usar, estudar, modificar e redistribuir o
-código — inclusive em produto comercial —, desde que mantenha o aviso de
-autoria. O software vem sem garantia nenhuma, que é o padrão honesto de uma casa
-que vende suporte e não um formulário.
+O **CaraCore Eco** é o componente de varredura, descoberta e enlace local via
+Wi-Fi e Bluetooth de um sistema de transmissão peer-to-peer (P2P) sem nuvem,
+atuando em conjunto com o **Gaspar** (desktop) e o **Gasparzinho** (mobile).
+
+Este software é distribuído sob a licença **GNU General Public License v2.0
+(GPL-2.0-only)**, com o texto integral em [LICENSE](LICENSE). Qualquer
+redistribuição ou modificação distribuída deve manter o código-fonte aberto sob
+a mesma licença.
+
+Desenvolvido e mantido por **Cara Core Informática**.
+
+Vitrine oficial de downloads: https://download.caracore.com.br
 
 A licença alcança o código. A marca Cara Core, o nome Eco, o desenho do mascote, a
 arte e os textos desta vitrine e desta documentação são propriedade intelectual

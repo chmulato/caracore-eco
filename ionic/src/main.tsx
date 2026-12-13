@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 Cara Core Informática - Christian Vladimir Uhdre Mulato
+
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { IonApp, setupIonicReact } from '@ionic/react';
