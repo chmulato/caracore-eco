@@ -148,7 +148,7 @@ docs/         ← este documento, 01-canal-de-atualizacao-gateway.md, 02-tecnico
                 aberta de codigo, com o que existe e o que so esta especificado), index.html
                 (site), CNAME, .nojekyll
 dist/         ← README.md com o contrato do pacote (o binario nao mora aqui)
-raiz          ← README.md (loja), BUILD.md (tecnica), LICENSE (MIT), .gitignore
+raiz          ← README.md (loja), BUILD.md (tecnica), LICENSE (GPL-2.0-only), .gitignore
 ```
 
 Regra de dependendencia que da longevidade ao projeto: `dominio`, `dados`, `atualizacao` e
@@ -963,7 +963,7 @@ declarada como ausente:
 
 | Arquivo | Papel | Prova |
 |---|---|---|
-| `LICENSE` | MIT, copyright 2026 Cara Core Informatica | ASCII, texto padrao do MIT sem corte |
+| `LICENSE` | GPL-2.0-only, copyright 2026 Cara Core Informatica | texto integral oficial da GNU GPL v2.0, sem corte |
 | `README.md` | leitura de loja (o que e, o semaforo, a dupla, LGPD, o que nao existe) | licenca dita aqui; sem numero inventado |
 | `BUILD.md` | metade tecnica: pre-requisitos, 4 instrumentos, licenca, assinatura, distribuicao, publicacao, convencoes | cada comando da tabela foi executado hoje nesta maquina |
 | `dist/README.md` | contrato do artefato: nomes, formato do manifesto, como conferir em 3 sistemas | cadeia provada com arquivo real (13.4) |
@@ -972,18 +972,19 @@ declarada como ausente:
 
 ### 13.2 Licenca escolhida, datada e reversivel
 
-**MIT** (28/11/2026). Motivo: e o padrao de menor atrito para codigo aberto que
-pode entrar em produto comercial, e e aceita pelos catalogos de app aberto — a
-casa nao quer uma licenca que impeca o proprio cliente de embutir o motor.
-Trocar e reversivel **enquanto nao houver release** e toca cinco superficies:
-`LICENSE`, a secao "Licenca" do `README.md`, o rodape de `docs/index.html`, a
-secao 5 do `BUILD.md` e o catalogo de suporte da casa (este ultimo ainda nao
-existe, entao a contagem hoje e 4 de 5). Depois do primeiro pacote publicado,
-mudar a licenca e decisao nova — quem baixou sob MIT continua sob MIT.
+**GPL-2.0-only** (13/12/2026). Motivo: e o padrao de protecao do kernel Linux --
+o texto integral oficial no `LICENSE` e o cabecalho SPDX
+`SPDX-License-Identifier: GPL-2.0-only` no topo de cada arquivo-fonte deixam a
+autoria e as obrigacoes de redistribuicao explicitas. A licenca anterior **MIT**
+(28/11/2026) valeu ate a troca e continua valendo para quem baixou os pacotes
+publicados antes dela; o que for distribuido a partir de 13/12/2026 segue a
+GPL-2.0-only. A troca toca cinco superficies: `LICENSE`, a secao "Licenca" do
+`README.md`, o rodape de `docs/index.html`, a secao 5 do `BUILD.md` e o catalogo
+de suporte da casa (este ultimo ainda nao existe, entao a contagem hoje e 4 de 5).
 > **A condicao se encerrou em 29--30/11/2026:** ha duas releases no ar (`v1.0.0`, `v1.0.1`), entao a
-> reversibilidade simples nao existe mais. A troca continua sendo escolha legitima do dono, so que
-> agora e decisao nova com data, nao revisao de rascunho — e ela toca as cinco superficies acima,
-> incluida a pagina publicada.
+> reversibilidade simples nao existe mais. A troca para GPL-2.0-only veio em 13/12/2026 como decisao
+> nova com data, nao revisao de rascunho, e o rodape da pagina publicada (`docs/index.html`) segue
+> pendente do Site Builder.
 
 ### 13.3 Contrato do artefato, e por que o binario nao entra no repo
 

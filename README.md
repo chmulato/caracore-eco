@@ -194,27 +194,15 @@ Nada disso muda o que está escrito acima: esta página é a versão que um dono
 casa, um produtor de evento ou um coordenador de excursão consegue ler de ponta
 a ponta sem precisar de tradutor.
 
-## Licença e Propriedade Intelectual
+## Licença e marca
 
-O **CaraCore Eco** é o componente de varredura, descoberta e enlace local via
-Wi-Fi e Bluetooth de um sistema de transmissão peer-to-peer (P2P) sem nuvem,
-atuando em conjunto com o **Gaspar** (desktop) e o **Gasparzinho** (mobile).
-
-Este software é distribuído sob a licença **GNU General Public License v2.0
-(GPL-2.0-only)**, com o texto integral em [LICENSE](LICENSE). Qualquer
-redistribuição ou modificação distribuída deve manter o código-fonte aberto sob
-a mesma licença.
-
-Desenvolvido e mantido por **Cara Core Informática**.
+O código está sob **GPL-2.0-only** ([LICENSE](LICENSE)); a apresentação completa
+está no topo desta página. A marca Cara Core, o nome Eco, o desenho do mascote, a
+arte e os textos desta vitrine pertencem a **Christian Vladimir Uhdre Mulato** e
+à **Cara Core Informática**, com todos os direitos reservados (Leis nº 9.609/1998
+e nº 9.610/1998).
 
 Vitrine oficial de downloads: https://download.caracore.com.br
-
-A licença alcança o código. A marca Cara Core, o nome Eco, o desenho do mascote, a
-arte e os textos desta vitrine e desta documentação são propriedade intelectual
-exclusiva de **Christian Vladimir Uhdre Mulato** e da **Cara Core Informática**, com
-todos os direitos reservados, protegidos pela Lei de Software (Lei nº 9.609/1998) e
-pela Lei de Direitos Autorais (Lei nº 9.610/1998). Nada aqui autoriza usar a marca, o
-logotipo ou o mascote como se fossem de outra casa.
 
 ## Suporte
 

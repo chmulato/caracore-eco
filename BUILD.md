@@ -253,15 +253,16 @@ transforma o pacote de debug em release.
 
 ## 5. Licença
 
-[MIT](LICENSE), copyright 2026 Cara Core Informática, escolhida por ser o padrão
-de menor atrito para código aberto que pode ser usado em produto comercial e por
-ser aceita pelos catálogos de app aberto. A troca por outra licença era reversível
-enquanto não houvesse release publicada -- e já há duas (`v1.0.0`, de 29/11/2026, e
-`v1.0.1`, de 30/11/2026), então a janela de reversibilidade simples fechou. A troca
-ainda toca **cinco superfícies**: `LICENSE`,
-a seção "Licença" do `README.md`, o rodapé de `docs/index.html`, esta seção e o
-catálogo de suporte da casa. Mudar a licença depois do primeiro pacote publicado
-é decisão nova, não revisão: quem baixou sob MIT continua sob MIT.
+[GPL-2.0-only](LICENSE), copyright 2026 Cara Core Informática. O texto integral
+da GNU GPL v2.0 está no `LICENSE`, cópia oficial de
+`gnu.org/licenses/old-licenses/gpl-2.0.txt`, e cada arquivo-fonte abre com o
+cabeçalho SPDX `SPDX-License-Identifier: GPL-2.0-only` e a linha de autoria. A
+licença anterior (MIT) valeu até 13/12/2026 e continua valendo para quem baixou
+os pacotes publicados antes da troca (`v1.0.0`, de 29/11/2026, e `v1.0.1`, de
+30/11/2026); o que for distribuído a partir de 13/12/2026 segue a GPL-2.0-only. A
+troca toca **cinco superfícies**: `LICENSE`, a seção "Licença" do `README.md`, o
+rodapé de `docs/index.html`, esta seção e o catálogo de suporte da casa — a do
+rodapé da página publicada é a única ainda pendente do Site Builder.
 
 ## 6. Assinatura do pacote
 

@@ -988,9 +988,11 @@ Conferencia do lado de quem baixou (Windows, Linux/macOS e assinatura):
 [`dist/README.md`](../dist/README.md), secao "Como conferir, em cada sistema". Nao
 se repete aqui para nao dividir a fonte de um procedimento.
 
-Licenca **[codigo]**: [MIT](../LICENSE), copyright 2026 Cara Core Informatica —
-escolhida em 28/11/2026 por ser o padrao de menor atrito para codigo aberto usavel
-em produto comercial ([`BUILD.md` secao 5](../BUILD.md)).
+Licenca **[codigo]**: [GPL-2.0-only](../LICENSE), copyright 2026 Cara Core
+Informatica -- escolhida em 13/12/2026; a licenca anterior (MIT, desde 28/11/2026)
+continua valendo para quem baixou os pacotes publicados antes da troca. O texto
+integral oficial e os cabecalhos SPDX estao descritos na
+[`BUILD.md` secao 5](../BUILD.md).
 
 **Rodada v1 posterior (29/11/2026).** `assembleDebug` passou; `testDebugUnitTest` nao compilou e
 nao executou testes, e `lint` apontou 4 erros e 19 avisos. Os cinco `.bat` passaram: dados 96 / 0,

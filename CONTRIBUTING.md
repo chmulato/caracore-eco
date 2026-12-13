@@ -23,6 +23,13 @@ O nome e o email devem ser os do autor real e iguais aos configurados no Git
 (`git config user.name` e `git config user.email`). Commit sem a linha
 `Signed-off-by:` não entra no projeto.
 
+## Verificação
+
+A linha `Signed-off-by:` é conferida em todo commit a partir de 13/12/2026, data
+em que a regra passou a valer neste repositório. Commit sem a linha é devolvido no
+pull request. Commits públicos anteriores a essa data não são reescritos nem
+invalidados por não a terem: a verificação não altera o histórico já publicado.
+
 ## Fluxo
 
 1. Abra uma branch a partir de `master`.
