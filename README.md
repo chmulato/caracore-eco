@@ -148,12 +148,12 @@ Cara Core — mas nada no aplicativo checa se o cliente tem outro produto, e
 nenhum produto da casa é pré-requisito para o Eco trabalhar.
 
 As outras frentes da linha Cara Core hoje, com o status que as próprias páginas
-da casa publicam (lidas em 28/11/2026):
+da casa publicam (lidas em 23/12/2026):
 
 | Frente | Situação real | O que é |
 | --- | --- | --- |
 | [CaraCore CSO Gestão de Frotas](https://cso.caracore.com.br/) | **Disponível · em produção** | veículos, abastecimento, manutenção e a qualidade operacional por trás do documento — abre no navegador, sem instalar nada |
-| [CaraCore CSO Gestão de Transportes](https://cso-transp.caracore.com.br/disponibilidade.html) | **Em desenvolvimento · alvo 08/11/2028** | operação de transportes; o botão de instalação fica desativado de propósito até a validação e a homologação |
+| [CaraCore CSO Courier](https://courier.caracore.com.br/disponibilidade.html) | **1.0.2 publicada em 23/12/2026 · só Windows** | o componente de computador da operação de entregas, com os dados no próprio computador da empresa; quem opera Linux continua na 1.0.1, de 20/12/2026, que segue baixável |
 
 Cada frente tem seu instalar, seu ciclo de atualização e seu contrato. Atualizar
 um não atualiza o outro — e nada no Eco depende de a casa ter qualquer outro
